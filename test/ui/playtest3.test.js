@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PHASE, GEO } from '../../shared/constants.js';
+import { PHASE, GEO, benchRows, benchIndexAt, tempRowOf, tempColOf, tempSizeOf, tempSlotsOf, tempTileOf, tempIndexAt } from '../../shared/constants.js';
 import { unscaled } from '../helpers/uiSize.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -36,7 +36,7 @@ globalThis.fetch = async (url) => {
 const { pendingLoss, liveLp, ownLeaks, pendingTip, tempInfo, tempReadyReason, ReadyToggle, TEMP_RULE } = await import('../../public/js/ui/hud.js');
 const { rowLp } = await import('../../public/js/ui/teamPanel.js');
 const { LpTower, GAME_FILES } = await import('../../public/js/ui/gameComponents.js');
-const { tempRowFrame, tempRowRule } = await import('../../public/js/ui/underframe.js');
+const { tempRowFrame, tempRowRule, tempLabelSpot } = await import('../../public/js/ui/underframe.js');
 const { ChessDetail, CHESS_SECTIONS, garrisonTypeIconKey } = await import('../../public/js/ui/detailPanel.js');
 const { ChoiceView, pickBusy } = await import('../../public/js/ui/choiceOverlay.js');
 const { Button, Spinner } = await import('../../public/js/ui/components.js');
@@ -259,11 +259,41 @@ describe('3: the temp overflow row (临时整备区)', () => {
     assert.match(tempRowRule(true), /取消准备则在本休整期结束时销毁/);
   });
 
+  test('A2: the label drops above the frame only when the side spot is under the shop bar (and slides left of a wider bar)', () => {
+    const near = (a, b, tol = 0.11) => Math.abs(a - b) <= tol;
+    const eqSpot = (s, where, left, top) => {
+      assert.equal(s.where, where);
+      assert.ok(near(s.left, left) && near(s.top, top), `${s.where} ${s.left.toFixed(1)},${s.top.toFixed(1)} ≠ ${left},${top}`);
+    };
+    // 1280×720, the C geometry (row 8 cols 4..8): frame [506.5, 393.6 → 906.1, 464.1], label 193.3 × 52.1, bar from 594.5
+    const f = { side: 'left', left: 506.5, right: 906.1, top: 393.6, bottom: 464.1, y: 428.8 };
+    const label = { w: 193.3, h: 52.1 };
+    const bar = { left: 594.5, right: 1262.7, top: 461.8, bottom: 706.7 };
+    // every official mode: the left spot is left of the bar (x 306.5..499.8) → unchanged, byte-identical to C
+    eqSpot(tempLabelSpot(f, label, { gap: 6.7, shop: bar }), 'side', 499.8, 428.8);
+    // 炸惊's wide-bar case (a synthetic frame): frame [132, 529.2 → 582.6, 614.5] — the left spot has no room, the right
+    // spot x 589.3.. sits under the bar → above, on the frame's left edge (132, 522.5) → x 132..325.3 clears it
+    const zj = { side: 'right', left: 132, right: 582.6, top: 529.2, bottom: 614.5, y: 571.9 };
+    const above = tempLabelSpot(zj, label, { gap: 6.7, shop: { ...bar, left: 474.5 } });
+    eqSpot(above, 'above', 132, 522.5);
+    assert.ok(above.left + label.w < 474.5, 'the above box clears even 炸惊\'s wider bar');
+    // 667×375 炸惊: the above box (x 103.8..219.8) is still under the wider bar (left 182.5) → slide left of it
+    const small = { side: 'right', left: 103.8, right: 307.5, top: 260.2, bottom: 298.8, y: 279.5 };
+    const tiny = tempLabelSpot(small, { w: 116, h: 32.1 }, { gap: 4, shop: { left: 182.5, right: 656.6, top: 209.7, bottom: 367 } });
+    eqSpot(tiny, 'above', 62.5, 256.2);
+    assert.ok(tiny.left + 116 <= 182.5, 'the 116 px label stays clear of the bar at 182.5');
+    // 792×360: no bar under either spot → untouched (C's value); no bar at all → untouched too
+    const phone = { side: 'left', left: 340.8, right: 506.2, top: 189.5, bottom: 218.7, y: 204.1 };
+    eqSpot(tempLabelSpot(phone, { w: 116, h: 32.1 }, { gap: 4, shop: { left: 379.5, right: 781.6, top: 194.7, bottom: 352 } }), 'side', 336.8, 204.1);
+    eqSpot(tempLabelSpot(phone, { w: 116, h: 32.1 }, { gap: 4, shop: null }), 'side', 336.8, 204.1);
+    assert.equal(tempLabelSpot(null, label), null);
+  });
+
   test('the game screen frames the row only on the own prep board while it holds pieces (source contract)', () => {
     const game = read('public/js/screens/game.js');
     assert.match(game, /const tempNotice = temp\.count > 0 && !!view && viewKind !== 'loading' && showPrep && alive && !pen && !sp;/);
-    assert.match(game, /<\$\{TempRowNotice\} view=\$\{view\} count=\$\{temp\.count\} items=\$\{temp\.items\} label=\$\{!drag && !facing\}\s+row=\$\{tempRowOf\(pub\?\.stageId\)\} ready=\$\{phase === PHASE\.PREP && !!priv\?\.ready\} \/>/);
-    assert.match(game, /row=\$\{tempRowOf\(/, 'the framed row is the stage\'s own temp row (tempRowOf), never a literal');
+    assert.match(game, /<\$\{TempRowNotice\} view=\$\{view\} count=\$\{temp\.count\} items=\$\{temp\.items\} label=\$\{!drag && !facing\}\s+slots=\$\{tempSlotsOf\(benchSizeOf\(priv\)\)\} ready=\$\{phase === PHASE\.PREP && !!priv\?\.ready\} \/>/);
+    assert.match(game, /slots=\$\{tempSlotsOf\(benchSizeOf\(priv\)\)\}/, 'the framed cells follow the match\'s bench width (tempSlotsOf), never a literal or a stage id');
     assert.match(game, /toast\(tempReadyReason\(L\.priv\) \|\| refused, 'warn'\)/, 'Space says why');
     const css = read('public/css/screens/game-panels.css');
     assert.match(css, /\.tempnote \{ position: fixed; inset: 0; z-index: 2; pointer-events: none; \}/, 'over the field, under the HUD, never takes the pointer');
@@ -541,6 +571,58 @@ describe('9: busy indicators and data loading', () => {
   });
 });
 
-test('GEO: the temp row the notice frames is the server\'s (row 6, cols 0–4 — row 8 is the 炸惊 bench\'s second row)', () => {
-  assert.deepEqual([GEO.TEMP_ROW, GEO.TEMP_C0, GEO.TEMP_SIZE], [6, 0, 5]);
+// The 临时整备区's geometry is data and is keyed on the bench WIDTH, never on a stage (shared/constants.js `tempRowOf` /
+// `tempColOf` / `tempSizeOf` / `tempSlotsOf`): a 10-slot bench keeps five cells on row 8 cols 4..8 (the art's EQUIPMENTS
+// band, owner 2026-11-01 'C'), while 炸惊's 20-slot bench — whose own second bench row IS row 8 — takes the 2x2 block hung
+// to the left of it (rows 8 and 7, cols -2/-1; owner 2026-11-02). The 0.3.3 `act2autochess_m01 → row 9` detour is gone.
+test('GEO: the temp band is keyed on the bench width — row 8 cols 4–8 for ten slots, a 2x2 block left of a wider bench', async () => {
+  assert.deepEqual([GEO.TEMP_ROW, GEO.TEMP_C0, GEO.TEMP_SIZE], [8, 4, 5]);
+  assert.deepEqual([GEO.TEMP_ROW_WIDE, GEO.TEMP_C0_WIDE], [8, -2]);
+  assert.deepEqual([tempRowOf(10), tempColOf(10)], [8, 4]);
+  assert.deepEqual([tempRowOf(20), tempColOf(20)], [8, -2]);
+  assert.equal(tempRowOf(20) === GEO.FIELD.r0, false, 'the 炸惊 band never sits on a deployable row');
+  // 10 slots = every official mode: ONE row of GEO.TEMP_SIZE cells from GEO.TEMP_C0 — slot idx i = TEMP_C0 + i on TEMP_ROW
+  assert.equal(tempSizeOf(10), GEO.TEMP_SIZE);
+  const band = tempSlotsOf(10);
+  assert.equal(band.length, GEO.TEMP_SIZE, 'five cells, no sixth');
+  assert.deepEqual(band.map((s) => [s.row, s.col]), Array.from({ length: GEO.TEMP_SIZE }, (_, i) => [GEO.TEMP_ROW, GEO.TEMP_C0 + i]),
+    'row 8 cols 4..8, one cell per slot index');
+  for (let i = 0; i < band.length; i++) {
+    assert.deepEqual(tempTileOf(i, 10), band[i]);
+    assert.equal(tempIndexAt(band[i].row, band[i].col, 10), i);
+  }
+  assert.equal(tempTileOf(band.length, 10), null, 'idx 5 does not exist');
+  // a 20-slot bench cannot keep that band: its own rows are 7 and 8 (cols 0..9), so those five cells ARE bench slots 14..18
+  assert.deepEqual(Array.from({ length: GEO.TEMP_SIZE }, (_, i) => benchIndexAt(GEO.TEMP_ROW, GEO.TEMP_C0 + i, 20)), [14, 15, 16, 17, 18],
+    'row 8 cols 4..8 is the bench in 炸惊 (a drop there lands on the bench, never in temp)');
+  assert.equal(benchIndexAt(GEO.TEMP_ROW, GEO.TEMP_C0, 10), null, 'on ten slots row 8 col 4 belongs to nobody else');
+  //   ⇒ the 2x2 block: two rows of two, hung on the bench's own two rows, in the two columns outside the stage grid
+  assert.deepEqual([GEO.TEMP_ROWS_WIDE, GEO.TEMP_COLS_WIDE], [2, 2], 'exactly 2x2 — four cells, never five');
+  assert.equal(GEO.TEMP_SIZE_WIDE, GEO.TEMP_ROWS_WIDE * GEO.TEMP_COLS_WIDE);
+  assert.equal(tempSizeOf(20), GEO.TEMP_SIZE_WIDE);
+  const block = tempSlotsOf(20);
+  assert.equal(block.length, tempSizeOf(20));
+  assert.deepEqual([...new Set(block.map((s) => s.row))].sort((a, b) => a - b), [GEO.HAND_ROW, GEO.HAND_ROW + 1],
+    'attached to the 20-slot bench\'s own two rows');
+  assert.deepEqual([...new Set(block.map((s) => s.col))].sort((a, b) => a - b), [GEO.TEMP_C0_WIDE, GEO.TEMP_C0_WIDE + 1]);
+  assert.ok(block.every((s) => s.col < 0), 'both columns sit outside the stage grid (rock strip: no floor art, none needed)');
+  // slot idx order = the block's far row first, left to right (idx 0/1 on row 8, idx 2/3 on row 7)
+  assert.deepEqual(block.map((s) => [s.row, s.col]), [
+    [GEO.TEMP_ROW_WIDE, GEO.TEMP_C0_WIDE], [GEO.TEMP_ROW_WIDE, GEO.TEMP_C0_WIDE + 1],
+    [GEO.TEMP_ROW_WIDE - 1, GEO.TEMP_C0_WIDE], [GEO.TEMP_ROW_WIDE - 1, GEO.TEMP_C0_WIDE + 1],
+  ]);
+  // at every width: no temp cell is a bench cell, and none sits on a deployable board row
+  for (const n of [10, 20]) {
+    for (const s of tempSlotsOf(n)) {
+      assert.equal(benchIndexAt(s.row, s.col, n), null, `bench ${n}: temp ${s.row},${s.col} is not a bench slot`);
+      assert.ok(s.row < GEO.FIELD.r0 || s.row > GEO.FIELD.r1, `bench ${n}: temp row ${s.row} is not a deployable row`);
+    }
+  }
+  // and the width is the only key — the 0.3.3 per-stage fallback (act2autochess_m01 → row 9) was removed on 2026-11-01
+  const mod = await import('../../shared/constants.js');
+  assert.equal('TEMP_ROW_FALLBACK' in mod, false, 'no per-stage band any more: the bench width decides');
+  for (let n = 1; n <= GEO.HAND_MAX; n++) {
+    assert.equal(tempRowOf(n), benchRows(n) === 1 ? GEO.TEMP_ROW : GEO.TEMP_ROW_WIDE, `width ${n}`);
+    assert.equal(tempSlotsOf(n).length, tempSizeOf(n), `width ${n}: the table and the size agree`);
+  }
 });

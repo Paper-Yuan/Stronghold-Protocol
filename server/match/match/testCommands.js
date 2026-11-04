@@ -43,7 +43,7 @@
 //     pieces. computeBonds still decides the tier; a mode-disabled bond is refused.
 
 import { ERR, PHASE, layerGainRoom } from '../../../shared/constants.js';
-import { parseTestArgs, isTestCommand, TEST_LOG_CAP, TEST_RATE_COUNT, TEST_RATE_WINDOW_MS } from '../../../shared/testMode.js';
+import { parseTestArgs, isTestCommand, TEST_LOG_CAP, TEST_RATE_COUNT, TEST_RATE_WINDOW_MS, TEST_ROUND_MAX } from '../../../shared/testMode.js';
 import { OK, fail } from './common.js';
 
 const BLOCKED = new Set([PHASE.LOBBY, PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE, PHASE.RESULT]);
@@ -246,7 +246,10 @@ export class MatchTestCommands {
     if (blocked) return blocked;
     if (this.phase === PHASE.INFO_CHECK || this.phase === PHASE.BAND_DRAFT || !ps.bandId) return fail(ERR.WRONG_PHASE);
     const hidden = this.gd.hiddenRound;
-    const hi = Math.max(this.gd.lastRound || 0, hidden > 0 ? hidden : 0);
+    // 超限模拟没有终点（R16 起是无限段，真正的上限是 shared/infiniteMode.js 的 INFINITE_MAX_ROUND）：封顶用测试模式
+    // 自己的 99，而不是 `lastRound / hiddenRound`（超限沿用单人的模式表 ⇒ 那里只有 14 / 15，跳不进 R20+ 的 Boss 轮，
+    // 也就无法在测试房里复现「R20 首领路线」这类问题）。普通 / 湮灭 / 炸惊照旧按各自的终点封顶。
+    const hi = this.isInfinite ? TEST_ROUND_MAX : Math.max(this.gd.lastRound || 0, hidden > 0 ? hidden : 0);
     if (round > hi) return fail(ERR.BAD_TARGET, `round|${JSON.stringify({ hi })}`);
     this.eliminateBroken();
     if (!this.alivePlayers().length) {

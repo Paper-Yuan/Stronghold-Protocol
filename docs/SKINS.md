@@ -115,7 +115,54 @@ draft's name cards (`public/js/screens/bandDraft.js`) wears the player's outfit 
   **fails to load** falls back to the operator's default one on both (`seatArtSrc`; the draft's name cards since §35.51).
 
 `ui/seatArt.js seatCardSkin` is that rule, on top of `ownerSkin`. The 名片干员 picker is one's own picker: its tiles wear
-this browser's outfits, as 干员调配's roster does. [ASSUMED] The whole map rides in `room.state`, not one skinId per card:
+this browser's outfits, as 干员调配's roster does.
+
+### The seat plate's name card (owner fix 2026-11-04)
+
+One's own seat plate draws the player's name card (`.rseat__plate` → `ui/namecards.js NameCardLayer`, the card chosen in
+个人资料). It is a visible background, not a texture: `opacity: .78`, `saturate(.82) brightness(.72)` and a dark
+`::after` veil keep the avatar, name and `DOCTOR #` readable. The plate has **no top margin** — it touches the 立绘框
+above it (the 2026-10-29 faint `.04` texture plus a 5 px gap looked like 「名字条不显示 / 下侧一条黑缝」), and the layer
+reaches 1 px past the plate's border on the left, right and bottom so the card is exactly as wide as the card frame.
+The name-card assets carry a transparent margin of about 18 px on each side (638 px wide entries → the opaque card starts
+at x≈18): `.nc-layer img` inside the plate is `scale(1.06)` (≈ 638/602) to push that margin out of the plate, otherwise a
+dark strip is left between the card and the mint border (the owner's 「下面名片和右侧绿框线之间有空」). The 立绘调整
+panel's mini nameplate uses the same 1.06 overscan so the preview matches the card.
+
+### 立绘调整: per-operator overrides of the card's 立绘 (owner fix 2026-11-02)
+
+One's own seat card offers 「立绘调整」 next to 「更换立绘」 (`public/js/ui/cardArt.js`, a local pref `room.cardArt`:
+`{ [charId]: { art, fit, zoom, ox, oy } }`, not synced — the protocol has no field for it yet). It overrides **which**
+立绘 the card draws and **how** it is framed:
+
+- **版面** (the owner's 2026-11-02 request: 「先选择是哪个干员，再选显示的图片」) — the panel opens with the operator
+  it edits (its 「更换立绘」 goes back to the 名片干员 picker), then one row of pictures:
+  `精一` = `chars[].illustE1`, `精二` = `chars[].illust`, and **one button per outfit that has a 立绘 of its own**
+  (`chars[].skins[<skinId>].illust`, labelled with the outfit's own short name — an operator with three outfits gets
+  three buttons, not one 「皮肤」). `精一`/`精二` are **always the operator's own art**: before this fix a worn outfit won
+  for both, so 「精二」 showed the skin. The choice is stored per operator as `art` = `e1` | `e2` | `skin` plus `skin`
+  = the chosen skinId; `art: 'auto'` (the neutral value, and what a browser that never touched the panel has) follows
+  the outfit the card wears — no outfit with a 立绘 means 精二.
+- **取景** — the panel's canvas is a **square** (the owner's 2026-11-02 request); inside it `.cardart__win` is the
+  **whole card**, drawn with the proportions measured from the player's own seat card when the panel opens
+  (`room.js measureCardArtMetrics`: the card's aspect plus the top strip / gap / nameplate heights as fractions of its
+  width). The art is framed by the **art area** between the strip and the nameplate, not by the whole card — the card is
+  far taller than its picture (desktop: card 0.412, art area 0.475), and framing against the whole card is the owner's
+  2026-11-03 report 「调整的位置和实际显示完全不对等」. The nameplate is drawn inside the window too (the player's
+  name-card layer, avatar and name, full opacity), so its position is visible while framing — 「原玩家名片位置也不显示了」.
+  The area outside the card is dimmed but still drawn, so a drag shows where the extra picture goes. `填满` (default):
+  the art's content box (transparent margins measured off a 64 px thumbnail) fills the art area and its edges are
+  cropped — what `object-fit: cover` did, and why a square 精二 立绘 used to show only 24–38 % of itself (the owner's
+  「立绘显示不全」); `完整`: the whole picture is scaled inside the art area (nothing cut).
+- **缩放 0.8–2.0× / 拖拽平移** on top of either, persisted per operator; 「重置」 returns to `auto` / `填满` / 1.0× / 居中.
+  The picture is moved as real pixels inside the art area: dragging shows the rest of the art instead of sliding a
+  frame-sized box (the owner's 2026-11-02 report: 「手机端调整位置时，图片只显示默认中部的一块，上移下移都看不到真实图片」 —
+  the old frame was 600×227 on 1280×720 and 345×136 on a phone, because `width: 100%` beat `max-height: 3.4rem`). A drag's
+  ox/oy percentages are taken against that art area (the same box the seat card uses), never the whole card.
+  `.cardart__img` must carry `max-width: none` / `max-height: none`: the theme's global `img { max-width: 100% }` would
+  otherwise clamp a px-placed picture that is wider than its box — squash it horizontally while keeping its height, which
+  moved the visible crop and is the other half of 「位置不对等」 (desktop: a 413 px-wide art became 218 px).
+  [ASSUMED] The whole map rides in `room.state`, not one skinId per card:
 a seat without a pick shows an operator its clients choose by player id (`seatOperator`), which the server does not
 compute; the map is bounded like `m.public`'s (`SKIN_LIMITS.entries`, the room's operators).
 

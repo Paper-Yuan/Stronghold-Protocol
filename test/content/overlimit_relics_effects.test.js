@@ -138,7 +138,7 @@ test('LC-003 要不要来杯震颤爆发？：每施加 1 个负面 → [震颤]
   assert.equal(t.s.res, 0, '5 层法抗 −100 → 夹到 0');
 });
 
-test('LC-002 红绵花不是白棉花：每次造成伤害后叠 1 层[流血]（最多 5 层），每层防御 −20%，20 秒内共造成该次伤害 15%', () => {
+test('LC-002 红绵花不是白棉花：每次造成伤害后叠 1 层[流血]（最多 5 层），每层防御 −20%，10 秒内共造成该次伤害 30%', () => {
   const h = field({ ids: ['LC-002'] });
   const t = h.enemies()[0];
   const dmg = hit(h);
@@ -150,11 +150,11 @@ test('LC-002 红绵花不是白棉花：每次造成伤害后叠 1 层[流血]�
   // 再打一下 → 2 层，防御 −40%
   hit(h);
   assert.ok(Math.abs(t.s.def - 60) < 1e-9, `2 层 → 防御 60，实际 ${t.s.def}`);
-  // 20 秒的流血总量：两层各 15% × 900 = 135，合计 270（±6%，按 1 秒一跳、20 跳）
+  // 10 秒的流血总量（业主 2026-11-01 的新口径）：两层各 30% × 900 = 270，合计 540（±6%，按 1 秒一跳、10 跳）
   const before = t.hp;
-  h.run(20.5);
+  h.run(10.5);
   const bleed = before - t.hp;
-  assert.ok(Math.abs(bleed - 270) <= 0.06 * 270, `20 秒流血总量 ≈ 270，实际 ${bleed}`);
+  assert.ok(Math.abs(bleed - 540) <= 0.06 * 540, `10 秒流血总量 ≈ 540，实际 ${bleed}`);
   // 最多 5 层：再打 10 下也只有 5 层
   for (let i = 0; i < 10; i++) hit(h);
   assert.equal(h.enemies()[0].buffs.filter((b) => b.key === 'overlimit:bleed').length, 5, '同目标最多 5 层');
@@ -212,17 +212,17 @@ test('LC-006 你是哪位？：每次释放技能 +1 层充能，每满 10 层�
   assert.ok(Math.abs(buffMods(u, 'charge').spRecoveryFlat - 1) < 1e-9, '100 层 = 技力回复 +1.0');
 });
 
-test('LC-007 可还记得曾经的他：敌方入场 15 层[破裂]，每次造成伤害消耗 1 层并追加 本次伤害 × 2% × 层数 的无来源真伤', () => {
+test('LC-007 可还记得曾经的他：敌方入场 20 层[破裂]，每次造成伤害消耗 1 层并追加 本次伤害 × 2.5% × 层数 的无来源真伤', () => {
   const h = field({ ids: ['LC-007'] });
   const t = h.enemies()[0];
-  assert.equal(t.findBuff('overlimit:rupture').stacks, 15, '入场 15 层');
+  assert.equal(t.findBuff('overlimit:rupture').stacks, 20, '入场 20 层');
   const base = baseHit();
-  const dmg = hit(h);                                  // 900 本伤 + 900 × 2% × 15 = 270
-  assert.ok(Math.abs(dmg - (base + base * 0.02 * 15)) < 1e-9, `追加 30%（${dmg}）`);
-  assert.equal(h.enemies()[0].findBuff('overlimit:rupture').stacks, 14, '消耗 1 层');
-  // 第 2 下按 14 层算
+  const dmg = hit(h);                                  // 900 本伤 + 900 × 2.5% × 20 = 450
+  assert.ok(Math.abs(dmg - (base + base * 0.025 * 20)) < 1e-9, `追加 50%（${dmg}）`);
+  assert.equal(h.enemies()[0].findBuff('overlimit:rupture').stacks, 19, '消耗 1 层');
+  // 第 2 下按 19 层算
   const second = hit(h);
-  assert.ok(Math.abs(second - (base + base * 0.02 * 14)) < 1e-9, '按消耗前的层数结算');
+  assert.ok(Math.abs(second - (base + base * 0.025 * 19)) < 1e-9, '按消耗前的层数结算');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

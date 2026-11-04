@@ -8,6 +8,7 @@ import { ERR, PHASE } from '../../shared/constants.js';
 import { validateC2S, DIRS } from '../../shared/protocol.js';
 import { pieceDir, parseDir, tileKey } from '../../server/match/board.js';
 import { bossFieldPlacement } from '../../server/match/finalAssault.js';
+import { MatchViews } from '../../server/match/match/views.js';
 import { planLayout, rangeTiles, LAYOUT_PARAMS, fieldModel, airflowAtkMul } from '../../server/match/bot.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
@@ -193,6 +194,22 @@ test('Final Assault mirror: bossFieldPlacement = the sim mapping (col c → 20 �
     const unit = h.b.allyUnits.find((x) => x.uid === u.uid);
     assert.deepEqual([unit.tileR, unit.tileC, unit.dir], [f.row, f.col, f.dir], `uid ${u.uid}`);
   }
+});
+
+test('prep scout on the boss field: 炸惊’s off-grid temp cells are not mirrored (cols −2/−1 stay off the field)', () => {
+  // `_onBossHalf` maps a prep unit onto a half of the 21-column boss field. 炸惊's 临时整备区 block hangs OFF the stage
+  // grid on columns −2/−1 (shared/constants.js tempSlotsOf): the right half's mirror (c → 20 − c) would turn those into
+  // 22 / 21, whole numbers INSIDE the mirrored half's own numbering — a bench piece reported standing off the field's
+  // right edge, where the battle places nothing. The mirror is a map of the field, so a negative column is not mirrored
+  // (owner 2026-11-02): it keeps its column and stays off the field, like the projected pad it sits on.
+  const half = (u, side) => MatchViews.prototype._onBossHalf.call({}, u, side);
+  assert.deepEqual(half({ x: -2, y: 8, area: 'temp' }, 'R'), { x: -2, y: 1, area: 'temp' });
+  assert.deepEqual(half({ x: -1, y: 7, area: 'temp' }, 'R'), { x: -1, y: 0, area: 'temp' });
+  // the rule spares ONLY negative columns: an on-grid piece is still mirrored / row-shifted as before
+  assert.deepEqual(half({ x: 4, y: 10, dir: 'RIGHT' }, 'R'), { x: 16, y: 3, dir: 'LEFT', facing: -1 });
+  assert.deepEqual(half({ x: 4, y: 10, dir: 'RIGHT' }, 'L'), { x: 4, y: 3, dir: 'RIGHT', facing: 1 });
+  // a bench slot (row 7/8 col ≥ 0) goes through the ordinary mirror: it is on the field's column numbering
+  assert.deepEqual(half({ x: 9, y: 8, area: 'hand' }, 'R'), { x: 11, y: 1, area: 'hand' });
 });
 
 test('bot: the planner turns a ranged unit toward the enemy path (and keeps RIGHT when every direction is equal)', () => {

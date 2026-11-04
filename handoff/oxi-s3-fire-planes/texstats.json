@@ -1,0 +1,162 @@
+[
+ {
+  "key": "flow_335-6e306020",
+  "file": "E:\\Workbox\\系统\\public\\assets\\local\\fx\\tex\\flow_335-6e306020.webp",
+  "size": [
+   256,
+   256
+  ],
+  "mode": "RGBA",
+  "has_alpha": true,
+  "alpha": {
+   "mn": 6,
+   "mean": 108.7,
+   "mx": 246
+  },
+  "maxrgb": {
+   "mn": 7,
+   "mean": 126.77,
+   "mx": 249
+  }
+ },
+ {
+  "key": "flow_65-92cac887",
+  "file": "E:\\Workbox\\系统\\public\\assets\\local\\fx\\tex\\flow_65-92cac887.webp",
+  "size": [
+   128,
+   64
+  ],
+  "mode": "RGBA",
+  "has_alpha": true,
+  "alpha": {
+   "mn": 24,
+   "mean": 69.0,
+   "mx": 246
+  },
+  "maxrgb": {
+   "mn": 15,
+   "mean": 92.34,
+   "mx": 249
+  }
+ },
+ {
+  "key": "whispr_mask-80bb82af",
+  "file": "E:\\Workbox\\系统\\public\\assets\\local\\fx\\tex\\whispr_mask-80bb82af.webp",
+  "size": [
+   64,
+   64
+  ],
+  "mode": "RGBA",
+  "has_alpha": true,
+  "alpha": {
+   "mn": 0,
+   "mean": 79.99,
+   "mx": 241
+  },
+  "maxrgb": {
+   "mn": 255,
+   "mean": 255.0,
+   "mx": 255
+  }
+ },
+ {
+  "key": "mask_rammask_22-2a6748a5",
+  "file": "E:\\Workbox\\系统\\public\\assets\\local\\fx\\tex\\mask_rammask_22-2a6748a5.webp",
+  "size": [
+   256,
+   256
+  ],
+  "mode": "RGBA",
+  "has_alpha": true,
+  "alpha": {
+   "mn": 0,
+   "mean": 68.29,
+   "mx": 226
+  },
+  "maxrgb": {
+   "mn": 255,
+   "mean": 255.0,
+   "mx": 255
+  }
+ },
+ {
+  "key": "flow_67-a2340e3d",
+  "file": "E:\\Workbox\\系统\\public\\assets\\local\\fx\\tex\\flow_67-a2340e3d.webp",
+  "size": [
+   256,
+   256
+  ],
+  "mode": "RGB",
+  "has_alpha": false,
+  "alpha": {
+   "mn": 255,
+   "mean": 255.0,
+   "mx": 255
+  },
+  "maxrgb": {
+   "mn": 13,
+   "mean": 126.66,
+   "mx": 242
+  }
+ },
+ {
+  "key": "flow_38-3622a5b0",
+  "file": "E:\\Workbox\\系统\\public\\assets\\local\\fx\\tex\\flow_38-3622a5b0.webp",
+  "size": [
+   128,
+   128
+  ],
+  "mode": "RGB",
+  "has_alpha": false,
+  "alpha": {
+   "mn": 255,
+   "mean": 255.0,
+   "mx": 255
+  },
+  "maxrgb": {
+   "mn": 7,
+   "mean": 57.81,
+   "mx": 255
+  }
+ },
+ {
+  "key": "flow_102-5bc39624",
+  "file": "E:\\Workbox\\系统\\public\\assets\\local\\fx\\tex\\flow_102-5bc39624.webp",
+  "size": [
+   512,
+   512
+  ],
+  "mode": "RGB",
+  "has_alpha": false,
+  "alpha": {
+   "mn": 255,
+   "mean": 255.0,
+   "mx": 255
+  },
+  "maxrgb": {
+   "mn": 16,
+   "mean": 120.52,
+   "mx": 249
+  }
+ },
+ {
+  "key": "flow_104-69bab45c",
+  "file": "E:\\Workbox\\系统\\public\\assets\\local\\fx\\tex\\flow_104-69bab45c.webp",
+  "size": [
+   256,
+   256
+  ],
+  "mode": "RGB",
+  "has_alpha": false,
+  "alpha": {
+   "mn": 255,
+   "mean": 255.0,
+   "mx": 255
+  },
+  "maxrgb": {
+   "mn": 16,
+   "mean": 78.26,
+   "mx": 255
+  }
+ }
+]

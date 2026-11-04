@@ -34,9 +34,12 @@
 /* ---- panel: one page per theme ----------------------------------------------------------------------------- */
 /* emoji_bkg is 313×231 with a soft shadow margin; its opaque plate spans x 15–297, y 13–212. The cells, the pager
    and the CSS fallback plate all use that geometry. */
-/* 面板锚点 = 正方形表情键的左下角：left -.15rem 抵消官方 emoji_bkg 的透明外边距，让可见底板与键的左缘对齐。 */
+/* 面板锚点 = 正方形表情键的左下角：left -.15rem 抵消官方 emoji_bkg 的透明外边距，让可见底板与键的左缘对齐。
+   bottom 留 .06rem（手机矮屏再抬到 .12rem，见文件末尾的触屏那条），并加上 --gm-corner-extra：窄屏角落折成两行时
+   （超限的「词条」、炸惊的「惊变」多出来一颗键），盘要抬到整块角落之上，不能压住上面那一行键。
+   这两个数由 screens/game.js 量 .gm__corner 后写在 .gm 上；没有 JS 时 --gm-corner-extra 退回 0。 */
 .ewheel__panel {
-  position: absolute; left: -.15rem; bottom: calc(100% + .02rem); z-index: 5;
+  position: absolute; left: -.15rem; bottom: calc(100% + var(--gm-corner-extra, 0px) + .06rem); z-index: 5;
   /* 官方 emoji_bkg 的外框：313×231（3.13 × 2.31rem），高度必须写成实值 —— 面板里的格子 / 页点是绝对定位的，
      写 height:auto 会塌成 0 高，整个面板从按钮顶部往下画（业主 2026-10-29「点出表情页的位置依旧不正确」）。
      窄屏时宽高一起按 313:231 缩，永远在 100vw 内。 */
@@ -133,13 +136,15 @@
 @keyframes emo-bubble-pop { 0% { opacity: 0; scale: .35; } 60% { opacity: 1; scale: 1.1; } 100% { opacity: 1; scale: 1; } }
 @keyframes emo-bubble-out { to { opacity: 0; scale: .92; } }
 
-/* 手机（矮屏触屏）：角落键统一放大到 max(.56rem, 32px, 34px * 界面大小)，表情键跟 .gm__gear 一起长。 */
+/* 手机（矮屏触屏）：角落键统一放大到 max(.56rem, 32px, 34px * 界面大小)，表情键跟 .gm__gear 一起长；
+   面板同时在 devices.css 里 scale 1.3，视觉底边会比布局底边再低几像素 —— 这里把锚点抬高到 .14rem，别压住键顶。 */
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
   .gm__corner .ewheel__btn {
     width: max(.56rem, 32px, calc(34px * var(--sp-ui, 1)));
     height: max(.56rem, 32px, calc(34px * var(--sp-ui, 1)));
   }
   .gm__corner .ewheel__btn .icon { width: max(.28rem, 17px); height: max(.28rem, 17px); }
+  .ewheel__panel { bottom: calc(100% + var(--gm-corner-extra, 0px) + .14rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,8 +1,9 @@
 // ui/gameLogic/camera.js — prep camera, boss-field tile mapping, owner band. Re-exported from ../gameLogic.js.
 
-import { GEO, PHASE } from '../../../../shared/constants.js';
+import { GEO, PHASE, tempColOf } from '../../../../shared/constants.js';
 import { BOSS_ROW_SHIFT, MAX_COL } from '../../render/prepfield.js';
 import { int, isObj } from './shared.js';
+import { isInfiniteBossRound } from './phases.js';
 
 /** Server-owned random pairs. Seat inference is only for an older server without the field. */
 function prepPair(pub, myId) {
@@ -29,7 +30,9 @@ function prepPair(pub, myId) {
 export function prepCamera(pub, myId) {
   const normal = { kind: 'prep', opts: { rect: { ...GEO.NORMAL_RECT }, side: 'L' } };
   const r = pub?.round;
-  if (!Number.isInteger(r) || r <= 0 || !(r === pub.bossRound || r === pub.hiddenRound)) return normal;
+  // 超限的 Boss 轮（R20/25/30…）在**准备期就要切到 Boss 场地**（业主 2026-11-03）：
+  // `pub.bossRound` 是普通模式的定值（14 / 15），标记不到无限段，所以还要问 isInfiniteBossRound。
+  if (!Number.isInteger(r) || r <= 0 || !(r === pub.bossRound || r === pub.hiddenRound || isInfiniteBossRound(pub, r))) return normal;
   const idx = prepPair(pub, myId).indexOf(myId);
   if (idx < 0) return normal; // eliminated / unknown: no board of its own on the boss field
   return { kind: 'bossPrep', opts: { side: idx % 2 === 1 ? 'R' : 'L' } };
@@ -54,7 +57,7 @@ export function teamFrameIds(pub, myId) {
   const me = players.find((p) => p.playerId === myId);
   if (!me || me.alive === false) return none;
   const r = pub.round;
-  const bossRound = Number.isInteger(r) && r > 0 && (r === pub.bossRound || r === pub.hiddenRound);
+  const bossRound = Number.isInteger(r) && r > 0 && (r === pub.bossRound || r === pub.hiddenRound || isInfiniteBossRound(pub, r));
   if (pub.phase === PHASE.FINAL_ASSAULT || pub.phase === PHASE.HIDDEN_CORE) {
     const f = (Array.isArray(pub.fields) ? pub.fields : []).find((x) => isObj(x) && (x.kind === 'boss' || x.kind === 'hidden') && Array.isArray(x.players) && x.players.includes(myId));
     return f && f.players.length > 1 ? new Set(f.players) : none;
@@ -105,11 +108,23 @@ export function foldCamera(s) {
  * Unlike a hand-made fold this one never waits for the interaction to end — it zooms as the piece is picked up. It is
  * derived from the interaction state and never writes the player's 收起/展开 state. `enabled` omitted stays on (callers
  * and the default of 设置「部署时收起商店」). Only an explicit false turns the temporary fold off. [ASSUMED] that label.
- * @param {{ ownPrep?: boolean, editable?: boolean, pen?: boolean, drag?: boolean, facing?: boolean, enabled?: boolean }|null|undefined} o
+ *
+ * 炸惊 (a bench wider than one row, `benchSize` 20) never takes that fold (owner, 2026-11-02: 「炸惊不触发部署折叠」):
+ * its 临时整备区 is the 2x2 block on columns -2/-1, outside the stage grid (shared/constants.js `tempSlotsOf`), and the
+ * shop-collapsed camera only frames the bench half's columns 0..10 (left_prepare_camera_param). Picked up, the block was
+ * pushed out of the view — (8,-2) projected to x = -65.5 at 1280 and x = -5.0 at 667 — so a piece released where the
+ * player had SEEN the pads read as `{ area: 'outside' }` and 「拖回临时区 = 取消」 was not reachable. Keeping the camera
+ * the player already has (`prepCameraFor(..., folded = 收起 state)` → `shop: true`) keeps all four cells on screen through
+ * the whole drag. Every other mode (a 10-slot bench, temp = row 8 cols 4..8 on the grid) is value-for-value unchanged.
+ * @param {{ ownPrep?: boolean, editable?: boolean, pen?: boolean, drag?: boolean, facing?: boolean, enabled?: boolean,
+ *   benchSize?: number }|null|undefined} o `benchSize` is this match's 整备区 width (`benchSizeOf`: 10 every official
+ *   mode, 20 in 炸惊); omitted behaves as 10 (the official one-row bench).
  * @returns {boolean}
  */
 export function deployFoldsShop(o) {
   if (!o || o.enabled === false) return false;
+  // the temp table hangs off the stage grid (tempColOf < 0: 炸惊's cols -2/-1): the fold's camera cannot frame it
+  if (tempColOf(o.benchSize) < 0) return false;
   return !!o.ownPrep && !!o.editable && !o.pen && (!!o.drag || !!o.facing);
 }
 

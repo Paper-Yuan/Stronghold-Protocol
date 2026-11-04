@@ -1,8 +1,9 @@
 // test/backups.test.js — the data of 补位 (stand-ins) and 自选 (DIY slots): chess.json `backup` and data/backups.json
 // (docs/DATA.md §18; tools/build-data.mjs buildBackups; shared/standIn.js, shared/diy.js). These tests pin the data the
 // gameplay reads: the 133 base chess and their types, the 17 stand-in characters and their forms, every NORMAL chess
-// resolving to its stand-in, the 4 DIY slots, the legal picks (the 72 owned 6★ with their forms and summons, the
-// prototypes and their locked selections) and the faction bonds.
+// resolving to its stand-in, the 4 DIY slots, the legal picks (the 72 owned 6★ of the v78 tables + the three v79
+// operators + 结城理 / 丰川祥子, 77, with their forms and summons, the prototypes and their locked selections) and the
+// faction bonds.
 // With the official-data cache (.cache/gamedata) the backup fields, the stand-in numbers and the bond derivation are
 // re-derived from the raw tables.
 // Run: node --test test/backups.test.js
@@ -243,9 +244,11 @@ test('DIY: prototype picks — the 9 elites at tiers 5 and 6, six 4★ reserves 
   assert.equal(diyRecordOf(chess.chess_char_5_01_a, { charId: 'char_608_acpion' }, data), null, 'not a DIY slot');
 });
 
-test('DIY: the 72 owned 6★ picks — a form at every slot status with all three skills, every module at stage 1 and 3, their summons', () => {
+test('DIY: the 77 owned 6★ picks — a form at every slot status with all three skills, every module at stage 1 and 3, their summons', () => {
   const { ownedPool } = backups.diy;
-  assert.equal(ownedPool.length, 72);
+  // 77 = the 72 of the v78 tables + 塔露拉 / 冻河 / 国度 (docs/research/26-v79-diy-operators.json, build-data's v79 patch)
+  // + 结城理 / 丰川祥子 (the owner's decision of 2026-11-01, DIY_POOL_EXTRA)
+  assert.equal(ownedPool.length, 77);
   let summoners = 0;
   for (const id of ownedPool) {
     const u = backups.units[id];
@@ -326,7 +329,7 @@ test('DIY: prototype picks carry the skill / module of their 补位 rows at the 
 test('DIY: the owned-6★ pool and the faction → bond rule (mainPower + every subPower vs powerIdList, else 协防干员)', () => {
   const { ownedPool, operators, prototypes } = backups.diy;
   const roster = new Set(base.map((c) => c.charId).filter(Boolean));
-  assert.equal(ownedPool.length, 72);
+  assert.equal(ownedPool.length, 77, '72 of the v78 tables + the three v79 operators + 结城理 / 丰川祥子 (业主 2026-11-01)');
   for (const id of ownedPool) {
     assert.ok(!roster.has(id), `${id}: a roster operator is never a pick`);
     assert.deepEqual([operators[id].rarity, operators[id].obtainable], [6, true], id);
@@ -335,40 +338,63 @@ test('DIY: the owned-6★ pool and the faction → bond rule (mainPower + every 
   // official bonds only: the play sets' `zjOnly` / `annOnly` bonds are not part of the official faction → bond rule
   const core = Object.values(bonds).filter((b) => isOfficialBond(b) && b.isCore && b.powerIdList.length);
   assert.equal(core.length, 8);
+  // 业主 2026-11-01 点名指定（tools/build-data.mjs DIY_BOND_OVERRIDES）：小盟约的 `powerIdList` 是空的，势力推导永远推不到
+  // 奥术 / 迅捷 / 灵巧 / 不屈，所以这几条是显式的 —— 三条 v79 各自的小盟约在前、协防在后，兜底不再追加；结城理只有不屈，
+  // 丰川祥子只有协防干员（她自己就是协防成员）。
+  const NAMED = {
+    char_4247_oxi: ['arcaneShip', 'emptyShip'],
+    char_4244_tocka: ['swiftShip', 'emptyShip'],
+    char_4246_dminon: ['skillfulShip', 'emptyShip'],
+    char_4217_makoto: ['indomShip'],
+    char_4182_oblvns: ['emptyShip'],
+  };
   for (const [id, o] of Object.entries(operators)) {
     const hit = core.filter((b) => b.powerIdList.some((p) => o.powers.includes(p))).map((b) => b.bondId);
-    assert.deepEqual(o.bonds, hit.length ? hit : [config.economy.fallbackBondId], `${id}: bonds from powers`);
+    assert.deepEqual(o.bonds, NAMED[id] ?? (hit.length ? hit : [config.economy.fallbackBondId]), `${id}: bonds from powers (or the owner's)`);
   }
   const tally = {};
   for (const id of ownedPool) { const k = operators[id].bonds.join('+'); tally[k] = (tally[k] || 0) + 1; }
-  assert.deepEqual(tally, { emptyShip: 38, yanShip: 14, victoriaShip: 8, sargonShip: 4, siracusaShip: 4, lateranoShip: 1, kazimierzShip: 1, egirShip: 1, 'yanShip+victoriaShip': 1 });
-  // the collab operators are out of the data and the pool (the owner's decision of 2026-10-05: copyright)
+  assert.deepEqual(tally, { emptyShip: 39, yanShip: 14, victoriaShip: 8, sargonShip: 4, siracusaShip: 4, lateranoShip: 1, kazimierzShip: 1, egirShip: 1, 'yanShip+victoriaShip': 1, 'arcaneShip+emptyShip': 1, 'swiftShip+emptyShip': 1, 'skillfulShip+emptyShip': 1, indomShip: 1 });
+  // the collab operators are out of the data and the pool (the owner's decision of 2026-10-05: copyright) — 丰川祥子 and
+  // 结城理 came back in by the owner's decision of 2026-11-01 (build-data DIY_POOL_EXTRA), so they are picks now, not
+  // `excluded`
   assert.deepEqual(backups.diy.excluded.map((id) => [id, backups.units[id], operators[id]]),
-    ['char_456_ash', 'char_1029_yato2', 'char_1048_orchd2', 'char_4123_ela', 'char_4141_marcil', 'char_4182_oblvns', 'char_4217_makoto'].map((id) => [id, undefined, undefined]),
-    '灰烬, 麒麟R夜刀, 焰狐龙梓兰 (MH05: a 联动寻访, by its display number), 艾拉, 玛露西尔, 丰川祥子, 结城理');
+    ['char_456_ash', 'char_1029_yato2', 'char_1048_orchd2', 'char_4123_ela', 'char_4141_marcil'].map((id) => [id, undefined, undefined]),
+    '灰烬, 麒麟R夜刀, 焰狐龙梓兰 (MH05: a 联动寻访, by its display number), 艾拉, 玛露西尔');
+  assert.deepEqual([operators.char_4217_makoto.bonds, operators.char_4182_oblvns.bonds], [['indomShip'], ['emptyShip']],
+    '结城理: 不屈; 丰川祥子: 协防干员 (the owner\'s decision of 2026-11-01)');
   assert.deepEqual(operators.char_017_huang.bonds, ['yanShip', 'victoriaShip'], '煌: 炎 + 维多利亚 from her subPower (mainPower rhodes / elite)');
   for (const id of [...prototypes['5'], ...prototypes['6']]) assert.deepEqual(operators[id].bonds, ['emptyShip'], `${id}: no faction`);
 });
 
 test('DIY: powers and the owned pool re-derived from character_table', { skip: !HAS_CACHE && 'no .cache/gamedata' }, () => {
-  const CT = raw('character_table');
+  // The three v79 operators (塔露拉 / 冻河 / 国度) are newer than this repo's .cache/gamedata snapshot: their official
+  // entries live in docs/research/26-v79-diy-operators.json, which tools/build-data.mjs applyTablePatch merges into
+  // character_table (only missing ids, the cached official entry always wins) — the same merge, same order, here.
+  const V79 = JSON.parse(readFileSync(join(ROOT, 'docs', 'research', '26-v79-diy-operators.json'), 'utf8'));
+  const CT = { ...V79.characters, ...raw('character_table') };
   const act = raw('activity_table').activity.AUTOCHESS_SEASON.act2autochess;
   const roster = new Set(Object.values(act.charShopChessDatas).map((r) => r.charId).filter(Boolean));
   const collab = (c) => [c.mainPower, ...(c.subPower || [])].some((p) => ['rainbow', 'action4', 'mujica', 'sees', 'laios'].includes(p?.teamId))
     || /^(?:MH|RS|AM|PS|DD)\d/.test(c.displayNumber || '');
+  // …minus the two the owner's decision of 2026-11-01 brings back into the pool (tools/build-data.mjs DIY_POOL_EXTRA)
+  const extra = new Set(['char_4182_oblvns', 'char_4217_makoto']);
   const legal = Object.entries(CT).filter(([id, c]) => id.startsWith('char_') && c.rarity === 'TIER_6' && !['TOKEN', 'TRAP'].includes(c.profession) && !c.isNotObtainable && !roster.has(id));
-  assert.equal(legal.length, 79, 'the excel\'s 79 obtainable 6★ outside the chess pool');
-  assert.deepEqual([...backups.diy.ownedPool].sort(), legal.filter(([, c]) => !collab(c)).map(([id]) => id).sort());
-  assert.deepEqual([...backups.diy.excluded].sort(), legal.filter(([, c]) => collab(c)).map(([id]) => id).sort());
+  assert.equal(legal.length, 82, 'the excel\'s 79 obtainable 6★ outside the chess pool + the three v79 operators (docs/research/26)');
+  assert.deepEqual([...backups.diy.ownedPool].sort(), legal.filter(([id, c]) => extra.has(id) || !collab(c)).map(([id]) => id).sort());
+  assert.deepEqual([...backups.diy.excluded].sort(), legal.filter(([id, c]) => !extra.has(id) && collab(c)).map(([id]) => id).sort());
   for (const [id, o] of Object.entries(backups.diy.operators)) {
     const c = CT[id];
     const want = [...new Set([c.mainPower, ...(c.subPower || [])].flatMap((p) => [p?.nationId, p?.groupId, p?.teamId]).filter(Boolean))];
     assert.deepEqual(o.powers, want, `${id}: powers`);
   }
   // eight owned picks get their core bond from a subPower only (鸿雪, 真言, 假日威龙陈, 弑君者, 予愿安洁莉娜, 涤火杰西卡, 薇薇安娜, 煌;
-  // the ninth of the excel, 结城理, is a collab)
+  // the five DIY_BOND_OVERRIDES of 业主 2026-11-01 are not derived at all, so they are not counted here — 结城理's mainPower
+  // alone would give lateranoShip, but his bond is the owner's 不屈)
   const coreOf = (powers) => Object.values(bonds).filter((b) => isOfficialBond(b) && b.isCore && b.powerIdList.some((p) => powers.includes(p))).map((b) => b.bondId);
+  const OVERRIDDEN = new Set(['char_4247_oxi', 'char_4244_tocka', 'char_4246_dminon', 'char_4217_makoto', 'char_4182_oblvns']);
   const subOnly = backups.diy.ownedPool.filter((id) => {
+    if (OVERRIDDEN.has(id)) return false;
     const m = CT[id].mainPower;
     return coreOf([m?.nationId, m?.groupId, m?.teamId].filter(Boolean)).join() !== coreOf(backups.diy.operators[id].powers).join();
   });

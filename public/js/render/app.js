@@ -138,7 +138,7 @@
 // working. createFieldView stays here: it is one closure over the view's own state.
 
 import { attackRateEvents } from './attackRate.js';
-import { GEO, ANIM, benchSizeOf, benchTileOf, benchRows, tempRowOf } from '../../../shared/constants.js';
+import { GEO, ANIM, benchSizeOf, benchTileOf, benchRows, tempSlotsOf } from '../../../shared/constants.js';
 import { fxForm } from '../../../shared/protocol.js';
 import { Camera, presetCamera, lerpCamera, easeInOutCubic, pickTile, normRect } from './projection.js';
 import { SnapshotBuffer, frameTime } from './interp.js';
@@ -147,6 +147,7 @@ import { TileField } from './tiles.js';
 import { UnitView, ItemView, DeviceView, FORMS, syncView } from './units.js';
 import { FxSystem, ensureDamageFonts, projSpeed } from './fx.js';
 import { OfficialFx } from './vfx/system.js';
+import { postFromQuery } from './vfx/post.js';
 import { FxWiring } from './vfx/wiring.js';
 import { PluginFxPlayer } from './vfx/pluginPlayer.js';
 import { resolveOfficialFx } from './vfx/tier.js';
@@ -240,6 +241,11 @@ export async function createFieldView(host, options = {}) {
   // 想立刻重探：设置 → 机型兼容 换一次档位（settings.compatMode 变化会重建视图）。
   const webgl2 = memoWebgl2() || 'ok';
   const tuning = resolveTuning(detectDeviceTuning({ ua: globalThis.navigator?.userAgent, gpu: '', webgl2 }), settings.compatMode);
+  // 官方特效层的 HDR 累积 + bloom 档位（render/vfx/post.js）：**默认关**（业主 2026-11-02：效果保留、默认不启用），
+  // 全机型 0 = 不建 RT、不绑 FBO，fx 层走改动前那条直画路径（逐像素等同无后处理；handoff/fx-post-default-off 有证据）。
+  // 打开只有两条路（都不改默认）：URL `?fxpost=1|2`（或 lite/full，排查「是不是后处理把它弄亮了/变卡了」时不用改代码），
+  // 以及运行时 `ofx.setPost(1|2)`。默认值的落点仍是 ui/deviceTuning.js 的 `fxPost`（恒 0）。
+  const fxPostWanted = postFromQuery(globalThis.location?.search) ?? tuning.fxPost;
   // the 3D board (three.js + the official art) loads in parallel with everything else
   const boardPref = boardPreference(opts.board);
   const want3d = boardPref !== '2d' && !tuning.force2d && webgl2 !== 'none';
@@ -398,7 +404,9 @@ export async function createFieldView(host, options = {}) {
   let prepXf = IDENTITY;
   let lastPrep = null;        // { ps, o } of the last setPrep (re-applied when the prep field changes)
   let handSize = GEO.HAND_SIZE; // 整备区 width of the match on screen (setHandSize ← benchSizeOf: 炸惊 20, else 10)
-  let tempRow = GEO.TEMP_ROW;  // the stage's 临时整备区 row (tempRowOf: row 6, row 9 on act2autochess_m01)
+  // the 临时整备区 table of that width (shared/constants.js tempSlotsOf): row 8 cols 4..8 for every official mode, the
+  // 2x2 block left of the bench (rows 8/7 x cols -2/-1) in 炸惊, whose 20 bench slots take row 7 + row 8
+  let tempSlots = tempSlotsOf(handSize);   // the temp table of that bench width (2 rows x 2 cols in 炸惊)
   const hlReq = new Map();    // highlight group → { tiles (board space), style } requested through highlightTiles
   // enemy preview pen (render/pen.js): figure key → UnitView (own map: never touched by the battle sync)
   const penViews = new Map();
@@ -488,6 +496,8 @@ export async function createFieldView(host, options = {}) {
   /** The tier the effects run at now: the setting (auto: 精简 on touch devices) while the 3D board draws. */
   function syncOfficialFx() {
     ofx.setTier(board3d ? resolveOfficialFx(settings.officialFx, ofx.available) : 'off');
+    // HDR + bloom rides on the effects layer: no effects layer, no post; 精简 (touch / weak GPU) gets the single level
+    ofx.setPost(ofx.tier === 'off' ? 0 : Math.min(fxPostWanted, ofx.lite ? 1 : 2));
   }
   ofx.init().then((ok) => { if (!destroyed && ok) { syncOfficialFx(); wiring.ready(); } }, () => {});
   // battle devices (crates / turrets as sim units): the official crate mesh in the 3D scene, else a Pixi box
@@ -668,7 +678,8 @@ export async function createFieldView(host, options = {}) {
     // CAMERA_PRESETS.prep, rows 7..12). A 炸惊 20-slot bench takes its second row on row 8, INSIDE that frame
     // (shared/constants.js benchTileOf), so the camera no longer reaches down to row 6; the bench's columns stay the
     // official half's own 0..10 (the official camera `left_prepare_camera_param` frames to col 10), never col 19. The
-    // 临时整备区's row 6 (tempRowOf) sits in the bottom HUD margin under the bench.
+    // 临时整备区 table follows the bench width (tempSlotsOf): row 8 cols 4..8 on the official 10-slot bench, and the
+    // 2x2 block left of it (rows 8/7 x cols -2/-1) in 炸惊 — off the stage grid, so only projections, never pads.
     if (camOpts.rect) { const r = normRect(camOpts.rect); return k === 'prep' ? { ...r, r0: Math.min(r.r0, GEO.HAND_ROW) } : r; }
     // the boss round's prep lights the whole boss field: the pair partner's half is shown with its pieces (item 51)
     if (k === 'bossPrep') return { ...GEO.BOSS_RECT };
@@ -810,10 +821,11 @@ export async function createFieldView(host, options = {}) {
   function setStage(st) {
     if (!st || typeof st !== 'object' || !Array.isArray(st.rows)) return false;
     stageRec = st;
-    // the 临时整备区 row is stage data (shared/constants.js tempRowOf): act2autochess_m01's row 6 is a wall with two
-    // blowers on it, so its five temp cells move to row 9. The drag controller judges drops on the same row.
-    tempRow = tempRowOf(st.id);
-    drag.setTempRow(tempRow);
+    tempSlots = tempSlotsOf(handSize);   // the temp table of the bench width on screen (2x2 in 炸惊)
+    // the 临时整备区 table is keyed on the match's 整备区 width (shared/constants.js tempSlotsOf): row 8 cols 4..8 on a
+    // 10-slot bench, the 2x2 block at rows 8/7 x cols -2/-1 in 炸惊 (whose row 8 cols 0..9 are its second bench row, so
+    // those tiles would be "drag into temp = drag into the bench"). The drag controller reads the same table off its
+    // handSize.
     tiles.setStage(st);
     tiles.setBattleRect(mode === 'battle' && battleMeta ? battleMeta.rect : null);
     if (board3d) { board3d.setStage(st); board3d.setBattleRect(mode === 'battle' && battleMeta ? battleMeta.rect : null); useOfficialScene(st); }
@@ -903,10 +915,95 @@ export async function createFieldView(host, options = {}) {
     return b ? { ...t, row: b.row, col: b.col } : { row: -1, col: -1, x: t.x, y: t.y };
   }
 
+  /**
+   * Screen geometry of a BOARD-space tile — the body of the public `view.tileScreen` (which the temp frame of
+   * ui/underframe.js uses too), shared so the temp block's hit test below judges exactly the rect it draws.
+   *
+   * A 临时整备区 cell projects at the height the piece ON it stands (`benchStandZ` — the bench deck / EQUIPMENTS band
+   * boardWorld already uses for hand pieces), not at the ground plane: nobody painted those cells (炸惊's block hangs off
+   * the island on the rock strip, owner 2026-11-02「反正是临时的 也不需要地板」, where `heightAt` answers 0), so a
+   * ground-plane quad would sit a third of a tile BELOW the pad the player sees — and the pointer would then judge a
+   * different cell than the one under the piece (the deck plane is high enough that the raycaster lands on the bench row
+   * behind the block). One height for the piece, the frame and the hit test.
+   * @param {number} row @param {number} col
+   * @returns {{ x: number, y: number, s: number, poly: Array<[number,number]>, mirror: boolean } | null}
+   */
+  function tileScreenAt(row, col) {
+    if (destroyed || !Number.isInteger(row) || !Number.isInteger(col)) return null;
+    const d = mode === 'prep' ? prepXf.toDisp(row, col) : { row, col };
+    // Final Assault prep: a board tile that does not land on the boss field (a range reaching past it) has no screen
+    // place there (the same rule as the highlights, render/prepfield.js tilesToDisp)
+    if (mode === 'prep' && prepXf !== IDENTITY && !tilesToDisp(prepXf, [[row, col]]).length) return null;
+    const own = mode === 'prep' && prepXf === IDENTITY;
+    // ONLY the off-grid block takes the bench deck's height. A 10-slot bench's temp band (row 8 cols 4..8) has always
+    // been projected at the stage tile's own height in the frame (`heightAt`) — the C layout the owner signed off
+    // (frame [506.5, 393.6 → 906.1, 464.1] at 1280) — and changing that would move every official mode's frame/label.
+    // 炸惊's block stands on the rock strip outside the grid, where heightAt is 0 and the pieces stand on the bench
+    // deck (benchStandZ: 0.46 / 0.38), so its four pads are projected at that height instead (frame and hit test
+    // follow the pieces).
+    const offGridTemp = own && tempSlots.some((s) => s.row === row && s.col === col && s.col < 0);
+    const z = offGridTemp ? benchStandZ(row) : heightAt(d.row, d.col);
+    const r = canvas.getBoundingClientRect();
+    const c = cam.project(d.col, d.row, z);
+    if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.y)) return null;
+    const corner = (dx, dy) => { const p = cam.project(d.col + dx, d.row + dy, z); return [r.left + p.x, r.top + p.y]; };
+    return { x: r.left + c.x, y: r.top + c.y, s: c.s, poly: [corner(-0.5, 0.5), corner(0.5, 0.5), corner(0.5, -0.5), corner(-0.5, -0.5)], mirror: mode === 'prep' && prepXf.mirror };
+  }
+
+  /** Screen point in a convex quad (client px): every edge's cross product on one side — either winding, mirrored cameras. */
+  function inQuad(poly, x, y) {
+    if (!Array.isArray(poly) || poly.length < 3 || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    let neg = 0, pos = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const cr = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+      if (cr < -1e-9) neg++; else if (cr > 1e-9) pos++;
+    }
+    return neg === 0 || pos === 0;
+  }
+
+  /**
+   * The 临时整备区 cell under a canvas point, as a BOARD tile — the temp block's own hit test, used by the pointer layer
+   * (groundTile, and the drag controller's `hitTemp`) because `projection.pickTile` cannot answer for it.
+   *
+   * 炸惊's block sits on columns -2/-1 (`tempSlotsOf`: rows 8 and 7), i.e. OUTSIDE the stage grid: `pickTile` clamps a
+   * candidate column to 0..cols-1 and returns null for anything else, which is exactly right for the grid (no pad mesh
+   * exists there, owner 2026-11-02「反正是临时的 也不需要地板」) but would make the four pads dead to the pointer — no
+   * hover, and a drop onto "temp" would read as "off the grid" and be committed as `{ area: 'outside' }`. So the block is
+   * judged on the SCREEN instead: each cell's quad comes from `tileScreenAt` (a projection takes any column), and the
+   * point is the cell whose quad holds it. `pickTile` itself is NOT widened — the grid keeps the grid's rule.
+   * @param {number} x canvas CSS px @param {number} y canvas CSS px
+   * @returns {{ row: number, col: number } | null} board tile of the temp cell under the point
+   */
+  function tempSlotUnder(x, y) {
+    if (mode !== 'prep' || !Array.isArray(tempSlots) || !tempSlots.length) return null;
+    // `tileScreenAt` answers CLIENT px (it adds the canvas rect), the pointer layer hands CANVAS CSS px (`canvasPoint`
+    // above; render/drag.js pointerDown..pointerUp pass `e.x` / `e.y`) — convert once. Without this every pad was dead
+    // to the pointer whenever the canvas sat off the viewport origin (it does: the HUD frames it), measured 2026-11-02
+    // at 1280×720: hover over a pad answered `outside` and a temp piece could not be picked up.
+    const r = canvas.getBoundingClientRect();
+    const cx = x + r.left, cy = y + r.top;
+    let l = Infinity, t = Infinity, rt = -Infinity, b = -Infinity, near = null, nearD = Infinity;
+    for (const s of tempSlots) {
+      const g = tileScreenAt(s.row, s.col);
+      if (!g || !Array.isArray(g.poly)) continue;
+      if (inQuad(g.poly, cx, cy)) return { row: s.row, col: s.col };
+      for (const [px, py] of g.poly) { if (px < l) l = px; if (px > rt) rt = px; if (py < t) t = py; if (py > b) b = py; }
+      const d = (g.x - cx) * (g.x - cx) + (g.y - cy) * (g.y - cy);
+      if (d < nearD) { nearD = d; near = { row: s.row, col: s.col }; }
+    }
+    // The block's OVERALL screen box (owner, 2026-11-02, B4): the four pads are ONE target — a release anywhere in the
+    // box the four corners span cancels as 临时整备区 (`reason: 'temp'`), including the seams between two cells (a
+    // shared edge can round apart) and a corner a camera pushes outside its neighbours. The NEAREST cell's tile is
+    // reported, so the answer stays a real slot (`tempIndexAt`) instead of a made-up column.
+    if (near && cx >= l && cx <= rt && cy >= t && cy <= b) return near;
+    return null;
+  }
+
   function slotWorld(p) {
     const h = held.get(p.uid);
     if (h) return h;
-    const t = pieceTile(p, handSize, GEO.HAND_ROW, tempRow);
+    const t = pieceTile(p, handSize, GEO.HAND_ROW, tempSlots);
     if (!t) return null;
     return boardWorld(t.row, t.col, p.area === 'hand' || p.area === 'temp');
   }
@@ -916,12 +1013,15 @@ export async function createFieldView(host, options = {}) {
    * `hand` length, i.e. the server's `gd.benchSize`: 20 in 炸惊, 10 in every other mode). It is the one source of the
    * client geometry that used to be `GEO.HAND_SIZE`: the legal-tile highlight (legalTiles), the drag controller's drop
    * targets and hover (render/drag.js setHandSize), the 3D bench pad strip (scene.setBenchSize ← layout.js classifyStage)
-   * and the prep camera (camRect / targetCamera). 10 — the default, every official mode — changes nothing.
+   * and the prep camera (camRect / targetCamera). 10 — the default, every official mode — changes nothing. It also moves
+   * the 临时整备区 table, keyed on the width (shared/constants.js tempSlotsOf: row 8 cols 4..8 on a 10-slot
+   * bench, the 2x2 block at rows 8/7 x cols -2/-1 in 炸惊).
    */
   function setHandSize(n) {
     const v = Number.isInteger(n) && n > 0 ? n : GEO.HAND_SIZE;
     if (v === handSize) return false;
     handSize = v;
+    tempSlots = tempSlotsOf(v);
     drag.setHandSize(v);
     tiles?.setBenchSize?.(v);
     if (board3d) {
@@ -947,7 +1047,7 @@ export async function createFieldView(host, options = {}) {
     const addList = (arr, area) => {
       if (!Array.isArray(arr)) return;
       arr.forEach((pc, i) => {
-        if (area === 'temp' && i >= GEO.TEMP_SIZE) return; // Hidden overflow waits for a visible slot.
+        if (area === 'temp' && i >= tempSlots.length) return; // Hidden overflow waits for a visible slot.
         if (!pc || typeof pc !== 'object' || !Number.isInteger(pc.uid)) return;
         if (area === 'board') {
           if (!Number.isInteger(pc.row) || !Number.isInteger(pc.col)) return;
@@ -1299,6 +1399,10 @@ export async function createFieldView(host, options = {}) {
 
   /** The display tile under a canvas point (raised tops first) and the point on its top (world x, y), or null. */
   function groundTile(x, y) {
+    // 炸惊's temp block first: it is off the grid (cols -2/-1) AND its cells stand on the bench deck, where the grid pick
+    // answers a bench tile instead (see tileScreenAt / tempSlotUnder) — a pointer there must reach the temp piece
+    const temp = prepXf === IDENTITY ? tempSlotUnder(x, y) : null;
+    if (temp) return { ...temp, x: temp.col, y: temp.row };
     const t = pickTile(cam, x, y, heightAt, tiles.levels);
     return t ? { row: t.row, col: t.col, x: t.x, y: t.y } : null;
   }
@@ -1330,6 +1434,8 @@ export async function createFieldView(host, options = {}) {
   const drag = createDragController({
     hitPiece: (x, y) => pieceAt(x, y),
     pickTile: (x, y) => pickBoardTile(x, y),
+    // the temp block's off-grid cells (炸惊 rows 8/7 × cols -2/-1) never come back from pickTile: their screen quads do
+    hitTemp: (x, y) => tempSlotUnder(x, y),
     isOverCanvas: (cx, cy) => {
       try { const el = document.elementFromPoint(cx, cy); return !el || el === canvas; } catch { return true; }
     },
@@ -1375,7 +1481,7 @@ export async function createFieldView(host, options = {}) {
     // happens there
     if (range) {
       const first = GEO.HAND_ROW, last = GEO.HAND_ROW + benchRows(handSize) - 1;
-      t = t.filter(([r]) => r !== tempRow && (r < first || r > last));
+      t = t.filter(([r]) => !tempSlots.some((s) => s.row === r) && (r < first || r > last));
     }
     if (mode === 'prep' && prepXf !== IDENTITY) t = tilesToDisp(prepXf, t);
     tiles.setHighlights(t, style, key, { stripes: range && key !== 'rangeStand' && !board3d });
@@ -1408,7 +1514,7 @@ export async function createFieldView(host, options = {}) {
     dragState = { uid: p.uid, key, view: v, from: p.from, home: v._home || { x: v.x, y: v.y, z: v.z } };
     v.lift = 0.3;
     v._tween = null;
-    const t = pieceTile(p.piece, handSize, GEO.HAND_ROW, tempRow);
+    const t = pieceTile(p.piece, handSize, GEO.HAND_ROW, tempSlots);
     if (t) drawHighlight([[t.row, t.col]], 'hover', 'dragFrom');
     drawHighlight(legalTiles(p.piece), 'legal', 'legal');
   }
@@ -2323,20 +2429,9 @@ export async function createFieldView(host, options = {}) {
     /**
      * Screen geometry of a BOARD-space tile (in the Final Assault prep: where that board tile is drawn on the boss
      * field). `mirror` = the prep field is mirrored (the right-hand player): a screen-right swipe is board LEFT.
+     * `tileScreenAt` is the one source — the temp block's pointer hit test (tempSlotUnder) projects the very same rects.
      */
-    tileScreen(row, col) {
-      if (destroyed || !Number.isInteger(row) || !Number.isInteger(col)) return null;
-      const d = mode === 'prep' ? prepXf.toDisp(row, col) : { row, col };
-      // Final Assault prep: a board tile that does not land on the boss field (a range reaching past it) has no screen
-      // place there (the same rule as the highlights, render/prepfield.js tilesToDisp)
-      if (mode === 'prep' && prepXf !== IDENTITY && !tilesToDisp(prepXf, [[row, col]]).length) return null;
-      const z = heightAt(d.row, d.col);
-      const r = canvas.getBoundingClientRect();
-      const c = cam.project(d.col, d.row, z);
-      if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.y)) return null;
-      const corner = (dx, dy) => { const p = cam.project(d.col + dx, d.row + dy, z); return [r.left + p.x, r.top + p.y]; };
-      return { x: r.left + c.x, y: r.top + c.y, s: c.s, poly: [corner(-0.5, 0.5), corner(0.5, 0.5), corner(0.5, -0.5), corner(-0.5, -0.5)], mirror: mode === 'prep' && prepXf.mirror };
-    },
+    tileScreen(row, col) { return tileScreenAt(row, col); },
     /**
      * True when the view itself stripes range previews ('facing' / 'selRange' / 'range' groups) under the units (the 2D
      * board): the direction wheel then needs no striped overlay of its own (it would cover the units).

@@ -23,12 +23,72 @@
     房主在房间的 选择模拟协议 里打开超限，与单人同一张「特殊难度」卡：它发 `room.setInfinite { on: true }`，
     房间从 `coop` 变成 `coop_infinite`（关掉退回 `coop`），而不是 `room.setDifficulty`（那只换难度）；
   - 房间里的难度弹窗对**房主**列超限（`allowInfinite`，插件模式房除外）；别人的只读视图不列；
-  - 房间页底部的难度胶囊在超限房里改成 **∞ + 紫色**（`.rs-pill__diff.is-infinite`），标题写「超限模拟」：
-    别让一间 `solo_infinite` / `coop_infinite` 读成普通「终极模拟」房；普通房不受影响（同一 `isInfiniteMode` 判定）。
+  - 房间页底部的难度胶囊在超限房里是 **∞ + 紫色 + 「超限模拟」**（`.rs-pill__diff.is-infinite`，代码 `INF-∞`）：
+    2026-11-02 起连文字一起换（此前只换了底色与 ∞ 徽记，名字仍写「终极模拟」）。同一个 `isInfiniteMode` 判据还管着
+    ⚙ 同盟设置里的「模拟难度」行、单人简报头（名字 / 说明 / 「共 ∞ 回合」）与房间的 `--d-color` 强调色；普通房
+    逐字段不变。
+  - **局内**（业主 2026-11-02）：对局里的模式标签（顶栏 `.gtop__moderow` 与简报 / 确认本局信息的 step header，
+    同一个 `DifficultyTag`）在超限局读成 **∞ + 紫色的「超限模拟」**（`infinite` = `m.public.isInfinite`，色值走
+    `--inf-*`）。难度字段仍是 `ABYSS`，但玩家在局内不会再读到红色的「终极模拟」；真正的终极模拟局、普通局
+    以及其他三档的字形 / 名字 / 颜色逐字段不变（`public/js/ui/components.js` `DifficultyTag`）。
+  - **结算页**（同日补改）：`ModePill` 在超限局换掉官方的红色终极铭牌（`settle/mode_abyss` 贴图），改用既有的
+    紫色 `.smode__inf` 胶囊（∞ +「超限模拟」）；真正的终极局仍是红铭牌（同一 `r.isInfinite` 判据）。
 
 ### 1.2 房间与战绩隔离
 * 进入无限模式后建立专用单机房间（如 `mode: 'solo_infinite'`）；
 * 战绩数据独立于正常历史战绩，不污染/不计入正常联机或常规单机的天梯与通关统计，独立在本地存储专属无尽纪录（最高突破轮次、峰值盟约层数等）。
+
+### 1.3 官方版本：四个版本都可用（业主 2026-11-02）
+
+超限是叠在**普通模式**上的外层规则，不是独立玩法包，所以它跟普通模式一样按「房间的官方版本」运行：大厅右上角的
+版本选择器决定新建房间用哪一版；房间里的版本胶囊可改（房主发起，同盟需全员同意）。适用性判定只有一处
+`shared/versions.js baseRoomMode()`（`solo_infinite → solo`、`coop_infinite → coop`），服务端 `Lobby.offered` 与页面
+`ui/versionPicker.js` 都走它；`room.proposeVersion` 对超限房与普通房同一套规则。
+
+版本对超限的影响只有两条，其余规则逐字相同：
+
+| 项 | 第二期下半（默认） | 第二期上半 / 第一期上/下 |
+|---|---|---|
+| 难度 | 有终极（`ABYSS`），超限建房传 `ABYSS` | 没有终极，按既有 fallback 降到 `HARD`（`test/lobby-versions.test.js` 钉死） |
+| 敌人数值 / Boss 池 / 关卡 | 该版本自己的 `enemyScale`、Boss 池与波次 | 同左；曲线基准比默认版本软，流程完整 |
+
+**数据**：四份官方数据都带同一套超限内容（此前只有默认版本带）——`relicsOverlimit.json`（36 条饰品）、
+`relicsOverlimitNegative.json`（17 条负面）、FGO-SP 发放的装备 `chess_item_ol_01_e_a` / `eff_ol_core`，以及
+`bonds.json` 的 `inf` 覆盖块（8 条核心盟约；第一期的盟约表没有【卡西米尔】/【叙拉古】，所以是 6 条）。词条表与装备
+由 `tools/overlimit-data.mjs` 从 `docs/research/22–25` 生成，版本目录与默认版本逐字节同源；`inf` 只把「【超限模拟】…」
+行追加到**该版本自己的**盟约正文后（第一期没有 9 人档，不能被默认版本正文替换）。生成入口仍是
+`node tools/build-data.mjs --version <id>`；钉住的官方快照不在本机时用 `node tools/backfill-overlimit-versions.mjs`
+（幂等，`--check` 只读）补齐已提交的版本目录。
+
+守卫：`test/match/infinite-versions.test.js`（四个版本各跑一局到 R21：R3 三张饰品、R5 三张负面、R20 Boss、R21 词条三选一）、
+`test/data-versions.test.js`（每版 18 个文件、36/17/1 与 8 或 6 条 `inf`、`desc = richTextPlain(descRaw)`）、
+`test/ui/sweep.test.js`（超限视图在赛季版本上读出各自 `inf`，横幅 N = 8 / 6）。
+
+### 1.4 超限局恒按终极跑：难度、盟约禁用与「重刷本局」（业主 2026-11-03/04）
+
+超限（`solo_infinite` / `coop_infinite`）是「终极难度的无限推演」：**对局恒按同队型的终极（`ABYSS`）跑**，
+房间自己的 `difficulty` 只是「关掉超限后回到哪一档」—— `room.setInfinite` 只换 `room.mode`、不动它，
+而 `startMatch` 也不读它。版本没有终极（第一期三个版本只有标准 / 险境 / 绝境）时按既有
+`fallbackDifficulty` 降到绝境（`HARD`）。唯一判定点：`shared/infiniteMode.js` 的
+`OVERLIMIT_DIFFICULTY = 'ABYSS'`，落地在 `server/lobby.js startMatch`（`difficulty` 与 `modeId` 一起换）。
+
+因此超限对局的「本局禁用」就是终极那一套：
+
+| 项 | 超限对局读到的 |
+|---|---|
+| 随机禁选（`m.disabledBonds`） | 终极的 **3 核心 + 4 附加** |
+| 静态本局禁用（`m.staticInactiveBonds`） | **空**（标准那 10 条不再跟着进超限局） |
+| 禁用干员（`m.bannedChess`） | 由随机禁选折算，重刷本局会变 |
+| `m.public` 的 `disabledBonds` / `drawnDisabledBonds` / `bannedChess` | 同上，客户端看到的是同一份 |
+| 战场 | 终极的 7 张图池（不固定战场#01），「重刷本局」换得动 |
+
+以前同盟房开超限只换 `room.mode`、`Match` 仍按 `room.difficulty` 取 `modeId`：一间「标准」同盟房开超限后
+进的是 `mode_multi_funny` —— 标准那 10 条静态本局禁用跟着进局、战场固定为战场#01，**重刷本局既换不了禁用名单
+也换不了地图**（业主报告「超限联机时盟约禁用不变」「『本局禁用』的名单/标记没跟着对局更新，重刷没效果」）。
+
+守卫：`test/match/overlimit-coop-bans.test.js`（超限对局 = 终极：没有静态禁用、3 + 4 条随机禁选、战场从 7 张里抽；
+重刷换名单也换地图）、`test/infinite-room.test.js`（标准同盟房开超限 → `mode_multi_abyss`，房间难度不动；
+第一期版本 → `HARD`）。
 
 ---
 
@@ -42,10 +102,71 @@
   - 第 5 回合为 BOSS 关口（R20, R25, R30, R35, R40, R45, ...）；
   - **前 40 层（R16 ~ R40）**：单 BOSS 关口；
   - **40 层之后（R45 起）**：开启**双 BOSS 同场关口**（总生命值与难度阶梯翻倍）。
+  - 双 BOSS 轮分两阶段打（`bossWaves[0].wave.bossPhase` 1 / 2）：第一阶段主档、第二阶段副档，**每个阶段用各自首领的官方
+    模板**（`templateId` 随阶段换，路线索引落在各自模板那一段），血池与 `m.public.bossId` 也跟着**这一阶段在场的那一个**走
+    （业主 2026-11-03 复查：以前第二阶段刷的是副首领，血池却仍是主首领的）。守卫：
+    `test/match/overlimit-double-boss.test.js`。
+  - **两阶段各自刷新**（业主 2026-11-03：「先打一个，先打完第一个出切屏再打第二个，所以 boss 不是一次刷新的」）：
+    每张阶段波次只带这一阶段那只首领的模板、随从与 `summons` —— 第一阶段场上一只副首领的部件都不许有，
+    清空血池后走 `BOSS_PHASE2_WARN`（2.6 s 切屏）才重建第二阶段的波次。
+* **Boss 词缀（狂暴 / 召唤）已删除（业主 2026-11-03）**：它与「词条」（`relicsOverlimit` / `relicDraft`）是两套
+  互不相干的机制 —— 词缀只改一张 Boss 波，词条是每人的三选一。删除理由（实测）：只有「首领攻击力 +20%」真生效
+  （1695 → 2034），「生命 +10%」被共享血池吸收（`bossPoolHp` 不读词缀），「及其随从」从未实现（测试写死「只加强 Boss」）。
+  随代码一起删掉：`server/match/bossAffixes.js`、`wave.affix`、`m.public.bossAffix`、右上角 `BOSS 词缀` pill 与
+  `.gaffix` 样式、第二阶段过场里的词缀副标题、`test/match/boss-affix.test.js`。
+* **Boss 轮的准备期就在 Boss 场（业主 2026-11-03）**：客户端 `prepCamera` 以前只认 `pub.bossRound` / `pub.hiddenRound`
+  （普通模式的 14 / 15），R20/25/30… 的准备期留在普通场地，与服务端 `deployFieldOf` 给的 Boss 场落子图不一致。
+  现在 `public/js/ui/gameLogic/phases.js` 的 `isInfiniteBossRound(pub, r)`（`isInfinite && r ≥ 20 && r % 5 === 0`）
+  同时供横幅、`prepCamera`、`teamFrameIds` 使用：准备期镜头 = `bossPrep`、落子场地 = `bossL / bossR`。
+  守卫：`test/ui/gameLogic.test.js`、`test/match/overlimit-boss-path.test.js`。
+* **首领的路线来自官方模板（业主 2026-11-03：「15 轮之后的铳还会进入蓝门，路径不正确」）**：
+  - R20/25/30… 的波次（`server/match/infiniteWaves.js` 的 `buildInfiniteBossWave`）把这名领袖**本局模式**的官方模板
+    （`data/bosses.json` 的 `templates[modeId].template`；缺档退回它的第一个模板、再按单人/同盟补 `_s`）的 routes
+    放在路径表最前，本图地面路径接在后面；首领（含双 Boss 的副首领）与模板自带的随从（碎铳之簧这类部件）按模板里的
+    `routeIndex` 取路线，模板里没有的召唤物才走地面路径。
+  - 波次同时带 `templateId`（→ `bopts.waveId`），sim 才解析得到模板、把 `steps:[{t:'patrol'…}]` 变成**巡逻循环**
+    （`server/sim/content/bosses.js` 的 patrolLoop）。首领于是不会走进蓝门：地面路径的终点 `[2,2]` 就是蓝门，
+    以前首领沿它走过去会触发 `server/match/match/bossRounds.js` 的 `_bossLeak` —— 团队 LP −2、首领离场、血池却还是满的。
+  - 守卫：`test/match/overlimit-boss-path.test.js`（ABYSS 口径 R20 = 铳：首领与部件的路线都带 `patrol`；
+    无防守打满 300 游戏秒不 leak，同一张场上的普通随从照常漏怪）。手机视口实机自查：桌面 Chrome 打开
+    `/dev/mobile-frame.html?w=667&h=375`（同源外壳 + `mobile-emulate.js` 的触摸/粗指针补丁），房间里
+    `g.test {cmd:'round', args:{round:20}}` 直接跳到 Boss 轮（超限的跳轮上限是测试模式的 99，不是单人的 14/15，
+    见 `server/match/match/testCommands.js` 的 `_testRound`；守 `test/match/overlimit-test-round.test.js`）。
 * **全怪池无限制抽取**：
   - 突破 R15 后的小怪波次，彻底解除单局 3 个阵营怪物的限制，在全部可出现的怪池中跨阵营随机抽取混合编组。
 * **主动战术撤退（Graceful Exit）**：
-  - 在休整期提供【战术撤退 / 归档结算】按钮，允许玩家带着当前达成的最高轮次和战绩体面结算通关，非仅靠 LP 扣尽判负。
+  - 按钮在**新版词条三选一浮层的右下角**（`public/js/ui/overlimitRelics.js` 的 `.zjov__retreat`），**只在无限段 R21 起**
+    出现（服务端 `ps.relicDraft.retreat === true` 时客户端才画这颗键）；旧版把它放在「词条抉择」界面上，那个界面已于
+    2026-11-02 随旧版词条抉择删除。
+  - 协议仍是 `g.retreat {}`，落点 `MatchRelicDraft.retreatNow`：**以当前回合结算**本局（`victory: true` +
+    `reason: 'retreat'`），允许玩家带着当前达成的最高轮次和战绩体面结算通关，非仅靠 LP 扣尽判负。
+  - 与它同时消失的是旧版的**「风险契约」**（Boss 轮整备期三选一）与旧版**「词条抉择」**（`TRAIT_DRAFT`）。
+* **回合基本时间 +15 秒（业主 2026-11-02）**：
+  - 超限局每一回合的**作战基本时限**（顶栏倒计时 / 战斗硬时限）在原值之上 **+15 秒**：R1 45 → 60、R5 55 → 70、
+    R11 115 → 130；R16+ 由出怪节奏合成的无尽时限同样 +15 秒（例：R16 99 → 129 游戏秒 = 49.5 → 64.5 显示秒）。
+  - 一条常量 + 一处叠加：`shared/infiniteMode.js` 的 `OVERLIMIT_TIME_BONUS_MS = 15000`
+    （`OVERLIMIT_TIME_BONUS_SEC = 15`），叠加点只有 `server/match/match/phases.js` 的 `startRound`
+    （`wave.timeLimit += 15 × gd.combatTimeScale` 游戏秒）。门是 `Match.isInfinite`，所以普通 / 湮灭 / 炸惊 / 同盟
+    的时限逐字节不变；Boss 轮的 120 秒合成时钟（`gamedata.bossLevelTime`）不在本次范围内。
+  - 撤销整条需求只需把常量设成 0（叠加点自动跳过）。守卫：`test/match/overlimit-basic-time.test.js`。
+* **每回合基础资金 +2（业主 2026-11-02）**：
+  - 超限局每一回合的**基础资金**（回合收入 `gamedata.income(r)`，官方 = min(3 + r, 12)：R1 4 … R9+ 12）在原值之上
+    **+2**：R1 4 → 6、R5 8 → 10、R9 12 → 14（之后一直是 14）。利息 / 悬赏 / 出售所得**不在**这条里。
+  - 一条常量 + 一处叠加：`shared/infiniteMode.js` 的 `OVERLIMIT_FUNDS_BONUS = 2`，叠加点只有
+    `server/match/player/round.js` 的 `PlayerState.startRound` —— 在派发 `onIncome` **之前**加到 `ev.income` 上，
+    所以老鲤这类「改写本回合收入」的钩子与倍率都作用在含加成的那一笔上，`pendingFunds` 不参与加成。
+    门是 `Match.isInfinite`，普通 / 湮灭 / 炸惊 / 同盟的收入逐字节不变；审计（`server/match/audit.js`）读同一个
+    常量做期望值。撤销整条需求只需把常量设成 0（叠加点自动跳过）。守卫：
+    `test/match/overlimit-basic-funds.test.js`。
+* **R15 隐秘核心与回合显示（业主 2026-11-02）**：
+  - 超限仍然经过 R15 隐秘核心（时间轴见 `docs/proposals/OVERLIMIT.md` §1.2）：R14 最终攻势胜利后进入 R15，
+    打穿后无缝回到 R16，**本局继续**。
+  - 顶栏回合框在超限局显示真实回合数：R15 与 R16+ 都不再是官方的 `??`（`public/js/ui/gameLogic/phases.js`
+    的 `roundTextOf`，门是 `m.public.isInfinite`）；普通 / 湮灭 / 炸惊的 `??` 规则逐字节不变。
+  - 「到达 / 通关隐秘核心」记入本局战绩：结局牌、结算页与结果页都会画出隐秘领袖（`m.public.hiddenBossId`）的
+    徽章（`hiddenReached` / `hiddenCleared` 记在 Match 上，超限的两条捷径分支不再跳过）；隐秘回合的「敌方情报」
+    显示的是这一只隐秘领袖，不是最终攻势的领袖。
+  - 守卫：`test/match/overlimit-hidden-core.test.js`、`test/ui/annihilation-endless-rounds.test.js`。
 
 ### 2.2 敌人数值指数膨胀公式
 以进入无限轮次起始点 R15（定义 $n = 0$，后续每一轮递增 $n = R - 15$）：
@@ -57,8 +178,47 @@
   随周期阶梯递增，且在极高轮次引入范围减伤，考验玩家穿透与真伤能力。
 
 ### 2.3 周期词条系统
-* **困难负面词条**：每个周期开始时，采用类似「悬赏决策」的相同界面弹出 3 选 1 困难词缀，由玩家权衡选择。
-* **正面强力词条**：每通过 3 个完整周期（即每打通 15 回合、击败 3 轮 BOSS 关口），奖励一次正面强化词条 3 选 1，作为对抗后期亿级血量的战略跳板。
+
+现行实现 = **正面饰品 / 负面词条三选一**（旧版「词条抉择」`TRAIT_DRAFT` 与其「每周期困难 + 每 3 周期正面」的
+设计稿已于 2026-11-02 删除）。阶段 `PHASE.SP_DRAFT`（`sp.family === 'overlimit'`），选卡复用机变通道
+`g.choice { idx }`；触发、池子与权重的**唯一真源**是 `server/match/match/relicDraft.js` 与
+`server/match/relicsOverlimit.js`（本节只做概要，任何出入以代码为准）。
+
+* **正常段**：R3 / R8 抽**饰品**（池 = 还没选过的 LC，7 → 6 → 5）；R5 / R11 抽**负面**（只有 Ⅰ 档）。
+* **无限段**：每个 Boss 轮（R20/25/30…）的领袖**真被消灭**后的下一回合一次——
+  R21 / R31 / R41 抽**负面**、R26 / R36 / R46 抽**饰品**（按 Boss 轮交替）。
+* **负面档位 Ⅰ–Ⅴ（业主 2026-11-03 扩档，每 30 回合一档）**：档位由**回合**推导、不随机（不是抽到该条时掷一档）。
+  唯一判据是 `server/match/relicsOverlimit.js` 的 `NEGATIVE_TIER_FROM = [21, 50, 80, 110]`（下标 i ↔ 档位 i+1，
+  含本回合）：Ⅰ = R5 / R11（正常段）；Ⅱ = 无限段 R21 起；Ⅲ = R50 起；Ⅳ = R80 起；Ⅴ = R110 起。
+  `NEGATIVE_LATE_FROM`（= 50）是 Ⅲ 档起点的旧名，值恒等于 `NEGATIVE_TIER_FROM[1]`。落点：
+  `negativeTierIndexForRound(round)` → 0–4、`negativeTierOf(entry, round)` → 该条在这一档的数值
+  （D01 在 R5 = −2、R45 = −4、R55 = −6、R85 = −8、R115 = −10）。同一条的高档用于**升档覆盖**
+  （Ⅰ 已拥有 → R85 仍能抽到它 @Ⅳ，记录仍只有一条）；同档 / 降档不再进候选。守卫：
+  `test/match/overlimit-negatives.test.js`。
+* **Ⅳ / Ⅴ 的数值是 `[ASSUMED]` 外推**：业主原表只有 Ⅰ/Ⅱ/Ⅲ 三档写在同一条里，扩档时 Ⅳ/Ⅴ 按 Ⅰ→Ⅲ 的
+  **相邻差值等差续推**（二阶差分恒定，d₂ − d₁ 每档再加一次）求得 —— D01 −8 / −10；D02 生命·攻击·防御·法抗
+  55% / 80%、D04 生命·攻击 55% / 80%；D03 65% / 90%；D05 生命 85% / 115%；D06 生命 40% / 60%、受伤 30% / 35%、
+  造成伤害恒 +10%；D07·D08 250% / 290%（Ⅳ/Ⅴ = 2.5 / 2.9）。原始 Ⅰ–Ⅲ 一字未动，口径记在
+  `docs/research/24-overlimit-negative-relics.json` 的 `tierNote`。**业主给真表后只换数值、不动逻辑**：
+  改该文件的 `name` / `desc` / `tiers`（`tierNote` 同步）并同步 `server/sim/content/overlimitNegative.js` 的
+  `TIERS`（战斗侧读的是这份手抄的第二份表，得一起改），再跑 `npm run build-data`
+  （版本副本与 `public/data` 由 `tools/backfill-overlimit-versions.mjs` + `tools/sync-static-web.mjs` 跟上）。
+* **每人一手、无放回**：候选进 `ps.relicDraft`（只下发给本人），已选记在 `ps.relicsOverlimit.picked / negPicked`，
+  房间级只有排期 `m.relicDraftRounds`；没有时限（`untimed`），每人选完就等别人。
+* **数据**：`data/relicsOverlimit.json`（36 条饰品：LC 7 / LC-SP 7 / LC-EX 4 / 普通 FGO 16 / FGO-Ⅹ / FGO-SP）与
+  `data/relicsOverlimitNegative.json`（17 行 = 16 项负面；其中 D01–D08 各 **5 档**，D09–D16B 无档位）。
+  权重按池子重算（普通 FGO 是 `rest`，不写死百分比）。战斗侧读的是同数值的第二份表
+  `server/sim/content/overlimitNegative.js` 的 `TIERS`（5 档，与数据逐条一致，
+  `test/content/overlimit_negatives_effects.test.js` 钉住）。
+* **战术撤退**在这一浮层的右下角出现（仅无限段 R21 起），见 §2.1。
+* **负面词条也作用在首领的共享血池上（业主 2026-11-03「首领血池要受我词条影响」）**：D02 / D04 / D05 / D06 的
+  「敌方生命值 +X%」在血池上原来完全失效（血池由 `bossRounds.startFinalAssault` 用 `bossPoolHp` 建，不经过 sim 的
+  敌方入场属性，首领本体那条 `hpPct` 被血池覆盖）。现在建池时乘一次
+  `server/sim/content/overlimitNegative.js` 的 `enemyHpMulOf(全队负面词条并集)`（口径与 sim 的 `negativeOf` 一致：
+  同一 id 取第一个持有它的人），公式 = `bossPoolHp(...) × 同盟人数倍率 × enemyHpMulOf(并集)`；双 Boss 轮两阶段
+  各自乘一次。普通模式没有负面词条 ⇒ 倍率恒为 1、血池逐字节不变。守卫：`test/match/overlimit-boss-pool.test.js`。
+* 守卫：`test/match/overlimit-relics.test.js`、`test/match/overlimit-negatives.test.js`、
+  `test/match/overlimit-per-player.test.js`、`test/match/overlimit-boss-pool.test.js`。
 
 ---
 
@@ -78,6 +238,19 @@
 ## 4. 各大盟约 9999 上限深度优化规范
 
 常规盟约层数上限从 999 提升至 9999。盟约层数获取保持原汁原味（纯靠干员技能、战斗斩杀、购买刷新等真实局内机制自然累积，不加额外刷层外挂道具）。针对高层可能引发的死锁与爆仓做以下专属重构：
+
+**层数上限 9999 的生效面（2026-11-02）**：超限局的 `GameData.bondLayerCap` 报 `INFINITE_BOND_LAYER_CAP`（9999）——
+整备期 `PlayerState.addLayers`、战斗结算落库、联防、客户端战绩上限与 invariants 都读它，战斗侧随
+`flags.bondLayerCap` 下发（服务端跑的战斗与 `b.start` 的客户端战斗同一个值）。进程级的
+`BOND_LAYER_CAP` 仍是 999，所以同进程里跑着的普通房间不会被另一间超限房抬高。守卫：
+`test/match/overlimit-layer-cap.test.js`。
+
+**文案可见性（业主 2026-11-02：「局内大盟约的改变实际上没有在局内盟约详情的文本显示出来」）**：`inf` 覆盖块里的
+强化行现在**局内盟约详情也会显示** —— 客户端 `getBond()` 增加超限合并视图（`public/js/data.js` 的 `setInfBonds` /
+`infBondsEnabled`，判据 `m.public.isInfinite`，`screens/game.js` 进入对局时打开、离场关掉）。此前只有 S.W.E.E.P.
+报告的「超限」页读 `b.inf`；局内弹窗读的是 `data/bonds.json` 的原记录，所以这 8 条核心盟约的改动一条都看不到。
+数据仍是唯一来源（`inf` 块的原文），客户端不另写文案；非超限局读到原记录，逐字节不变。
+守卫：`test/ui/inf-bond-view.test.js`。
 
 ### 4.1 维多利亚（victoriaShip）
 * **基础乘区**：携带装备的干员造成伤害提升至 $(1.25 + 0.008 \times L)$；6 人每件装备攻击力 $+50\%$（进阶 $+80\%$）。
@@ -187,9 +360,10 @@
    - 拉特兰弹药加成 600 层封顶，超额转化为破甲和攻血，聚合弹药 UI；
    - 萨尔贡 6 人叠层与溢出转攻击，娜仁图亚装备乘区（**没有**“弱点伤害”通道，见 §4.3 订正）；
    - 阿戈尔吞噬仍是固定 `damage_value` 物理伤害（**不是**必杀真伤，见 §4.4 订正；且吞噬目标是自家干员，做成真伤也无收益）。
-4. **Phase 4（词条系统与主动撤退）**：
-   - 休整期增加【战略撤退】结算出口；
-   - 周期困难词条 3 选 1 与每 3 周期正面词条 3 选 1。
+4. **Phase 4（词条系统与主动撤退）** —— *已落地，口径按 §2.1 / §2.3；本段是 2026-10 的原始排期，保留对照*：
+   - 休整期增加【战略撤退】结算出口 → 实际落成「无限段词条三选一浮层右下角的战术撤退」（`g.retreat {}` / `relicDraft.js retreatNow`）；
+   - 周期困难词条 3 选 1 与每 3 周期正面词条 3 选 1 → 实际落成按回合排期的饰品 / 负面三选一（R3/R8 饰品、R5/R11 负面、
+     无限段按 Boss 轮交替），**不是**「每周期一次 + 每 3 周期一次」。
 5. **Phase 5（客户端入口与环境守门）**：
    - 大厅入口已按上文 §1.1 落地：单人是难度列表最下方的紫色特殊项；同盟不再单独建盟，改由房主在房内
      （`room.setInfinite`）用同一张「特殊难度」卡开关；

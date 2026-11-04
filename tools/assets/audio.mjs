@@ -530,9 +530,19 @@ export function pickUnitSfx(banks, opts = {}) {
  * Bank names are the official act1autochess banks (shared by act2autochess).
  */
 export const UI_SFX = Object.freeze({
-  click: { path: 'general/g_ui/g_ui_btn_h.mp3' },
-  back: { path: 'general/g_ui/g_ui_btn_u.mp3' },
-  confirm: { path: 'general/g_ui/g_ui_confirm_h.mp3' },
+  // The four generic button cues follow the official events of excel/audio_data.json's soundFXBanks, which carry the
+  // event name itself: ui.ON_DEFAULT_BTN_CLICK → g_ui_btn_n, ui.ON_CANCEL_BTN_CLICK → g_ui_back,
+  // ui.ON_CONFIRM_BTN_CLICK → g_ui_confirm, ui.ON_CHECKBOX_CLICK → g_ui_tickup (the owner's original click set,
+  // 2026-11-01). The earlier map took g_ui_btn_h / g_ui_btn_u / g_ui_confirm_h from a CDN file listing, and those are
+  // DIFFERENT events — ui.ON_HOME_BIG_BTN_CLICK (home big button), ui.ON_ACT24SIDE_BTN / ui.ON_ACT50SIDE_BTN (an
+  // activity's side button) and ui.ON_ACT24SIDE_CONFIRM / ui.ON_ACT50SIDE_CONFIRM — so a plain button rang the home
+  // big button and 返回 rang an activity side button. `_h` is not a hover/pressed variant of `_n`: it is its own event.
+  click: { path: 'general/g_ui/g_ui_btn_n.mp3' },
+  back: { path: 'general/g_ui/g_ui_back.mp3' },
+  confirm: { path: 'general/g_ui/g_ui_confirm.mp3' },
+  // 勾选 / 开关 (input[type=checkbox] and role=switch toggles): official ui.ON_CHECKBOX_CLICK. The client ticked in
+  // silence before — audio.js `sfx('checkboxTick')` from its delegated change listener.
+  checkboxTick: { path: 'general/g_ui/g_ui_tickup.mp3' },
   tab: { path: 'general/g_ui/g_ui_tabswitch.mp3' },
   pick: { path: 'general/g_ui/g_ui_pick.mp3' },
   drop: { path: 'general/g_ui/g_ui_unpick.mp3' },
@@ -624,6 +634,12 @@ export function resolveSpec(spec, bank) {
 // 任命队长 / 结算 / 干员报到) in `voice_cn/<charId>/cn_<n>.mp3` — JP: `voice/`, EN: `voice_en/`, KR: `voice_kr/`,
 // the same file names in every dump, only the folder differs. charword_table.json's `placeType` says when the game
 // plays each line; its `voiceAsset` is the path under the dump.
+//
+// The zh_CN table numbers every one of those lines `CN_nnn` — for EVERY operator, including the ones it never dumps
+// to `voice_cn/`: a 联动 operator (結城理 / 丰川祥子, the BanG Dream collab five) has only a `LINKAGE` dub
+// (`voiceLangDict` without CN_MANDARIN / JP / EN / KR), so its files live under `voice/` alone and `voice_cn/` 404s
+// for each of them. indexVoice below indexes that *numbering*, not the files, which is exactly why such an operator
+// can be planned into `audio.voiceJp` while `audio.voice` stays empty (tools/assets/plan.mjs VOICE_JP_LANG).
 
 /** Voice dump folder per language (under sound_beta_2). */
 export const VOICE_DIRS = Object.freeze({ cn: 'voice_cn', jp: 'voice', en: 'voice_en', kr: 'voice_kr' });
@@ -695,6 +711,8 @@ export const VOICE_PREP_SLOTS = Object.freeze(['gacha', 'squad', 'squadFirst']);
  * Index charword_table.json into per-character voice slots, in voiceIndex order (one slot may have several lines).
  * Only the base word key (`wordKey === charId`) is used: the dump has no folder for a skin variant's word key
  * (`char_x_ita`, `char_x_epoque#28`, …) — those files simply do not exist upstream.
+ * The index is language-neutral numbering: an operator whose only dub is `LINKAGE` (nothing under `voice_cn/`) is
+ * indexed like any other, and the download decides per file whether a slot survives (the section note above).
  * @param {any} charword parsed excel/charword_table.json
  * @param {string} [lang] voiceId prefix — the zh_CN table carries the `CN_*` lines; the other dubs share the numbering
  * @param {Iterable<string>|null} [only] slot names to keep; null/omitted keeps every slot (VOICE_BATTLE_SLOTS is what

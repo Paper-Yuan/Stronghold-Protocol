@@ -220,9 +220,17 @@ describe('客户端落点 / 判定：idx 10..19 是可拖放、可提交的格�
     assert.deepEqual(tileSlot({ row: GEO.HAND_ROW + 1, col: 9 }, geo20), { area: 'hand', idx: 19 });
     assert.deepEqual(tileSlot({ row: GEO.HAND_ROW, col: 3 }), { area: 'hand', idx: 3 }, '官方几何 row 7 照旧');
     assert.deepEqual(tileSlot({ row: GEO.HAND_ROW + 1, col: 0 }), null, '官方几何：row 8 不是格位（那里是关卡地形）');
-    // temp 的格位在 tempRowOf 那一行（row 6 cols 0..4），不再占长椅的第二行
-    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW, col: GEO.TEMP_C0 }, geo20), { area: 'temp', idx: 0 });
-    assert.deepEqual(tileSlot({ row: GEO.HAND_ROW + 1, col: GEO.TEMP_C0 }, geo20), { area: 'hand', idx: 10 }, 'row 8 那几格归长椅');
+    // temp 跟随整备区宽度（B4，2026-11-02）：10 格 = row 8 cols 4..8；20 格长椅的第二排也占 row 8 cols 0..9，
+    // 同一格先归长椅 idx 14..18，所以炸惊的 4 格挂在网格外左侧（rows 8/7 × cols -2/-1）——「拖进 temp」在炸惊
+    // 里才是真的 temp，而不是拖进长椅（handoff/temp-overflow-row-a2-b4）。
+    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW, col: 10 }, geo20), null, 'row 8 col 10 不是格位（temp 也只到 col 8）');
+    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW, col: GEO.TEMP_C0 }, geo20), { area: 'hand', idx: 14 }, 'row 8 那几格归长椅（20 格）');
+    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW, col: GEO.TEMP_C0 }, GEO), { area: 'temp', idx: 0 }, '10 格长椅时 row 8 cols 4..8 才是 temp');
+    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW_WIDE, col: GEO.TEMP_C0_WIDE }, geo20), { area: 'temp', idx: 0 }, '炸惊的 temp 在 rows 8/7 × cols -2/-1');
+    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW_WIDE - 1, col: GEO.TEMP_C0_WIDE + 1 }, geo20), { area: 'temp', idx: 3 });
+    assert.equal(tileSlot({ row: GEO.TEMP_ROW - 2, col: GEO.TEMP_C0_WIDE }, geo20), null, 'row 6 不是 temp 行');
+    assert.deepEqual(pieceTile({ area: 'temp', idx: 3 }, 20), { row: GEO.TEMP_ROW_WIDE - 1, col: GEO.TEMP_C0_WIDE + 1 }, '炸惊的 temp 棋子画在 rows 8/7');
+    assert.equal(tileSlot({ row: GEO.TEMP_ROW_WIDE, col: 0 }, GEO), null, '10 格时 row 6 不是格位（temp 在 row 8）');
     assert.deepEqual(tileSlot({ row: GEO.HAND_ROW, col: 10 }, geo20), null, 'col 10 不是格位');
     assert.deepEqual(pieceTile({ area: 'hand', idx: 13 }, 20), { row: GEO.HAND_ROW + 1, col: 3 }, 'idx 13 落在第二行');
     assert.deepEqual(pieceTile({ area: 'hand', idx: 13 }), { row: GEO.HAND_ROW, col: 3 }, '默认 10 格：idx 13 落到 col 3（官方不会出现）');

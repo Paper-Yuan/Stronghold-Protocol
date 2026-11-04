@@ -127,3 +127,46 @@ npm run typecheck
 | `handoff/shots/desktop-launcher-design-792x360.png` | 792×360 | `4298AA86FF0DF971C96BABB6AB4AC1C925AE99C9338454B7775EBCC27346C95D` |
 | `handoff/shots/desktop-launcher-design-1280x720.png` | 1280×720 | `63BDE3D7630F1B231E780BCCC1271771A83252588A1D3D40F91733B7FAAA6DB2` |
 | `handoff/shots/desktop-launcher-compare.png` | 2632×1302 | `96F153989452F738F42C9F3C79FD37596BD12CFDD6E146C75DFCAB0280D5C021` |
+
+## 9. 2026-11-04：服务器链接留在客户端内 + 刷新/后退菜单
+
+**问题**（业主报告）：启动页填自己的中转站 → 进到中转页 → 点「服务器接入」会**唤出 Chrome**，客户端里什么都没有。
+
+**原因**：`desktop/main.mjs` 的 `setWindowOpenHandler` 一律 `shell.openExternal`（那是给游戏内「项目仓库」「感谢名单」
+这类外链写的），于是页面的 `window.open` / `target=_blank`（中转站自己的服务器按钮）也被丢给了系统浏览器——窗口本身
+停在原地，看着像「没反应」。
+
+**现在的导航口径**：
+
+| 场景 | 归属 | 实现 |
+| --- | --- | --- |
+| 页面 `window.open` / `target=_blank` 到**任意 http(s)** | 本窗口 `loadURL` | `setWindowOpenHandler`：`asWebUrl` 通过且不属于外链站点 → `win.loadURL`，返回 `deny`（不开第二个窗口） |
+| 外链站点（`EXTERNAL_SITES`：github.com、prts.wiki、ganxiemingdan.jiangjiangze.icu 及其子域） | 系统浏览器 | 同上，`shell.openExternal` |
+| 站内导航（`location.href`、一键前往、本机卡进大厅） | 本窗口 | `will-navigate`：http(s) 放行；其它协议 `preventDefault`（`mailto:` / `tel:` 才交给系统） |
+| 菜单「在浏览器中打开当前页面」`Ctrl+Shift+O` | 系统浏览器 | 手动逃生口 |
+
+**新增的浏览器控件**（自定义菜单没有 Chromium 自带的那些加速键，必须显式给）：
+
+| 菜单项 | 加速键 | 行为 |
+| --- | --- | --- |
+| 刷新 | `Ctrl+R` / `F5` | `webContents.reload()`（F5 走 `before-input-event`，因为一个菜单项只能挂一个加速键） |
+| 强制刷新 | `Ctrl+Shift+R` / `Shift+F5` | `reloadIgnoringCache()` |
+| 后退 / 前进 | `Alt+←` / `Alt+→` | `webContents.navigationHistory`（`canGoBack()` 守卫） |
+| 在浏览器中打开当前页面 | `Ctrl+Shift+O` | `shell.openExternal(当前 URL)`，仅 http(s) |
+| 网络与服务器设置（回启动页） | `Ctrl+Shift+L` | 原行为不变 |
+
+**顺带修的输入坑**：启动页 placeholder 举的例子是 `100.127.8.41:3000` / `192.168.1.100:3000`，但 `connectRemote` 用
+`new URL(text)` 解析，会把 `192.168.1.100` 读成**协议**并回 `unsupported: 192.168.1.100:`。现在无 scheme 的地址一律
+补 `http://`（`http(s)://` 原样，其它显式 scheme 仍拒绝）。
+
+**验证**（Electron 45.2.1，临时 app 只放 `desktop/` + 两个桩模块，`--no-sandbox --user-data-dir=<临时目录>`）：
+
+| 用例 | 做法 | 结果 |
+| --- | --- | --- |
+| 弹窗留窗内 | 临时启动页 `setTimeout(window.open('http://127.0.0.1:8099/','_blank'))`，本地 8099 桩页 | 截图显示桩页 `STUB-8099`（窗口自己导航过去了），不是原启动页，也没有 Chrome 窗口 |
+| 无 scheme 的远���地址 | 页面调 `window.desktop.connectRemote('127.0.0.1:8099')` | 同样进到 `STUB-8099`（`http://` 补全生效） |
+| 真实客户端回归 | `electron desktop/main.mjs --no-sandbox --user-data-dir=… --screenshot=… --local --sp-shot-delay=9000` | stdout 四行（local server / window url / screenshot / local server closed），大厅截图 2,197,544 B |
+| 语法 | `node --check desktop/main.mjs` | exit 0 |
+
+截图：[desktop-popup-inwindow-2026-11-04.png](../shots/desktop-popup-inwindow-2026-11-04.png)（2172×1273，29,875 B，桩页 STUB-8099 出现在客户端窗口里）。临时目录用完已删。
+

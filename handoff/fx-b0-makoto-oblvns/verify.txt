@@ -1,0 +1,8 @@
+char_4217_makoto [charpack/char_4217_makoto.ab] 6 modes, 3 skills, 2 projectiles, 32 effect keys → 32 prefabs / 413 texture refs / 90 mesh refs, 3 mount points (chararts/char_4217_makoto.ab defaultskin) — all resolve
+char_4182_oblvns [charpack/char_4182_oblvns.ab] 6 modes, 3 skills, 16 projectiles, 30 effect keys → 30 prefabs / 325 texture refs / 92 mesh refs, 4 mount points (chararts/char_4182_oblvns.ab defaultskin) — all resolve
+char_4217_makoto@p3r#1 [skinpack/char_4217_makoto.ab] 6 modes, 3 skills, 1 projectiles, 36 effect keys → 36 prefabs / 522 texture refs / 115 mesh refs, 4 mount points (skinpack/char_4217_makoto.ab char_4217_makoto_p3r#1) — all resolve
+char_4182_oblvns@avemujica#1 [skinpack/char_4182_oblvns.ab] 6 modes, 3 skills, 16 projectiles, 52 effect keys → 52 prefabs / 633 texture refs / 164 mesh refs, 5 mount points (skinpack/char_4182_oblvns.ab char_4182_oblvns_avemujica#1) — all resolve
+char_4217_makoto@p3r#1: 36 effect keys, 0 unit-level effect keys still the default's (the 5 strings that still match the default unit are `uses[].buff` buff-template names, not effect keys: makoto_change_01, makoto_skill_03_p1_range_01(_start), makoto_skill_03_p2_range_02(_start))
+char_4182_oblvns@avemujica#1: 30 effect keys, 0 unit-level effect keys still the default's (its 20 projectile-internal keys are shared index.projectiles entries — see SUMMARY §⑥.1)
+
+all fx references of the four entries resolve to files on disk

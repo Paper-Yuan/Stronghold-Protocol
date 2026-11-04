@@ -12,6 +12,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { ERR } from '../../shared/constants.js';
+import { validateC2S } from '../../shared/protocol.js';
 import {
   RELIC_CARD_FAMILY, RELIC_LC_ROUNDS, RELIC_INVALIDATED_BY, RELIC_NEGATIVE_KIND, activeRelicIds, drawRelicCards,
   invalidatedRelicIds, nextNegativeRounds, nextRelicRounds, overlimitBattleList, overlimitCarriedFunds, overlimitKeepsFunds,
@@ -27,8 +29,10 @@ const DATA = JSON.parse(readFileSync(new URL('../../data/relicsOverlimit.json', 
 const GROUP_OF = (g) => DATA.entries.filter((e) => e.group === g);
 const byId = new Map(DATA.entries.map((e) => [e.id, e]));
 
-// 把 3 张卡的 id 取出来（服务端 sp.cards 与 m.public.sp.cards 是同一份）
+// 把 3 张卡的 id 取出来（候选在**玩家私有**的 m.private.relicDraft，公开帧 m.public.sp 不带牌）
 const idsOf = (cards) => (Array.isArray(cards) ? cards.map((c) => c && c.id) : []);
+/** 某个玩家这一手（服务端 ps.relicDraft.cards）。 */
+const handOf = (h, pid = 'p_0') => (h.ps(pid) && h.ps(pid).relicDraft ? h.ps(pid).relicDraft.cards : []);
 
 /**
  * 已实装的 impl key：表里的效果 → 实装落点。A 类（业主第二批）29 条，B 类（第三批）6 条，FGO-SP（第四批）1 条。
@@ -163,7 +167,7 @@ test('抽卡：3 张互不相同（无放回），同种子同结果，跨池不
 
 test('触发：R3 / R8 各一次；无限段是 Boss 轮（R20/25…）之后的下一回合；漏掉 Boss 就不给', () => {
   const stub = (over = {}) => ({
-    isInfinite: true, relicsOverlimit: { picked: [], negPicked: [], roundsDone: new Set() }, ...over,
+    isInfinite: true, relicDraftRounds: new Set(), ...over,
   });
   assert.deepEqual([...RELIC_LC_ROUNDS], [3, 8]);
   for (const r of [3, 8]) assert.equal(wantsRelicDraft(stub(), r), true, `R${r} 开 LC 三选一`);
@@ -173,9 +177,9 @@ test('触发：R3 / R8 各一次；无限段是 Boss 轮（R20/25…）之后的
   for (const r of [1, 2, 4, 6, 7, 9, 16, 19, 22]) assert.equal(wantsRelicDraft(stub(), r), false, `R${r} 不开`);
   for (const r of [21, 26, 31]) assert.equal(wantsRelicDraft(stub(), r), true, `R${r} = R${r - 1} Boss 轮之后`);
   for (const r of [20, 25, 30]) assert.equal(wantsRelicDraft(stub(), r), false, 'Boss 轮自己不开');
-  // 同一条回合不重复开：roundsDone 挡住
-  assert.equal(wantsRelicDraft(stub({ relicsOverlimit: { picked: [], negPicked: [], roundsDone: new Set([3]) } }), 3), false);
-  // 领袖没被消灭（settle 记的是上一回合之外的值）就不给词条 —— 与 wantsTraitDraft 同一口径
+  // 同一条回合不重复开：房间级排期 relicDraftRounds 挡住
+  assert.equal(wantsRelicDraft(stub({ relicDraftRounds: new Set([3]) }), 3), false);
+  // 领袖没被消灭（settle 记的是上一回合之外的值）就不给词条 —— 与旧版词条抉择同一口径
   assert.equal(wantsRelicDraft(stub({ _infBossClearedRound: 19 }), 21), false);
   assert.equal(wantsRelicDraft(stub({ _infBossClearedRound: 20 }), 21), true);
   // 非超限局一律 false
@@ -199,16 +203,9 @@ test('nextAt / nextNegAt：饰品回合与负面回合分开列（无限段按 B
 // ---- 5. 真实对局：R3 → R8 → 无限段 -----------------------------------------
 
 const driveTo = (h, pred, label) => {
-  // 无限段的三选一之后还接着既有的词条抉择（TRAIT_DRAFT）：途中替玩家选掉，免得卡在那里
-  const traitTurn = () => h.m.phase === 'TRAIT_DRAFT' && typeof h.m.traitTurn === 'function' && h.m.traitTurn() === 'p_0';
-  for (let guard = 0; guard < 200; guard++) {
-    if (pred()) return h;
-    if (h.ended) break;
-    h.drive(() => pred() || traitTurn());
-    if (pred()) return h;
-    if (traitTurn()) { h.m.handle('p_0', { t: 'g.traitChoice', idx: 0 }); continue; }
-    break;
-  }
+  // 旧版词条抉择（TRAIT_DRAFT）已按业主 2026-11-02 删除：无限段的词条三选一选完直接进下一回合，
+  // 途中没有别的阶段要替玩家作答（h.drive 自己会选掉词条三选一那一手）。
+  h.drive(() => pred());
   assert.ok(pred(), `${label}（phase ${h.m.phase} R${h.m.round}${h.ended ? ', ended' : ''}）`);
   return h;
 };
@@ -225,12 +222,14 @@ test('对局：R3 / R8 各一次 LC 三选一 —— 三张都来自「没选过
   // —— R3 ——
   driveTo(h, () => relicDraftOn(h) && h.m.round === 3, 'R3 应该开词条三选一');
   assert.equal(h.m.sp.relicKind, 'lc', 'R3 的池子是 LC');
-  assert.equal(h.m.sp.cards.length, 3, '三选一');
-  const r3 = idsOf(h.m.sp.cards);
+  // 候选在**玩家私有**的那一手里（m.private.relicDraft），公开帧一份都不带
+  assert.equal(h.m.sp.cards.length, 0, 'm.public.sp 不带候选（别人看不到你的三张）');
+  assert.equal(h.ps(pid).relicDraft.cards.length, 3, '三选一');
+  const r3 = idsOf(handOf(h, pid));
   assert.equal(new Set(r3).size, 3, '三张不同');
   for (const id of r3) assert.equal(byId.get(id).group, 'lc', `R3 只出 LC（${id}）`);
   // 卡片字段：效果/风味/编号/未实装标记都下发（客户端画 .zjcard 用）
-  const card0 = h.m.sp.cards[0];
+  const card0 = h.ps(pid).relicDraft.cards[0];
   assert.equal(card0.kind, 'overlimit');
   assert.equal(card0.impl, byId.get(card0.id).impl, '卡面 impl 就是表里的实装 key（未实装的仍是 pending）');
   assert.equal(typeof card0.name, 'string');
@@ -253,7 +252,7 @@ test('对局：R3 / R8 各一次 LC 三选一 —— 三张都来自「没选过
   // 选第一张 → 记进 picked（效果的另一半在 battleInput / content/overlimitRelics.js）
   assert.deepEqual(h.m.handle(pid, { t: 'g.choice', idx: 0 }), { ok: true });
   assert.deepEqual(h.ps(pid).privateView().relicsOverlimit.picked, [r3[0]]);
-  assert.deepEqual(h.m.relicPickedLog.map((x) => [x.id, x.impl]), [[r3[0], byId.get(r3[0]).impl]], '选取日志记的是实装 key');
+  assert.deepEqual(h.ps(pid).relicsOverlimit.log.map((x) => [x.id, x.impl]), [[r3[0], byId.get(r3[0]).impl]], '选取日志记的是实装 key');
   // 战斗输入：本局生效的词条（战斗侧 content/overlimitRelics.js 只认这个键；at = 选走它的回合）
   assert.deepEqual(h.ps(pid).battleInput().relicsOverlimit, [{ id: r3[0], at: 3 }], 'R3 选到的词条进战斗输入');
   // 同一条不叠加两份：picked 里已经有它，重复记同一 id 会被拒（这里直接调记录函数验证幂等）
@@ -268,7 +267,7 @@ test('对局：R3 / R8 各一次 LC 三选一 —— 三张都来自「没选过
   // —— R8 ——
   driveTo(h, () => relicDraftOn(h) && h.m.round === 8, 'R8 应该再开一次词条三选一');
   assert.equal(h.m.sp.relicKind, 'lc');
-  const r8 = idsOf(h.m.sp.cards);
+  const r8 = idsOf(handOf(h, pid));
   assert.equal(r8.length, 3);
   for (const id of r8) assert.equal(byId.get(id).group, 'lc');
   assert.equal(r8.includes(r3[0]), false, 'R3 选走的那条不再出现');
@@ -281,14 +280,14 @@ test('对局：R3 / R8 各一次 LC 三选一 —— 三张都来自「没选过
   // —— 无限段：R20 Boss 轮之后的 R21 是**负面**轮（业主 2026-10-31 第三单的相位），先走掉 ——
   driveTo(h, () => relicDraftOn(h) && h.m.sp.round === 21, 'R20 Boss 轮之后应开负面词条三选一');
   assert.equal(h.m.sp.relicKind, RELIC_NEGATIVE_KIND, 'R21（上一 Boss 轮 R20）= 负面池');
-  assert.equal(h.m.round, 20, 'Boss 轮结束、下一回合还没进（与既有的词条抉择同一时点）');
+  assert.equal(h.m.round, 20, 'Boss 轮结束、下一回合还没进（这一时点就是「战术撤退」的窗口）');
   h.m.handle(pid, { t: 'g.choice', idx: 0 });
 
   // —— R25 Boss 轮之后的 R26：无限段饰品池（本测试要验的是饰品池的口径） ——
   driveTo(h, () => relicDraftOn(h) && h.m.sp.relicKind === 'infinite', 'R25 Boss 轮之后应开无限段词条三选一');
-  assert.equal(h.m.round, 25, 'Boss 轮结束、下一回合还没进（与既有的词条抉择同一时点）');
-  assert.equal(h.m.sp.cards.length, 3);
-  const inf = idsOf(h.m.sp.cards);
+  assert.equal(h.m.round, 25, 'Boss 轮结束、下一回合还没进（这一时点就是「战术撤退」的窗口）');
+  assert.equal(handOf(h, pid).length, 3);
+  const inf = idsOf(handOf(h, pid));
   const pickedBefore = h.ps(pid).privateView().relicsOverlimit.picked.slice();
   for (const id of inf) {
     assert.equal(byId.has(id), true, `${id} 在表里`);
@@ -302,11 +301,15 @@ test('对局：R3 / R8 各一次 LC 三选一 —— 三张都来自「没选过
 
   h.m.handle(pid, { t: 'g.choice', idx: 0 });
   assert.equal(h.ps(pid).privateView().relicsOverlimit.picked.length, 3);
-  // 选完接既有的「词条抉择」（TRAIT_DRAFT）—— 两套三选一串联，不互相顶掉
-  h.run(() => h.m.phase === 'TRAIT_DRAFT' || h.ended != null);
-  assert.equal(h.m.phase, 'TRAIT_DRAFT', '无限段的词条之后是既有的词条抉择');
-  h.m.handle(pid, { t: 'g.traitChoice', idx: 0 });
-  assert.ok(['ROUND_START', 'PREP'].includes(h.m.phase), '词条抉择之后进下一回合');
+  // 选完 finishRelicDraft 直接 startRound(下一回合)：中间不再有旧版「词条抉择」（TRAIT_DRAFT，业主 2026-11-02 删除）
+  const seen = new Set();
+  const advanced = h.run(() => {
+    seen.add(h.m.phase);
+    return h.ended != null || (h.m.round === 26 && h.m.phase === 'PREP');
+  });
+  assert.ok(advanced, `词条三选一之后应直接进 R26 整备（phase ${h.m.phase} R${h.m.round}）`);
+  assert.equal(h.m.round, 26, '无限段的词条之后直接是下一回合');
+  assert.equal(seen.has('TRAIT_DRAFT'), false, '全程不再出现旧版词条抉择');
   h.m.dispose();
 });
 
@@ -322,9 +325,11 @@ test('普通模式：没有词条 —— gd 不认这张表，也不会开词条
     assert.equal(h.bc.some((msg) => msg.t === 'm.public' && msg.sp && msg.sp.family === RELIC_CARD_FAMILY), false,
       `${mode}: 一帧都不许出现词条三选一`);
     assert.equal('relicsOverlimit' in h.ps('p_0').privateView(), false, `${mode}: 私有视图没有这个键`);
+    assert.equal('relicDraft' in h.ps('p_0').privateView(), false, `${mode}: 私有视图没有候选键`);
     // 战斗输入也不许多出词条键（sim 的 content/overlimitRelics.js 只认这个键）
     assert.equal('relicsOverlimit' in h.ps('p_0').battleInput(), false, `${mode}: battleInput 没有词条键`);
-    assert.equal(h.m.relicsOverlimit, undefined, `${mode}: 连状态都没建`);
+    assert.equal(h.m.relicDraftRounds, undefined, `${mode}: 连排期都没建`);
+    assert.equal(h.ps('p_0').relicsOverlimit, undefined, `${mode}: 玩家侧也没建词条状态`);
     h.m.dispose();
   }
 });
@@ -336,10 +341,18 @@ const infMatch = (seed = 21) => makeMatch({
   script: () => ({ duration: 1, leaks: {}, bossDps: 1e9 }),
 }).start();
 
-/** 直接摆好本局的词条状态（跳过三选一，专测某一条的整备侧）。 */
-const setPicked = (h, ids) => {
-  h.m.relicsOverlimit = { picked: ids.slice(), roundsDone: new Set([3, 8]) };
-  h.m.relicPickedLog = ids.map((id) => ({ id, group: null, round: 3, impl: 'test' }));
+/**
+ * 直接摆好**某一名玩家**的词条状态（跳过三选一，专测某一条的整备侧）。`ids` 可以带 `at`（选走它的回合），
+ * 默认全按 R3 记账。
+ */
+const setPicked = (h, ids, pid = 'p_0') => {
+  const ps = h.ps(pid);
+  ps.relicsOverlimit = {
+    picked: ids.slice(),
+    negPicked: [],
+    log: ids.map((id) => ({ id, group: null, round: 3, impl: 'test' })),
+  };
+  h.m.relicDraftRounds = new Set([3, 8]);
 };
 
 test('失效条款：FGO-11 被 FGO-Ⅹ 顶掉、FGO-13 被 FGO-09 顶掉（记录还留着，只是不生效）', () => {
@@ -359,7 +372,7 @@ test('battleInput：超限局下发 [{ id, at }]，失效的剔掉；普通模�
   driveTo(h, () => h.m.phase === 'PREP' && h.m.round === 1, 'R1 整备');
   const ps = h.ps('p_0');
   setPicked(h, ['LC-002', 'FGO-11', 'FGO_X', 'LC-SP4']);
-  h.m.relicPickedLog = [
+  ps.relicsOverlimit.log = [
     { id: 'LC-002', round: 3, impl: 'bleed' }, { id: 'FGO-11', round: 8, impl: 'fgo11' },
     { id: 'FGO_X', round: 21, impl: 'fgoX' }, { id: 'LC-SP4', round: 21, impl: 'fire_vuln' },
   ];
@@ -369,9 +382,9 @@ test('battleInput：超限局下发 [{ id, at }]，失效的剔掉；普通模�
   // 一条都没选：不下发这个键（sim 侧因此一个监听器都不挂）
   setPicked(h, []);
   assert.equal('relicsOverlimit' in ps.battleInput(), false);
-  // 工具函数同口径
+  // 工具函数同口径（读的是**这名玩家**自己的清单）
   setPicked(h, ['LC-002']);
-  assert.deepEqual(overlimitBattleList(h.m), [{ id: 'LC-002', at: 3 }]);
+  assert.deepEqual(overlimitBattleList(ps), [{ id: 'LC-002', at: 3 }]);
   h.m.dispose();
 });
 
@@ -418,19 +431,19 @@ test('整备侧：LC-EX1 经费跨回合保留，保留量为上回合的 150%�
   driveTo(h, () => h.m.phase === 'PREP' && h.m.round === 1, 'R1 整备');
   const ps = h.ps('p_0');
   setPicked(h, []);
-  assert.equal(overlimitKeepsFunds(h.m), false);
+  assert.equal(overlimitKeepsFunds(ps), false);
   ps.funds = 10;
   ps.endPrep();
   assert.equal(ps.funds, 0, '没选 LC-EX1：剩余资金清零（改动前的行为）');
   setPicked(h, ['LC-EX1']);
-  assert.equal(overlimitKeepsFunds(h.m), true);
+  assert.equal(overlimitKeepsFunds(ps), true);
   ps.funds = 10;
   ps.endPrep();
   assert.equal(ps.funds, 15, 'LC-EX1：保留 150%');
   h.m.dispose();
 });
 
-test('选取即到账：LC-SP1「并获得 10 资金」在选中的瞬间发给每名存活玩家', () => {
+test('选取即到账：LC-SP1「并获得 10 资金」只发给选走它的那名玩家（双人房见 overlimit-per-player.test.js）', () => {
   const h = infMatch(11);
   h.autoHumans();
   driveTo(h, () => h.m.phase === 'PREP' && h.m.round === 1, 'R1 整备');
@@ -474,4 +487,93 @@ test('FGO-SP：选中后发放一件[万色悠滞之核]（ctx.grantItem，一�
   for (const ids of Object.values(h.m.gd.shopItemsByTier)) assert.equal(ids.includes(FGO_SP_ITEM), false, '各档商店表里都没有它');
   assert.equal(rec.goldenId, null, '没有精锐形');
   h.m.dispose();
+});
+
+// ---- 7. 战术撤退搬到新版词条三选一（业主 2026-11-02） --------------------------
+
+test('战术撤退：无限段词条三选一带 m.private.relicDraft.retreat，g.retreat 以刚打完的 Boss 轮结算', () => {
+  const h = infMatch(11);
+  h.autoHumans();
+  const m = h.m;
+  const pid = 'p_0';
+  // R3/R5/R8/R11 的四次三选一由 h.drive 自动选掉；停在 R20 Boss 清掉后的那一次（sp.round = 21）
+  assert.equal(h.drive(() => h.ended != null || (relicDraftOn(h) && m.sp.round === 21)), true);
+  assert.equal(m.phase, 'SP_DRAFT');
+  assert.equal(m.round, 20, 'Boss 轮刚清、R21 还没进');
+  const priv = h.ps(pid).privateView().relicDraft;
+  assert.equal(priv.round, 21);
+  assert.equal(priv.retreat, true, '无限段的那一次带 retreat（客户端据此画「战术撤退」）');
+  // 与旧版词条抉择同一效果：胜利收尾、roundsPassed = 刚打完的 Boss 轮
+  assert.deepEqual(m.handle(pid, { t: 'g.retreat' }), { ok: true });
+  assert.equal(h.ended.reason, 'retreat');
+  assert.equal(h.ended.roundsPassed, 20, 'roundsPassed = 刚打完的 R20');
+  assert.equal(h.ended.overlimit.maxRound, 20);
+  assert.equal(m.phase, 'RESULT', '撤退直接收尾（不继续后面的轮次）');
+  m.dispose();
+});
+
+test('战术撤退：正常段 R3/R5/R8/R11 的词条三选一不带 retreat，g.retreat 返回 WRONG_PHASE', () => {
+  const h = infMatch(21);
+  h.autoHumans();
+  const m = h.m;
+  const pid = 'p_0';
+  for (const [round, kind] of [[3, 'lc'], [5, RELIC_NEGATIVE_KIND], [8, 'lc'], [11, RELIC_NEGATIVE_KIND]]) {
+    driveTo(h, () => relicDraftOn(h) && h.m.round === round, `R${round} 应该开词条三选一`);
+    assert.equal(m.sp.relicKind, kind, `R${round} 的池子`);
+    const priv = h.ps(pid).privateView().relicDraft;
+    assert.equal('retreat' in priv, false, `R${round}：私有视图不带 retreat 键`);
+    assert.equal(h.m.handle(pid, { t: 'g.retreat' }).error, ERR.WRONG_PHASE, `R${round}：不给撤退`);
+    // 阶段没被这次拒绝弄坏：照常选一张继续推进
+    assert.deepEqual(m.handle(pid, { t: 'g.choice', idx: 0 }), { ok: true });
+  }
+  m.dispose();
+});
+
+test('无限段：词条三选一选完直接进下一回合（ROUND_START/PREP），全程没有 TRAIT_DRAFT', () => {
+  const h = infMatch(21);
+  h.autoHumans();
+  const m = h.m;
+  const pid = 'p_0';
+  const seen = new Set();
+  // 一路推到 R20 Boss 清掉后的那一次三选一（途中 R3/R5/R8/R11 由 h.drive 自动选掉）
+  assert.equal(h.drive(() => {
+    seen.add(m.phase);
+    return h.ended != null || (relicDraftOn(h) && m.sp.round === 21);
+  }), true);
+  seen.add(m.phase);
+  assert.equal(m.round, 20);
+  const hand = idsOf(handOf(h, pid));
+  // 选一张（不撤退）：finishRelicDraft 直接 startRound(21)，中间不再转一手旧版词条抉择
+  assert.deepEqual(m.handle(pid, { t: 'g.choice', idx: 0 }), { ok: true });
+  assert.ok(['ROUND_START', 'PREP'].includes(m.phase), `选完立刻进下一回合（${m.phase}）`);
+  assert.equal(m.round, 21);
+  const advanced = h.run(() => {
+    seen.add(m.phase);
+    return h.ended != null || (m.round === 21 && m.phase === 'PREP');
+  });
+  assert.ok(advanced, `R21 应该进整备（phase ${m.phase} R${m.round}）`);
+  assert.equal(seen.has('TRAIT_DRAFT'), false, '全程不再出现旧版词条抉择（TRAIT_DRAFT）');
+  const priv = h.ps(pid).privateView().relicsOverlimit;
+  assert.equal(priv.picked.length, 2, 'R3 / R8 的两条饰品记在他自己名下');
+  assert.ok(priv.negPicked.some((x) => x.id === hand[0]), 'R21 选的那条负面记在他自己名下（同一条再抽到则升档）');
+  assert.ok(priv.negPicked.length >= 2, 'R5 / R11（以及 R21 若换了新的一条）都在负面清单里');
+  m.dispose();
+});
+
+test('协议：g.retreat 保留；旧版词条抉择与风险契约的意图已从协议删除（validateC2S 拒绝）', () => {
+  // 战术撤退：挪到新版词条三选一浮层之后协议不变（没有字段）
+  assert.equal(validateC2S({ t: 'g.retreat' }), null);
+  // 战斗倍速照旧（原来与 g.retreat 一起在 trait-draft.test.js 里钉着）
+  assert.equal(validateC2S({ t: 'g.combatSpeed', speed: 1 }), null);
+  assert.equal(validateC2S({ t: 'g.combatSpeed', speed: 2 }), null);
+  assert.notEqual(validateC2S({ t: 'g.combatSpeed', speed: 3 }), null);
+  assert.notEqual(validateC2S({ t: 'g.combatSpeed' }), null);
+  // 旧版词条抉择（g.traitChoice / g.traitReroll / g.traitSkip / g.traitLock）与风险契约（g.contract）已删除
+  for (const msg of [
+    { t: 'g.traitChoice', idx: 0 },
+    { t: 'g.traitReroll' },
+    { t: 'g.traitSkip' },
+    { t: 'g.traitLock', idx: 0 },
+    { t: 'g.contract', id: 'elite' },
+  ]) assert.notEqual(validateC2S(msg), null, `${msg.t} 现在是非法消息`);
 });

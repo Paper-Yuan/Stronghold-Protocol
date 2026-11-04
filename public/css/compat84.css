@@ -24,10 +24,6 @@
   .settle__detail,
   .steam,
   .sself,
-  .traitov,
-  .traitov__veil,
-  .ctrov,
-  .ctrov__veil,
   .olarch,
   .warn,
   .warn__flush,
@@ -38,10 +34,19 @@
   .chat-panel,
   .spchat__panel,
   .ewheel__panel,
-  .gtrait__pop,
   .plugpanel,
   .modal,
-  .modal__veil {
+  .modal__veil,
+  /* 拓展模式的二级页（业主 2026-11-04「手机端二级页看不到背景也看不到文字」）：`inset` 在 Chrome 87 才有，
+     84 上这四层全部退回不定位 —— `.ext-theme` 变成 shrink-to-fit + overflow:hidden（实测 844×390 的视口里塌成
+     408×147），`.ext-theme__art` 没有尺寸，底图与正文一起被裁掉。这几个选择器原先不在这份名单里。 */
+  .modal__box.proto,
+  .modal__box.ally,
+  .modal__box.ext,
+  .proto__bg,
+  .ext-theme,
+  .ext-theme__art,
+  .ext-theme__veil {
     top: 0;
     right: 0;
     bottom: 0;

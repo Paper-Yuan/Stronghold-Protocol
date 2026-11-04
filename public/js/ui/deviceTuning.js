@@ -37,7 +37,7 @@ export function probeGpu() {
  * 机型 → 渲染参数（纯函数，便于单测）。
  * @param {{ ua?: string, gpu?: string, webgl2?: 'ok'|'slow'|'none'|'unknown', chrome?: number }} input
  * @returns {{ family: 'honor'|'xiaomi'|'apple'|'other', gpu: string, quality: 'high'|'medium'|'low',
- *   maxPixelRatio: number, antialias: boolean, frameCap: number, force2d: boolean, reasons: string[] }}
+ *   maxPixelRatio: number, antialias: boolean, frameCap: number, force2d: boolean, fxPost: 0|1|2, reasons: string[] }}
  */
 export function detectDeviceTuning(input = {}) {
   const ua = String(input.ua ?? '');
@@ -95,7 +95,14 @@ export function detectDeviceTuning(input = {}) {
     reasons.push('webgl2-caveat');
   }
 
-  return { family, gpu, quality, maxPixelRatio, antialias, frameCap, force2d, reasons };
+  // 官方特效层的 HDR 累积 + bloom（render/vfx/post.js）：**默认关**（业主 2026-11-02：「效果保留、默认不启用」）。
+  // 早先是按机型推档（desktop high=2 / lite·medium=1 / low=0，外加 webgl2-caveat 与限帧两处压档）；现在全机型一律 0：
+  // 不建 RT、不绑 FBO，fx 层走改动前那条直画路径。按机型那段推导因此整段删除——留着它只会让「默认关」分散在两处；
+  // `hd`（机型兼容「高清」）也不再顺手开它。字段本身保留：`render/app.js` 只从这一个落点读默认值，档位表改回按机型
+  // 分档时也仍在这里。要打开只有两条路（都不改默认）：URL `?fxpost=1|2`，或运行时 `ofx.setPost(n)`。
+  const fxPost = 0;
+
+  return { family, gpu, quality, maxPixelRatio, antialias, frameCap, force2d, fxPost, reasons };
 }
 
 function chromeOf(ua) {
@@ -112,6 +119,7 @@ function chromeOf(ua) {
  * @param {'auto'|'smooth'|'hd'} mode
  */
 export function resolveTuning(tuning, mode = 'auto') {
+  // 两档都不动 fxPost：`hd` 以前会顺手把 HDR + bloom 开到 2，业主 2026-11-02 起默认关，画质档不该是它的开关。
   if (mode === 'smooth') {
     return { ...tuning, quality: 'low', maxPixelRatio: 1, antialias: false, frameCap: 30, reasons: [...tuning.reasons, 'user-smooth'] };
   }

@@ -106,8 +106,12 @@ export class PlayerItems {
    */
   /** The room's equip-slot policy. Official returns the shared frozen singleton, so the numbers stay today's. */
   _slotPolicy() {
-    // GameData.rulesOf: official default → mode.annRules → room annMods → plugin content rules (strongest)
-    return morphSlotPolicy(this.gd.rulesOf('morphPairing'), (it) => !!this.gd.item(it?.id)?.canGiveBond);
+    // 炸惊模拟 规则7 (`morphEquipSlot`) is a SLOT statement only: it takes the 'plus' policy's slot arithmetic (the morph
+    // does not occupy a slot, only one is accepted, the leftmost ordinary item is the one replaced) while the PAIRING stays
+    // the room's own — `rulesOf('morphPairing')` is untouched, so every worn item's giveBondId still grants its bond.
+    // Same expression as invariants.js and bot.js slotFree: one shape, three places, no drift.
+    const rule = this.gd.morphEquipSlot === true ? 'plus' : this.gd.rulesOf('morphPairing');
+    return morphSlotPolicy(rule, (it) => !!this.gd.item(it?.id)?.canGiveBond);
   }
 
   _attach(target, item, replaceUid = null) {
@@ -203,7 +207,7 @@ export class PlayerItems {
     const loc = this.find(itemUid);
     if (!loc || loc.piece.kind !== 'item' || loc.area !== 'equipped') return fail(ERR.BAD_TARGET);
     const handAt = freeSlot(this.hand);
-    const tempAt = freeSlot(this.temp.slice(0, GEO.TEMP_SIZE));
+    const tempAt = freeSlot(this.temp.slice(0, this.tempSize));
     if (handAt < 0 && tempAt < 0) return fail(ERR.HAND_FULL);
     const piece = loc.piece;
     this._detach(loc);

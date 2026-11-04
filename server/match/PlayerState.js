@@ -1,4 +1,4 @@
-// server/match/PlayerState.js — authoritative per-player state + every prep intent handler (DESIGN §6.2).
+﻿// server/match/PlayerState.js — authoritative per-player state + every prep intent handler (DESIGN §6.2).
 //
 // Handlers validate → mutate → recompute bonds → mark the private view dirty. They never throw on bad input; they
 // return `{ ok: true }` or `{ error: ERR.*, detail? }`. Rules (research 00-INDEX §3–§4, 01 A1, 04 §2):
@@ -124,6 +124,7 @@
 import { FIELD } from './board.js';
 import { computeBonds } from './bondsMeta.js';
 import { HAND_SIZE, TEMP_SIZE } from './player/common.js';
+import { tempSizeOf } from '../../shared/constants.js';
 import { PlayerBasics } from './player/basics.js';
 import { PlayerPieces } from './player/pieces.js';
 import { PlayerAcquire } from './player/acquire.js';
@@ -134,6 +135,7 @@ import { PlayerPrep } from './player/prep.js';
 import { PlayerRound } from './player/round.js';
 import { PlayerViews } from './player/views.js';
 import { PlayerDiy, DiyStock } from './player/diy.js';
+import { PlayerOverlimit } from './player/overlimit.js';
 
 export class PlayerState {
   /**
@@ -234,8 +236,15 @@ export class PlayerState {
      * @type {Array<any>}
      */
     this.hand = new Array(this.gd && this.gd.benchSize ? this.gd.benchSize : HAND_SIZE).fill(null);
+    /**
+     * 临时整备区 (the visible overflow window). Its SIZE comes from the geometry, not a global five: `tempSizeOf` gives 5
+     * on the row-8 band of a 10-slot bench and 4 in 炸惊's 2x2 block attached to the left of its 20-slot bench
+     * (shared/constants.js `tempSlotsOf`; owner 2026-11-02). `invariants.js` checks `temp.length >= ps.tempSize`; pieces
+     * beyond the window ride the hidden queue exactly as before (player/pieces.js).
+     */
+    this.tempSize = tempSizeOf(this.hand.length);
     /** @type {Array<any>} */
-    this.temp = new Array(TEMP_SIZE).fill(null);
+    this.temp = new Array(this.tempSize).fill(null);
     /** preps of this player that ended so far (endPrep) = index of the current (or next) prep */
     this.prepsEnded = 0;
     /** @type {Map<number, number>} temp piece uid → index of the prep whose deadline resolves it (see tempDue) */
@@ -305,7 +314,7 @@ export class PlayerState {
 }
 
 // the method modules, in this order (a name defined twice is an error, never a silent override)
-for (const part of [PlayerBasics, PlayerPieces, PlayerAcquire, PlayerEconomy, PlayerPlacement, PlayerItems, PlayerPrep, PlayerRound, PlayerViews, PlayerDiy]) {
+for (const part of [PlayerBasics, PlayerPieces, PlayerAcquire, PlayerEconomy, PlayerPlacement, PlayerItems, PlayerPrep, PlayerRound, PlayerViews, PlayerOverlimit, PlayerDiy]) {
   for (const key of Reflect.ownKeys(part.prototype)) {
     if (key === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(PlayerState.prototype, key)) throw new Error(`PlayerState.${String(key)} is defined twice`);

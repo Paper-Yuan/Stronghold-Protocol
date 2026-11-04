@@ -11,8 +11,7 @@ import { GEO } from '../../../shared/constants.js';
 import { buildNormalWave, buildBossWave } from '../waves.js';
 import { scaleWaveCounts } from '../relics.js';
 import { isInfiniteBossRound, buildInfiniteNormalWave, buildInfiniteBossWave, capWaveKinds } from '../infiniteWaves.js';
-import { partyWaveCountMul } from '../../../shared/infiniteMode.js';
-import { wantsTraitDraft } from './traitDraft.js';
+import { partyWaveCountMul, OVERLIMIT_TIME_BONUS_SEC } from '../../../shared/infiniteMode.js';
 import { wantsRelicDraft } from './relicDraft.js';
 import { pairPlayers, bossPairSalt } from '../finalAssault.js';
 import { weightedPick } from '../waves.js';
@@ -300,7 +299,7 @@ export class MatchPhases {
     // 炸惊模拟 惊变「追忆」(jibian_zhuiji) — `onRoundWouldStart`: a handler may REWRITE the round that is about to start
     // (its card turns R14 back into R10). Dispatched HERE, inside startRound, before `this.round` is written and before
     // `ps.startRound(r)` — the round number downstream is read from `this.round` / `ps.round`, and startRound has several
-    // internal callers (bossRounds ×3, traitDraft, settle), so a dispatch at the call sites would miss some and would see
+    // internal callers (bossRounds ×3, relicDraft, settle), so a dispatch at the call sites would miss some and would see
     // an already-applied round. `ev.round` is mutable; no handler (every mode, and any round without the card) leaves it
     // untouched and the match runs exactly as before.
     let roundNo = r;
@@ -350,7 +349,6 @@ export class MatchPhases {
     this.sp = null;
     this.wave = null;
     this.bossWaves = null;
-    this.roundBossAffix = null; // 超限 Boss 词缀：每轮重置，startFinalAssault 固化本轮的那一个
     // 炸惊模拟 规则14: the 敌方惊变 of this round (config enemyJibian.rounds: R1 / R6) is drawn BEFORE the wave, so the
     // wave side may read it; it is a no-op (no rng draw, no field) for every mode that is not ZHAJING.
     this.drawEnemyJibian(r);
@@ -390,6 +388,18 @@ export class MatchPhases {
       if (this.gd.annihilation) scaleWaveCounts(this, this.wave);
       // 超限的前 15 回合收敛到 3 种怪（业主 2026-10-17）；R16 起走上面的无限波次，不设上限。
       if (this.isInfinite) this.wave = capWaveKinds(this.wave, 3, this.rngWaves);
+    }
+    // 业主 2026-11-02：「超限模式的基本时间 +15 秒」。
+    // 「基本时间」= 一回合的**作战基本时限**（= 顶栏那枚七段倒计时 / 战斗硬时限）。两条来路都在上面汇进
+    // `this.wave.timeLimit`：R1–R15 是 `gd.combatTimeLimit(r)`（数据 `rounds[r].combatTimeLimit` × combatTimeScale），
+    // R16+ 的无尽轮是 `buildInfiniteNormalWave` 按出怪节奏合成的时限 —— 所以**只在这一处叠加**就覆盖整局每一回合。
+    // 常量是真实秒（与 data 同口径），wave.timeLimit 是游戏秒 ⇒ × gd.combatTimeScale（默认 2，即 +30 游戏秒 = +15 显示秒）。
+    // 门是 `Match.isInfinite`（= shared/infiniteMode.js 的 isInfiniteMode(room.mode)，只有超限模拟两个房间模式为真）：
+    // 普通 / 湮灭 / 炸惊 / 同盟走到这里时这一行整段不执行，wave.timeLimit 与改动前逐字节相同。
+    // Boss 轮不在这一处：它没有 wave.timeLimit（this.wave 为 null，战斗时限 Infinity），倒计时走
+    // gamedata.bossLevelTime 的 120 s 合成时钟，本次不动它。
+    if (this.isInfinite && this.wave && Number.isFinite(this.wave.timeLimit) && OVERLIMIT_TIME_BONUS_SEC > 0) {
+      this.wave.timeLimit += OVERLIMIT_TIME_BONUS_SEC * this.gd.combatTimeScale;
     }
     for (const ps of alive) ps.startRound(r);
     // 多队 (TWELVE_PLAYER_MODE §3): remember the ceiling each individual health bar's build reached this round
@@ -524,9 +534,7 @@ export class MatchPhases {
     // 无限段的那一次不走这里（Boss 轮结束的时点在 bossRounds.afterSettle 里直接切入），
     // 但 roundsDone 也挡住了重复触发，所以这条分支对无限段是幂等的。
     if (wantsRelicDraft(this, this.round) && this.enterRelicDraft(this.round)) return;
-    // 超限：通过 Boss 的下一回合先开词条抉择（业主 2026-10-18）；普通模式完全不走这里
-    // 词条抉择已经在 afterSettle 里开过了（Boss 轮结束的时点），这里不再重复
-    if (this._traitDoneRound !== this.round - 1 && wantsTraitDraft(this, this.round)) { this.enterTraitDraft(this.round); return; }
+    // 旧版「词条抉择」（TRAIT_DRAFT）已按业主 2026-11-02 删除：超限的词条只剩上面这条三选一。
     if (this.gd.spRounds().includes(this.round)) this.enterSpDraft();
     else this.beforePrepOffers();
   }

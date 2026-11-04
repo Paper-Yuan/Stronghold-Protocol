@@ -428,3 +428,25 @@ until the cast clip ends too. `attackTurnSkill` returns the selected ability or 
 瑕光 S3 先贤化身 is a sourced guardian exception (§35.91, #789): DEFAULT activates with an attackable enemy in her
 attack range, even at full HP. The official TAKE_DAMAGE row remains rawRule for provenance. The maintainer accepted
 the author video BV1UdAHzNEVj and their recall on 2026-10-24; other guardian skills keep their class rule.
+
+### 炸惊模拟 (ZHAJING) content the engine reads (§36.8)
+
+炸惊 content is merged into the default data by record marker (`zhajing` / `zjOnly` / the `zj` overlay block) and only
+the ZHAJING mode reaches it, so every engine rule below is gated on that mode alone:
+
+* **Bonds whose numbers sit on the base record.** Four of the five `zjOnly` bonds carry a `zj` overlay block, so their
+  gate is "does the blackboard have a `zj_` key" (`bonds/addon/zjbonds.js`). 【S.E.E.S】 is the exception: its numbers
+  (`base_atk`, `atk_per_stack`, `base_attack_speed`, `attack_speed_per_stack`, …) are on the **base** record, so its gate is
+  "does this battle have a 炸惊 view" (`battle.zj`). Its per-layer values are recomputed after each `layerGain` — the
+  event fires before the layers land, so the refresh runs a tick later. The two milestone lines (<每叠加100层> SP cost −1,
+  <每叠加200层> a sustained skill's duration −1 s down to 1 s) carry their numbers in the text only: the blackboard's
+  `sees_milestone` / `sees_milestone_per` are the **trigger counter** of the SP line. The constants therefore live in
+  `bonds/addon/zjbonds.js` and an assertion compares them with `data/bonds.json`'s text instead of inventing blackboard
+  keys. The duration line mutates `SkillRuntime.duration` / `.timeLeft` in `skillStart` (SIM §Testing & hooks allows it),
+  from the pre-change duration remembered per `SkillRuntime`; ammunition and infinite skills are left alone.
+* **Kits.** A `chess_zj_*` record whose id is no kit key takes, **inside a 炸惊 battle only** (`opts.zhajing`, the battle's
+  `zj` view), first the kit registered under its own charId (`kits/ops/op-<codename>.js`, `officialKitKey`'s
+  `zhajingKitKey`) and then the kit of the `chess_char_*` record it was generated from (`def.kitSiblingId`,
+  `zhajingAliasKitKey`). The by-id lookup stays first, and every other mode keeps only it: the official content audits
+  field those records synthetically and must keep describing the official set. Without the two tiers the whole 炸惊
+  roster ran the generic kit — no talents, no authored skills, none of the operator's own targeting.

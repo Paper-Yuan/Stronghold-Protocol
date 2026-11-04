@@ -10,11 +10,14 @@
 //   economy  funds / pendingFunds non-negative integers, LP finite, shop level in range, prices ≥ 0
 //   pieces   unique uids; hand 10 / temp 5 slots; temp holds pieces only while the hand is full (a free hand slot pulls
 //            a temp piece in, PlayerState._fillHandFromTemp); chess carry ≤ equipPerChess known items
-//            (morphPairing plus: a 变形同构体 does not count toward that cap); a normal piece
+//            (morphPairing plus — the room's content rule, or 炸惊模拟's `morphEquipSlot`: a 变形同构体 does not count
+//            toward that cap); a normal piece
 //            holds ≤ 1 copy, an elite ≤ goldenCopies; merges are immediate (never `mergeCount` normal copies of one
 //            chess, never two copies of a mergeable normal item); every token's owner chess is deployed
 //   board    tiles inside the own region and legal for the piece (a range-bound summon inside its owner's attack
-//            range); no items on the board; chess count ≤ deploy cap
+//            range); no items on the board; 占位人数 ≤ deploy cap — PlayerState.deployCount, which does NOT count a
+//            炸惊 卫戍 「部署后不占用可部署位置」 piece (bb.no_deploy_slot), so such a board may hold one chess more than the
+//            cap (official modes have no such piece and keep raw chess count == deployCount)
 //            (where a merge's elite goes — a consumed deployed copy's tile, else the hand — needs the state before the
 //            merge: audit.js checks it per merge)
 //   bonds    ps.bonds equals a fresh computeBonds() (every mutation recomputed them); every bond's layers 0 … the cap
@@ -69,14 +72,20 @@ export function collectViolations(m, { limit = 25 } = {}) {
     const id = ps.playerId;
     // the player's view of the data (its slotted 自选 slots are its operators) and the copies its 自选 pieces hold
     const pgd = ps.gd || gd;
+    // the equip-slot policy, built exactly as player/items.js `_slotPolicy` builds it: 炸惊模拟's `morphEquipSlot` is a
+    // SLOT statement (规则7: 变形同构体独立第三格) and is read here explicitly, while the PAIRING switch stays whatever
+    // rulesOf answers — so the invariant, the equip code and the bot's capacity cannot drift. A GameData-like fixture
+    // without `rulesOf` falls back to the raw room rules, which is what this check read before.
+    const morphRule = gd.morphEquipSlot === true ? 'plus'
+      : (typeof gd.rulesOf === 'function' ? gd.rulesOf('morphPairing') : ruleOption(m.rules, 'morphPairing'));
     const diyHeld = new Map();
     if (!Number.isInteger(ps.funds) || ps.funds < 0) fail(`${id}: funds ${ps.funds}`);
     if (!Number.isInteger(ps.pendingFunds) || ps.pendingFunds < 0) fail(`${id}: pendingFunds ${ps.pendingFunds}`);
     if (!Number.isFinite(ps.lp)) fail(`${id}: lp ${ps.lp}`);
     if (ps.alive && m.phase !== PHASE.SETTLE && ps.lp <= 0 && m.teamLp == null && m.round > 0 && ps.bandId) fail(`${id}: alive with lp ${ps.lp}`);
     if (ps.hand.length !== gd.benchSize) fail(`${id}: hand has ${ps.hand.length} slots`);
-    if (ps.temp.length < gd.tempSize) fail(`${id}: temp has fewer than ${gd.tempSize} visible slots`);
-    if (ps.temp.length > gd.tempSize && ps.temp.some((x) => x == null)) fail(`${id}: overflow queue has an unfilled slot`);
+    if (ps.temp.length < (ps.tempSize ?? gd.tempSize)) fail(`${id}: temp has fewer than ${ps.tempSize ?? gd.tempSize} visible slots`);
+    if (ps.temp.length > (ps.tempSize ?? gd.tempSize) && ps.temp.some((x) => x == null)) fail(`${id}: overflow queue has an unfilled slot`);
     // 临时整备区 = overflow only (PRTS 卫戍协议/帮助 §手牌区 "常规手牌区出现空位时自动移入", GitHub #82)
     if (ps.temp.some(Boolean) && ps.hand.some((x) => x == null)) fail(`${id}: a temp piece waits while a hand slot is free`);
     if (!(ps.shop.level >= 1 && ps.shop.level <= gd.maxShopLevel)) fail(`${id}: shop level ${ps.shop.level}`);
@@ -116,9 +125,9 @@ export function collectViolations(m, { limit = 25 } = {}) {
         const rec = pgd.chess(p.id);
         if (!rec) { fail(`${id}: unknown chess ${p.id}`); continue; }
         if (rec.isDiy && !rec.diyFor) fail(`${id}: owns ${p.id}, a 自选 slot it has not filled`);
-        const slots = morphSlotPolicy(ruleOption(m.rules, 'morphPairing'), (it) => !!pgd.item(it?.id)?.canGiveBond);
+        const slots = morphSlotPolicy(morphRule, (it) => !!pgd.item(it?.id)?.canGiveBond);
         if (!Array.isArray(p.items) || slots.slotsUsed(p.items) > slots.slotCap(gd.equipPerChess)) fail(`${id}: ${p.id} carries ${p.items && p.items.length} items`);
-        if (ruleOption(m.rules, 'morphPairing') === 'plus' && (p.items || []).filter((it) => pgd.item(it?.id)?.canGiveBond).length > 1) fail(`${id}: ${p.id} carries multiple morphs`);
+        if (morphRule === 'plus' && (p.items || []).filter((it) => pgd.item(it?.id)?.canGiveBond).length > 1) fail(`${id}: ${p.id} carries multiple morphs`);
         for (const it of p.items || []) {
           note(ps, it);
           if (it.kind !== 'item' || !gd.item(it.id)) fail(`${id}: ${p.id} carries a bad item ${it.kind}:${it.id}`);
@@ -143,7 +152,6 @@ export function collectViolations(m, { limit = 25 } = {}) {
       }
     }
     // board
-    let deployed = 0;
     // a pure read (Match.deployMapFor: the field the player deploys on now) — PlayerState.deployMap() would update the
     // player's cached field / legality flag, and this checker must not change when a later recompute moves pieces
     const dmap = typeof m.deployMapFor === 'function' ? m.deployMapFor(ps) : ps.deployMap();
@@ -160,9 +168,11 @@ export function collectViolations(m, { limit = 25 } = {}) {
       // an outside-bound summon (战术锚点, PlayerState.summonExcluded) outside it
       const out = p.kind === 'token' && typeof ps.summonExcluded === 'function' ? ps.summonExcluded(p) : null;
       if (out && out.has(k)) fail(`${id}: ${p.id} on ${k}, inside its owner's attack range`);
-      if (p.kind === 'chess') deployed++;
     }
-    if (deployed > ps.deployCap) fail(`${id}: ${deployed} chess deployed > cap ${ps.deployCap}`);
+    // 占位人数 — the same number the placement check and the player's 「剩余可放置」 read (PlayerState.deployCount,
+    // player/basics.js): a 炸惊 卫戍 「部署后不占用可部署位置」 piece (bb.no_deploy_slot, 虎狼丸) stands on the field without
+    // taking a slot, so counting raw chess here would fail a legal board. In every official mode the two numbers are equal.
+    if (ps.deployCount > ps.deployCap) fail(`${id}: ${ps.deployCount} chess 占位 > cap ${ps.deployCap}`);
     // merges are immediate
     const copies = new Map();
     for (const p of all) if (p.kind === 'chess' && pgd.chess(p.id) && !gd.isGolden(p.id)) { const b = gd.baseIdOf(p.id); copies.set(b, (copies.get(b) || 0) + 1); }

@@ -147,10 +147,15 @@ export class PlayerViews {
       // 炸惊模拟 · 惊变: the cards this player owns (ids, name, rarity, flavour, bond) and the 重抽 left in an open 惊变
       // draft. Gated on the mode flag, so an official mode's private view keeps exactly the keys it has today.
       ...(this.gd.zhajing ? { jibian: this.jibianView() } : {}),
-      // 超限模拟 「词条」（业主 2026-10-31）: 已选走的 id、无限段池子里还剩什么、还有哪几回合会开三选一。
-      // 只在超限局出现（Match.isInfinite），普通 / 湮灭 / 炸惊的私有视图一个字节都不变。
-      ...(this.m && this.m.isInfinite && typeof this.m.relicsOverlimitView === 'function'
-        ? { relicsOverlimit: this.m.relicsOverlimitView() } : {}),
+      // 超限模拟 「词条」（业主 2026-10-31；2026-11-02 改为**每人一份**）：已选走的 id、无限段池子里还剩什么、还有
+      // 哪几回合会开三选一 —— 三样都是**他自己**的（player/overlimit.js relicsView）。三选一进行中再带上他自己那一手
+      // 候选（`relicDraft`，公开帧 m.public.sp 不带任何卡面，别人看不到）。只在超限局出现（Match.isInfinite），
+      // 普通 / 湮灭 / 炸惊的私有视图一个字节都不变。
+      ...(this.m && this.m.isInfinite && typeof this.relicsView === 'function'
+        ? {
+          relicsOverlimit: this.relicsView(),
+          ...(this.relicDraft ? { relicDraft: this.relicDraftView() } : {}),
+        } : {}),
       // 炸惊模拟 · 锻造器: the grant counters (`count`/`killsPaid`/`elites`/`per`), the accumulated `forged` table and the
       // current `rolled` cards. Only a ZHAJING private view grows the key — everywhere else `this.forge` is null.
       ...(this.gd.zhajing && this.forge ? { forge: this.forgeView() } : {}),

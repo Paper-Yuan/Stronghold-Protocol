@@ -277,8 +277,8 @@ test('普通档逐字节不变: 只有 from=\'ext\' 且不在玩法包档时才�
 
 // 业主 2026-10-29：两个特殊玩法的干员调配整屏不再有顶上那行档位切换，模式名改标在卡片视图「说明」键的右侧。
 test('特殊玩法档: 不画档位横行（条件渲染），模式名标在「说明」键右侧；官方四档仍有三档可切', () => {
-  // 1) 判定：本屏当前档来自 store（'normal' | 'zhajing' | 'annihilation'）；房内入口按房间的难度 / modeId 认玩法包房
-  assert.match(LOADOUT_SRC, /const setTier = st\.mode !== 'normal' \? st\.mode : \(st\.from === 'room' \? roomTierOf : 'official'\);/);
+  // 1) 判定：本屏当前档来自 store（'normal' | 'zhajing' | 'annihilation'）；玩法包房里缺省档也按房间认（见下一条测试）
+  assert.match(LOADOUT_SRC, /const setTier = st\.mode !== 'normal' \? st\.mode : \(roomTierOf !== 'official' \? roomTierOf : 'official'\);/);
   assert.match(LOADOUT_SRC, /const playSet = setTier === 'zhajing' \|\| setTier === 'annihilation';/);
   // 2) 模式名复用既有 msgid（四包里都有），本轮**没有新增字面量**
   assert.match(LOADOUT_SRC, /const playSetLabel = setTier === 'annihilation' \? t\('湮灭模拟'\) : setTier === 'zhajing' \? t\('炸惊模拟'\) : null;/);
@@ -303,6 +303,38 @@ test('特殊玩法档: 不画档位横行（条件渲染），模式名标在「
   assert.match(LOADOUT_CSS, /\.lo-set \{[^}]*height: max\(\.4rem, 24px\);/);
   assert.match(LOADOUT_CSS, /\.lo-set \{[^}]*font-size: max\(calc\(\.15 \* var\(--t\)\), 11px\);/);
   assert.match(LOADOUT_CSS, /\.lo-set--zhajing \{[^}]*color: var\(--amber\);/);
+});
+
+test('玩法包房的三个入口同一档: 房内 / 进入选择后（简报）/ 局内休整期都开该房的玩法包档，官方房仍是普通档', () => {
+  // 报障（2026-11-02）：同一间炸惊房，房内是 99 名炸惊干员，进入选择后（简报 INFO_CHECK）却退回官方那 112 名 ——
+  // 三条入口只传了 from，openLoadout 的缺省档是 'normal'，setTier 又只在 from==='room' 时读房间。现在两处都按房间。
+  assert.match(LOADOUT_SRC, /const roomTier = extensionRoomOf\(useStore\(\(s\) => s\.room\?\.difficulty \?\? s\.room\?\.modeId \?\? null, Object\.is\)\);/);
+  assert.match(LOADOUT_SRC, /onClick=\$\{\(\) => openLoadout\(from, null, null, roomTier === 'official' \? 'normal' : roomTier\)\}/,
+    '入口按钮把房间的档一起交出去');
+  // openLoadout 的缺省仍是 normal：官方房与大厅那一行行为不变
+  assert.match(SYNC_SRC, /export function openLoadout\(from = 'lobby', sel = null, tab = null, mode = 'normal'\)/);
+  // 屏幕这一侧再兜一层：玩法包房里哪怕 mode 没传，也不落回官方档
+  assert.match(LOADOUT_SRC, /const setTier = st\.mode !== 'normal' \? st\.mode : \(roomTierOf !== 'official' \? roomTierOf : 'official'\);/);
+  assert.doesNotMatch(LOADOUT_SRC, /st\.from === 'room' \? roomTierOf : 'official'/, '只认房内入口的那一支已去掉');
+  // 简报 / 休整期用的就是这颗按钮，没有第二套入口
+  assert.match(read('public/js/screens/briefing.js'), /<\$\{LoadoutButton\} from="briefing"/);
+  assert.match(read('public/js/screens/game.js'), /<\$\{LoadoutButton\} from="prep"/);
+});
+
+// 报障（2026-11-02，「手机端 1-6 阶显示不出来」）：手机（横屏 792×360）上卡片视图一屏就是一阶（第 1 阶组 775 px、
+// 整条 5552 px ≈ 7 屏），而 ≤900 px 的媒体查询又把底栏的「N阶」文字整条藏掉，只剩 Ⅰ…Ⅵ 六颗裸罗马数字 ——
+// 既看不出那是 1-6 阶，也不像个跳转键。现在：文字只在真的放不下的窄屏（< 560 px，竖屏手机）才收起，并且横向一滑按阶吸附。
+test('手机端卡片视图: 底栏 1-6 阶保留「N阶」文字（≤560 px 才收起），横向一滑停在下一阶', () => {
+  const at560 = LOADOUT_CSS.indexOf('@media (max-width: 560px)');
+  assert.ok(at560 > 0, '窄屏收起文字的媒体查询在（竖屏手机）');
+  assert.match(LOADOUT_CSS.slice(at560), /\.lo-bbar__tier > span:not\(\.lo-bbar__roman\):not\(\.lo-bbar__diy\) \{ display: none; \}/);
+  const at900 = LOADOUT_CSS.slice(LOADOUT_CSS.indexOf('@media (max-width: 900px)'), at560);
+  assert.ok(at900.length > 0, '900 px 那一档还在');
+  assert.doesNotMatch(at900, /\.lo-bbar__tier > span:not\(\.lo-bbar__roman\)/, '792 px 的横屏手机保留 1阶…6阶');
+  // 一屏一阶：横向滚动按阶吸附；当前阶仍由 DeckView 的 onScroll 报给底栏（那块没改）
+  assert.match(at900, /\.lo-deck \{ scroll-snap-type: x proximity; \}/);
+  assert.match(at900, /\.lo-tgroup \{ scroll-snap-align: start; \}/);
+  assert.match(LOADOUT_SRC, /onTier\(cur\)/);
 });
 
 test('返回路径: 从二级页进来的干员调配关掉后回到二级页（二级页没被卸载）', () => {
@@ -352,8 +384,8 @@ test('矮屏与减动效: 二级页角落那颗窄条在 ≤520 高只收小不�
   })();
   assert.ok(short, 'a short-screen block for the theme buttons');
   assert.match(short, /\.ext-theme__slot \{ min-height: max\(\.34rem, 30px\);/);
-  // 业主 2026-10-30：矮屏也要背景图（与桌面同一张），只把不透明度收一档；遮罩与对比度规则保留
-  assert.match(short, /\.ext-theme\[data-theme\] \.ext-theme__art-img \{ display: block; opacity: \.5; \}/, '矮屏仍画背景图（收一档透明度）');
+  // 业主 2026-10-30：矮屏也要背景图（与桌面同一张）；2026-11-04：`.5` 在真机上几乎看不出底图，抬到 `.8`（遮罩不变）
+  assert.match(short, /\.ext-theme\[data-theme\] \.ext-theme__art-img \{ display: block; opacity: \.8; filter: blur\(3px\)/, '矮屏仍画背景图（不透明度抬到看得出）');
   const reduceAt = lobbyCss.lastIndexOf('@media (prefers-reduced-motion: reduce)');
   assert.ok(reduceAt > 0);
   assert.match(lobbyCss.slice(reduceAt), /\.ext-foot__pool, \.ext-theme__rules, \.ext-theme__pool \{ transition: none; \}/);

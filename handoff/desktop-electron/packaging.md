@@ -211,6 +211,7 @@
 | **体积** | 精简 330–380 MB / 全量 ~1.4 GB 安装后；解压 39k 小文件慢 | 全量版走「素材包单独导入」（复用 `public/js/assetPack.js` + 标题画面的「导入素材包」）；生产 `node_modules` 裁掉 pixi/three（43 MB） |
 | **启动时间** | `http/buildTag.js:23` 的 `BUILD_INPUTS` 含 `data`（45 MB），启动时 `statSync` 全树；`assetIndex` 后台扫 39k 文件 | 打包时**固化 build tag**（作为构建产物写入，跳过运行时扫描）；`assetIndex` 保持后台启动（现状已是 `index.js:254`）；延迟窗口显示或用 splash |
 | **杀软误报** | 未签名 + 起监听 + fork + 联网 → 启发式命中；Defender/360 拦截 | 见 2.5；**首次运行引导加上「防火墙允许」说明** |
+| **首启文件缺失** | 复制/解压没结束就双击（3 GB、约 6 万文件）→ `ERR_MODULE_NOT_FOUND: …shared/constants.js`，弹 Electron 原生崩溃框、再开就好 | 入口改成延迟 `import` + 重试 7 次（≈11 s）+ 中文对话框/日志；现场与证据见 [DESKTOP-STARTUP-MODULE-2026-11-03.md](../DESKTOP-STARTUP-MODULE-2026-11-03.md) |
 | **离线资产** | 无素材时客户端 404、战场景缺失、语音退化为中文（`docs/DEPLOY.md:254`） | 只降级不崩：`docs/ASSETS.md` 口径已有 fallback；提供「导入素材包」入口与「素材目录」设置 |
 | **与 `npm run dev/start` 的关系** | `package.json:24` `main` 是 `server/index.js`，Electron 会把**服务器**当渲染入口；端口 3000 与开发服务器互抢 | **不改 `main`**；用 electron-builder `extraMetadata.main = desktop/main.mjs` 把打包后的 `package.json.main` 改成桌面入口（源码仓库保持原样，`npm start/dev` 不受影响）；端口冲突靠 `probePort` 分级处理 |
 | **子进程 fork** | 换官方版本 / 装玩法插件时 `fork` 到 `electron.exe` 失败 | 见 2.2（`execPath` / `ELECTRON_RUN_AS_NODE`） |

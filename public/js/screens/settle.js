@@ -234,10 +234,19 @@ function Logo() {
   </div>`;
 }
 
-/** The mode pill: the official difficulty plate (its emblem, no text) under the difficulty's name. */
+/**
+ * The mode pill: the official difficulty plate (its emblem, no text) under the difficulty's name.
+ *
+ * 超限局（`r.isInfinite`，即 `m.public.isInfinite`）不是官方难度：它换成紫色的 `smode__inf` 胶囊（∞ + 「超限模拟」，
+ * 与大厅特殊难度卡、局内顶栏那枚标签同一套 `--inf-*`），而不是红色的终极铭牌 —— 那块牌读起来就是一局普通的终极模拟
+ * （业主 2026-11-02）。真正的终极模拟与其它三档逐字段不变。
+ */
 function ModePill({ r }) {
   const d = r.difficulty;
   if (!d) return null;
+  if (r.isInfinite) {
+    return html`<span class="smode" data-infinite="true"><span class="smode__inf">∞ ${t('超限模拟')}</span></span>`;
+  }
   const key = String(d).toLowerCase();
   return html`<span class=${cx('smode', `smode--${key}`)} style=${`--d-color:${DIFFICULTY_COLORS[d] || 'var(--text-lo)'}`}>
     <${Sprite} k=${`settle/mode_${key}`} class="smode__bg" fallback=${html`<span class="smode__bg smode__bg--css"><${DifficultyIcon} difficulty=${d} /></span>`} />
@@ -433,7 +442,9 @@ function SettleTestMark({ res }) {
   return html`<span class="settle__test" data-testid="settle-test"><${TestMark} /> ${t('测试对局')}${Number.isInteger(res.testActions) ? html` · ${t('测试指令 {n} 次', { n: res.testActions })}` : null}</span>`;
 }
 
-/** 超限档案（业主 2026-10-26）：m.result.overlimit 的展示；本机最佳存 localStorage，只影响本机。 */
+/** 超限档案（业主 2026-10-26）：m.result.overlimit 的展示；本机最佳存 localStorage，只影响本机。
+ *  旧版「本局词条」那一条（计数 + chips + 脚注）随旧版词条抉择于业主 2026-11-02 决定一起删除：
+ *  现在本局词条看局内左下角那颗「词条」键（ui/overlimitRelics.js OverlimitRelicPanel，数据 m.private.relicsOverlimit）。 */
 const OL_BEST_KEY = 'sp.overlimit.best';
 function readOlBest() {
   try { return Math.max(0, Number(localStorage.getItem(OL_BEST_KEY)) || 0); } catch { return 0; }
@@ -446,7 +457,6 @@ export function OverlimitArchive({ data, onClose }) {
     try { localStorage.setItem(OL_BEST_KEY, String(data.maxRound)); } catch { /* private mode */ }
   }, [newRecord, data.maxRound]);
   const kills = Array.isArray(data.bossKills) ? data.bossKills : [];
-  const mods = Array.isArray(data.traitMods) ? data.traitMods : [];
   const bestBond = data.bestBond || null;
   return html`<div class="olarch" role="dialog" aria-modal="true" aria-label=${t('超限档案')} data-testid="overlimit-archive">
     <div class="olarch__card">
@@ -459,16 +469,11 @@ export function OverlimitArchive({ data, onClose }) {
         ${newRecord ? html`<i class="olarch__new">NEW RECORD · ${t('本机最佳')}</i>` : null}</div>
       <div class="olarch__stats">
         <span><i>${t('Boss 击杀')}</i><b class="num">${kills.length}</b></span>
-        <span><i>${t('词条')}</i><b class="num">${mods.length}</b></span>
         <span><i>${t('最高盟约')}</i><b class="num">${bestBond ? bestBond.layers : 0}</b><em>${bestBond ? bestBond.name : t('层')}</em></span>
       </div>
       ${kills.length ? html`<ul class="olarch__kills">
         ${kills.slice(0, 6).map((k, i) => html`<li key=${i}><span class="r">R${k.round}${k.phase > 1 ? ' · 2' : ''}</span><span class="n">${k.name}</span><span class="tag">LEADER</span></li>`)}
       </ul>` : null}
-      ${mods.length ? html`<div class="olarch__chips">
-        ${mods.slice(0, 12).map((x, i) => html`<span key=${i} class=${cx('olarch__chip', x.polarity === 'neg' && 'is-neg')}>${x.name}</span>`)}
-      </div>` : null}
-      <p class="olarch__note">${t('词条从选定回合起生效，贯穿本局剩余战斗；本机最佳只保存在这台设备上。')}</p>
     </div>
   </div>`;
 }
@@ -576,9 +581,8 @@ function TeamCard({ p, i, gd, self, victory, raw }) {
         ${band ? html`<span class="tcard__band"><${BandIcon} bandId=${band.bandId} size="xs" /><span>${band.name}</span></span>` : null}
       </span>
     </div>
-    <div class=${cx('tcard__chips', social && !p.isBot && 'has-like')}>
+    <div class="tcard__chips">
       <span class="tchip tchip--cup" title=${t('获得奖杯')}><${Icon} name="crown" /><b class="num">+${p.trophies}</b></span>
-      <${SocialChips} p=${p} self=${self} social=${social} />
     </div>
   </article>`;
 }

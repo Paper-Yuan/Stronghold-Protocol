@@ -311,6 +311,12 @@ export class PlayerEconomy {
     this._openLevelSlots();
     this.m.tickerFor('SHOP_LEVEL', [this.name, String(this.shop.level)], { playerId: this.playerId, param: String(this.shop.level) });
     this.m.dispatch(this, 'onLevelUp', { level: this.shop.level, price });
+    // 炸惊模拟 规则4 (GameData.shopGift): reaching one of the mode's gift levels hands the player a free 变形同构体
+    // (the 转职球, chess_item_6_09_e_a). Granted like any other item — hand when it fits, else the 临时整备区 queue,
+    // and it merges into the elite copy when a second one arrives and the record allows it. `gd.shopGift` is null in
+    // every other mode, so an official level-up does exactly what it did before.
+    const gift = this.gd.shopGift;
+    if (gift && gift.levels.includes(this.shop.level)) this.acquireItem(gift.itemId, { source: 'shopLevel' });
     this._afterSpend(price, 'levelUp');
     this.dirty();
     return OK;

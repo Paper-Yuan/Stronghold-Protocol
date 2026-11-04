@@ -3,8 +3,11 @@
  * 由 ui/cardArt.js 懒加载（与 ui/forge.js / ui/jibian.js / ui/relics.js 同一个写法），不进 index.html。
  *
  * 三条硬约束：
- *   1. 精一与精二是同一套全幅立绘的两个精英阶段（`char/illust/<id>_1.png` / `<id>.png`，同尺寸），
- *      两者一律 `object-fit: cover`（框比图窄，靠缩放/平移取景）；没有「简略图」角标/contain 特例。
+ *   1. 立绘**完整显示**：座位卡的立绘框是竖长的（桌面实测约 222×467），精二立绘却是近方形大图，旧的 cover 只露出
+ *      画面中间 24%–38%（业主 2026-11-02 报的「立绘显示不全」）。现在由 ui/cardArt.js 的 artFit 把「内容框」等比缩进
+ *      **立绘框**里（px 定位，object-fit 不参与裁剪），空出来的地方是同一张图的 `.cardart__bg` 虚化铺满；缩放 0.8–2.0× 照旧。
+ *      面板里的「卡片窗口」是**整张卡**：顶条 + 立绘框 + 名字条，全按真卡现量的比例画（业主 2026-11-03：
+ *      「调整的位置和实际显示完全不对等」「原玩家名片位置也不显示了」）。
  *   2. 触屏：滑杆与按键的地板 24px（本仓 TOUCH_MIN），矮屏不缩到点不着。
  *   3. 字号全部 `max(<px 地板>, calc(k * var(--t)))` —— test/ui/ui-size.test.js 的六档地板口径。 */
 
@@ -28,14 +31,23 @@
   color: var(--text-hi);
   letter-spacing: .02em;
 }
-.cardart__ver {
+.cardart__ver,
+.cardart__fit {
   display: inline-flex;
+  flex-wrap: wrap;
   border: 1px solid var(--line-2);
   background: rgba(0, 0, 0, .3);
+  min-width: 0;
 }
+/* 取景：完整（整幅缩进框里）/ 填满（铺满框、边缘裁掉）。两组按钮同一套视觉 */
+.cardart__fit { margin-left: .06rem; }
 .cardart__vbtn {
   min-height: 24px;
   min-width: 40px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 .12rem;
   border: 0;
   border-right: 1px solid var(--line);
@@ -63,12 +75,52 @@
 }
 .cardart__reset:hover { border-color: var(--line-3); color: var(--text-hi); }
 
-/* ---- 取景框 ------------------------------------------------------------------------------------------------------- */
+/* ---- 版面：先干员（可换），再立绘（精一 / 精二 / 每一套皮肤各一颗），再取景 ------------------------------- */
+.cardart__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .06rem;
+  min-width: 0;
+}
+.cardart__k {
+  flex: none;
+  font-size: max(11px, calc(.14 * var(--t)));
+  color: var(--text-lo);
+}
+.cardart__opname {
+  min-width: 0;
+  font-size: max(12px, calc(.17 * var(--t)));
+  font-weight: 800;
+  color: var(--text-hi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cardart__pick {
+  margin-left: auto;
+  min-height: 24px;
+  min-width: 48px;
+  padding: 0 .12rem;
+  border: 1px solid var(--line-2);
+  background: rgba(0, 0, 0, .3);
+  color: var(--text-lo);
+  font-size: max(11px, calc(.16 * var(--t)));
+  font-weight: 700;
+  cursor: pointer;
+}
+.cardart__pick:hover { border-color: var(--line-3); color: var(--text-hi); }
+
+/* ---- 取景框 -------------------------------------------------------------------------------------------------------
+ * 取景框是**正方形**：中间按座位卡的比例（232 : 560）框出一条竖长「卡片窗口」（.cardart__win），窗口里就是卡片
+ * 真正露出来的那一块，窗口外面留着看「多出来的画面在哪」，拖动时一眼能看出位置怎么变（业主 2026-11-02）。
+ * 旧写法 width:100% + aspect-ratio:3/4 + max-height:3.4rem 在 1280×720 上会变成 600×227 的横条（手机上 345×136），
+ * 立绘在里面只剩中间一条 —— 「调整位置时只看到中部一块、上下移动也看不到真实图片」就是它。 */
 .cardart__frame {
   position: relative;
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  max-height: 3.4rem;
+  width: min(100%, 4rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
   overflow: hidden;
   border: 1px solid var(--line-2);
   background: linear-gradient(180deg, #2a302d, #151917);
@@ -79,13 +131,119 @@
 }
 .cardart__frame:active { cursor: grabbing; }
 .cardart__frame:focus-within { border-color: var(--mint-600); }
+/* 两层图都由 ui/cardArt.js 摆位：底下虚化铺满（不参与取景），上面是按内容框缩好的那张（px 尺寸/位置走内联 style）。
+   量框/量图之前内联 style 退回 `width/height:100%; object-fit: contain`，所以这里只钉公共部分。 */
+.cardart__bg,
 .cardart__img {
+  position: absolute;
   display: block;
-  width: 100%;
-  height: 100%;
   transform-origin: center center;
   -webkit-user-select: none;
   user-select: none;
+  pointer-events: none;
+}
+/* **必须解除全局 `img { max-width: 100% }`**（theme.css）：立绘按 artFit 用 px 摆，宽度常常大于画布里那张卡的宽度，
+   全局上限会把图**横向压扁**到容器宽、而高度照旧 —— 画面位置/比例全变，业主 2026-11-03 报的
+   「调整的位置和实际显示完全不对等」就是它（桌面实测 413px 被压成 218px）。 */
+.cardart__img {
+  max-width: none;
+  max-height: none;
+}
+/* 整卡：卡片真正露出来的那一块。卡外压暗（box-shadow 铺满整个正方形），边框标出边界；顶条与名字条画在里面 */
+.cardart__win {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  border: 1px solid var(--mint-400, #5df0c6);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55);
+}
+/* 卡片顶条（P1 那条）：真实卡上是 P 编号横条，这里只画条子，卡宽太窄放不下字 */
+.cardart__stripbar {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: -1px;
+  display: block;
+  background: #2b2e2e;
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+}
+/* 卡底的名字条：可读的名片底图 + 头像 + 名字（业主 2026-11-03：「原玩家名片位置也不显示了」—— 预览里要看得见它） */
+.cardart__plate {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  padding: 0 3px;
+  background: linear-gradient(90deg, #26302d, #161a19);
+  border-top: 1px solid rgba(255, 255, 255, .1);
+}
+.cardart__plate .nc-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .92;
+}
+.cardart__plate .nc-layer img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* 与座位牌同一口径：名片素材左右各有约 3% 透明留白，放大 1.06 把留白推出框，预览才不会在两侧留黑缝 */
+  transform: scale(1.06);
+  transform-origin: center center;
+}
+.cardart__plate::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(6, 9, 8, .25), rgba(6, 9, 8, .55));
+}
+.cardart__pav,
+.cardart__prow { position: relative; z-index: 1; }
+.cardart__pav {
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: min(14px, 100%);
+  width: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  font-size: max(8px, calc(.09 * var(--t)));
+  font-weight: 900;
+  color: #eef0ef;
+  background: #101413;
+  border: 1px solid rgba(255, 255, 255, .55);
+}
+.cardart__prow { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.cardart__pname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: max(8px, calc(.09 * var(--t)));
+  font-weight: 800;
+  color: #f0f4f2;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .9);
+}
+.cardart__pno { flex: none; font-size: max(7px, calc(.075 * var(--t))); color: rgba(255, 255, 255, .6); }
+.cardart__bg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  filter: blur(22px) brightness(.32) saturate(.85);
+  transform: scale(1.12);
+}
+/* 座位卡里的立绘容器：盖满整张卡的画面区，卡自己的角标/名字条压在它上面（z-index 见 room.css） */
+.cardart__stillwrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 .cardart__glyph {
@@ -145,13 +303,15 @@
   min-height: max(.36rem, 24px);
 }
 
-/* ---- 矮屏（667×375 / 844×390）：框矮一点，滑杆仍留 24px ---------------------------------------------------------- */
+/* ---- 矮屏（667×375 / 844×390）：框窄一点（比例不变），滑杆仍留 24px ---------------------------------------------- */
 @media (max-height: 480px) {
-  .cardart__frame { max-height: 2.2rem; }
+  .cardart__frame { width: min(100%, 2.4rem); }
   .cardart { gap: .06rem; }
+  /* 卡只有几十像素宽时，这句提示会压住卡面；拖动本身就够直白，矮屏不画 */
+  .cardart__hint { display: none; }
 }
 @media (max-height: 380px) {
-  .cardart__frame { aspect-ratio: 16 / 9; max-height: 1.9rem; }
+  .cardart__frame { width: min(100%, 2rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -136,7 +136,7 @@ export function StepHeader({ step, of, title, micro, pub, total, onExit, extra =
         <${PingPill} ms=${conn.ping} online=${conn.status === 'online'} />
       </div>
       <div class=${`stephead__mode${extra ? ' has-extra' : ''}`}>
-        ${pub?.difficulty ? html`<${DifficultyTag} difficulty=${pub.difficulty} />` : null}
+        ${pub?.difficulty ? html`<${DifficultyTag} difficulty=${pub.difficulty} infinite=${!!pub?.isInfinite} />` : null}
         ${pub?.test ? html`<${TestMark} />` : null}
         ${extra}
       </div>

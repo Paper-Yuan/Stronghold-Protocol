@@ -173,8 +173,8 @@ export function difficultyInfo(roomMode, difficulty, erosion = 1) {
         ? t('终极难度的无限推演：第 16 回合起敌人按指数成长，回合数一路涨下去。')
         : t('与至多 3 名博士一起无限推演：敌人数量与 Boss 血池按在场人数放大。'),
       effects: soloMode
-        ? [t('R16 起无限回合'), t('每 5 轮 Boss 关口'), t('词条抉择 · Boss 词缀 · 风险契约')]
-        : [t('2–4 人同盟'), t('人数越多，敌人越强'), t('词条抉择 · Boss 词缀 · 风险契约')],
+        ? [t('R16 起无限回合'), t('每 5 轮 Boss 关口'), t('词条抉择 · Boss 词缀')]
+        : [t('2–4 人同盟'), t('人数越多，敌人越强'), t('词条抉择 · Boss 词缀')],
       // no last round: the brief reads 「∞ 回合」 (the card's own meta line says 无上限)
       rounds: '∞',
       hidden: false,

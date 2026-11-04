@@ -17,6 +17,7 @@ import { DEFAULT_VERSION, VERSIONS, versionById, versionSlug, versionOfData } fr
 import { loadProfile, pinGroupOf, pinnedShaOf } from '../tools/versions/profiles.mjs';
 import { bondActiveType, selfBackupPreset, launchModes, launchMilestones, applyAdapters } from '../tools/versions/adapters.mjs';
 import { validateReferences } from '../shared/plugins/validate.js';
+import { richTextPlain } from '../public/js/ui/richText.js';
 import { DATA_DIR, VERSION_DATA_FILES, getData, getVersionData, loadData, resetVersionData, versionDataDir } from '../server/data.js';
 import { createStaticHandler, startServer } from '../server/index.js';
 
@@ -24,9 +25,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = join(ROOT, 'tools', 'build-data.mjs');
 const CACHE = join(ROOT, '.cache', 'gamedata');
 const EN = JSON.parse(readFileSync(join(ROOT, 'public', 'i18n', 'en.json'), 'utf8'));
-/** The 15 files tools/build-data.mjs builds, plus the copy of data/tuning.json. */
+/** The files tools/build-data.mjs builds, plus the copy of data/tuning.json. */
 const BUILT = ['backups', 'bands', 'bonds', 'bosses', 'chess', 'choices', 'config', 'effects', 'enemies', 'factions', 'garrisons',
-  'items', 'stages', 'tokens', 'waves'];
+  'items', 'relicsOverlimit', 'relicsOverlimitNegative', 'stages', 'tokens', 'waves'];
 const OTHERS = VERSIONS.filter((v) => v.id !== DEFAULT_VERSION);
 const REBUILD_ALL = `rebuild every version: ${VERSIONS.map((v) => `node tools/build-data.mjs --version ${v.id}`).join('; ')} `
   + '(a version also reads data/assets.json, data/tuning.json and docs/research/*.json, so a default-side change to those can make it stale)';
@@ -37,9 +38,9 @@ const REBUILD_ALL = `rebuild every version: ${VERSIONS.map((v) => `node tools/bu
  * levels: 35 at a launch (levels 36–60 open with the second sub-version, adapter launchMilestones), 60 in V1_2.
  */
 const PINNED = Object.freeze({
-  'act2autochess@V2_1': { bonds: 23, bands: 36, visibleNonDiy: 115, chess: 240, items: 115, effects: 361, hiddenCore: [350, 1200], milestones: 35 },
-  act1autochess: { bonds: 18, bands: 30, visibleNonDiy: 95, chess: 200, items: 89, effects: 281, hiddenCore: [300, 1000], milestones: 60 },
-  'act1autochess@V1_1': { bonds: 18, bands: 20, visibleNonDiy: 95, chess: 200, items: 89, effects: 281, hiddenCore: [300, 1000], milestones: 35 },
+  'act2autochess@V2_1': { bonds: 23, bands: 36, visibleNonDiy: 115, chess: 240, items: 116, effects: 362, hiddenCore: [350, 1200], milestones: 35 },
+  act1autochess: { bonds: 18, bands: 30, visibleNonDiy: 95, chess: 200, items: 90, effects: 282, hiddenCore: [300, 1000], milestones: 60 },
+  'act1autochess@V1_1': { bonds: 18, bands: 20, visibleNonDiy: 95, chess: 200, items: 90, effects: 282, hiddenCore: [300, 1000], milestones: 35 },
 });
 
 const readJson = (dir, name) => JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8'));
@@ -165,11 +166,11 @@ for (const v of OTHERS) {
     }
   });
 
-  test(`data/${v.dir}: the 16 files, under 6 MB, config.version, the profile's counts, no effectRef, the trigger deviations of its profile, references resolve`, async () => {
+  test(`data/${v.dir}: the 18 files, under 6 MB, config.version, the profile's counts, no effectRef, the trigger deviations of its profile, references resolve`, async () => {
     const { profile } = await loadProfile(v.id);
     const dir = join(ROOT, 'data', v.dir);
     const names = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
-    assert.deepEqual(names, [...BUILT, 'tuning'].sort(), 'exactly the 15 built files and tuning.json');
+    assert.deepEqual(names, [...BUILT, 'tuning'].sort(), 'exactly the 17 built files and tuning.json');
     for (const n of VERSION_DATA_FILES) assert.ok(names.includes(n), `${n}.json: server/data.js VERSION_DATA_FILES expects it`);
     const total = BUILT.reduce((n, f) => n + statSync(join(dir, `${f}.json`)).size, 0);
     assert.ok(total < 6 * 1024 * 1024, `${v.id}: ${total} bytes`);
@@ -199,6 +200,23 @@ for (const v of OTHERS) {
       milestones: f.config.rewards.milestones.length,
     }, pin, `${v.id}: the pinned counts`);
     assert.deepEqual(f.config.rewards.milestones.map((m) => m.level), Array.from({ length: pin.milestones }, (_, i) => i + 1), `${v.id}: the 功勋 levels 1…n`);
+    // 超限模拟（业主 2026-11-02：作为普通模式，四份官方数据都带它）：词条两张表 / FGO-SP 的装备 / 盟约 `inf` 覆盖块。
+    // 第一期没有【卡西米尔】与【叙拉古】，所以它只有 6 条 inf；其余版本 8 条。
+    assert.equal(f.relicsOverlimit.entries.length, 36, `${v.id}: 超限词条 36 条`);
+    assert.equal(f.relicsOverlimitNegative.count, 17, `${v.id}: 超限负面词条 17 条`);
+    assert.equal(f.items.chess_item_ol_01_e_a?.olOnly, true, `${v.id}: FGO-SP 的装备在 items.json`);
+    assert.equal(f.effects.eff_ol_core?.olOnly, true, `${v.id}: 它的 effect 在 effects.json`);
+    const infIds = Object.keys(f.bonds).filter((id) => f.bonds[id].inf);
+    assert.equal(infIds.length, v.id === 'act1autochess' || v.id === 'act1autochess@V1_1' ? 6 : 8, `${v.id}: 超限盟约覆盖块条数`);
+    for (const id of infIds) {
+      const inf = f.bonds[id].inf;
+      assert.ok(/【超限模拟】/.test(inf.desc) && /【超限模拟】/.test(inf.descRaw), `${v.id} ${id}: inf 带超限专属行`);
+      assert.equal(richTextPlain(inf.descRaw), inf.desc, `${v.id} ${id}: inf desc = richTextPlain(descRaw)`);
+      if (inf.effectDesc != null) assert.equal(richTextPlain(inf.effectDescRaw), inf.effectDesc, `${v.id} ${id}: inf effectDesc = richTextPlain(effectDescRaw)`);
+      // 版本自己的正文 + 追加行：原文不能被默认版本的正文替换（第一期没有 9 人档等）
+      const first = f.bonds[id].desc.split('\n')[0];
+      assert.ok(inf.desc.startsWith(first), `${v.id} ${id}: inf 保留该版本自己的正文`);
+    }
     for (const [file, recs] of [['items', f.items], ['bands', f.bands]]) {
       for (const r of Object.values(recs)) assert.ok(!Object.hasOwn(r, 'effectRef'), `${file} ${r.id ?? r.bandId}: no effectRef (it would name a default-version id)`);
     }
@@ -218,7 +236,7 @@ for (const v of OTHERS) {
     assert.deepEqual(validateReferences(f), []);
   });
 
-  test(`data/${v.dir}: an offline rebuild reproduces all 16 files byte for byte`, { skip: process.env.DATA_DIR && 'DATA_DIR set' }, async (t) => {
+  test(`data/${v.dir}: an offline rebuild reproduces all 18 files byte for byte`, { skip: process.env.DATA_DIR && 'DATA_DIR set' }, async (t) => {
     const { profile } = await loadProfile(v.id);
     const shas = [...new Set(Object.values(profile.pins || {}))];
     const out = mkdtempSync(join(tmpdir(), 'sp-version-'));
@@ -297,14 +315,17 @@ test('data/versions/act2autochess-v2_1: the same-id records that differ from tod
   assert.deepEqual(changedIn((b) => b.units, (u) => Object.values(u.forms || {}).map((f) => (f.modules || []).map((m) => m.uniEquipId))),
     ['char_2012_typhon', 'char_2025_shu', 'char_300_phenxi', 'char_4138_narant']);
   // the 自选 pools: the 9 operators released after 03-14 are absent (怒潮凛冬 among them); 银灰, 空弦, 卡涅利安 and 伺夜 are
-  // V2_1-only 自选 picks (pending: the kitted gate drops them); 焰狐龙梓兰 and 结城理 are not excluded yet
+  // V2_1-only 自选 picks (pending: the kitted gate drops them); 焰狐龙梓兰 is excluded today only (a 联动寻访 by its
+  // display number), and 丰川祥子 — excluded in V2_1 — is a pick today (the owner's decision of 2026-11-01, build-data
+  // DIY_POOL_EXTRA, together with 结城理). The three v79 operators (塔露拉 / 冻河 / 国度) came with docs/research/26.
   const minus = (a, b) => a.filter((c) => !b.includes(c)).sort();
-  const later = ['char_1015_aglna2', 'char_1051_headb2', 'char_1052_kalts2', 'char_4226_veen', 'char_4228_closur', 'char_4229_aphris',
-    'char_4230_mcnist', 'char_4231_clemnt', 'char_4235_thumpy'];
+  const later = ['char_1015_aglna2', 'char_1051_headb2', 'char_1052_kalts2', 'char_4182_oblvns', 'char_4217_makoto', 'char_4226_veen',
+    'char_4228_closur', 'char_4229_aphris', 'char_4230_mcnist', 'char_4231_clemnt', 'char_4235_thumpy', 'char_4244_tocka',
+    'char_4246_dminon', 'char_4247_oxi'];
   const own = ['char_172_svrash', 'char_332_archet', 'char_426_billro', 'char_427_vigil'];
   assert.deepEqual([minus(Object.keys(today.diy.operators), Object.keys(v21b.diy.operators)), minus(Object.keys(v21b.diy.operators), Object.keys(today.diy.operators))], [later, own]);
   assert.deepEqual([minus(today.diy.ownedPool, v21b.diy.ownedPool), minus(v21b.diy.ownedPool, today.diy.ownedPool), v21b.diy.ownedPool.length], [later, own, 67]);
-  assert.deepEqual([minus(today.diy.excluded, v21b.diy.excluded), minus(v21b.diy.excluded, today.diy.excluded)], [['char_1048_orchd2', 'char_4217_makoto'], []]);
+  assert.deepEqual([minus(today.diy.excluded, v21b.diy.excluded), minus(v21b.diy.excluded, today.diy.excluded)], [['char_1048_orchd2'], ['char_4182_oblvns']]);
   const v21 = read('versions/act2autochess-v2_1', 'enemies');
   assert.deepEqual([v21.enemy_2085_skzjxd.rank, v21.enemy_10040_cnvbln.notCountInTotal], ['NORMAL', true]);
 });
@@ -609,10 +630,11 @@ test('pools: resolving by the normal item\'s effectId and the operator\'s charId
   // the shop-excluded items are the same five, keyed by effectId — 炸惊模拟's own items (`zjOnly`) are shop-excluded
   // too but belong to the play set, not to the official shop (`GameData.shopItemsByTier` drops them outside ZHAJING);
   // 湮灭专属 mod's 4 equipments (`annOnly`, bond-milestone rewards) are shop-excluded so that NO mode's shop lists
-  // them (there is no mod-gated annihilation shop pool yet — docs/ANNIHILATION-MODS.md §七 D-3).
+  // them (there is no mod-gated annihilation shop pool yet — docs/ANNIHILATION-MODS.md §七 D-3); 超限模拟's `eff_ol_core`
+  // (`olOnly`, the 超限 core card) likewise: its numbers live in the mode's own handler, not in the shop pool.
   assert.deepEqual(
     equip.filter((i) => i.shopExcluded && i.zjOnly !== true && i.annOnly !== true).map((i) => i.effectId).sort(),
-    ['eff_acarm042', 'eff_acarm043', 'eff_acarm044', 'eff_acarm045', 'eff_acarm072'],
+    ['eff_acarm042', 'eff_acarm043', 'eff_acarm044', 'eff_acarm045', 'eff_acarm072', 'eff_ol_core'],
   );
 });
 

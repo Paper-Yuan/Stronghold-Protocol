@@ -963,6 +963,13 @@
   .lo-top--deck .lo-tbtn__l, .lo-quickbtn__txt small, .lo-assist__k { display: none; }
   .lo-top--deck .lo-top__center { display: none; }
   .lo-top--deck { grid-template-columns: max-content minmax(0, 1fr); }
+  /* 卡片视图在手机上一屏就是一阶（792 px 下第 1 阶组 775 px、整条 5552 px ≈ 7 屏）：让横向一滑停到下一阶的组首，
+     底栏的 Ⅰ…Ⅵ 同时跟着走（DeckView 的 onScroll 报当前阶）。否则停在两组之间，看不出自己在哪一阶。 */
+  .lo-deck { scroll-snap-type: x proximity; }
+  .lo-tgroup { scroll-snap-align: start; }
+}
+/* 底栏「N阶」文字只在真的放不下六颗的窄屏（竖屏手机）才收起：手机上它既是 1-6 阶的唯一说明，也是跳转键 */
+@media (max-width: 560px) {
   .lo-bbar__tier > span:not(.lo-bbar__roman):not(.lo-bbar__diy) { display: none; }
 }
 @media (max-height: 520px) {

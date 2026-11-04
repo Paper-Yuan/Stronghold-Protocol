@@ -14,10 +14,11 @@
 //   * "同一行有3名干员" / "同一行每有1名干员" count the trait's owner (board chess of that row, self included).
 //   * POSITION "使自身及身后/身前一格干员的已激活盟约分别各层数+N": per target operator (a shared bond gets +N twice).
 //   * 瑰盐 "优先…更靠上的和更靠右的": highest row first (DESIGN §3: row 0 is the bottom), then highest column.
-//   * 购买价格为N (SERVER_CHESS_PRICE): bb.price is a discount off the tier price — 至简 (Ⅲ, 3) has 2 → 1, 红豆 (Ⅰ, 2)
-//     has 1 → 1, exactly the N both official texts give (user playtest #5: 至简 costs 1). The dispatcher runs it before
-//     every other onPrice modifier, so 远见's discount (to 0 at 150 layers since 0.1.3) and strategy caps act on the
-//     lowered price.
+//   * 购买价格为N (SERVER_CHESS_PRICE): on an official record `bb.price` is a discount off the tier price — 至简 (Ⅲ, 3)
+//     has 2 → 1, 红豆 (Ⅰ, 2) has 1 → 1, exactly the N both official texts give (user playtest #5: 至简 costs 1); on a
+//     炸惊 zj record it is the FINAL price (same source as GameData.zjChessPrice: 至简 1, not 3 − 1 = 2). The dispatcher
+//     runs it before every other onPrice modifier, so 远见's discount (to 0 at 150 layers since 0.1.3) and strategy caps
+//     act on the lowered / set price.
 //   * [ASSUMED] 余 SERVER_MOST_BOND: ties between most-member bonds are shuffled; the chess is a copy-weighted pool roll
 //     of any tier (the text gives no tier cap); a bond without an available chess falls through to the next tied one.
 //   * [ASSUMED] 松果: the "免费特殊招募" is a free pick-one offer of `rewardOffer.count` (3) chess of the pool's tier.
@@ -254,14 +255,21 @@ H.SERVER_GAIN_BOND_LAYER_BY_REFRESH_CNT = {
   },
 };
 
-// "购买价格为N": bb.price is the discount off the chess's tier price — 至简 (Ⅲ, 3 资金) carries 2 and 红豆 (Ⅰ, 2 资金)
-// carries 1, and both texts say 购买价格为1 (read as the new price, 至简 cost 2; user playtest #5). The dispatcher runs
-// this first on onPrice (effectsMeta.js), so bonds (远见 −1: 1 → 0) and strategies see the lowered price.
+// "购买价格为N": two readings, chosen by whose record the trait sits on —
+//   * 官方四档: `bb.price` is the discount off the chess's tier price — 至简 (Ⅲ, 3 资金) carries 2 and 红豆 (Ⅰ, 2 资金)
+//     carries 1, and both texts say 购买价格为1 (read as the new price, 至简 cost 2; user playtest #5). The dispatcher runs
+//     this first on onPrice (effectsMeta.js), so bonds (远见 −1: 1 → 0) and strategies see the lowered price.
+//   * 炸惊模拟 zj 记录: the generated 特质 took `bb.price` as the **final** price (「购买价格为1」⇒ 1, not 3 − 1),
+//     which is also what GameData.chessPrice builds its hard price table from (zjChessPrice). Subtracting it there would
+//     charge 2 (the 「两块钱至简」 report), so set the price instead of discounting it.
 H.SERVER_CHESS_PRICE = {
   onPrice(ctx, ev) {
     const p = ctx.source.bb.price;
     if (!Number.isFinite(p) || !ev) return;
-    ctx.modifyPrice(-p);
+    const piece = ctx.source.piece;
+    const rec = piece && typeof ctx.chessRecord === 'function' ? ctx.chessRecord(piece.id) : null;
+    if (rec && rec.zhajing === true && ctx.gd && ctx.gd.zhajing) ctx.setPrice(p);
+    else ctx.modifyPrice(-p);
   },
 };
 

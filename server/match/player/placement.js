@@ -13,9 +13,10 @@ import { summonPlacementGrid } from '../../../shared/summonPlacement.js';
 import { OK, fail } from './common.js';
 
 /**
- * 炸惊模拟 卫戍「部署后不占用可部署位置」: does `piece`'s chess carry a 特质 whose `bb.no_deploy_slot > 0`? Drives only
- * the "is the board full for this piece" test (deployBoard); deployCount stays what it is. Gated on `gd.zhajing` — the
- * 特质 belongs to the 炸惊 roster, so an official mode never relaxes its cap.
+ * 炸惊模拟 卫戍「部署后不占用可部署位置」: does `piece`'s chess carry a 特质 whose `bb.no_deploy_slot > 0`? Drives both
+ * the "is the board full for this piece" test (deployBoard) and what `PlayerState.deployCount` counts (basics.js) — a piece
+ * with this 特质 neither stops at the cap nor takes a slot from anyone else. Gated on `gd.zhajing` — the 特质 belongs to the
+ * 炸惊 roster, so an official mode never relaxes its cap.
  * @param {import('../gamedata.js').GameData} gd
  * @param {{ kind: string, id: string } | null} piece
  * @returns {boolean}
@@ -201,12 +202,15 @@ export class PlayerPlacement {
       return OK;
     }
     // hand/temp → board: a chess swap reuses the source slot, even with a full bench (round53).
-    if (!occ || occ.kind !== 'chess') {
-      // 炸惊模拟 卫戍「部署后不占用可部署位置」(bb.no_deploy_slot, 虎狼丸 garrison_zj_60_2_c): such a piece does not
-      // count against deployCap. Only the "may I place it" test is relaxed — deployCount itself is untouched (the bots,
-      // the deployCap view and audit.js read it), and the helper is gated on `gd.zhajing`, so an official mode keeps the
-      // strict check even if some plugin ever puts that 特质 on a chess of its own.
-      if (this.deployCount >= this.deployCap && !noDeploySlot(this.gd, piece)) return fail(ERR.BOARD_FULL);
+    // 炸惊模拟 卫戍「部署后不占用可部署位置」(bb.no_deploy_slot, 虎狼丸 garrison_zj_60_2_c): such a piece does not count
+    // against deployCap (basics.js deployCount), so BOTH paths must check the PROJECTED count — a replacement is not free
+    // when the piece leaving the board is one that does not count: 「虎狼丸 → 普通干员」 is a net +1 and, unchecked, the
+    // player could repeat the swap until the whole field stands full (player report 2026-10-17). Only the placed piece
+    // itself may be exempt from the cap; the helper is gated on `gd.zhajing`, so an official mode keeps the strict check.
+    {
+      const occCounted = !!occ && occ.kind === 'chess' && !noDeploySlot(this.gd, occ);
+      const projected = this.deployCount - (occCounted ? 1 : 0);
+      if (projected >= this.deployCap && !noDeploySlot(this.gd, piece)) return fail(ERR.BOARD_FULL);
     }
     this._detach(loc);
     if (occ) {
@@ -332,6 +336,12 @@ export class PlayerPlacement {
         this.removeTokensOf(piece.uid);
         this.hand[idx] = piece;
       } else if (occ.kind === 'chess') {
+        // 炸惊模拟: 把场上的干员拖到整备区、和里面的干员换人 —— 净额不一定为 0。被换下场的虎狼丸不占位
+        // (no_deploy_slot)、换上来的普通干员占位，于是每换一次就多占一个名额；配合「虎狼丸不占位可以直接再放上场」，
+        // 反复循环就能把整块场地铺满。与上面 hand/temp→board 的替换对称地按 projected 查一次：
+        //   projected = 当前占位人数 − 下场者是否计数 + 上场者是否计数。
+        const projected = this.deployCount - (noDeploySlot(this.gd, piece) ? 0 : 1) + (noDeploySlot(this.gd, occ) ? 0 : 1);
+        if (projected > this.deployCap) return fail(ERR.BOARD_FULL);
         const [sr, sc] = parseKey(loc.key);
         if (!this._legal(occ, sr, sc)) return fail(ERR.BAD_TILE);
         // the bench card takes the withdrawn piece's tile with that tile's facing

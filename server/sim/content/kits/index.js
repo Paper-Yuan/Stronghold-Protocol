@@ -36,8 +36,11 @@
 //
 // 炸惊模拟 (拓展玩法模式 ZHAJING) kits: ZHAJING_KIT_FILES lists `ops/chess_zj_<base>-<codename>.js`, one 炸惊棋库 chess each,
 // keyed by the CHESS id (`chess_zj_amoris_a`) like a tier kit — the default data resolves a kit by chess id only, so a
-// charId-keyed file would silently fall back to the generic kit. They are shop chess of that mode, never 自选 picks:
-// not in OPERATOR_KITS, not in KITTED_CHARS. Merged into KITS last, so every existing key keeps its order.
+// charId-keyed file would silently fall back to the generic kit. They are shop chess of that mode, never 自选 picks on
+// their own: not in OPERATOR_KITS, not in KITTED_CHARS. Merged into KITS last, so every existing key keeps its order.
+// The owner's decision of 2026-11-01 makes TWO of them 自选 picks as well (结城理 char_4217_makoto, 丰川祥子
+// char_4182_oblvns): their 自选 key is an `op-*` file that imports the 炸惊 builder (one function, two keys), so the 炸惊
+// record still resolves by chess id and reads exactly what it read before.
 
 export const KIT_FILES = Object.freeze([
   // tier 1
@@ -167,6 +170,15 @@ export const OPERATOR_KIT_FILES = Object.freeze([
   'op-kalts2.js',
   'op-monstr.js',
   'op-clemnt.js',
+  // v79 客户端新增的三名干员：docs/research/26-v79-diy-operators.json 把他们的官方表切片并进本次构建，
+  // data/backups.json 因此有了 unit 记录；kit 让他们成为合法的自选 pick（KITTED_CHARS）。追加在末尾，既有条目顺序不变。
+  'op-oxi.js',      // 塔露拉 (char_4247_oxi)
+  'op-tocka.js',    // 冻河 (char_4244_tocka)
+  'op-dminon.js',   // 国度 (char_4246_dminon)
+  // 业主 2026-11-01：这两名干员原本只在炸惊模拟里（chess_zj_60_5_a / chess_zj_oblvns_a），现在同时是普通模式的自选 pick。
+  // 他们不另写一套 kit —— `ops/op-makoto.js` / `ops/op-oblvns.js` 直接 import 炸惊那份 builder，两个键指向同一个函数。
+  'op-makoto.js',   // 结城理 (char_4217_makoto) — the 炸惊 kit chess_zj_60_5_a
+  'op-oblvns.js',   // 丰川祥子 (char_4182_oblvns) — the 炸惊 kit chess_zj_oblvns_a
 ]);
 
 /**
@@ -354,11 +366,19 @@ export const DIY_BORROW_KIT_FILES = Object.freeze(['ver-diy.js']);
 /**
  * 炸惊模拟 (拓展玩法模式 ZHAJING) kits: `ops/chess_zj_<base>-<codename>.js`, one file per 炸惊棋库 chess
  * (data/chess.json `chess_zj_*`, `zhajing: true`, `visible: false`). The registry key is the chess id — `chess_zj_amoris_a`
- * — exactly like a tier kit, because 0.3.3's content/index.js `officialKitKey` resolves the default data by chess id only
- * (a charId-keyed `op-*` file would silently fall back to the generic kit: the pack's 0.3.1 `kitOf` had a `reg[def.charId]`
- * tier that this repository does not). These are SHOP chess of that mode, never 自选 picks: they are not keys of
- * OPERATOR_KITS and not in KITTED_CHARS, so no 自选 slot can field them. Only the ZHAJING mode's own roster names them
- * (`data/chess.json` zhajing records; the main modes' `visibleChess` filter excludes `zhajing === true`).
+ * — exactly like a tier kit, and it stays the FIRST tier: content/index.js `officialKitKey` looks a record up by id before
+ * anything else. The two tiers below it exist since the owner's decision of 2026-11-01 (DESIGN §36.8) and are **gated to a
+ * 炸惊 battle** (`opts.zhajing`, the battle's `zj` view), so no official mode's record changes its kit:
+ *   · 别名档 — the kit of the `chess_char_*` record the 炸惊 record was generated from (`def.kitSiblingId`,
+ *     simdata DataSource.kitSiblingIdOf: `chess_zj_01_a` 能天使 → `chess_char_3_01`); ~111 operators whose kit hangs there;
+ *   · charId 档 — the kit registered under the record's own charId (`OPERATOR_KIT_FILES`, e.g. `chess_zj_12_a`
+ *     凯尔希·思衡托 → `op-kalts2.js`), for the 22 owned-6★ operators 炸惊 fields as plain `chess_zj_*` records.
+ * Without them the whole 炸惊 roster ran the generic kit (no talents, no skills, no targeting) — the pack's 0.3.1 `kitOf`
+ * had both tiers. These files are still the 炸惊 shop chess's own kits: only `chess_zj_60_5-makoto.js` / `chess_zj_oblvns.js`
+ * have a 自选 twin (`op-makoto.js` / `op-oblvns.js`, the same builder under two keys — the owner's 2026-11-01 decision), so
+ * those two are the only operators here a 自选 slot can field; the other seven are not keys of OPERATOR_KITS and not in
+ * KITTED_CHARS. Only the ZHAJING mode's own roster names them (`data/chess.json` zhajing records; the main modes'
+ * `visibleChess` filter excludes `zhajing === true`).
  * Appended to KITS last, so every existing key keeps its order.
  */
 export const ZHAJING_KIT_FILES = Object.freeze([

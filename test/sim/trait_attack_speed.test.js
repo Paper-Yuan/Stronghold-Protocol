@@ -202,6 +202,7 @@ test('回归: 手写实现的那几条特性词条，引擎显式拒绝接管（
     ['chess_char_3_21_b', null, 8, 'kit'],                      // MAR-Y 空弦 范围内地面敌人 +8
     ['chess_char_3_01_b', 'uniequip_003_angel', 8, 'kit'],      // MAR-Y 能天使
     ['chess_char_6_20_b', 'uniequip_003_agoat2', 8, 'kit'],     // WDM-Y 纯烬艾雅法拉
+    ['chess_zj_oblvns_b', null, 12, 'kit'],                      // 丰川祥子（炸惊精英）：词条与 REA-Y 同一句 → 按记录拒绝（KIT_OWNED_RECORDS）
     ['chess_char_4_09_b', 'uniequip_004_mizuki', 50, 'mode'],   // ISW-A 水月（集成战略专用，本模式不适用）
   ];
   for (const [id, moduleId, value, reason] of cases) {
@@ -213,6 +214,29 @@ test('回归: 手写实现的那几条特性词条，引擎显式拒绝接管（
     assert.equal(r.reason, reason, `${id}: refused as '${reason}'`);
     assert.ok(r.clause.length > 0, `${id}: the clause it read is reported (${JSON.stringify(r.clause)})`);
   }
+});
+
+test('回归: 丰川祥子 自选 + 模组 uniequip_002_oblvns 的「攻击范围内存在2名及以上敌人时攻击速度+12」只算一次（133，不是 145）', () => {
+  // 词条与 REA-Y 逐字相同，但她的 kit（ops/chess_zj_oblvns-oblvns.js，`mujica:oblvns:module`）已经自己实现，
+  // 所以引擎必须按记录拒绝（traitMods.js `KIT_OWNED_RECORDS`：char_4182_oblvns / uniequip_002_oblvns），
+  // 不能按 clause 拒绝 —— 圣约送葬人 / 隐德来希还要靠引擎那条规则（同一句）。133 = base 105 + kit 12 + T1 16。
+  const h = run({
+    defs: DEFS,
+    units: [{ diy: { slot: 'chess_char_5_diy1_a', charId: 'char_4182_oblvns', skillIndex: 0, uniEquipId: 'uniequip_002_oblvns' }, elite: true, row: 10, col: 5 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 7] }, { key: 'enemy_dummy', pos: [10, 8] }],
+  });
+  const u = h.allies()[0];
+  mute(h, u);
+  const as = u.def.traitBb.attack_speed;
+  assert.equal(as, 12, '模组词条 +12');
+  assert.equal(traitAttackSpeedRule(u.def).reason, 'kit', '引擎按记录拒绝（reason kit），不是 ok');
+  h.run(1);
+  assert.equal(u.findBuff(TRAIT_ASPD_BUFF), null, 'engine 不接管');
+  assert.ok(u.buffs.some((b) => b.key.startsWith('mujica:oblvns:module')), 'kit 的模组 +12 在');
+  assert.ok(u.buffs.some((b) => b.key.startsWith('mujica:oblvns:speed')), 'T1 的 +16 在');
+  assert.equal(u.s.aspd, u.base.aspd + as + 16, `base ${u.base.aspd} + kit ${as} + T1 16`);
+  assert.equal(u.s.aspd, 133, '自选精英（5 阶）+ 模组：133');
+  done(h);
 });
 
 test('回归: 史尔特尔 / 维娜·维多利亚 / 山 / 空弦 / 斯卡蒂 的数值与改动前一致（各自的 kit 路径照旧）', () => {
@@ -356,6 +380,11 @@ test('覆盖锁定: 全数据 266 个棋子 × 全部模组选择里，被引擎
   assert.deepEqual(installed.sort(), [
     'chess_char_5_01_b|uniequip_003_excu2|12|ok',   // 圣约送葬人 REA-Y（数值在隐藏天赋上）
     'chess_char_5_06_b|uniequip_003_etlchi|12|ok',  // 隐德来希 REA-Y（数值在 trait.bb 上）
+    // 炸惊商店棋（同一 charId 的另一条 chess 记录，模块自带同一条 REA-Y）：没有 `ops/chess_zj_*` kit 文件，解析到
+    // generic kit（只吃技能／天赋 bb，不读 trait.bb），所以引擎规则是它们唯一的实现 —— base 100 + 引擎 12 = 112，
+    // 不是丰川祥子那种「引擎 + kit 各算一次」的双算。
+    'chess_zj_64_b|uniequip_003_excu2|12|ok',       // 炸惊商店棋 · 圣约送葬人 REA-Y
+    'chess_zj_67_b|uniequip_003_etlchi|12|ok',      // 炸惊商店棋 · 隐德来希 REA-Y
   ]);
   assert.deepEqual(Object.keys(reasons).sort(), ['kit', 'mode'], 'no silent gap — every refusal carries a known reason');
   assert.equal(reasons.unknown ?? 0, 0, 'nothing falls through as unknown');

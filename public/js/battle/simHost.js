@@ -117,13 +117,17 @@ export class WorkerSimHost {
     this.meter = packet.meter;
     return packet;
   }
-  async start(spec) {
+  async start(spec, opts = {}) {
     this.spec = spec;
     // A reused worker still has the previous battle's events and stat RPCs. Drop them after `start` returns so a
     // step that was already in flight cannot append onto the new battle, and ignore stat replies from the old one.
     this.statsGeneration = (this.statsGeneration || 0) + 1;
     this.statsPending.clear();
-    const packet = await this.rpc('start', [spec]);
+    // 模式自己的盟约层数上限（b.start 的 bondLayerCap：炸惊 / 超限 9999，官方四档没有）随第二个参数进工人线程，
+    // simWorkerRuntime.js 用它在**工人线程自己的** shared/constants.js 上设实时上限（第二个参数永远存在：
+    // 没有上限时是 null，worker 侧按 0 收回官方 999，复用的 worker 不会残留上一局的上限）。
+    const cap = Number(opts && opts.bondLayerCap) > 0 ? Math.floor(Number(opts.bondLayerCap)) : 0;
+    const packet = await this.rpc('start', [spec, cap > 0 ? { bondLayerCap: cap } : null]);
     this.events.length = 0;
     this.statsCache.clear();
     this.accept(packet);

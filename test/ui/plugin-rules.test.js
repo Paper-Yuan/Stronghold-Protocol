@@ -58,3 +58,33 @@ test('client plus pairing and replacement options follow the same slot policy', 
   target.items = items.slice(0, 2);
   assert.equal(equipReplaces(ctx, 4, target), false, 'one real slot is still free');
 });
+
+// 2026-11-03: 炸惊 `morphEquipSlot` is the SLOT rule only. `morphMode` (pairing) stays official, so every other item's
+// giveBondId counts; the slot arithmetic is `morphSlotMode: 'plus'` — and it covers every `canGiveBond` item (变形同构体,
+// 谜の假面, “S.E.E.S”袖章), not just the 转职球 handed out at shop levels 3/5/6.
+test('炸惊 morphEquipSlot: slot mode plus while the pairing stays official', () => {
+  const records = { morph: { canGiveBond: true }, mask: { canGiveBond: true }, hammer: { giveBondId: 'one' }, shield: { giveBondId: 'two' }, incoming: {} };
+  const get = (id) => records[id];
+  const items = [{ id: 'mask', uid: 1 }, { id: 'hammer', uid: 2 }, { id: 'shield', uid: 3 }];
+  // pairing: official ⇒ both ordinary items grant (the pack's 「其它装备写明的盟约一并生效」)
+  assert.deepEqual(pieceBondIds({ bonds: ['base'] }, items, get, 'official'), ['base', 'one', 'two']);
+  assert.deepEqual(pieceBondIds({ bonds: ['base'] }, items, get, 'plus'), ['base', 'one'], 'a room rule may still narrow it');
+  const target = { uid: 9, kind: 'chess', id: 'wearer', items: items.slice(1) };
+  const incoming = { uid: 4, kind: 'item', id: 'incoming' };
+  const pieces = new Map([[9, { piece: target }], [4, { piece: incoming }], [5, { piece: { id: 'mask' } }]]);
+  const ctx = { pieces, getItem: get, morphMode: 'official', morphSlotMode: 'plus' };
+  assert.equal(equipReplaces(ctx, 4, target), true, 'two ordinary slots used ⇒ the dialog');
+  assert.equal(equipReplaces(ctx, 5, target), false, 'a second canGiveBond item is free-slot only when no morph is worn… and never replaces');
+  const request = replaceRequest(ctx, { t: 'g.equip', fields: { itemUid: 4, targetUid: 9 }, confirmReplace: true }, () => null, get);
+  assert.deepEqual(request.options.map((it) => it.uid), [2, 3]);
+  target.items = items;
+  const three = replaceRequest(ctx, { t: 'g.equip', fields: { itemUid: 4, targetUid: 9 }, confirmReplace: true }, () => null, get);
+  assert.deepEqual(three.options.map((it) => it.uid), [2, 3], 'the morph is never offered for destruction');
+  // without the slot mode (what the client showed before this fix) the same board behaves as the official 2-slot rule
+  const official = { ...ctx, morphSlotMode: null };
+  assert.deepEqual(
+    replaceRequest(official, { t: 'g.equip', fields: { itemUid: 4, targetUid: 9 }, confirmReplace: true }, () => null, get).options.map((it) => it.uid),
+    [1, 2, 3],
+    'the pre-fix UI offered the morph for replacement',
+  );
+});

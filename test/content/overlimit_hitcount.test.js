@@ -6,7 +6,7 @@
 //   · 落点：server/sim/content/enemies/archetypes.js 的 `times()`（14 个频次 / 器物 key 的 spawn）。敌方倍率本身仍由
 //     server/sim/battle/spawns.js 的 `def.maxHp × mods.hpMul` 生效（mods 来自 server/match/infiniteWaves.js 的超限曲线），
 //     豁免只把「次数」的基数换回 def 的原始 maxHp；atk / def / res / speed 照常放大。
-//   · 只在超限局生效：没有 `flags.overlimit` 时同一条记录仍按 hpMul 放大（普通 / 湮灭 / 炸惊一帧不变）。
+//   · 只在超限局生效：没有 `flags.overlimit` 时同一条记录仍按 hpMul 放大（普通 / 炸惊一帧不变；湮灭自有一道门：test/content/annihilation_hitcount.test.js）。
 //   · Boss 召唤物（bosses.js 的 刺胄之弹 / 余音，spawn 后 `setHits(e, e.base.maxHp)`）不经过 `times()`，本豁免碰不到它们。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,7 +68,7 @@ test('超限 R30 次数怪: maxHp (= 受击次数) is the ordinary-mode count; a
 // ---------------------------------------------------------------------------------------------------------------------
 // 2 · 非超限局一帧不变：同一条记录 + 同样的 mods 仍按 hpMul 放大
 
-test('without flags.overlimit the same record still takes hpMul (ordinary / 湮灭 / 炸惊 unchanged)', () => {
+test('without flags.overlimit the same record still takes hpMul (ordinary / 炸惊 unchanged)', () => {
   const { h, e } = spawnOne({ mods: MODS });
   assert.equal(e.s.maxHp, Math.round(MIRROR_HP * R30.hpMul), '30 次 × 8.587 = 258 次（老行为）');
   assert.equal(e.s.maxHp, 258);

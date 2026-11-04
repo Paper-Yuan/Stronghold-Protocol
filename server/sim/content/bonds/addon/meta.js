@@ -31,6 +31,23 @@ const C_PREP_ENDED = 'bondaddon:prepEndedRound';
 /** Hooks on which owed milestones are caught up (besides the bond's own onLayers): onActiveBonds when the bond lights up. */
 const SETTLE_HOOKS = Object.freeze(['onActiveBonds', 'onRoundStart', 'onPrepStart', 'onPrepEnd', 'onBuy', 'onGain', 'onSold', 'onMerge']);
 
+/**
+ * 炸惊模拟 ·【S.E.E.S】的三个「首次获得」赠礼（data/bonds.json 的 `seesShip.zj.desc` 末三行；原包
+ * `modref/v2.1/server/sim/content/bonds/addon/meta.js:229-250` 的同一张表，本仓移植 0.3.3 时整段漏掉）：
+ *   虎狼丸   → 「“S.E.E.S”袖章」(`chess_item_sees_armband_a`)：戴上即算【S.E.E.S】成员 —— **只有它能把成员数
+ *              推到 5**（四人 + 一名戴袖章者），也就是盟约第二档「<在场5名不同【S.E.E.S】干员>」的唯一入口；
+ *   岳羽由加莉 → 「月光馆学园校服」(`chess_item_sees_uniform_a`)：攻击力 +100% / 攻击速度 +120；
+ *   埃癸斯   → 「人格面具召唤器」(`chess_item_sees_evoker_a`)：装备者的【S.E.E.S】盟约效果翻倍（战斗侧见
+ *              ./zjbonds.js 的 sees 分支）。
+ * 同一名干员只发一次（计数器 `bondaddon:sees:gift:<flag>`，本体 `_a` 与精锐 `_b` 都算「获得」）。
+ * 计数器与原包同名同形，改一处就是两处（与 core.js 的里程碑同一套「兑付一次」语义）。
+ */
+const SEES_GIFTS = Object.freeze([
+  { flag: 'kormr', who: '虎狼丸', gift: '“S.E.E.S”袖章', chess: ['chess_zj_60_2_a', 'chess_zj_60_2_b'], item: 'chess_item_sees_armband_a' },
+  { flag: 'yukari', who: '岳羽由加莉', gift: '月光馆学园校服', chess: ['chess_zj_60_4_a', 'chess_zj_60_4_b'], item: 'chess_item_sees_uniform_a' },
+  { flag: 'aigis', who: '埃癸斯', gift: '人格面具召唤器', chess: ['chess_zj_60_3_a', 'chess_zj_60_3_b'], item: 'chess_item_sees_evoker_a' },
+]);
+
 const n = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** `{ ...bb, ...bbStr }` of a bond buff from the match data (ctx.data), or {}. */
@@ -156,6 +173,25 @@ export function registerMeta(registry) {
       for (const [i, slot] of ctx.shopSlots().entries()) {
         if (left <= 0) break;
         if (slot?.kind === 'item' && !slot.sold) { ctx.setShopSlot(i, { ...slot, price: n(p.price) }); left--; }
+      }
+    },
+  });
+
+  /**
+   * 炸惊模拟 ·【S.E.E.S】的「首次获得」赠礼。**门不是盟约是否已激活**：`bond:` 作用域的 handler 在每一拍都会对每个
+   * 盟约 id 跑一遍（server/match/effectsMeta.js 的 bonds 段），所以「首次获得虎狼丸」在 S.E.E.S 只凑到 1 人时也能发。
+   */
+  registry.bond('seesShip', {
+    onGain(ctx, ev) {
+      const piece = ev && ev.piece;
+      if (!piece || ev.kind !== 'chess' || !piece.id) return;
+      for (const g of SEES_GIFTS) {
+        if (!g.chess.includes(piece.id)) continue;
+        const key = `bondaddon:sees:gift:${g.flag}`;
+        if (ctx.counter(key)) return; // 已经发过（同一名干员只发一次）
+        ctx.setCounter(key, 1);
+        if (ctx.grantItem(g.item)) ctx.toast(`【S.E.E.S】首次获得${g.who}：获得「${g.gift}」`, 'success');
+        return;
       }
     },
   });

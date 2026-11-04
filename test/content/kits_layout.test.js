@@ -7,13 +7,15 @@
 // `skills`; a 炸惊 file `chess_zj_<base>-<codename>.js` registers exactly the kit of the 炸惊棋库 chess `chess_zj_<base>_a`
 // (data/chess.json, `zhajing: true`) — a list of its own on purpose: those records are chess ids of ANOTHER mode's roster,
 // so they are neither tier kits (whose groups and KIT_CHAR_IDS mean the official shop chess) nor 自选 `op-*` files (whose
-// charIds become legal 自选 picks — a 炸惊-only operator must never be one). Keying them by charId would not work at all:
+// charIds become legal 自选 picks — a 炸惊-only operator must not be one; the owner's decision of 2026-11-01 makes exactly
+// two of them picks, 结城理 / 丰川祥子, whose `op-*` file imports the 炸惊 builder so one function serves both keys).
+// Keying a 炸惊 kit by charId would not work at all:
 // 0.3.3's content/index.js `officialKitKey` resolves the default data by chess id only, so a charId-keyed file silently
 // falls back to the generic kit. The registry is the tier groups in order, then the stand-ins, then the 自选 operators, then
 // the version charId kits (`ver-<codename>.js`, one key), the borrowed 自选 file `ver-diy.js` (the 24 DIY_BORROW_CHARS) and
 // the 炸惊 chess ids; content/index.js serves that object; KITTED_CHARS = the 预备干员 + every registered stand-in /
-// operator charId + the borrowed 自选 charIds (never a 炸惊 operator); no kit file imports a Node-only or server-only module
-// or reads the clock / Math.random (the sim is deterministic and also runs in the browser, /sim/).
+// operator charId + the borrowed 自选 charIds (of the 炸惊 operators, only those two); no kit file imports a Node-only or
+// server-only module or reads the clock / Math.random (the sim is deterministic and also runs in the browser, /sim/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -51,7 +53,12 @@ test('a 炸惊 kit file chess_zj_<base>-<codename>.js registers the kit of chess
     assert.equal(typeof mod.default[key], 'function', `${file}: kit builder`);
     assert.equal(ZHAJING_KITS[key], mod.default[key], `${file}: registered`);
     assert.equal(KITS[key], mod.default[key], `${file}: in the merged registry`);
-    assert.ok(!KITTED_CHARS.includes(rec.charId), `${file}: a 炸惊 shop chess, never a 自选 pick`);
+    // never a 自选 pick — except the two the owner's decision of 2026-11-01 made one as well (kits/index.js header,
+    // ops/op-makoto.js / ops/op-oblvns.js import this very builder under the charId): exactly those two, no other
+    const BACK_IN = new Set(['char_4217_makoto', 'char_4182_oblvns']);
+    assert.equal(KITTED_CHARS.includes(rec.charId), BACK_IN.has(rec.charId),
+      `${file}: ${BACK_IN.has(rec.charId) ? 'a 自选 pick too (its op-* file imports this builder)' : 'a 炸惊 shop chess, never a 自选 pick'}`);
+    if (BACK_IN.has(rec.charId)) assert.equal(typeof OPERATOR_KITS[rec.charId], 'function', `${file}: the 自选 key resolves to a kit too`);
   }
 });
 

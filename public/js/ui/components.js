@@ -961,13 +961,19 @@ export function DifficultyIcon({ difficulty, class: cls }) {
 
 /**
  * Difficulty tag: coloured glyph + name (标准/险境/绝境/终极模拟).
- * @param {{ difficulty: string, size?: 'sm'|'md'|'lg', class?: string, code?: string }} props
+ *
+ * `infinite` = 这一局是超限模拟（`m.public.isInfinite`，`solo_infinite` / `coop_infinite`）：它不是一局终极模拟，
+ * 所以名字读成「超限模拟」、颜色走 `--inf-*` 紫、徽记换成 ∞ —— 与大厅难度列表最下方的特殊难度卡
+ * （`pcard.is-infinite`）和房间的难度胶囊（`rs-pill__diff.is-infinite`）同一个说法（业主 2026-11-02：局内不许再
+ * 读成红色的「终极模拟」）。官方四档不受影响：不传 `infinite` 时字形 / 名字 / 颜色逐字段不变。
+ * @param {{ difficulty: string, size?: 'sm'|'md'|'lg', class?: string, code?: string, infinite?: boolean }} props
  */
-export function DifficultyTag({ difficulty, size = 'md', class: cls, code }) {
-  const name = DIFFICULTY_NAMES[difficulty] ? t(DIFFICULTY_NAMES[difficulty]) : difficulty || '—';
-  const color = DIFFICULTY_COLORS[difficulty] || 'var(--text-lo)';
-  return html`<span class=${cx('dtag', `dtag--${size}`, cls)} style=${`--d-color:${color}`}>
-    <${DifficultyIcon} difficulty=${difficulty} class="dtag__icon" />
+export function DifficultyTag({ difficulty, size = 'md', class: cls, code, infinite = false }) {
+  const name = infinite ? t('超限模拟') : DIFFICULTY_NAMES[difficulty] ? t(DIFFICULTY_NAMES[difficulty]) : difficulty || '—';
+  const color = infinite ? 'var(--inf-400)' : DIFFICULTY_COLORS[difficulty] || 'var(--text-lo)';
+  return html`<span class=${cx('dtag', `dtag--${size}`, infinite && 'is-infinite', cls)} style=${`--d-color:${color}`}
+      data-infinite=${infinite ? 'true' : undefined}>
+    ${infinite ? html`<span class="dtag__inf" aria-hidden="true">∞</span>` : html`<${DifficultyIcon} difficulty=${difficulty} class="dtag__icon" />`}
     <span class="dtag__name">${name}</span>
     ${code ? html`<span class="dtag__code">${code}</span>` : null}
   </span>`;

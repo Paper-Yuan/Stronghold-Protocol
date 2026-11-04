@@ -66,7 +66,7 @@ export class MatchUnite {
       routes: wave.routes,
       sharedBoss: null,
       // 炸惊模拟: a 联战 field keeps its layer gains (`!!gd.zhajing`); every other mode keeps the official `false`.
-      flags: this._rmSpecFlags({ layerGainsEnabled: !!this.gd.zhajing, ...this.gd.dp, ...(this.isInfinite ? { overlimit: true } : {}), ...(this.gd.annihilation ? this.gd.annihilationFlags('unite', this.round) : null), ...(this.gd.zhajingFlags ? this.gd.zhajingFlags() : null), ...(this.enemyJibianCards && this.enemyJibianCards.length ? { enemyJibian: this.enemyJibianCards.slice() } : null), ...(forgeByPlayer ? { forgeByPlayer } : null) }),
+      flags: this._rmSpecFlags({ layerGainsEnabled: !!this.gd.zhajing, ...this.gd.dp, ...(this.isInfinite ? { overlimit: true, ...(this.gd.bondLayerCap ? { bondLayerCap: this.gd.bondLayerCap } : {}) } : {}), ...(this.gd.annihilation ? this.gd.annihilationFlags('unite', this.round) : null), ...(this.gd.zhajingFlags ? this.gd.zhajingFlags() : null), ...(this.enemyJibianCards && this.enemyJibianCards.length ? { enemyJibian: this.enemyJibianCards.slice() } : null), ...(forgeByPlayer ? { forgeByPlayer } : null) }),
       fieldId,
       // leaked enemies re-enter with the stats they had: the round template's stat overrides apply again
       enemyOverrides: this.wave && this.wave.overrides ? this.wave.overrides : {},

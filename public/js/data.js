@@ -46,6 +46,7 @@
 import { useEffect, useReducer } from '../vendor/hooks.module.js';
 import { applyFileOverlay } from '../../shared/i18nData.js';
 import { canonicalLang } from '../../shared/i18nPacks.js';
+import { zjBondView, infBondView } from '../../shared/zjBonds.js';
 
 /** Known data files (name → URL basename). Unknown names are allowed too (`/data/<name>.json`). */
 export const DATA_FILES = Object.freeze({
@@ -477,6 +478,11 @@ export function createDataStore(opts = {}) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+    /**
+     * Notify the `bonds` subscribers without refetching — `setZjBonds` uses this when the 炸惊 view is toggled
+     * (参考包 0.3.1-mod.4 `public/js/data.js` 的 `notifyBonds`).
+     */
+    notifyBonds: () => notify('bonds'),
     /** Current game-text locale ('zh' or the language of the last switch). */
     locale: () => locale,
     /** The languages whose overlays apply now, best first (empty in Chinese). */
@@ -544,8 +550,67 @@ export const loadData = (...names) => data.loadAll(...names);
 
 /** @param {string} id chess id (normal or elite) */
 export const getChess = (id) => data.lookup('chess', id);
-/** @param {string} id bond id, e.g. 'yanShip' */
-export const getBond = (id) => data.lookup('bonds', id);
+// ── 炸惊模拟：盟约记录的合并视图（按参考包 0.3.1-mod.4 的 public/js/data.js 逐行移植） ─────────────────────
+// 炸惊把每个盟约的数值、阈值与文案写在记录的 `zj` 块里（shared/zjBonds.js 的合并逻辑，服务器按模式合并）。
+// 浏览器只拿得到 data/bonds.json 的原文，所以由界面按当前模式开关这个视图，`getBond` 随之返回合并后的记录。
+// 开关变化时通知 `bonds` 的订阅者，用到 `useData('bonds')` 的界面会自动重绘。
+// 为什么必须补这一层（业主 2026-11-01「S.E.E.S 相关效果在 sweep 里没有」）：5 条 `zjOnly` 盟约（岁 / 企鹅物流 /
+// 医师 / S.E.E.S / 颂乐人偶）的**基础记录是空壳**（`desc: ''`、`members: []`），内容全在 `zj` 块里 —— 不做合并，
+// 报告页与局内弹窗读到的就是空记录，看起来「没有效果」。
+let zjBondsOn = false;
+// ── 超限模拟：盟约记录的 `inf` 合并视图（2026-11-02，「局内大盟约的改变在盟约详情里看不到」） ────────────────
+// 超限把 8 条核心盟约的强化写在记录的 `inf` 块里（shared/zjBonds.js 的 overlayBondView，服务器按模式合并进
+// `GameData._bonds`）。浏览器同样只拿得到 data/bonds.json 的原文，所以局内弹窗（ui/bondStrip.js 的 BondPopup，
+// 记录来自 getBond）读到的仍是**原版正文** —— 超限专属那几行一条都不显示，只有 S.W.E.E.P. 报告读 `b.inf`。
+// 开关只在对局里按 m.public.isInfinite 打开（screens/game.js），离开对局关掉；普通 / 湮灭 / 炸惊读原记录。
+let infBondsOn = false;
+// 合并结果的缓存：键是**原始文件的同一个对象**（内容集 / 版本切换会换对象，缓存自然失效）
+let bondsMergedRaw = null;
+let bondsMergedView = null;
+function bondView() {
+  const raw = data.get('bonds') || {};
+  if (raw !== bondsMergedRaw) {
+    let bonds = raw;
+    if (zjBondsOn) bonds = zjBondView(bonds);
+    if (infBondsOn) bonds = infBondView(bonds);
+    bondsMergedView = bonds;
+    bondsMergedRaw = raw;
+  }
+  return bondsMergedView;
+}
+/** 开关炸惊盟约视图（炸惊对局内的界面、S.W.E.E.P. 报告的「普通 / 炸惊」切换）。幂等。 */
+export function setZjBonds(on) {
+  const v = !!on;
+  if (v === zjBondsOn) return;
+  zjBondsOn = v;
+  bondsMergedRaw = null;
+  bondsMergedView = null;
+  data.notifyBonds();
+}
+/** 当前是否开着炸惊盟约视图。 */
+export const zjBondsEnabled = () => zjBondsOn;
+/**
+ * 开关超限盟约视图（超限局内的盟约详情 / S.W.E.E.P. 报告。报告自己读 `b.inf`，不依赖这个开关）。幂等。
+ * @param {boolean} on
+ */
+export function setInfBonds(on) {
+  const v = !!on;
+  if (v === infBondsOn) return;
+  infBondsOn = v;
+  bondsMergedRaw = null;
+  bondsMergedView = null;
+  data.notifyBonds();
+}
+/** 当前是否开着超限盟约视图。 */
+export const infBondsEnabled = () => infBondsOn;
+/**
+ * @param {string} id bond id, e.g. 'yanShip' — 炸惊 / 超限视图开着时返回合并后的记录，否则原样返回（同一个对象）
+ */
+export const getBond = (id) => {
+  if (id == null) return null;
+  if (!zjBondsOn && !infBondsOn) return data.lookup('bonds', id);
+  return bondView()[String(id)] ?? null;
+};
 /** @param {string} id item (trap) id */
 export const getItem = (id) => data.lookup('items', id);
 /** @param {string} id band (strategy) id */

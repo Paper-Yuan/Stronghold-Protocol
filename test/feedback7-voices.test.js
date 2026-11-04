@@ -1,9 +1,11 @@
 // test/feedback7-voices.test.js — the Japanese voice dub beside the Chinese one (0.2.2; the owner's request of 2026-10-08
 // 「全套的日配语音」): tools/assets/plan.mjs plans `audio.voiceJp` — the same slots and file names from the
-// ArknightsAssets2 `voice/` folder (the JP dub), under audio/voice/jp/ — the committed data/assets.json lists it for every
-// operator the Chinese tree has (checked against public/assets when present), the settings carry 语音语言 (中文 by
-// default, the four language packs translate the row), and tools/package.mjs FULL_ZIP_JP_VOICE decides whether the full
-// zip ships the JP files (default: yes) — held back, they are neither missing nor deleted by an update.
+// ArknightsAssets2 `voice/` folder (the JP dub), under audio/voice/jp/ — the committed data/assets.json lists it for
+// every operator the Chinese tree has, PLUS the 联动 operators whose only official dub is LINKAGE (結城理 / 丰川祥子 …:
+// a JP tree, no 中配 — see the comment on plan.mjs VOICE_JP_LANG), checked against public/assets when present; the
+// settings carry 语音语言 (中文 by default, the four language packs translate the row), and tools/package.mjs
+// FULL_ZIP_JP_VOICE decides whether the full zip ships the JP files (default: yes) — held back, they are neither
+// missing nor deleted by an update.
 // The client's choice of line and its fallback: test/ui/audio.test.js (voiceLine).
 // Run: node --test test/feedback7-voices.test.js
 
@@ -62,21 +64,46 @@ test('plan: audio.voiceJp is the JP dub (ArknightsAssets2 voice/) of the very sl
   assert.ok(plan({ voiceSlots: null }).audio.voiceJp.char_263_skadi.gacha);
 });
 
-test('data/assets.json: voiceJp gives every voiced operator the JP twin of each Chinese line (192 operators, 2688 files); stand-ins, 盟约·辅助干员 and summons have neither', () => {
+test('data/assets.json: voiceJp is the JP twin of every Chinese line, PLUS the LINKAGE-only collab operators that have a JP dub and no Chinese one; stand-ins, 盟约·辅助干员 and summons have neither', () => {
   const m = readJson('data/assets.json');
   const cn = m.audio.voice;
   const jp = m.audio.voiceJp;
   assert.ok(jp && typeof jp === 'object', 'the manifest carries the JP tree');
-  assert.deepEqual(Object.keys(jp), Object.keys(cn), 'the same operators');
+  // Per operator, not two flat key lists: the JP tree is a SUPERSET of the Chinese one. Every operator with a 中配 line
+  // keeps its JP twin — same slots, same lines in the same order, same file names, folder swapped.
+  for (const id of Object.keys(cn)) {
+    assert.deepEqual(JSON.parse(JSON.stringify(cn[id]).replaceAll('/assets/audio/voice/cn/', '/assets/audio/voice/jp/')), jp[id], `${id}: the JP twin of each Chinese line`);
+  }
+  // The extra operators are the 联动 ones whose only official dub is LINKAGE (charword `voiceLangDict`: LINKAGE and no
+  // CN_MANDARIN / JP / EN / KR), so ArknightsAssets2 has `voice/<charId>/cn_nn.mp3` and NO `voice_cn/<charId>/…` at
+  // all. They hold a JP entry and must never hold a Chinese one: filling `voice` from the JP files would be a fake 中配
+  // (red line — no substitutions, no copies between the two trees). The gate is data-driven: an operator is here
+  // because the official table says it has a JP/LINKAGE dub, not because `voice` already listed it.
+  const jpOnly = Object.keys(jp).filter((id) => !(id in cn));
+  for (const id of jpOnly) {
+    assert.equal(cn[id], undefined, `${id}: a JP-only operator gets no 中配 entry`);
+    assert.ok(Object.keys(jp[id]).length, `${id}: planned slots`);
+  }
+  for (const id of ['char_4217_makoto', 'char_4182_oblvns']) {
+    assert.ok(jpOnly.includes(id), `${id}: the LINKAGE-only 联动 operator is in the JP tree`);
+  }
+  // the evidence, where this checkout has the official table (setup / --refresh-index download it)
+  const charwordPath = path.join(ROOT, '.cache', 'gamedata', 'excel', 'charword_table.json');
+  if (fs.existsSync(charwordPath)) {
+    const cw = readJson('.cache/gamedata/excel/charword_table.json');
+    for (const id of jpOnly) {
+      const langs = Object.keys(cw.voiceLangDict?.[id]?.dict || {});
+      assert.ok(langs.length, `${id}: voiceLangDict lists a dub`);
+      assert.ok(langs.every((t) => cw.voiceLangTypeDict?.[t]?.groupType === 'LINKAGE'),
+        `${id}: only LINKAGE (${langs.join(', ')}) — no CN_MANDARIN / JP / EN / KR dump exists`);
+    }
+  }
+  // counts and lines are read from the manifest, never hard-coded per release
   assert.equal(m.stats.voiceJpChars, Object.keys(jp).length);
   assert.equal(m.stats.voiceChars, Object.keys(cn).length);
-  assert.equal(Object.keys(jp).length, 192);
-  // the JP tree is the Chinese one with the folder swapped: same slots, same lines in the same order, same file names
-  assert.deepEqual(JSON.parse(JSON.stringify(cn).replaceAll('/assets/audio/voice/cn/', '/assets/audio/voice/jp/')), jp);
-  const lines = [];
-  const walk = (x) => { if (typeof x === 'string') lines.push(x); else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') Object.values(x).forEach(walk); };
-  walk(jp);
-  assert.equal(lines.length, 2688);
+  const walk = (x, out = []) => { if (typeof x === 'string') out.push(x); else if (Array.isArray(x)) x.forEach((v) => walk(v, out)); else if (x && typeof x === 'object') Object.values(x).forEach((v) => walk(v, out)); return out; };
+  const lines = walk(jp);
+  assert.ok(lines.length > 0, 'the JP tree lists lines');
   for (const u of lines) assert.match(u, /^\/assets\/audio\/voice\/jp\/char_[^/]+\/cn_\d+\.mp3$/);
   // no voice: the 17 stand-ins of data/backups.json (预备干员 / 原型干员), the mode's 盟约·辅助干员, every summon
   const backups = readJson('data/backups.json');
@@ -91,15 +118,16 @@ test('data/assets.json: voiceJp gives every voiced operator the JP twin of each 
   if (fs.existsSync(dir)) for (const u of lines) assert.ok(fs.statSync(path.join(ROOT, 'public', u)).size > 0, u);
 });
 
-test('settings 语音语言: 中文 by default, 日本語 / English / 한국어 kept, nothing else; the row is translated in every language pack', () => {
+test('settings 语音语言: 日本語 by default (0.3.3), 中文 / English / 한국어 kept, nothing else; the row is translated in every language pack', () => {
   assert.deepEqual([...VOICE_LANGS], ['cn', 'jp', 'en', 'kr']);
-  assert.equal(DEFAULT_SETTINGS.voiceLang, 'cn', 'not tied to the interface language: 中文 until the player picks another dub');
+  assert.equal(DEFAULT_SETTINGS.voiceLang, 'jp', 'not tied to the interface language: 日本語 until the player picks another dub');
   assert.equal(DEFAULT_SETTINGS.voiceNative, false);
-  assert.equal(sanitizeSettings({}).voiceLang, 'cn');
+  assert.equal(sanitizeSettings({}).voiceLang, 'jp');
   assert.equal(sanitizeSettings({ voiceLang: 'jp' }).voiceLang, 'jp');
+  assert.equal(sanitizeSettings({ voiceLang: 'cn' }).voiceLang, 'cn', 'a player who saves 中文 keeps it');
   assert.equal(sanitizeSettings({ voiceLang: 'en' }).voiceLang, 'en');
   assert.equal(sanitizeSettings({ voiceLang: 'kr' }).voiceLang, 'kr');
-  assert.equal(sanitizeSettings({ voiceLang: 'native' }).voiceLang, 'cn', 'the own-language dub is a per-operator pick, not a global');
+  assert.equal(sanitizeSettings({ voiceLang: 'native' }).voiceLang, 'jp', 'the own-language dub is a per-operator pick, not a global');
   assert.equal(sanitizeSettings({ voiceNative: true }).voiceNative, true);
   assert.equal(sanitizeSettings({ voiceNative: 'yes' }).voiceNative, false);
   const ui = fs.readFileSync(path.join(ROOT, 'public/js/ui/settings.js'), 'utf8');
@@ -111,6 +139,29 @@ test('settings 语音语言: 中文 by default, 日本語 / English / 한국어 
     const pack = readJson(`public/i18n/${code}.json`);
     assert.ok(typeof pack['语音语言'] === 'string' && pack['语音语言'] && pack['语音语言'] !== '语音语言', `${code}: 语音语言`);
     for (const id of ['voice-lang::本土语言', '有本土语言配音时使用', '试听']) assert.ok(typeof pack[id] === 'string' && pack[id], `${code}: ${id}`);
+  }
+});
+
+test('default 日本語 (0.3.3): the operators whose own recording is a 中文方言 default to 中文, every other one speaks 日本語', async () => {
+  // The owner's decision of 2026-11-02 「默认语音改成日语，有中文方言的几个默认调成中文」. The set is data, not a list of
+  // ids: voicePrefs.js reads the official voiceLangTypeDict groupType off the manifest's `audio.voiceNativeLangType`.
+  const { voiceLangFor } = await import('../public/js/voicePrefs.js');
+  const { voiceLine } = await import('../public/js/audio.js');
+  const m = readJson('data/assets.json');
+  const audio = m.audio;
+  const dialect = Object.entries(audio.voiceNativeLangType || {}).filter(([, type]) => type === 'CN_TOPOLECT').map(([id]) => id);
+  assert.equal(dialect.length, 20, 'the official 中文方言 set (voiceLangTypeDict CN_TOPOLECT)');
+  for (const id of dialect) {
+    assert.equal(voiceLangFor(id, DEFAULT_SETTINGS.voiceLang, {}, { audio }), 'cn', `${id}: 中文 out of the box`);
+    const line = voiceLine(audio, id, 'select', 'cn', () => 0);
+    assert.match(line.url, new RegExp(`^/assets/audio/voice/cn/${id}/cn_\\d+\\.mp3$`), `${id}: the Mandarin line`);
+    assert.equal(voiceLangFor(id, 'jp', { [id]: 'native' }, { audio }), 'native', `${id}: the dialect is one pick away`);
+    assert.equal(voiceLangFor(id, 'jp', {}, { audio, native: true }), 'native', `${id}: 本土语言 still wins`);
+  }
+  // everyone else follows the default: an operator with a JP tree speaks it, the 联动 LINKAGE-only ones included
+  for (const id of Object.keys(audio.voiceJp)) {
+    if (dialect.includes(id)) continue;
+    assert.equal(voiceLangFor(id, DEFAULT_SETTINGS.voiceLang, {}, { audio }), 'jp', `${id}: 日本語 by default`);
   }
 });
 
@@ -209,5 +260,37 @@ test('选中干员 on every card tap (review of fb7-voices): two shop / reward c
     assert.match(game, /onDetail=\$\{\(id, kind, hint\) => setDetail\(\{ kind: kind === 'item' \? 'item' : 'chess', id, hint: hint \|\| null, tap: \+\+cardTap\.current \}\)\}/);
   } finally {
     globalThis.fetch = origFetch;
+  }
+});
+
+test('a LINKAGE-only 联动 operator is never silent: 语音语言 中文 plays the one dub it was recorded in (結城理 / 丰川祥子 in the 自选干员池)', async () => {
+  // The official charword table lists LINKAGE alone for these operators (`voiceLangDict`), so the manifest files their
+  // lines under `audio.voiceJp` and the Chinese tree holds no entry at all — 中文 is not a fallback they have. The client
+  // rule is voicePrefs.js `onlyDub` / `voiceLangFor`: an operator whose chosen dub does not exist says the one it has,
+  // which is its own official recording (no file is copied between the trees — the red line against a fake 中配).
+  // The gate below is the committed manifest, not a hard-coded pair of ids.
+  const { voiceLangFor } = await import('../public/js/voicePrefs.js');
+  const { voiceLine } = await import('../public/js/audio.js');
+  const m = readJson('data/assets.json');
+  const jpOnly = Object.keys(m.audio.voiceJp).filter((id) => !(id in m.audio.voice));
+  for (const id of ['char_4217_makoto', 'char_4182_oblvns']) assert.ok(jpOnly.includes(id), `${id}: LINKAGE-only`);
+  const dir = path.join(ROOT, 'public', 'assets', 'audio', 'voice', 'jp');
+  for (const id of jpOnly) {
+    for (const global of ['cn', 'jp', 'en', 'kr']) {
+      const lang = voiceLangFor(id, global, {}, { audio: m.audio });
+      assert.equal(lang, 'jp', `${id}: 语音语言 ${global} → the dub it was recorded in`);
+      for (const slot of ['select', 'place', 'start']) {
+        const line = voiceLine(m.audio, id, slot, lang, () => 0);
+        assert.ok(line, `${id}/${slot}: a line (a card tap / a deployment must not be silent)`);
+        assert.equal(line.fallback, null, `${id}/${slot}: nothing offers a Chinese substitute`);
+        assert.match(line.url, new RegExp(`^/assets/audio/voice/jp/${id}/cn_\\d+\\.mp3$`));
+        if (fs.existsSync(dir)) assert.ok(fs.statSync(path.join(ROOT, 'public', line.url)).size > 0, line.url);
+      }
+    }
+  }
+  // an operator with no official line at all stays silent whatever the setting — the rule fills no gap it cannot fill
+  for (const global of ['cn', 'jp', 'en', 'kr']) {
+    assert.equal(voiceLangFor('char_616_pithst', global, {}, { audio: m.audio }), 'cn');
+    assert.equal(voiceLine(m.audio, 'char_616_pithst', 'select', 'cn', () => 0), null);
   }
 });

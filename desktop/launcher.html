@@ -33,6 +33,9 @@
       desktop/main.mjs 不导航）；远程卡由主进程的 connect-remote 自己 `await win.loadURL(url.href)`，本页**不**再跳
       第二次（否则会把同一个地址加载两遍）。两条路径失败都留在本页：status data-tone="error" + 既有失败文案，
       按钮恢复可用，地址保留。
+      之后页面里任何 `window.open` / `target=_blank`（中转站的「服务器接入」等）也由主进程载回本窗口，只有外链站点
+      （见 main.mjs 的 EXTERNAL_SITES）才交给系统浏览器；刷新/后退/在浏览器中打开在菜单「网络与服务器设置」里
+      （Ctrl+R / F5、Alt+←、Ctrl+Shift+O），详见 handoff/desktop-electron/LAUNCHER-IMPL-2026-11-01.md §9。
      ============================================================================ */
 
   :root {

@@ -35,13 +35,13 @@ import { data, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
 import { reducedMotion } from './device.js';
 import { serverNow } from '../store.js';
-import { isCombatPhase, isBossPhase, prepCapsuleLabel, bossFrac, bossPctText, fmtNum, shopBlockReason } from './gameLogic.js';
+import { isCombatPhase, isBossPhase, prepCapsuleLabel, bossFrac, bossPctText, fmtNum, shopBlockReason, roundTextOf } from './gameLogic.js';
 import { overtimeState, overtimeDrainPerSec, remainAt } from './matchStatus.js';
 import { hotkeyLabelOf } from './settings.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { UnofficialMark, ruleLine } from './pluginTag.js';
 import { TestMark } from './testConsole.js';
-import { InfiniteSpeedToggle, TraitBadge, BossAffixPill } from './infiniteHud.js';
+import { InfiniteSpeedToggle } from './infiniteHud.js';
 import { forgeOf, cardsOf, ForgeCardsView, FORGE_KILLS_PER } from './forge.js';
 import { JibianTabs, JibianCodexView, jibianPoolOf, ensureJibianCss } from './jibian.js';
 
@@ -111,22 +111,33 @@ export function JibianHudButton({ count = 0, open = false, onClick = null }) {
 }
 
 /**
- * 左下角「已选饰品」独立键（超限模拟，业主 2026-10-31；2026-10-31 第二次改名）—— **照抄炸惊的 JibianHudButton**：
- * 同一行、同一基线、同一尺寸（尺寸 / 描边 / 背景全部复用 `.gm__gear`，32px 地板在 css/devices.css），右下角一枚
- * 已选数量角标，0 条时不画角标（与炸惊同一个取舍：键留着、只是没有数字 —— 面板本身有空态）。点开 = 已选饰品面板
- * （screens/game.js 直接挂 ui/overlimitRelics.js 的 OverlimitRelicPanel：一行一条饰品）。
+ * 左下角「已选饰品」独立键（超限模拟，业主 2026-10-31；2026-10-31 第二次改名；2026-11-01 双色角标）——
+ * **照抄炸惊的 JibianHudButton**：同一行、同一基线、同一尺寸（尺寸 / 描边 / 背景全部复用 `.gm__gear`，32px 地板在
+ * css/devices.css）。角标改成**两枚并排**（业主 2026-11-01 口径「计入，一左一右，一蓝一红」）：
+ *   · 左 = 正面饰品数（`picked`），蓝；
+ *   · 右 = 负面词条数（`negPicked`），红；
+ * 两枚小片与旧角标**同一套量**（min-width / 字号 / 行高 / 内边距全部沿用 `.gm__relics__n`，位置仍是右上角同一个
+ * max(-4px, -.02rem) 锚点），只有底色 / 描边 / 字色按正负分色。哪一侧是 0 就不画那一枚（0 条时整枚角标都不画，
+ * 与炸惊同一个取舍：键留着、只是没有数字 —— 面板本身有空态）。角标是按钮内部的绝对定位子节点 ⇒ 不参与
+ * `.gm__corner` 那一排的排版，触控目标仍是 `.gm__gear` 的 32px 地板，也不会挤压左下角其它键。
+ * 点开 = 已选饰品面板（screens/game.js 直接挂 ui/overlimitRelics.js 的 OverlimitRelicPanel：一行一条饰品 / 负面）。
  * 叫「已选饰品」而不是「词条」：顶栏老 traits 徽标已经占着「本局词条」四个字，两个入口同名对玩家没有区分度
  * （业主口径，老徽标保持不动）。面板自己的抬头仍用既有 msgid `t('词条')`。
  * 只有超限局的私有视图带 `m.private.relicsOverlimit`，别的模式调用方根本不渲染这颗键。
- * @param {{ count?: number, open?: boolean, onClick?: (() => void)|null }} props
+ * @param {{ count?: number, neg?: number, open?: boolean, onClick?: (() => void)|null }} props
+ *   count = 正面饰品数（`m.private.relicsOverlimit.picked.length`）；neg = 负面词条数（同视图的 `negPicked.length`）
  */
-export function RelicHudButton({ count = 0, open = false, onClick = null }) {
+export function RelicHudButton({ count = 0, neg = 0, open = false, onClick = null }) {
   const n = Math.max(0, Math.floor(Number(count) || 0));
+  const m = Math.max(0, Math.floor(Number(neg) || 0));
   return html`<button type="button" class=${cx('gm__gear', 'gm__relics', open && 'is-on')} data-testid="zj-relics"
       aria-haspopup="dialog" aria-expanded=${open ? 'true' : 'false'} aria-label=${t('已选饰品')} title=${t('已选饰品')}
       onClick=${onClick}>
     <${GIcon} name="bolt" />
-    ${n > 0 ? html`<b class="gm__relics__n num" data-testid="zj-relics-n">${n}</b>` : null}
+    ${n > 0 || m > 0 ? html`<span class="gm__relics__badges">
+      ${n > 0 ? html`<b class="gm__relics__n gm__relics__n--pos num" data-testid="zj-relics-n">${n}</b>` : null}
+      ${m > 0 ? html`<b class="gm__relics__n gm__relics__n--neg num" data-testid="zj-relics-neg-n">${m}</b>` : null}
+    </span>` : null}
   </button>`;
 }
 
@@ -644,8 +655,8 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
   const lp = boss && Number.isFinite(pub?.teamLp) ? pub.teamLp : Number.isFinite(priv?.lp) ? priv.lp : null;
   // normal rounds: the leaks of the own battle so far (boss rounds: the team LP above already moves live)
   const pending = !boss && Number.isFinite(lp) && live && live.pending > 0 ? Math.min(lp, live.pending) : 0;
-  const hidden = phase === PHASE.HIDDEN_CORE || (Number.isFinite(pub?.lastRound) && pub.round > pub.lastRound);
-  const roundText = hidden ? '??' : pub?.round > 0 ? String(pub.round) : '--';
+  // 回合框：官方在隐秘核心 / 越过最后一回合时读 '??'；超限模拟没有终点回合，永远显示真实回合数（gameLogic roundTextOf）。
+  const roundText = roundTextOf(pub);
   // a spectator seat (no m.private, community report #26) never readies
   const showReady = phase === PHASE.PREP && !spectator && priv?.alive !== false;
   // boss rounds: the overtime warning follows the clock (4 Hz while live; frozen while paused)
@@ -671,7 +682,7 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
           <${SpectatorPill} spectators=${spectators} myId=${myId} isHost=${isHost} onRemove=${onRemoveSpectator} />
         </div>
         <div class=${cx('gtop__moderow', modeEntry ? 'has-tools' : null)}>
-          ${pub?.difficulty ? html`<${DifficultyTag} difficulty=${pub.difficulty} size="sm" />` : null}
+          ${pub?.difficulty ? html`<${DifficultyTag} difficulty=${pub.difficulty} size="sm" infinite=${!!pub?.isInfinite} />` : null}
           ${modeEntry ? html`<div class="gtop__modeslot">${modeEntry}</div>` : null}
         </div>
         ${pub?.test ? html`<${TestMark} class="gtop__test" />` : null}
@@ -718,9 +729,7 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
 
     <div class="gtop__right">
       ${pub?.isInfinite ? html`
-        ${pub.bossAffix ? html`<${BossAffixPill} affix=${pub.bossAffix} />` : null}
         <${InfiniteSpeedToggle} speed=${pub.speedPref || 1} onSpeed=${onCombatSpeed} />
-        ${Array.isArray(pub.traitMods) && pub.traitMods.length ? html`<${TraitBadge} mods=${pub.traitMods} />` : null}
       ` : null}
       <div class="gtop__clock">
         ${frozenSecs != null

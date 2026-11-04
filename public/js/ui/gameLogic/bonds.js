@@ -4,6 +4,7 @@ import { int, isObj } from './shared.js';
 import { diyPicks } from './diy.js';
 import { t } from '../../../../shared/i18n.js';
 import { grantedBondsByMorph } from '../../../../shared/plugins/rules.js';
+import { zjEquipCombos, equipComboBonds } from '../../../../shared/zjBonds.js';
 
 
 // ---- bonds -------------------------------------------------------------------------------------------
@@ -71,14 +72,34 @@ export function grantedBonds(items, getItem = () => null, mode = 'official') {
 }
 
 /**
- * A chess piece's bonds: its record's + those its 变形同构体 pairing grants (grantedBonds) — the detail card's chips.
+ * 炸惊模拟「装备组合激活盟约」表（shared/zjBonds.js zjEquipCombos）：从 bonds.json 的 `zj.equipCombo` 现算，
+ * 官方局不调用（返回 []）。UI 侧与服务器 bondsMeta.pieceBonds / 战斗侧 support.unitBonds 走同一张表，否则
+ * 「谜の假面 / “S.E.E.S”袖章」单独戴着时面板不显示盟约，而服务器已经把它算成成员。
+ * @param {Record<string, any>|any[]|null|undefined} bonds data.get('bonds')（按 bondId 的对象）或记录数组
+ * @returns {Array<{ bondId: string, items: string[] }>}
+ */
+export function zjCombosOf(bonds) {
+  const map = Array.isArray(bonds)
+    ? Object.fromEntries(bonds.filter(isObj).map((b) => [b.bondId, b]))
+    : (isObj(bonds) ? bonds : null);
+  return map ? zjEquipCombos(map) : [];
+}
+
+/**
+ * A chess piece's bonds: its record's + those its 变形同构体 pairing grants (grantedBonds) + 炸惊's equip-combo
+ * bonds (`combos`, shared/zjBonds.js) — the detail card's chips.
  * @param {any} chess chess.json record @param {Array<string|{id:string}>|null|undefined} items @param {(id:string)=>any} [getItem]
  * @param {'official'|'plus'} [mode] morphPairing (default official)
+ * @param {Array<{ bondId: string, items: string[] }>|null} [combos] 炸惊 equip combos (zjCombosOf); omitted = none
  * @returns {string[]}
  */
-export function pieceBondIds(chess, items, getItem = () => null, mode = 'official') {
+export function pieceBondIds(chess, items, getItem = () => null, mode = 'official', combos = null) {
   const out = (Array.isArray(chess?.bonds) ? chess.bonds : []).filter((b) => typeof b === 'string');
   for (const b of grantedBonds(items, getItem, mode)) if (!out.includes(b)) out.push(b);
+  if (Array.isArray(combos) && combos.length) {
+    const ids = (Array.isArray(items) ? items : []).map((it) => (typeof it === 'string' ? it : it?.id));
+    for (const b of equipComboBonds(ids, combos)) if (!out.includes(b)) out.push(b);
+  }
   return out;
 }
 
@@ -185,8 +206,9 @@ export function harmonyMembers(priv, getChess = () => null) {
  * @param {(id:string)=>any} [getItem] items.json lookup (the 变形同构体 pairings)
  * @param {((p: any) => any)|null} [pieceRecord] the record of one of the pieces (default: getChess(p.id))
  * @param {'official'|'plus'} [mode] morphPairing (default official)
+ * @param {Array<{ bondId: string, items: string[] }>|null} [combos] 炸惊 equip combos (zjCombosOf); omitted = none
  */
-export function bondMembers(bond, priv, banned = [], getChess = () => null, getItem = () => null, pieceRecord = null, mode = 'official') {
+export function bondMembers(bond, priv, banned = [], getChess = () => null, getItem = () => null, pieceRecord = null, mode = 'official', combos = null) {
   const bannedSet = banned instanceof Set ? banned : new Set(Array.isArray(banned) ? banned : []);
   // visibleMembers is the drawn list whenever it is an array, including [] (a bond whose only
   // catalogue members are hidden). members still names those hidden ids for grants. Missing
@@ -199,7 +221,12 @@ export function bondMembers(bond, priv, banned = [], getChess = () => null, getI
   const memberSet = new Set(members);
   /** base id → { on: on the board?, hand: in the hand?, items: the wearer's item ids } — operators of the player that join this bond through 变形同构体 */
   const granted = new Map();
-  const grants = (p) => typeof bond?.bondId === 'string' && grantedBonds(p.items, getItem, mode).includes(bond.bondId);
+  const grants = (p) => {
+    if (typeof bond?.bondId !== 'string') return false;
+    if (grantedBonds(p.items, getItem, mode).includes(bond.bondId)) return true;
+    // 炸惊：组合表（谜の假面 / “S.E.E.S”袖章 单独戴着也算该盟约成员）——与服务器 bondsMeta.pieceBonds 同一张表
+    return Array.isArray(combos) && combos.length > 0 && equipComboBonds(itemIds(p), combos).includes(bond.bondId);
+  };
   const recOf = (p) => (pieceRecord ? pieceRecord(p) : getChess(p.id));
   /** a composed 自选 record whose operator carries this bond */
   const diyOfBond = (rec) => isObj(rec) && typeof rec.diyFor === 'string' && Array.isArray(rec.bonds) && rec.bonds.includes(bond?.bondId);

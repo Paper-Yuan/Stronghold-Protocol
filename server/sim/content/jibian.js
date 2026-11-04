@@ -1777,13 +1777,22 @@ const HOOKS = {
    * 派发对象 = 存活玩家每人一次。engine-core 侧对改写值做了钳位（只接受 `Number.isInteger(ev.round) && > 0`），
    * 无 handler 时 `startRound` 逐字节不变 —— 所以「卡不在手上」的局零影响。
    * 本卡把 14 改成 10，写进 `jibianConsumed` 保证一局只发生一次（第二次到 13 时卡已消耗）。
+   * ★ 业主 2026-11-03「炸惊追忆重复触发」：这两处原来是 `ctx.jibianConsumed?.()` / `ctx.markJibianConsumed?.()`，
+   *   而 match 的 ctx 当时**根本没有**这两个方法 —— 可选调用把「缺失」静默吞成 undefined，守卫恒假、记账恒空，
+   *   于是每一圈打到 14 都被改回 10（10↔14 死循环）。现在改成硬调用：契约缺失就在 dispatch 里报错（这张卡
+   *   什么也不做），不再静默循环。真实 ctx 侧由 effectsMeta.makeCtx → PlayerState.jibianConsumed 提供。
+   * ★ 业主 2026-11-03 同日「多人多个追忆还是按照数量触发的」→ 当天再次确认为**正确口径**：「就是按卡数量」。
+   *   `ctx.jibianConsumed()` 只读**持卡人自己**的记账，所以一张卡回退一次：四人房四人各持一张「追忆」就依次
+   *   回退四次（第一圈 A 触发、第二圈 B 触发……），每张卡用完即失效。禁止把它并成队友 / 全场的集合
+   *   （那样会变成「一局只回退一次」，是错的）。
    */
   jibian_zhuiji: {
     onRoundWouldStart(ctx, ev) {
       if (!ev || Number(ev.round) !== 14) return;      // 卡面写的"第十三回合结束"= 即将进入第 14 回合
-      if (ctx.jibianConsumed?.().has('jibian_zhuiji')) return;
+      if (ctx.jibianConsumed().has('jibian_zhuiji')) return;
+      // 先记账、再改写：记账失败就干脆不改写（宁可这张卡没生效，也不能 10→14→10 死循环）
+      ctx.markJibianConsumed('jibian_zhuiji');
       ev.round = 10;                                    // 改为进入第 10 回合整备阶段
-      ctx.markJibianConsumed?.('jibian_zhuiji');        // 记入本局已消耗（也保证不会再抽出第二张）
       ctx.toast('追忆：回到第 10 回合', 'info');
     },
   },

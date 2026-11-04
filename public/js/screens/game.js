@@ -82,7 +82,7 @@ import { AiTakeoverPanel } from '../ui/aiTakeover.js';
 // phase). Its pill reads 观战中, never "你已被淘汰"; its exit only leaves the seat (ui/matchChrome.js ExitModal).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { PHASE, GEO, tempRowOf } from '../../../shared/constants.js';
+import { PHASE, GEO, benchSizeOf, tempSlotsOf } from '../../../shared/constants.js';
 // 炸惊的「重抽」键只在协议真的存在时才亮（C2S 是 shared/protocol.js 的唯一真源：engine-core 的 T5 一落地，
 // 按钮自己出现，不需要再改客户端；没落地时它根本不画，而不是画一个点了被 BAD_MSG 拒的按钮）。
 import { C2S } from '../../../shared/protocol.js';
@@ -147,6 +147,8 @@ import {
   mergeTarget, modeOffBonds, readyFundsPrompt, readyShopFold, ownerBandId, ownDiyRecord, ownStandIn, roundStartReplay, heldDraftPub,
   isJibianDraft,
   isOverlimitRelicDraft,
+  overlimitRelicSp,
+  zjCombosOf,
 } from '../ui/gameLogic.js';
 import { toast } from '../ui/toasts.js';
 import { LoadoutButton } from './loadout.js';
@@ -160,7 +162,7 @@ import { battleRunner } from '../battle/runner.js';
 import '../ui/pluginFrame.js';
 import { isClientCombat, observeTarget, teammateProgress, cameraLayers, layerCamera, loneHalf, sidesOf, resumedWatch, followedScout } from '../battle/observe.js';
 import { screenStrip, playerBonds, playerLayer, detailBondOwner, toggleBond, popupView } from '../ui/watchBonds.js';
-import { data, getMode } from '../data.js';
+import { data, getMode, setZjBonds, setInfBonds } from '../data.js';
 import { audio, resultSpeaker, resultVoiceSlot } from '../audio.js';
 import { useDocClass, FullscreenButton, reducedMotion } from '../ui/device.js';
 import { TurnPopup, preloadTurnPopupArt, turnPopupArtReady, TURN_CUE_WAIT_MS, TURN_CUE_PLATE_WAIT_MS } from '../ui/turnPopup.js';
@@ -175,9 +177,8 @@ import { DEFAULT_VERSION, shownVersion } from '../versions.js';
 import { VersionVote } from '../ui/versionVote.js';
 import { TestConsole } from '../ui/testConsole.js';
 import { ChatBox } from '../ui/chatBox.js';
-import { TraitOverlay } from '../ui/traitOverlay.js';
 import { BossPhaseWarn } from '../ui/bossPhaseWarn.js';
-import { ContractOverlay } from '../ui/contractOverlay.js';
+import { isZhajingRoom } from '../ui/zjView.js';
 
 // 作战统计 is opt-in (settings `combatMetrics`, default off). The runner does not import the settings store;
 // this screen pushes the switch. Outside a browser battleRunner is null, so this is a no-op.
@@ -271,6 +272,17 @@ function MatchScreen() {
   const pub = useStore((s) => s.match.public);
   const priv = useStore((s) => s.match.private);
   const field = useStore((s) => s.match.field);
+  // 炸惊模拟：局内的盟约文案 / 数值走 data.js 的炸惊合并视图（`getBond()`），与参考包 0.3.1-mod.4 的
+  // `ui/gameComponents.js` 的 `useEffect(() => setZjBonds(zj), [zj])` 同义。普通 / 湮灭局是 false，
+  // 读到的是原记录，逐字节不变。
+  const zjBonds = isZhajingRoom(pub?.difficulty) || isZhajingRoom(pub?.modeId);
+  useEffect(() => { setZjBonds(zjBonds); }, [zjBonds]);
+  useEffect(() => () => setZjBonds(false), []);
+  // 超限模拟（业主 2026-11-02）：盟约详情读 data.js 的 `inf` 合并视图，否则「大盟约」那几行强化一条都不显示。
+  // 门是 m.public.isInfinite（与局内标签、词条浮层同一个）；普通 / 湮灭 / 炸惊是 false，getBond 读原记录逐字节不变。
+  const infBonds = !!pub?.isInfinite;
+  useEffect(() => { setInfBonds(infBonds); }, [infBonds]);
+  useEffect(() => () => setInfBonds(false), []);
   const myId = useStore((s) => s.me.playerId);
   const conn = useStore((s) => s.connection, shallowEqual);
   const emotes = useStore((s) => s.emotes);
@@ -334,9 +346,40 @@ function MatchScreen() {
   const [bossPlate, setBossPlate] = useState(null);      // ui/bossPlates.js: { kind: 'final'|'core'|'end', … , key }
   const [readyBusy, setReadyBusy] = useState(false);
   const [spBusy, setSpBusy] = useState(null);
-  const [traitBusy, setTraitBusy] = useState(null);      // 超限词条抉择: the card being sent (null = idle)
-  const [contractBusy, setContractBusy] = useState(false); // 超限风险契约: 选择中
   const [chatOpen, setChatOpen] = useState(false);       // 局内聊天面板 (ui/chatBox.js)
+  // 左下角落的真实高度（业主 2026-11-04「超限和炸惊会多一个按键看一下」）：窄屏（<768px）那里会折成两行（devices.css 的
+  // wrap-reverse），而表情盘与局内聊天框都以「一行键」为锚点 —— 多出来的惊变 / 词条 / 统计键会被它们盖住。CSS 数不到
+  // 行数，所以这里量一次，把 --gm-corner-h / --gm-corner-extra 写到 .gm 上，两张面板各自往上抬（room-chat.css / emotes.css）。
+  // 观察器盯的是**当前**那个角落节点（重渲染把它换掉时 apply 会重新 observe），窗口 / 横竖屏切换也会重量一次。
+  const cornerRef = useRef(null);
+  useEffect(() => {
+    let ro = null;
+    let observed = null;
+    const apply = () => {
+      const corner = cornerRef.current;
+      const root = corner?.closest('.gm');
+      if (!corner || !root) return;
+      if (ro && observed !== corner) {
+        if (observed) ro.unobserve(observed);
+        ro.observe(corner);
+        observed = corner;
+      }
+      const rect = corner.getBoundingClientRect();
+      const key = corner.querySelector('.ewheel__btn, .gm__gear')?.getBoundingClientRect().height || 0;
+      root.style.setProperty('--gm-corner-h', `${Math.round(rect.height)}px`);
+      root.style.setProperty('--gm-corner-extra', `${Math.max(0, Math.round(rect.height - key))}px`);
+    };
+    apply();
+    ro = typeof ResizeObserver === 'function' ? new ResizeObserver(apply) : null;
+    apply();
+    window.addEventListener('resize', apply);
+    window.addEventListener('orientationchange', apply);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', apply);
+      window.removeEventListener('orientationchange', apply);
+    };
+  }, []);
   const [personalBusy, setPersonalBusy] = useState(null); // { choiceId, idx }: an older request cannot clear a newer pick
   const [relicBusy, setRelicBusy] = useState(null);      // idx of the 藏品 pick in flight
   const [codexOpen, setCodexOpen] = useState(false);     // 藏品图鉴 (all 87 relics; m.private.relics is the mode's own view)
@@ -417,6 +460,16 @@ function MatchScreen() {
   }, [positiveReveal, phase]);
   const roomRules = useStore((s) => s.room?.content?.rules ?? null);
   const morphMode = ruleOption(roomRules, 'morphPairing');
+  // 炸惊模拟 规则7 (`mode.morphEquipSlot`): the 变形同构体 — and the other `canGiveBond` items (谜の假面 / “S.E.E.S”袖章)
+  // — take an independent THIRD equip slot that does not count against equipPerChess. It is a SLOT rule only: the pairing
+  // a wearer grants stays the room's morphMode (official in 炸惊: every other item's giveBondId). The server reads the same
+  // data fact (gamedata.morphEquipSlot, player/items.js _slotPolicy), so the dialog, the card's slot counter and the
+  // replace flow cannot disagree with g.equip.
+  const zjRoom = isZhajingRoom(pub?.difficulty) || isZhajingRoom(pub?.modeId);
+  const morphSlotMode = zjRoom && getMode(pub?.modeId)?.morphEquipSlot === true ? 'plus' : morphMode;
+  // 炸惊「装备组合激活盟约」: the same table the server's bondsMeta.pieceBonds and the battle's support.unitBonds read —
+  // it is what makes 谜の假面 / “S.E.E.S”袖章 grant 颂乐人偶 / S.E.E.S while worn alone.
+  const zjCombos = zjRoom ? zjCombosOf(data.get('bonds')) : null;
   const unequipAllow = ruleOption(roomRules, 'unequip') === 'allow';
   const prepLoadoutOpen = ruleOption(roomRules, 'prepLoadout') === 'prep';
   const hasOffers = !!pub?.offers?.length;
@@ -431,10 +484,13 @@ function MatchScreen() {
   // The panel reads m.private.jibian (own cards; the only source, player/basics.js jibianView) and
   // m.public.enemyJibian.cards (every 敌方惊变 drawn this match, R1 + R6).
   const jibianDraft = sp && isJibianDraft(pub) ? sp : null;
-  // 超限模拟 · 词条（业主 2026-10-31）：同样是普通 SP_DRAFT，只是 `family === 'overlimit'`（server/match/match/relicDraft.js），
-  // 选卡仍走既有的 `g.choice { idx }`，浮层换成 .zjov/.zjcard 那一套词条卡面（ui/overlimitRelics.js）。
+  // 超限模拟 · 词条（业主 2026-10-31；2026-11-02 改为**每人一份**）：同样是普通 SP_DRAFT，只是 `family === 'overlimit'`
+  // （server/match/match/relicDraft.js），选卡仍走既有的 `g.choice { idx }`，浮层换成 .zjov/.zjcard 那一套词条卡面
+  // （ui/overlimitRelics.js）。**候选不来自 m.public.sp**：公开帧不带牌（别人看不到你的三张），浮层的牌是
+  // `m.private.relicDraft`（服务端只发给你自己那一手），用 overlimitRelicSp 拼成浮层认得的形状。
   // 顺序要紧：先认惊变，再认词条，剩下的才是机变 —— 三者互斥，同一个阶段只有一种卡面。
-  const overlimitRelicDraft = sp && !jibianDraft && isOverlimitRelicDraft(pub) ? sp : null;
+  const overlimitRelicDraft = sp && !jibianDraft && isOverlimitRelicDraft(pub)
+    ? overlimitRelicSp(pub, spectator ? null : priv, myId) : null;
   const jibianOwn = !spectator && priv && priv.jibian ? priv.jibian : null;
   // 观战队友（业主 2026-10-28 晚）：面板显示**被观战者**的惊变 —— 数据就是效果栏那份 `field.effects`
   // （game.js 一直按 `watchingOther ? field.effects : priv.effects` 读，包内 jibianPanel 同源），不新增协议、不动自己的 private。
@@ -470,8 +526,10 @@ function MatchScreen() {
   // 没有这个键，左下角那颗「词条」键与它的面板在这三种模式里一个字节都不画。观战席没有 m.private，自然也没有。
   const overlimitRelics = overlimitRelicsOf(spectator ? null : priv);
   const relicPicked = overlimitRelics ? overlimitRelics.picked : [];
-  // 负面词条（业主 2026-10-31 第二批）：同一块面板里列出来，分组色区分（`neg` = 警示红）。角标仍然只数饰品那一段
-  // （「已选饰品」这个名字与业主批准的那条 msgid 都指饰品；负面条目在面板里另有色条）。
+  // 负面词条（业主 2026-10-31 第二批）：同一块面板里列出来，分组色区分（`neg` = 警示红）。2026-11-01 起角标也数它：
+  // 正面饰品数（`picked`）与负面词条数（`negPicked`）两枚并排、左蓝右红（业主口径「计入，一左一右，一蓝一红」）。
+  // 「已选饰品」这个名字与业主批准的那条 msgid 都指饰品，负面条目在面板里另有色条 —— 角标只是把两段各自合计出来，
+  // 不改 msgid、不改面板数据。
   const relicNegPicked = overlimitRelics ? overlimitRelics.negPicked : [];
   // 敌方惊变揭晓 (规则14): a NEW draw is `enemyJibian.cards` growing (or its `round` changing) — the reveal plays flickerMs
   // then resultMs (ui/jibian.js EnemyJibianReveal). The reference is seeded with the draw already on screen, so a reload in
@@ -546,8 +604,8 @@ function MatchScreen() {
   const placeCtx = useMemo(() => placementContext({
     priv, stage: gd.stage(pub?.stageId), editable, field: deployField,
     getChess: (id) => { const c = gd.chess(id); return ownDiyRecord(c, priv, { chess: data.get('chess'), backups: data.get('backups') }) || c; },
-    getToken: gd.token, getItem: gd.item, getEffect: gd.effect, backups: gd.backups, morphMode,
-  }), [priv, pub?.stageId, editable, gd.ready, deployField, data.locale(), morphMode]);
+    getToken: gd.token, getItem: gd.item, getEffect: gd.effect, backups: gd.backups, morphMode, morphSlotMode,
+  }), [priv, pub?.stageId, editable, gd.ready, deployField, data.locale(), morphMode, morphSlotMode]);
   live.current = { pub, priv, field, view, editable, hasPersonalChoice, jibianDraft: !!jibianDraft, placeCtx, watching, watchWho, watchingOther, home, myId, alive, spectator, detail, drawer, bondOpen, emoteOpen, settingsOpen, exitOpen, drag, facing, sel, selBusy, pen, collapsedNow: collapsed, localDone: false, canPause: false, paused };
 
   // ---- camera: every request goes through setCam, which remembers it for the pen's way back -----------------------
@@ -653,9 +711,14 @@ function MatchScreen() {
   // derived from the interaction state only: `collapsed` (the 收起/展开 state) is never set by it.
   // 设置「部署时收起商店」 (default on). Off: a pickup changes neither the shop fold nor the camera.
   // Only an explicit false disables it. [ASSUMED] the label 「部署时收起商店」.
+  // B4 (2026-11-02): 炸惊's temp table hangs off the stage grid (its 2x2 block on cols -2/-1), which the fold's camera
+  // (left_prepare_camera_param, the official half's cols 0..10) does not frame — so that mode never folds here
+  // (gameLogic deployFoldsShop knows the bench width, the one reason). The shop camera keeps all four cells on screen
+  // through the drag, i.e. 「拖回临时区 = 取消」 stays reachable. Every 10-slot bench folds exactly as before.
   const deployFold = deployFoldsShop({
     ownPrep: !!view && viewModeRef.current === 'prep' && showPrep, editable, pen, drag: !!drag, facing: !!facing,
     enabled: playerSettings.prepDeployFold !== false,
+    benchSize: benchSizeOf(priv),
   });
   // the shop bar is shown folded (收起; the pen folds it for itself: the player's own state is the one it returns to) —
   // the own prep board then takes the official shop-collapsed camera (public issue #5, gameLogic prepCameraFor);
@@ -1968,7 +2031,7 @@ function MatchScreen() {
     ${viewKind === 'loading' ? html`<div class="gm__loading"><${Spinner} label="LOADING FIELD" /></div>` : null}
     <div class="gm__vignette" aria-hidden="true"></div>
     ${tempNotice ? html`<${TempRowNotice} view=${view} count=${temp.count} items=${temp.items} label=${!drag && !facing}
-      row=${tempRowOf(pub?.stageId)} ready=${phase === PHASE.PREP && !!priv?.ready} />` : null}
+      slots=${tempSlotsOf(benchSizeOf(priv))} ready=${phase === PHASE.PREP && !!priv?.ready} />` : null}
     ${showPrep && view && viewKind !== 'loading' && priv && !pen ? html`<${StandInTags} view=${view} priv=${priv} getChess=${gd.chess} backups=${gd.backups} diyData=${{ chess: data.get('chess'), backups: data.get('backups') }} />` : null}
 
     <div class=${cx('gm__hud', hudIn && `is-${hudIn}`)} ref=${hudElRef}>
@@ -2051,8 +2114,9 @@ function MatchScreen() {
 
       ${/* 局内文字聊天 (room.chat): the fixed lower-left log of ui/chatBox.js. Since 2026-10-29 it is opened by the corner's
             对话唤出 key (data-testid="hud-chat", the same toggle as 设置) — not by a bare Enter press; inside the input Enter
-            still sends and Esc closes. */ null}
-      <${ChatBox} active=${chatOpen} onToggle=${setChatOpen} showTrigger=${false} />
+            still sends and Esc closes. 收起态（业主 2026-11-04）= 约三条日志的窄框；展开 = 向上长出发言框。打开表情盘挑表情时
+            整块让开（hidden=${emoteOpen}），表情盘一关就回到原来的态 —— 两层不会叠在一起。 */ null}
+      <${ChatBox} active=${chatOpen} onToggle=${setChatOpen} showTrigger=${false} hidden=${emoteOpen} />
 
       <div class="ui-slot gm__ui-slot" data-ui-slot="hud.right" aria-label=${t('界面插件')} dangerouslySetInnerHTML=${{ __html: '' }}></div>
 
@@ -2061,7 +2125,7 @@ function MatchScreen() {
              全屏在手机端隐藏（css/devices.css 的 .gm__corner .gm__fs），因为手机浏览器没有元素全屏。
              本仓保留项接在 对话 与 全屏 之间：作战统计（hud-metrics）、干员调配（prep）；房间内的「AI 协作」入口
              排在最后。窄屏仍是 devices.css 的两行 wrap-reverse，前三颗主键正好占满下排。 */ null}
-      <div class="gm__corner">
+      <div class="gm__corner" ref=${cornerRef}>
         ${showMetrics && metricsOpen ? html`<${CombatMetricsPanel} myId=${myId} onClose=${() => setMetricsOpen(false)} />` : null}
         ${spectator ? null : html`<${EmoteWheel} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(id) => actions.emote(id)} disabled=${conn.status !== 'online'} />`}
         <button type="button" class="gm__gear" data-testid="hud-settings" aria-label=${t('设置')} title=${t('设置')} onClick=${() => setSettingsOpen(true)}><${GIcon} name="gear" /></button>
@@ -2076,10 +2140,12 @@ function MatchScreen() {
         ${jibianShown ? html`<${JibianHudButton} count=${jibianCount} open=${zjToolsOpen}
           onClick=${() => setZjToolsOpen(!zjToolsOpen)} />` : null}
         ${/* 左下角「词条」独立键（超限模拟，业主 2026-10-31）：与上面那颗惊变键、设置 / 对话同一行同一尺寸，
-              角标 = 本局已选词条条数（0 条不画角标，与炸惊同一个取舍）。门是 m.private.relicsOverlimit ——
-              服务端只对超限局下发这个键，所以普通 / 湮灭 / 炸惊这一行一帧不变（ui/overlimitRelics.js overlimitRelicsOf）。 */ null}
-        ${overlimitRelics ? html`<${RelicHudButton} count=${relicPicked.length} open=${relicPanelOpen}
-          onClick=${() => setRelicPanelOpen(!relicPanelOpen)} />` : null}
+              角标 = 两枚并排（业主 2026-11-01「计入，一左一右，一蓝一红」）：左蓝 = 正面饰品数（picked）、
+              右红 = 负面词条数（negPicked）；哪一侧是 0 就不画那一枚，两侧都 0 时整枚角标都不画（与炸惊同一个取舍）。
+              门是 m.private.relicsOverlimit —— 服务端只对超限局下发这个键，所以普通 / 湮灭 / 炸惊这一行一帧不变
+              （ui/overlimitRelics.js overlimitRelicsOf）。 */ null}
+        ${overlimitRelics ? html`<${RelicHudButton} count=${relicPicked.length} neg=${relicNegPicked.length}
+          open=${relicPanelOpen} onClick=${() => setRelicPanelOpen(!relicPanelOpen)} />` : null}
         ${showMetrics ? html`<button type="button" class="gm__gear gm__metrics" data-testid="hud-metrics" aria-label=${t('作战统计')} title=${t('作战统计')} aria-expanded=${metricsOpen}
           aria-controls="combat-metrics-panel" onKeyDown=${(e) => { if (e.key === ' ') e.stopPropagation(); }} onClick=${() => {
             setMetricsOpen(!metricsOpen);
@@ -2099,14 +2165,14 @@ function MatchScreen() {
         onEnemy=${(k, n) => setDetail({ kind: 'enemy', id: k, count: n })} onChess=${(id) => setDetail({ kind: 'chess', id, foreign: true })} />` : null}
 
       ${bondPop ? html`<${BondPopup} bondId=${bondPop.bondId} entry=${bondPop.entry} priv=${bondPop.priv} banned=${pub?.bannedChess || []} owner=${bondPop.name} ownerId=${bondPop.ownerId}
-        off=${offBonds.has(bondPop.bondId)} morphMode=${morphMode}
+        off=${offBonds.has(bondPop.bondId)} morphMode=${morphMode} zjCombos=${zjCombos}
         overlimit=${!!pub?.isInfinite}
         place=${bpPlace} over=${!!resolved && bpPlace === dSide}
         onClose=${() => setBondOpen(null)} onMember=${(id, items, standInFor, diy) => setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null })} />` : null}
 
       ${resolved ? html`<${DetailPanel} detail=${resolved} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }}
         bonds=${detailBonds} offBonds=${offBonds} loadout=${detailLoadout} ops=${priv?.ops ?? null} side=${dSide} shopOpen=${shopOpen} live=${liveStats} bondTimers=${bondTimers} voice=${true}
-        morphMode=${morphMode} unequipAllowed=${unequipAllow}
+        morphMode=${morphMode} morphSlotMode=${morphSlotMode} zjCombos=${zjCombos} unequipAllowed=${unequipAllow}
         onUnequip=${editable && unequipAllow ? (itemUid) => actions.unequip(itemUid) : null}
         onBond=${(id) => openBond(id, detailOwner, 'detail')} />` : null}
 
@@ -2123,9 +2189,12 @@ function MatchScreen() {
           rerollBusy=${jibianRerollBusy}
           onReroll=${C2S['g.cardRefresh'] ? async (i) => { setJibianRerollBusy(i); await actions.cardRefresh(i); setJibianRerollBusy(null); } : null}
           onPick=${async (i) => { setSpBusy(i); await actions.choice(i); setSpBusy(null); }} />`
-      : overlimitRelicDraft
-        ? html`<${OverlimitRelicOverlay} sp=${sp} myId=${myId} solo=${solo} busyIdx=${spBusy}
-            onPick=${async (i) => { setSpBusy(i); await actions.choice(i); setSpBusy(null); }} />`
+      : isOverlimitRelicDraft(pub)
+        // 超限「词条」：只有自己那一手在手时才画浮层（选完 = 收起等别人），绝不回落到机变的 ChoiceOverlay
+        // （公开帧的 cards 是空的，回落只会画出一张空浮层）。
+        ? (overlimitRelicDraft ? html`<${OverlimitRelicOverlay} sp=${overlimitRelicDraft} myId=${myId} solo=${solo} busyIdx=${spBusy}
+            onRetreat=${alive && !spectator ? () => actions.retreat() : null}
+            onPick=${async (i) => { setSpBusy(i); await actions.choice(i); setSpBusy(null); }} />` : null)
         : html`<${ChoiceOverlay} pub=${pub} sp=${sp} myId=${myId} solo=${solo} busyIdx=${spBusy} total=${total}
             onPick=${async (i) => { setSpBusy(i); await actions.choice(i); setSpBusy(null); }} />`) : null}
     ${personalChoice ? html`<${ChoiceOverlay} key=${personalChoice.id} pub=${pub} sp=${personalChoice} myId=${myId} solo=${solo} personal=${true}
@@ -2141,13 +2210,6 @@ function MatchScreen() {
       covered=${!!positiveReveal}
       onPick=${async (i) => { setRelicBusy(i); await actions.relic(i); setRelicBusy(null); }}
       onStart=${() => { net.request('g.relic', { start: true }).catch(() => {}); }} />` : null}
-    ${pub?.phase === PHASE.TRAIT_DRAFT && pub.trait ? html`<${TraitOverlay}
-      trait=${pub.trait} myId=${myId} busyIdx=${traitBusy}
-      onPick=${async (idx) => { setTraitBusy(idx); await actions.traitChoice(idx); setTraitBusy(null); }}
-      onReroll=${() => actions.traitReroll()}
-      onSkip=${() => actions.traitSkip()}
-      onLock=${(idx) => actions.traitLock(idx)}
-      onRetreat=${alive && !spectator ? () => actions.retreat() : null} />` : null}
     ${!hasOffers && turnPop ? html`<${TurnPopup} key=${turnPop} onDone=${() => setTurnPop(0)} />` : null}
 
     ${boot && !hasOffers ? html`<${ProtocolBoot} key=${boot.key} players=${players} myId=${myId} leaving=${bootLeaving} />` : null}
@@ -2159,10 +2221,7 @@ function MatchScreen() {
       tone=${banner.tone} duration=${banner.duration || 1500} onDone=${() => setBanner(null)} />` : null}
 
     ${/* 超限双 Boss: the full-screen warning the server holds for BOSS_PHASE2_WARN_MS (ui/bossPhaseWarn.js) */ null}
-    <${BossPhaseWarn} on=${pub?.phase === PHASE.BOSS_PHASE2_WARN} affix=${pub?.bossAffix || null} />
-    ${pub?.phase === PHASE.PREP && pub.contractOffer && !spectator ? html`<${ContractOverlay}
-      offer=${pub.contractOffer} busy=${contractBusy}
-      onPick=${async (id) => { if (contractBusy) return; setContractBusy(true); await actions.contract(id); setContractBusy(false); }} />` : null}
+    <${BossPhaseWarn} on=${pub?.phase === PHASE.BOSS_PHASE2_WARN} />
 
     ${resultBox ? html`<${ResultDialog} key=${resultBox.key} title=${resultBox.title} sub=${resultBox.sub} micro=${resultBox.micro}
       tone=${resultBox.tone} duration=${resultBox.duration} onDone=${() => setResultBox(null)} />` : null}

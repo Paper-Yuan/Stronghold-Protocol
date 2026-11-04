@@ -620,12 +620,16 @@ async function main() {
   }
   // 语音槽位同样按「文件仍在磁盘」保留：一次 --voice-all 下载过的报到 / 编入队伍 / 任命队长等槽位，不该在下一次默认
   // 运行（只计划战斗槽位）时被静默丢掉，也不该让 shrink guard 拦下 manifest。
+  // 皮肤专属语音 (audio.skinVoice*) 走同一条规则：它们由 tools/fetch-skin-voices.mjs / inject-skin-voices.mjs 写入，
+  // 从来不在下载计划里，所以一次完整重建（`npm run assets`，或 `--offline` 不带 `--add-only`）会把 756 个槽位全部
+  // 丢掉并让 shrink guard 拦下 manifest —— 盘上文件明明还在。这与上面 skins / illusts / 词条图标是同一类问题。
   const preservedVoice = { slots: 0 };
   if (current?.audio && body.audio) {
     const existsAsset = (u) => typeof u === 'string' && u.startsWith('/assets/')
       && existsSync(join(ASSETS, u.slice('/assets/'.length)));
     const addFile = (u) => { if (typeof u === 'string' && u.startsWith('/assets/')) resolved.files.add(u.slice('/assets/'.length)); };
-    for (const tree of ['voice', 'voiceJp', 'voiceEn', 'voiceKr', 'voiceNative']) {
+    const VOICE_TREES = ['voice', 'voiceJp', 'voiceEn', 'voiceKr', 'voiceNative', 'skinVoice', 'skinVoiceJp', 'skinVoiceEn', 'skinVoiceKr'];
+    for (const tree of VOICE_TREES) {
       const cur = current.audio[tree];
       if (!cur || typeof cur !== 'object') continue;
       const next = body.audio[tree] || (body.audio[tree] = {});
@@ -674,8 +678,27 @@ async function main() {
       resolved.files.add(webp);
       return `/assets/${webp}`;
     }
-    if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = upgrade(v[i]); return v; }
-    if (v && typeof v === 'object') for (const k of Object.keys(v)) v[k] = upgrade(v[k]);
+    if (Array.isArray(v)) {
+      for (let i = 0; i < v.length; i++) { const next = upgrade(v[i]); if (next !== v[i]) v[i] = next; }
+      return v;
+    }
+    if (v && typeof v === 'object') {
+      // Only write when the value actually changes: the plan's spine clips are `Object.freeze`d constants of
+      // tools/assets/spine.mjs (slotClips / UTAGE_S1 / XI_BURST) and reach the manifest BY REFERENCE, so assigning an
+      // unchanged value back threw "Cannot assign to read only property 'begin'" and killed every run that does not merge
+      // into the current manifest first (`npm run assets`, `--offline` without `--add-only`) before it wrote anything.
+      // A frozen object that really does need a rewrite gets a shallow copy instead.
+      if (Object.isFrozen(v)) {
+        let copy = null;
+        for (const k of Object.keys(v)) {
+          const next = upgrade(v[k]);
+          if (next !== v[k]) (copy || (copy = { ...v }))[k] = next;
+        }
+        return copy || v;
+      }
+      for (const k of Object.keys(v)) { const next = upgrade(v[k]); if (next !== v[k]) v[k] = next; }
+      return v;
+    }
     return v;
   };
   upgrade(body);

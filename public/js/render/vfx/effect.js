@@ -736,7 +736,11 @@ export class Effect {
       if (mr && mr.enabled && mr.mesh && (this.rendOv.get(i)?.enabled ?? true)) {
         const md = this.lib ? this.lib.mesh(mr.mesh) : null;
         if (md && md.submeshes) {
-          const flat = behindUnits(mr.layer, mr.order, def.back) || (isFlatMesh(md, w) && nearGround);
+          // a renderer lying flat on the board goes to the ground pass only where it sorts WITH the units — the Default
+          // layer at order 0, where Unity falls back to distance and the decal loses to the unit standing on it
+          // (isFlatMesh). A positive order is drawn after them (塔露拉 S3's six fire planes at +1…+4 were pushed under
+          // her body); a negative order or a lower layer is already behindUnits.
+          const flat = behindUnits(mr.layer, mr.order, def.back) || (mr.layer === 0 && mr.order === 0 && isFlatMesh(md, w) && nearGround);
           for (let k = 0; k < mr.mats.length; k++) {
             if (mr.mats[k] == null || !md.submeshes[k]) continue;
             const mat = def.material(mr.mats[k], lite);
@@ -908,7 +912,8 @@ function entry(part, node, submesh, mat, ov, order, layer, dist, ground, effect,
  * transparent renderers by sorting layer, then order in layer, then distance, so a renderer on a lower layer, or on the
  * Default layer with a negative order, is drawn before every unit: the client's way to put an aura behind its owner
  * (野鬃 S2's ring of lances at −3, a bubble's back half at −2). Order 0 on layer 0 sorts by distance with the units —
- * kept by the flat-on-the-ground rule (isFlatParticles / isFlatMesh), and by the prefab's own offset: an effect whose
+ * kept by the flat-on-the-ground rule (isFlatParticles; isFlatMesh for a mesh renderer at that layer and order only — a
+ * positive order is drawn after the units) and by the prefab's own offset: an effect whose
  * root `static_offset` node lies deeper in the board than its anchor (z > 0: `def.back`, 50 prefabs of the used set —
  * auras, the back halves `*_back`, a slash for a unit facing up) stands farther from the camera than the unit it is
  * placed on, whose tilted body lies at its feet's depth, so Unity draws its order-0 renderers first (0.3.1: 瑕光 S3's

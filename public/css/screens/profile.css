@@ -101,14 +101,37 @@
 .lacct__cardview--none { display: grid; place-items: center; color: var(--text-lo); font-size: max(11px, calc(.14 * var(--t))); }
 
 /* ---- 名片图层（大厅个人条 / 房间座位牌 / 结算卡共用）---------------------------------------------------------- */
-/* 座位牌上的名片只做**很淡**的底纹（业主 2026-10-29：偏暗）。
- * 注意：这里**只抬 z-index，绝不改 position** —— `.rseat__plate` 是 grid，grid item 的 z-index 本来就生效；
- * 早先写成 `position: relative` 会把 `.rseat__me`（设计上是 absolute 角标）掰成网格项，把头像与名字挤开一位
- * （业主看到的「名字不在下侧居中、名片错位」就是这个）。 */
-/* 业主 2026-10-29（真机两轮）：座位牌上的名片还是太实 —— 再压到 .04，只当一层几乎看不见的底纹。 */
-.rseat__plate .nc-layer { opacity: .04; }
+/* 座位牌上的名片（业主 2026-11-04 定稿）：
+ *   · 要**看得见** —— 2026-10-29 曾压到 .04 只当底纹，业主看下来就是「不显示了」；现在 .78 + 压暗 + 一层左侧渐深
+ *     的薄纱（::after），名字和 DOCTOR # 号仍然读得清。
+ *   · **和上面的立绘框同宽、贴住**：左右下各出 1px 盖住牌子自己的边框，牌子跟着 `.rseat__plate { margin-top: 0 }`
+ *     顶到立绘框底边，下侧不再留那条黑缝（业主 2026-11-04：「刚才那张就会在下侧和框之间出现黑条」）。
+ * 注意：这里**只抬 z-index / 不改 position 之外的东西** —— `.rseat__plate` 是 grid，grid item 的 z-index 本来就生效；
+ * 早先写成对 `.rseat__plate` 设 `position: relative` 会把 `.rseat__me`（设计上是 absolute 角标）掰成网格项，
+ * 把头像与名字挤开一位（业主看到的「名字不在下侧居中、名片错位」就是这个）。 */
+.rseat__plate .nc-layer { left: -1px; right: -1px; bottom: -1px; opacity: .78; }
+.rseat__plate .nc-layer img {
+  filter: saturate(.82) brightness(.72);
+  /* 素材左右各有约 18px 透明留白（entry 638px 宽）：不放大，名片两侧就会在绿框线前留一条黑缝。
+     1.06 ≈ 638 / 602（实测不透明区），正好把透明边推出去，卡面贴着框线（业主 2026-11-04）。 */
+  transform: scale(1.06);
+  transform-origin: center center;
+}
+.rseat__plate::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: 0;
+  bottom: -1px;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(6, 9, 8, .58), rgba(6, 9, 8, .38));
+}
 .rseat__plate > *:not(.nc-layer) { z-index: 1; }
 .rseat__plate > .rseat__me { z-index: 2; }
+.rseat__plate .rseat__who { text-shadow: 0 1px 2px rgba(0, 0, 0, .85); }
+.rseat__plate .rseat__doc { color: #b9c1bf; text-shadow: 0 1px 2px rgba(0, 0, 0, .85); }
 .nc-layer {
   position: absolute;
   inset: 0;

@@ -70,8 +70,6 @@ async function enterMatch(mode, difficulty) {
           for (const id of ids) {
             try { await app.net.request('g.band', { bandId: id }); break; } catch { /* 这一档不给这条策略 */ }
           }
-        } else if (pub.phase === 'TRAIT_DRAFT') {
-          try { await app.net.request('g.traitChoice', { idx: 0 }); } catch { /* 不是每一步都有 */ }
         } else if (pub.phase === 'SP_DRAFT') {
           try { await app.net.request('g.choice', { idx: 0 }); } catch { /* 同上 */ }
         }

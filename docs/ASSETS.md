@@ -85,7 +85,7 @@ npm run assets       # = node tools/vendor.mjs && node tools/fetch-assets.mjs
 | `--offline` | No network. Re-runs post-processing (atlas fixes, skeleton parsing, WOFF2) on what is already on disk, then rebuilds `data/assets.json`. |
 | `--dry-run` | Print the plan (file and model counts, alias notes) and exit. |
 | `--refresh-index` | Re-download the upstream indexes: `audio_data.json`, `charword_table.json` (the 干员战斗语音 slots) and `models_data.json`. |
-| `--voice-lang=cn` | The dub of `audio.voice` (the 中文 voice setting): `cn` (default) | `jp` | `en` | `kr` — the same file names under `voice_cn/`, `voice/`, `voice_en/`, `voice_kr/`. `audio.voiceJp` (the 日本語 setting) is always the JP dub: every run plans both trees. |
+| `--voice-lang=cn` | The dub of `audio.voice` (the 中文 tree; the client's own 语音语言 default is 日本語 since 0.3.3 and reads `audio.voiceJp`): `cn` (default) | `jp` | `en` | `kr` — the same file names under `voice_cn/`, `voice/`, `voice_en/`, `voice_kr/`. `audio.voiceJp` (the 日本語 setting) is always the JP dub: every run plans both trees. |
 | `--no-optional-voice` | Skip the English, Korean and own-language trees (`audio.voiceEn`, `audio.voiceKr`, `audio.voiceNative`, `audio.voiceNativeLangType`). A plain run plans them. |
 | `--voice-all` | Plan every official voice slot, including the prep-only lines no battle plays (干员报到 / 编入队伍 / 任命队长 — 360 files, one per operator and slot). Off by default: nothing requests them, so planning them only makes every run download more. |
 | `--prune` | Delete files under `public/assets/` that the manifest no longer references, for example after a mapping change. Without this flag they are only listed in the report. `public/assets/local/` (written by `tools/local-extract`) is never pruned. Implies `--allow-shrink`. |
@@ -124,10 +124,12 @@ a file on this machine; a missing file is simply not written, so the picker's no
 
 `chars[<charId>].illustE1` is the same rule at operator level: the injection writes it only when
 `public/assets/char/illust/<charId>_1.png` (or its `.webp` twin) is on disk (today 241 of the 242 planned operators;
-`char_4231_clemnt` has no `#1` default appearance upstream), and clears a stale value when the file is gone. The client
-does not need it to *draw* 精一 — `public/js/ui/cardArt.js artSrcOf` derives the `_1` path from `illust` — but the
-manifest is what `tools/package.mjs` (`listedArtFiles`) and `fetch-assets`' orphan report read, so an unlisted `_1.png`
-would be missing from a release and deleted by `--prune`.
+`char_4231_clemnt` has no `#1` default appearance upstream), and clears a stale value when the file is gone.
+`public/js/assets.js illustSources` reads it for 精一 — **the client does not derive the `_1` path** (it used to, from
+the 精二 URL's own extension; the pair is converted to WebP independently, so 24 operators have a `.png` 精二 and a
+`.webp` 精一 or the other way round and the derived path 404'd — owner report 2026-11-02). The manifest is also what
+`tools/package.mjs` (`listedArtFiles`) and `fetch-assets`' orphan report read, so an unlisted `_1.png` would be missing
+from a release and deleted by `--prune`.
 
 A third injected field, `relicsOverlimit` (owner decision 2026-10-31), is the same rule for the 超限「词条」 icons: one
 top-level map `{ "<relicId>": "/assets/relics/overlimit/<relicId>.png" }` over the 36 pictures extracted from the
@@ -176,8 +178,9 @@ repository (`handoff/asset-webp/BACKUP.md`).
 - **The manifest names the real file.** `tools/inject-skins-assets.mjs` (`artUrl`) writes `.webp` for these directories
   and falls back to `.png`; `tools/patch-assets-local.mjs` and `tools/fetch-diy-assets.mjs` follow the same rule. A file
   that is reverted to PNG (below) therefore needs no manifest edit: re-run `node tools/inject-skins-assets.mjs`.
-- **The client is unchanged.** `<img src>` takes a WebP as it takes a PNG. The one path that is derived rather than
-  looked up — `public/js/ui/cardArt.js artSrcOf`, 精一 from the 精二 URL — keeps the extension it was given.
+- **The client is unchanged.** `<img src>` takes a WebP as it takes a PNG. No path is derived any more: the 精一 art
+  comes from the manifest's `chars[].illustE1` (`public/js/assets.js illustSources`), which `inject-skins-assets.mjs`
+  writes per file, so a pair converted in two different formats still resolves.
 - **13 pictures stay PNG** (2376 px DPR3 PSNR 34.21–39.95 dB, `EXTENDED-PLAN.md` §6.4): the `_2` / `_skin1` set of
   `char/illustration/` (`char_4182_oblvns_2`, `char_4183_mortis_2`, `char_4184_dolris_2`, `char_4185_amoris_2`,
   `char_4186_tmoris_2`, `char_4183_mortis_skin1`, `char_4184_dolris_skin1`, `char_4185_amoris_skin1`) and five skins
@@ -594,6 +597,13 @@ All paths are URL paths relative to the site root, for example `/assets/char/ava
                            // player picks 日本語 (settings 语音语言, not tied to the interface language) and falls back to
                            // `voice` for a slot it lacks or a file the host does not have (public/js/audio.js voiceLine);
                            // the full zip ships it unless tools/package.mjs FULL_ZIP_JP_VOICE is off
+                           //
+                           // It is a SUPERSET of `voice`: an operator whose only official dub is LINKAGE (a 联动
+                           // operator — charword `voiceLangDict` lists LINKAGE and no CN_MANDARIN / JP / EN / KR, so
+                           // AA2 has `voice/<charId>/cn_nn.mp3` and every `voice_cn/<charId>/…` is a 404 — 結城理
+                           // char_4217_makoto, 丰川祥子 char_4182_oblvns, the BanG Dream collab five) holds a
+                           // `voiceJp` entry and NO `voice` one; the Chinese tree is never filled from the JP files
+                           // (that would be a fake 中配), so the client plays their line with no fallback.
     voiceEn?: { [charId]: { …the slots of `voice` } },
     voiceKr?: { [charId]: { …the slots of `voice` } },
     voiceNative?: { [charId]: { …the slots of `voice` } },

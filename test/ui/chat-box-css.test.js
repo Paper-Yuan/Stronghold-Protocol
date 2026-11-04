@@ -33,17 +33,23 @@ describe('the chat panel is styled and placed', () => {
     assert.doesNotMatch(css, /\.chat-panel:not\(\.is-active\) \.chat-log \{ display: none; \}/);
     // 半收起 = 只留一行；局内让开角落按钮那一行
     assert.match(css, /\.chat-panel\.is-collapsed \.chat-log \{ max-height: 34px; \}/);
-    assert.match(css, /\.gm \.chat-panel \{\s*left: \.24rem; bottom: \.9rem;/, 'above the four corner buttons');
+    // 局内：在角落块之上（底边 = 量的 --gm-corner-h + 一道缝 + 安全区；手机软键盘再叠 --chat-kb）
+    assert.match(css, /\.gm \.chat-panel \{[\s\S]{0,260}?left: calc\(\.24rem \+ var\(--sa-l, 0px\)\);/, 'above the four corner buttons, inside the safe area');
+    assert.match(css, /--chat-bottom: calc\(\.24rem \+ var\(--gm-corner-h, \.56rem\) \+ max\(\.1rem, 4px\) \+ var\(--sa-b, 0px\)\)/, 'follows the real corner height');
+    assert.match(css, /bottom: calc\(var\(--chat-bottom\) \+ var\(--chat-kb, 0px\)\)/, 'the phone keyboard lifts it');
+    // 窄屏角落折成两行时（超限的词条 / 炸惊的惊变多一颗键），聊天框跟着抬 —— 量高度的写入点在 screens/game.js
+    assert.match(read('public/js/screens/game.js'), /--gm-corner-h/, 'the corner height is measured');
+    assert.match(read('public/js/screens/game.js'), /--gm-corner-extra/, 'and the extra rows above the key row');
     // 面板不吃指针（只有控件接收点击，日志区域穿透到棋盘）
     assert.match(css, /\.chat-panel \{[^}]*pointer-events: none/);
     assert.match(css, /\.chat-panel \.chat-log \{ pointer-events: none; \}/);
-    // 局内那份：隐藏 / 唤出、80% 不透明、宽度按桌面 3.4rem（手机单独 61vw / 240px）、日志可滑动（一条一行 / 5 行 / 半收起 3 行）
-    assert.match(css, /\.gm \.chat-panel \{[^}]*display: none/);
+    // 局内那份：收起态常显三条日志 / 展开向上、80% 不透明、宽度按桌面 3.4rem（手机单独 61vw / 240px）
+    assert.match(css, /\.gm \.chat-panel \{[^}]*display: flex/);
     assert.match(css, /\.gm \.chat-panel \{[^}]*width: min\(max\(3\.4rem, 32px, calc\(220px \* var\(--sp-ui, 1\)\)\), 34vw\)/);
     assert.match(css, /\.gm \.chat-panel \{[^}]*background: rgba\(14, 18, 17, \.8\)/);
     assert.match(css, /\.gm \.chat-panel \.chat-log \{[^}]*overflow-y: auto; pointer-events: auto/);
     assert.match(css, /\.gm \.chat-panel \.chat-log \{[^}]*max-height: 96px/);
-    assert.match(css, /\.gm \.chat-panel\.is-collapsed \.chat-log \{ max-height: 54px; \}/);
+    assert.match(css, /\.gm \.chat-panel\.is-collapsed \.chat-log \{ max-height: 54px; pointer-events: none; \}/);
     assert.match(css, /\.gm \.chat-panel \.chat-item \{[^}]*white-space: nowrap/);
     assert.match(css, /\.chat-panel \.chat-header-bar[\s\S]{0,220}pointer-events: auto/);
     assert.match(css, /\.chat-panel \.chat-send-btn \{ pointer-events: auto; \}/);
@@ -84,8 +90,9 @@ describe('the chat panel is styled and placed', () => {
       assert.ok(css.includes(`.chat-seat.${c}`), `.chat-seat.${c}`);
     }
   });
-  test('the in-match panel: hidden by default, 80% opaque plate, the LAST .gm .chat-panel rule wins, under the emote panel', () => {
-    // 业主 2026-10-29 第三版：聊天框不再常显、也不再全透明 —— 点「对话唤出」键后浮出 80% 不透明底板。
+  test('the in-match panel: three messages collapsed, expands upward, steps aside for the emote panel, under the corner layer', () => {
+    // 业主 2026-11-04 第五版：不再整块默认隐藏 —— 收起 = 约三条日志的窄框（常显、点穿到棋盘），展开 = 向上长出发言框；
+    // 打开表情盘挑表情时整块让开（is-hid），表情盘一关就回到原来的态。
     // 历史坑（透明版时代）：文件里更早的一条 .gm .chat-panel 写了 transparent，却被文件末尾同名同特异性的规则覆盖，
     // 而旧测试只断言「文件里存在」。这里仍取**最后一条**（只允许一条声明 background）断言，坑再犯就会红。
     const plain = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -93,13 +100,20 @@ describe('the chat panel is styled and placed', () => {
     const plates = bodies.filter((b) => /background/.test(b));
     assert.equal(plates.length, 1, 'exactly one .gm .chat-panel rule declares a background');
     const body = plates[0];
-    assert.match(body, /display: none;/, 'nothing on screen until the corner key is pressed');
+    assert.match(body, /display: flex;/, 'the three-line collapsed log is always there');
     assert.match(plain, /\.gm \.chat-panel\.is-active \{ display: flex; \}/);
     assert.match(body, /background: rgba\(14, 18, 17, \.8\)/, '80% opaque, not a fully transparent log');
     assert.match(body, /border-color: rgba\(255, 255, 255, \.12\)/);
     assert.match(body, /box-shadow: 0 4px 18px #0006/);
     assert.match(body, /backdrop-filter: none/);
     assert.doesNotMatch(body, /background: transparent/);
+    // 收起态：约三条日志、没有标题栏、日志点穿；一条消息都没有时不画空框；挑表情时整块让开
+    assert.match(plain, /\.gm \.chat-panel\.is-collapsed \.chat-header-bar \{ display: none; \}/);
+    assert.match(plain, /\.gm \.chat-panel\.is-collapsed \.chat-log \{ max-height: 54px; pointer-events: none; \}/);
+    assert.match(plain, /\.gm \.chat-panel\.is-hid \{ display: none; \}/);
+    assert.match(plain, /\.gm \.chat-panel\.is-empty \{ display: none; \}/);
+    assert.match(read('public/js/screens/game.js'), /<\\?\$\{ChatBox\} active=\$\{chatOpen\} onToggle=\$\{setChatOpen\} showTrigger=\$\{false\} hidden=\$\{emoteOpen\}/,
+      'the chat retracts while the emote panel is open');
     // 层级必须低于表情盘：局内聊天 z-index 2 < .gm__corner 的 130（表情盘在角落那层里，emotes.css 里是 5）
     assert.match(body, /z-index: 2;/);
     assert.match(read('public/css/screens/game.css'), /\.gm__corner \{[^}]*z-index: 130/);

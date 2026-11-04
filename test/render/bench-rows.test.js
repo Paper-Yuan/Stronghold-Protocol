@@ -10,7 +10,8 @@
 //   1. shared/constants.js 的 benchTileOf / benchIndexAt 是唯一映射：10 格只有 row 7，20 格是 row 7 + row 8；
 //   2. 3D 板（board3d/layout.js classifyStage）与 2D 板（render/tiles.js parseStage）都把 row 8 画成真垫子，
 //      官方 10 格两张网格逐字节不变（row 6 仍是隔断墙，长椅带不再往前扩，也没有 row 5 侧裙）；
-//   3. 拖放的落点 / 手牌格位 / 拖拽站立都走同一条映射（render/drag.js），temp 行走 tempRowOf；
+//   3. 拖放的落点 / 手牌格位 / 拖拽站立都走同一条映射（render/drag.js），temp 带随宽度走 tempRowOf / tempColOf；
+//      2026-11-02（B4）：10 格 row 8 cols 4..8（C），炸惊 20 格 rows 8/7 × cols -2/-1 的 2×2（网格外负列）
 //   4. prep 取景：官方相机 rows 7–12 原样（两行都在框里），不再为 row 6 让位（少了让位带，792×360 上棋盘更大）；
 //   5. 棋子站在美术台面上：board3d/benchDeck.js 的实测高度（row 7 台面 0.46 / act2 m01 0.37，row 8 装备带 0.38）。
 
@@ -20,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { GEO, benchRows, benchTileOf, benchIndexAt, BENCH_PER_ROW, tempRowOf, TEMP_ROW_FALLBACK } from '../../shared/constants.js';
+import { GEO, benchRows, benchTileOf, benchIndexAt, BENCH_PER_ROW, tempRowOf, tempColOf, tempIndexAt } from '../../shared/constants.js';
 import { AREAS, classifyStage, heightOf } from '../../public/js/render/board3d/layout.js';
 import { benchDeckZ } from '../../public/js/render/board3d/benchDeck.js';
 import { parseStage } from '../../public/js/render/tiles.js';
@@ -113,19 +114,30 @@ describe('拖放 / 手牌格位走同一条映射', () => {
     assert.deepEqual(dragStandTile({ target: { area: 'hand', idx: 9 }, legal: true }), { row: ROW, col: 9, bench: true });
   });
 
-  test('temp 行走 tempRowOf：row 6 cols 0..4；act2autochess_m01 退 row 9', () => {
-    assert.equal(tempRowOf('act1autochess_m02'), GEO.TEMP_ROW);
-    assert.deepEqual([GEO.TEMP_ROW, GEO.TEMP_C0, GEO.TEMP_SIZE], [6, 0, 5]);
-    assert.equal(tempRowOf('act2autochess_m01'), TEMP_ROW_FALLBACK);
-    assert.equal(TEMP_ROW_FALLBACK, 9);
-    // 默认几何下 temp 格位就是 row 6 cols 0..4（不再落在长椅第二行的 row 8 上）
-    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW, col: GEO.TEMP_C0 }, { ...GEO, HAND_SIZE: 20 }), { area: 'temp', idx: 0 });
-    assert.equal(tileSlot({ row: ROW + 1, col: GEO.TEMP_C0 }, { ...GEO, HAND_SIZE: 20 }).area, 'hand', 'row 8 那几格归长椅');
-    // 只有这一关的 temp 行换到 row 9（drag 控制器 setTempRow 用的就是它）
-    const g = { ...GEO, HAND_SIZE: 20, TEMP_ROW: tempRowOf('act2autochess_m01') };
-    assert.deepEqual(tileSlot({ row: 9, col: 0 }, g), { area: 'temp', idx: 0 });
-    assert.equal(tileSlot({ row: 6, col: 0 }, g), null, 'act2_m01 的 row 6 不再是 temp 格位');
-    assert.deepEqual(pieceTile({ area: 'temp', idx: 4 }, 20, ROW, tempRowOf('act2autochess_m01')), { row: 9, col: GEO.TEMP_C0 + 4 });
+  test('temp 带随整备区宽度：10 格 row 8 cols 4..8（C），炸惊 20 格 rows 8/7 × cols -2/-1（B4）', () => {
+    assert.equal(tempRowOf(), GEO.TEMP_ROW);
+    assert.equal(tempRowOf(10), GEO.TEMP_ROW);
+    assert.deepEqual([GEO.TEMP_ROW, GEO.TEMP_C0, GEO.TEMP_SIZE], [8, 4, 5]);
+    assert.deepEqual([tempColOf(), tempColOf(10)], [GEO.TEMP_C0, GEO.TEMP_C0]);
+    // 10 格整备区（官方四档 / 湮灭）：row 8 只有 row 7 一排长椅，temp 的 5 格独占 row 8 cols 4..8
+    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW, col: GEO.TEMP_C0 }, GEO), { area: 'temp', idx: 0 });
+    // 20 格长椅（炸惊）的第二排（idx 10..19）也落在 row 8 cols 0..9：**同一格先归长椅**，所以 C 的 row 8 cols 4..8
+    // 在炸惊里被长椅 idx 14..18 占着 —— B4 因此把炸惊的 4 格挂到网格外左侧（rows 8/7 × cols -2/-1，2×2）
+    assert.equal(tempRowOf(20), 8);
+    assert.equal(tempColOf(20), -2);
+    const g20 = { ...GEO, HAND_SIZE: 20 };
+    assert.deepEqual(tileSlot({ row: 8, col: 4 }, g20), { area: 'hand', idx: 14 }, 'row 8 cols 4..8 在炸惊归长椅');
+    assert.deepEqual(tileSlot({ row: 8, col: -2 }, g20), { area: 'temp', idx: 0 }, '炸惊的 temp 在 rows 8/7 × cols -2/-1');
+    assert.deepEqual(tileSlot({ row: 7, col: -1 }, g20), { area: 'temp', idx: 3 });
+    assert.equal(tempIndexAt(6, 0, 20), null, 'row 6 不是任何 temp 格位');
+    assert.deepEqual(pieceTile({ area: 'temp', idx: 3 }, 20, ROW), { row: 7, col: -1 });
+    // 10 格时 row 6 不是任何格位（官方 temp 在 row 8）
+    assert.equal(tileSlot({ row: 6, col: 0 }, GEO), null);
+    assert.deepEqual(pieceTile({ area: 'temp', idx: 4 }), { row: 8, col: GEO.TEMP_C0 + 4 });
+    // 第三段：`act2autochess_m01 → row 9` 的例外已删 —— 没有任何整备区宽度把 temp 放到 row 9（= GEO.FIELD.r0，
+    // 可部署行）上
+    for (const n of [10, 20]) assert.notEqual(tempRowOf(n), GEO.FIELD.r0);
+    assert.deepEqual(tileSlot({ row: GEO.FIELD.r0, col: 2 }, GEO), { area: 'board', row: 9, col: 2 });
   });
 });
 
@@ -173,7 +185,7 @@ describe('棋子站在美术台面上（board3d/benchDeck.js 的实测高度）'
     assert.equal(benchDeckZ('act2autochess_m01', ROW + 1), 0.37);
     assert.equal(benchDeckZ('act2autochess_m04', ROW + 1), 0.38);
     assert.equal(benchDeckZ('no_such_stage', ROW), null, '没有实测的包 → 程序化垫子高度（TILE_H.bench）');
-    assert.equal(benchDeckZ('act1autochess_m02', ROW - 1), null, 'row 6（temp 行）没有台面数据');
+    assert.equal(benchDeckZ('act1autochess_m02', ROW - 1), null, 'row 6（前沿岩边）没有台面数据');
     assert.ok(benchDeckZ('act1autochess_m02', ROW) > TILE_H.bench + 0.2, '美术台面明显高于程序化垫子（写死 0.16 会陷进去）');
   });
 

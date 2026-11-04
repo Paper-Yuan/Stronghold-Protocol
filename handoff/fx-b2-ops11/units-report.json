@@ -1,0 +1,724 @@
+{
+ "rows": [
+  {
+   "charId": "char_4183_mortis",
+   "bundle": "battle/prefabs/effects/mortis.ab",
+   "bundleKeys": 20,
+   "modes": [
+    "Default",
+    "Stand",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_mortis_1",
+    "skchr_mortis_2"
+   ],
+   "talents": [],
+   "abilities": 1,
+   "projectiles": 0,
+   "refs": 10,
+   "points": [
+    "HeadPoint",
+    "HitPoint"
+   ],
+   "unreferenced": 10,
+   "unreferencedKeys": [
+    "mortis_attack_hit_01_avemujica#1",
+    "mortis_attack_start_01_avemujica#1",
+    "mortis_skill_1_buff_01_avemujica#1",
+    "mortis_skill_1_hit_01_avemujica#1",
+    "mortis_skill_1_start_01_avemujica#1",
+    "mortis_skill_2_buff_01_avemujica#1",
+    "mortis_skill_2_buff_02_avemujica#1",
+    "mortis_skill_2_hit_01_avemujica#1",
+    "mortis_skill_2_start_01_avemujica#1",
+    "mortis_switchout_01_avemujica#1"
+   ],
+   "prefab": "charpack/char_4183_mortis.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ],
+     "1": [
+      "2"
+     ]
+    },
+    "trait": [
+     "-1"
+    ],
+    "modules": {
+     "uniequip_002_mortis": {
+      "0": [
+       "1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "charId": "char_4184_dolris",
+   "bundle": "battle/prefabs/effects/dolris.ab",
+   "bundleKeys": 19,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_dolris_1",
+    "skchr_dolris_2"
+   ],
+   "talents": [
+    "-1",
+    "1"
+   ],
+   "abilities": 3,
+   "projectiles": 0,
+   "refs": 9,
+   "points": [
+    "HeadPoint",
+    "HitPoint"
+   ],
+   "unreferenced": 10,
+   "unreferencedKeys": [
+    "dolris_attack_01_start_avemujica#1",
+    "dolris_buff_01_avemujica#1",
+    "dolris_heal_hit_01_avemujica#1",
+    "dolris_loop_01_avemujica#1",
+    "dolris_skill_01_buff_01_avemujica#1",
+    "dolris_skill_01_buff_02_avemujica#1",
+    "dolris_skill_02_buff_01_avemujica#1",
+    "dolris_skill_02_buff_02_avemujica#1",
+    "dolris_skill_02_hit_01_avemujica#1",
+    "dolris_skill_02_start_01_avemujica#1"
+   ],
+   "prefab": "charpack/char_4184_dolris.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ],
+     "1": [
+      "2"
+     ]
+    },
+    "trait": [
+     "-1"
+    ],
+    "modules": {
+     "uniequip_002_dolris": {
+      "-1": [
+       "10",
+       "11"
+      ],
+      "0": [
+       "1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "charId": "char_4185_amoris",
+   "bundle": "battle/prefabs/effects/amoris.ab",
+   "bundleKeys": 48,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_amoris_1",
+    "skchr_amoris_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 5,
+   "refs": 19,
+   "points": [
+    "HeadPoint",
+    "HitPoint"
+   ],
+   "unreferenced": 29,
+   "unreferencedKeys": [
+    "amoris_attack_01_hit_01_avemujica#1",
+    "amoris_attack_01_start_01_avemujica#1",
+    "amoris_skill_01_buff_01_avemujica#1",
+    "amoris_skill_01_hit_01_avemujica#1",
+    "amoris_skill_01_hit_02_avemujica#1",
+    "amoris_skill_01_start_01_avemujica#1",
+    "amoris_skill_01_start_02_avemujica#1",
+    "amoris_skill_01_start_03_avemujica#1",
+    "amoris_skill_02_buff_01_avemujica#1",
+    "amoris_skill_02_hit_01_avemujica#1",
+    "amoris_skill_02_hit_02_avemujica#1",
+    "amoris_skill_02_range_01",
+    "amoris_skill_02_range_01_avemujica#1",
+    "amoris_skill_02_start_01_avemujica#1",
+    "amoris_skill_02_start_01_b_avemujica#1",
+    "amoris_skill_02_start_02_avemujica#1",
+    "amoris_skill_02_start_02_b_avemujica#1",
+    "amoris_skill_02_start_03_avemujica#1",
+    "amoris_skill_02_start_03_b_avemujica#1",
+    "amoris_skill_02_start_04_avemujica#1",
+    "amoris_skill_02_start_04_b_avemujica#1",
+    "amoris_skill_02_start_05_avemujica#1",
+    "amoris_skill_02_start_05_b_avemujica#1",
+    "amoris_skill_02_start_06_avemujica#1",
+    "amoris_skill_02_start_06_b_avemujica#1",
+    "amoris_skill_02_start_07_avemujica#1",
+    "amoris_skill_02_start_07_b_avemujica#1",
+    "amoris_skill_02_start_08_avemujica#1",
+    "amoris_skill_02_start_08_b_avemujica#1"
+   ],
+   "prefab": "charpack/char_4185_amoris.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ],
+     "1": [
+      "2"
+     ],
+     "2": [
+      "-1"
+     ]
+    },
+    "modules": {
+     "uniequip_002_amoris": {
+      "-1": [
+       "11_root"
+      ],
+      "0": [
+       "1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "bundle": "battle/prefabs/effects/tmoris.ab",
+   "bundleKeys": 24,
+   "modes": [
+    "Default",
+    "S1"
+   ],
+   "skills": [
+    "skchr_tmoris_1",
+    "skchr_tmoris_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 9,
+   "points": [
+    "HeadPoint",
+    "HitPoint"
+   ],
+   "unreferenced": 15,
+   "unreferencedKeys": [
+    "tmoris_attack_hit_01_avemujica#1",
+    "tmoris_attack_start_01_avemujica#1",
+    "tmoris_skill_1_hit_01_avemujica#1",
+    "tmoris_skill_1_range_01_avemujica#1",
+    "tmoris_skill_1_range_02",
+    "tmoris_skill_1_range_02_avemujica#1",
+    "tmoris_skill_1_start_01_avemujica#1",
+    "tmoris_skill_2_buff_01_avemujica#1",
+    "tmoris_skill_2_debuff_01",
+    "tmoris_skill_2_debuff_01_avemujica#1",
+    "tmoris_skill_2_hit_01_avemujica#1",
+    "tmoris_skill_2_range_01_avemujica#1",
+    "tmoris_skill_2_range_02",
+    "tmoris_skill_2_range_02_avemujica#1",
+    "tmoris_skill_2_start_01_avemujica#1"
+   ],
+   "prefab": "charpack/char_4186_tmoris.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ],
+     "1": [
+      "2"
+     ]
+    },
+    "modules": {
+     "uniequip_002_tmoris": {
+      "0": [
+       "1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "charId": "char_4218_aigis",
+   "bundle": "battle/prefabs/effects/aigis.ab",
+   "bundleKeys": 87,
+   "modes": [
+    "Default",
+    "S1_Landing",
+    "S1",
+    "S1_TakeOff"
+   ],
+   "skills": [
+    "skchr_aigis_1",
+    "skchr_aigis_2"
+   ],
+   "talents": [],
+   "abilities": 1,
+   "projectiles": 1,
+   "refs": 32,
+   "points": [
+    "HeadPoint",
+    "HitPoint",
+    "SpecialPoint0",
+    "SpecialPoint1",
+    "SpecialPoint10",
+    "SpecialPoint11",
+    "SpecialPoint12",
+    "SpecialPoint13",
+    "SpecialPoint14",
+    "SpecialPoint15",
+    "SpecialPoint16",
+    "SpecialPoint17",
+    "SpecialPoint2",
+    "SpecialPoint3",
+    "SpecialPoint4",
+    "SpecialPoint5",
+    "SpecialPoint6",
+    "SpecialPoint7",
+    "SpecialPoint8",
+    "SpecialPoint9"
+   ],
+   "unreferenced": 55,
+   "unreferencedKeys": [
+    "aigis_attack_01_hit_p3r#1",
+    "aigis_attack_01_start_02_p3r#1",
+    "aigis_attack_01_start_b_p3r#1",
+    "aigis_attack_01_start_f_p3r#1",
+    "aigis_brith_01_p3r#1",
+    "aigis_brith_02",
+    "aigis_brith_02_p3r#1",
+    "aigis_skill_01_buff_01_b",
+    "aigis_skill_01_buff_01_b_p3r#1",
+    "aigis_skill_01_buff_01_f_p3r#1",
+    "aigis_skill_01_buff_02_b",
+    "aigis_skill_01_buff_02_b_p3r#1",
+    "aigis_skill_01_buff_02_f",
+    "aigis_skill_01_buff_02_f_p3r#1",
+    "aigis_skill_01_buff_03_b",
+    "aigis_skill_01_buff_03_b_p3r#1",
+    "aigis_skill_01_buff_03_f",
+    "aigis_skill_01_buff_03_f_p3r#1",
+    "aigis_skill_01_buff_04_f",
+    "aigis_skill_01_buff_04_f_p3r#1",
+    "aigis_skill_01_buff_05_b",
+    "aigis_skill_01_buff_05_b_p3r#1",
+    "aigis_skill_01_buff_05_f",
+    "aigis_skill_01_buff_05_f_p3r#1",
+    "aigis_skill_01_buff_06_b",
+    "aigis_skill_01_buff_06_b_p3r#1",
+    "aigis_skill_01_buff_06_f",
+    "aigis_skill_01_buff_06_f_p3r#1",
+    "aigis_skill_01_buff_07_p3r#1",
+    "aigis_skill_01_buff_08",
+    "aigis_skill_01_buff_08_p3r#1",
+    "aigis_skill_01_hit_01_p3r#1",
+    "aigis_skill_01_start_01_p3r#1",
+    "aigis_skill_01_start_02_p3r#1",
+    "aigis_skill_01_start_03_p3r#1",
+    "aigis_skill_02_hit_01_p3r#1",
+    "aigis_skill_02_hit_02_p3r#1",
+    "aigis_skill_02_hit_03_01_p3r#1",
+    "aigis_skill_02_hit_03_02_p3r#1",
+    "aigis_skill_02_hit_03_03_p3r#1",
+    "aigis_skill_02_hit_03_04",
+    "aigis_skill_02_hit_03_05",
+    "aigis_skill_02_hit_03_06",
+    "aigis_skill_02_hit_03_07_p3r#1",
+    "aigis_skill_02_hit_03_08_p3r#1",
+    "aigis_skill_02_hit_03_09_p3r#1",
+    "aigis_skill_02_hit_04_p3r#1",
+    "aigis_skill_02_start_02_p3r#1",
+    "aigis_skill_02_start_03_p3r#1",
+    "aigis_skill_02_start_04_f_02_p3r#1",
+    "aigis_skill_02_start_04_f_p3r#1",
+    "aigis_skill_02_start_05_p3r#1",
+    "aigis_skill_02_start_b_p3r#1",
+    "aigis_skill_02_start_f_p3r#1",
+    "aigis_skill_02_trail_01_p3r#1"
+   ],
+   "prefab": "charpack/char_4218_aigis.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "-1"
+     ],
+     "1": [
+      "1"
+     ]
+    },
+    "modules": {
+     "uniequip_002_aigis": {
+      "0": [
+       "-1"
+      ],
+      "1": [
+       "1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "charId": "char_4219_yukari",
+   "bundle": "battle/prefabs/effects/yukari.ab",
+   "bundleKeys": 45,
+   "modes": [
+    "Default"
+   ],
+   "skills": [
+    "skchr_yukari_1",
+    "skchr_yukari_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 1,
+   "refs": 18,
+   "points": [
+    "HeadPoint",
+    "HitPoint",
+    "Muzzle",
+    "SpecialPoint0"
+   ],
+   "unreferenced": 28,
+   "unreferencedKeys": [
+    "yukari_attack_hit_p3r#1",
+    "yukari_attack_start_down_p3r#1",
+    "yukari_attack_start_front_p3r#1",
+    "yukari_attack_start_up_p3r#1",
+    "yukari_attack_trail_p3r#1",
+    "yukari_birth_01_p3r#1",
+    "yukari_heal",
+    "yukari_heal_p3r#1",
+    "yukari_skill_01_hit_01_p3r#1",
+    "yukari_skill_01_hit_02_p3r#1",
+    "yukari_skill_01_start_01_2",
+    "yukari_skill_01_start_01_2_p3r#1",
+    "yukari_skill_01_start_01_p3r#1",
+    "yukari_skill_01_start_02_p3r#1",
+    "yukari_skill_01_trail_1_p3r#1",
+    "yukari_skill_01_trail_2_p3r#1",
+    "yukari_skill_02_buff_1_p3r#1",
+    "yukari_skill_02_buff_2",
+    "yukari_skill_02_buff_2_p3r#1",
+    "yukari_skill_02_hit_01_p3r#1",
+    "yukari_skill_02_start_01_2",
+    "yukari_skill_02_start_01_2_p3r#1",
+    "yukari_skill_02_start_01_p3r#1",
+    "yukari_skill_02_start_02_p3r#1",
+    "yukari_skill_02_start_03_p3r#1",
+    "yukari_skill_02_start_04_2",
+    "yukari_skill_02_start_04_2_p3r#1",
+    "yukari_skill_02_start_04_p3r#1"
+   ],
+   "prefab": "charpack/char_4219_yukari.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ]
+    },
+    "modules": {
+     "uniequip_002_yukari": {
+      "-2": [
+       "20_root"
+      ],
+      "0": [
+       "1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "charId": "char_4220_kormr",
+   "bundle": "battle/prefabs/effects/kormr.ab",
+   "bundleKeys": 22,
+   "modes": [
+    "Start",
+    "Default"
+   ],
+   "skills": [],
+   "talents": [
+    "1"
+   ],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 9,
+   "points": [
+    "HeadPoint",
+    "HitPoint"
+   ],
+   "unreferenced": 13,
+   "unreferencedKeys": [
+    "kormr_attack_hit_01_p3r#1",
+    "kormr_attack_start_01_l_p3r#1",
+    "kormr_attack_start_01_r",
+    "kormr_attack_start_01_r_p3r#1",
+    "kormr_talent_hit_01_p3r#1",
+    "kormr_talent_hit_02_p3r#1",
+    "kormr_talent_hit_03_p3r#1",
+    "kormr_talent_hit_04_p3r#1",
+    "kormr_talent_hit_05_p3r#1",
+    "kormr_talent_hit_06_p3r#1",
+    "kormr_talent_start_01_l_p3r#1",
+    "kormr_talent_start_01_r",
+    "kormr_talent_start_01_r_p3r#1"
+   ],
+   "prefab": "charpack/char_4220_kormr.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ]
+    }
+   }
+  },
+  {
+   "charId": "char_422_aurora",
+   "bundle": "battle/prefabs/effects/aurora.ab",
+   "bundleKeys": 9,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_aurora_1",
+    "skchr_aurora_2"
+   ],
+   "talents": [
+    "1"
+   ],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 9,
+   "points": [
+    "HeadPoint",
+    "HitPoint",
+    "ShieldPoint"
+   ],
+   "unreferenced": 0,
+   "unreferencedKeys": [],
+   "prefab": "charpack/char_422_aurora.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ]
+    },
+    "modules": {
+     "uniequip_002_aurora": {
+      "0": [
+       "1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "bundle": "battle/prefabs/effects/clemnt.ab",
+   "bundleKeys": 27,
+   "modes": [
+    "Default",
+    "S2",
+    "S2[Down]",
+    "S3",
+    "S3[Down]"
+   ],
+   "skills": [
+    "skchr_clemnt_1",
+    "skchr_clemnt_2",
+    "skchr_clemnt_3"
+   ],
+   "talents": [
+    "1"
+   ],
+   "abilities": 4,
+   "projectiles": 0,
+   "refs": 20,
+   "points": [
+    "HeadPoint",
+    "HitPoint",
+    "SpecialPoint0"
+   ],
+   "unreferenced": 7,
+   "unreferencedKeys": [
+    "clemnt_skill_02_bullet_01",
+    "clemnt_skill_02_bullet_02",
+    "clemnt_skill_02_bullet_range_01",
+    "clemnt_skill_02_mark_02",
+    "clemnt_skill_02_mark_enemy",
+    "clemnt_skill_03_buff_01_r",
+    "clemnt_skill_03_range_end"
+   ],
+   "prefab": "charpack/char_4231_clemnt.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ],
+     "1": [
+      "2"
+     ]
+    }
+   }
+  },
+  {
+   "charId": "char_449_glider",
+   "bundle": "battle/prefabs/effects/glider.ab",
+   "bundleKeys": 37,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_glider_1",
+    "skchr_glider_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 2,
+   "refs": 10,
+   "points": [
+    "HeadPoint",
+    "HitPoint",
+    "MuzzlePoint",
+    "SpecialPoint0"
+   ],
+   "unreferenced": 27,
+   "unreferencedKeys": [
+    "glider_attack_hit",
+    "glider_attack_hit_epoque#17",
+    "glider_attack_hit_nian#10",
+    "glider_attack_start_epoque#17",
+    "glider_attack_start_nian#10",
+    "glider_attack_trail_epoque#17",
+    "glider_attack_trail_nian#10",
+    "glider_birth_01_epoque#17",
+    "glider_birth_01_nian#10",
+    "glider_birth_02_nian#10",
+    "glider_skill_01_buff_epoque#17",
+    "glider_skill_01_buff_nian#10",
+    "glider_skill_01_hit_epoque#17",
+    "glider_skill_01_hit_nian#10",
+    "glider_skill_01_start",
+    "glider_skill_01_start_epoque#17",
+    "glider_skill_01_start_nian#10",
+    "glider_skill_01_trail_epoque#17",
+    "glider_skill_01_trail_nian#10",
+    "glider_skill_02_buff_01_epoque#17",
+    "glider_skill_02_buff_01_nian#10",
+    "glider_skill_02_buff_02_epoque#17",
+    "glider_skill_02_buff_02_nian#10",
+    "glider_skill_02_hit_epoque#17",
+    "glider_skill_02_hit_nian#10",
+    "glider_skill_02_trail_epoque#17",
+    "glider_skill_02_trail_nian#10"
+   ],
+   "prefab": "charpack/char_449_glider.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ]
+    },
+    "modules": {
+     "uniequip_002_glider": {
+      "0": [
+       "1"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "charId": "char_473_mberry",
+   "bundle": "battle/prefabs/effects/mberry.ab",
+   "bundleKeys": 19,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_mberry_1",
+    "skchr_mberry_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 1,
+   "refs": 6,
+   "points": [
+    "HeadPoint",
+    "HitPoint",
+    "Muzzle",
+    "SpecialPoint_0"
+   ],
+   "unreferenced": 13,
+   "unreferencedKeys": [
+    "mberry_attack_01_hit_epoque#14",
+    "mberry_attack_01_hit_nian#9",
+    "mberry_attack_01_start_epoque#14",
+    "mberry_attack_01_start_nian#9",
+    "mberry_attack_01_trail_epoque#14",
+    "mberry_attack_01_trail_nian#9",
+    "mberry_skill_02_buff_01_2_nian#9",
+    "mberry_skill_02_buff_01_epoque#14",
+    "mberry_skill_02_buff_01_nian#9",
+    "mberry_skill_02_buff_02_epoque#14",
+    "mberry_skill_02_buff_02_nian#9",
+    "mberry_skill_02_range_epoque#14",
+    "mberry_skill_02_range_nian#9"
+   ],
+   "prefab": "charpack/char_473_mberry.ab",
+   "skillAliases": {},
+   "talentKeys": {
+    "base": {
+     "0": [
+      "1"
+     ]
+    },
+    "modules": {
+     "uniequip_002_mberry": {
+      "-1": [
+       "10"
+      ],
+      "0": [
+       "1"
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "totalBundleKeys": 357,
+ "totalRefs": 151,
+ "totalUnreferenced": 207
+}

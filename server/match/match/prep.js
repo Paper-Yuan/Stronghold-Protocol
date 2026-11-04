@@ -35,8 +35,6 @@ export class MatchPrep {
     this.setDeadline(secs, () => this.prepDeadline());
     let i = 0;
     for (const ps of alive) if (ps.botControlled) this.scheduleBotPrep(ps, i++);
-    // 超限风险契约（业主 2026-10-26）：Boss 轮的 PREP 先挂出三选一，玩家选完/不签才开战
-    if (typeof this.offerBossContract === 'function') this.offerBossContract();
     this.markPublic();
     this.maybeEndPrep();
   }

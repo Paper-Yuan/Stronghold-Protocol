@@ -1,8 +1,8 @@
 {
  "version": 1,
  "counts": {
-  "chars": 178,
-  "skins": 279
+  "chars": 179,
+  "skins": 282
  },
  "chars": {
   "char_498_inside": [
@@ -829,6 +829,11 @@
     "id": "char_4039_horn@epoque#24",
     "name": "化花",
     "group": "时代/XXIV"
+   },
+   {
+    "id": "char_4039_horn@epoque#59",
+    "name": "锋光初现",
+    "group": ""
    }
   ],
   "char_358_lisa": [
@@ -1239,6 +1244,11 @@
     "id": "char_4098_vvana@epoque#40",
     "name": "寄自奥格尼斯科",
     "group": "时代/XXXIX"
+   },
+   {
+    "id": "char_4098_vvana@epoque#59",
+    "name": "还愿礼",
+    "group": ""
    }
   ],
   "char_4027_heyak": [
@@ -1754,6 +1764,13 @@
     "id": "char_002_amiya@epoque#4",
     "name": "见习联结者",
     "group": "忒斯特收藏/II"
+   }
+  ],
+  "char_1045_svash2": [
+   {
+    "id": "char_1045_svash2@sale#20",
+    "name": "雪覆伦城",
+    "group": "忒斯特收藏/XXII"
    }
   ]
  }

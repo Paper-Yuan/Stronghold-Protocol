@@ -28,6 +28,15 @@
 
 **一句话（08:24 版）**：**数据层已通、引擎骨架已立、客户端还空** —— 现在这条玩法在服务端「抽得到、算得出」，但**局内没有一块界面能显示惊变**；`forge` 与 3 张卡（全军出击/死亡回归/二极管）仍是硬缺口。
 
+> **2026-11-01（DESIGN §36.8）之后的增补**：上表是 08:24 的快照，几处已不成立，逐条更正 ——
+> `ZHAJING_KIT_FILES` 现为 **9 个**（`chess_zj_60_5-makoto.js` 已进表），且多出两个 `op-*` 自选孪生
+> （`op-makoto.js` / `op-oblvns.js`，同一 builder 两个键）；客户端除规则页外已有 **`public/js/data.js` 的炸惊盟约
+> 合并视图**（`setZjBonds` / `zjBondsEnabled` / `getBond`）与两个开关点（`screens/game.js` 按房间模式、`screens/sweep.js`
+> 自带普通/炸惊切换）；`bonds/addon/zjbonds.js` 的 S.E.E.S 战斗侧、`bands/meta.js` 的「祀」、`bands/battle.js` 的
+> 「山岸风花」都已落地（表 A-1 的 #13 / #18 / #22 / #23 / #51 / #55 已更新，汇总见 §1 末尾）。
+> `data/zjDefaultLoadout.json` 文件已在（4 个顶层键），但 `setZjDefaultModules` 在 `server/data.js` / `shared/protocol.js`
+> 仍 **0 处** —— #49 的状态不变。
+
 ### 0.2 状态定义（本文用）
 
 | 状态 | 判据（可复现） |
@@ -60,7 +69,7 @@
 |---|---|---|---|---|---|---|
 | 1 | `server/match/player/economy.js` | 4, 13, 38, 46, 67, 69-71 | 恶魔契约（目标生命当资金）`jibianLpPayment()`、板藤套现 `sellBanteng`、惊变计数器的经济钩子 | engine-core | 符号 `jibianLpPayment` / `sellBanteng`（本仓 **0 处**） | 未开始 |
 | 2 | `server/match/choices.js` | 65, 67, 139-140, 145-146, 148 | 惊变家族名 `jibian:'惊变阶段'`、`jibianCard()`、`jibianDraftCards()`、稀有度先掷再取卡 | engine-core | 符号 `jibianCard`(repo 2 文件)/`jibianDraftCards`(repo 有)/`FAMILY_NAMES.jibian` | 部分 |
-| 3 | `server/match/gamedata.js` | 17, 51, 91, 114-115, 118-119, 126-128 | **总开关**：`zhajing` 门、`visibleChess` 过滤、`zjBondView` 合并、`zjCombos`、`bans.ZHAJING`、`jibian()`/`enemyJibian()`/`spPhaseKind()`/`expressPool`/`zhajingFlags()` | engine-core | 11 个 getter 已存在；`bans.ZHAJING` 已与包内一致（`{core:3,addon:4}`）；**`enemyResMul`/`morphEquipSlot`/`damageCap`/`hiddenBossHpMul` 本仓 0 处** | 部分 |
+| 3 | `server/match/gamedata.js` | 17, 51, 91, 114-115, 118-119, 126-128 | **总开关**：`zhajing` 门、`visibleChess` 过滤、`zjBondView` 合并、`zjCombos`、`bans.ZHAJING`、`jibian()`/`enemyJibian()`/`spPhaseKind()`/`expressPool`/`shopGift`/`morphEquipSlot`/`zjChessPrice()`/`zhajingFlags()` | engine-core | 主要 getter 已存在；`bans.ZHAJING` 已与包内一致（`{core:3,addon:4}`）；2026-11-03 补 `shopGift`/`morphEquipSlot`/`zjChessPrice`；**`enemyResMul`/`damageCap`/`hiddenBossHpMul` 本仓 0 处** | 部分 |
 | 4 | `server/match/match/phases.js` | 9-10, 342-343, 369, 388, 391 | 每轮算 `matchJibianPlan`（敌方惊变计划）+ 惊变「追忆」的回退挂点 | engine-core | 符号 `matchJibianPlan`(repo 有，2 文件)、`applyHiddenMatchCards`(repo **1/2**)；「追忆」回退 `_jibianRewindRound` 本仓 0 处 | 部分 |
 | 5 | `server/match/match/spDraft.js` | 23-24, 26, 34, 38, 56-63 | 惊变阶段抽卡（`generateDraft`/`applyCard`/`jibianDraftCards`）、投资未来 pending 计数、8 张测试卡撤场理由 | engine-core | 符号 `jibianDraftCards`(repo 有)；`jibian:touziweilai:pending` 本仓 0 处 | 部分 |
 | 6 | `public/js/audio.js` | 494, 641, 915, 1063, 1068, 1070 | Fever 音乐/音效路由 `mujicaBankForUnit`、？！冰？！ 的「冰冰冰」音效 | client | 符号 `mujicaFever`(repo 1 文件)、`bingCue`(repo **0**)、`mujicaBankForUnit`(repo 0) | 未开始 |
@@ -70,17 +79,17 @@
 | 10 | `shared/protocol.js` | 107, 109, 122, 141, 145, 147-148 | `setZjDefaultModules()` / `zjDefaultModuleId()`：默认模组表的协议层 | engine-core | 符号 `setZjDefaultModules`（repo **0**）、`zjDefaultModuleId`（repo **0**） | 未开始 |
 | 11 | `server/match/player/views.js` | 31, 35-38, 46, 50, 55-56 | 敌方惊变下发给客户端（`enemyJibian` 帧）、已选惊变私有视图 | engine-core | 符号 `gd.enemyJibian()` 在 views 的使用（repo 0） | 未开始 |
 | 12 | `server/match/waves.js` | 31, 45-46, 262, 313, 456 | 敌方惊变的**出怪侧**：`matchJibianPlan` 改写 spawns、源石虫替换 `SLIME_KEY`/`RUZHI_SLIME_TOTAL`、天堂制造时限 | engine-core | 符号 `matchJibianPlan` 在 waves 的调用 + `SLIME_KEY`（repo 0） | 未开始 |
-| 13 | `public/js/screens/sweep.js` | 21, 150, 154-156, 164-165 | S.W.E.E.P. 报告的炸惊视图（`setZjBonds`/`zjBondsEnabled`/`zjChessOf`） | client | 符号 `zjBondsEnabled`、`setZjBonds`（repo 0） | 未开始 |
+| 13 | `public/js/screens/sweep.js` | 21, 150, 154-156, 164-165 | S.W.E.E.P. 报告的炸惊视图（`setZjBonds`/`zjBondsEnabled`/`zjChessOf`） | client | **已搬**：`setZjBonds` / `zjBondsEnabled` 在 `public/js/data.js`（合并视图本体）与 `screens/sweep.js`（普通 / 炸惊切换 + 卸载复位）都有；报告读 `visibleMembers` 时拿到的是 `getBond()` 合并后的 `zj` 块，所以不需要 `zjChessOf`（该符号仍 0，且包内那三行的作用已由合并视图覆盖）。验收：test/ui/zj-bond-view.test.js（5 例） | **已搬** |
 | 14 | `server/sim/content/bonds/addon/meta.js` | 7, 28, 47-49, 53 | 奇迹的 zj 每层概率增量、助力读 zj 覆盖块（`buffParams` 需看合并视图） | engine-cards | 符号 `miraSettle` + zj 概率常量（repo 0） | 未开始 |
 | 15 | `public/js/screens/game.js` | 79, 81, 89-90, 210, 597 | 挂载 `JibianPanel` / `EnemyJibianOverlay` / `ZhajingRulesButton` 三个浮层 | client | 符号 `JibianPanel` / `EnemyJibianOverlay` / `ZhajingRulesButton`（repo 全 0） | 未开始 |
 | 16 | `public/js/ui/loadoutSync.js` | 46-48, 52-53, 58, 60-61 | 干员调配「普通 / 炸惊」两套 entries/ops 的存取（`LOADOUT_ZJ_PREF`） | client | 符号 `LOADOUT_ZJ_PREF`（repo 0） | 未开始 |
 | 17 | `server/sim/content/jibianBonds.js` | 1, 4, 10-27, 37, 42 | 18 条惊变羁绊内联表 + `activeBonds`/`ownedJibianIdsOf`/`bondHintsFor`/`WILD_CARD` | engine-cards | 已 24/25 行匹配；repo 导出 6 个全在 | **已搬** |
-| 18 | `server/sim/content/bands/meta.js` | 22, 40, 253-255, 258-261 | 炸惊专属策略「祀」「长兄如父」的 prep 侧 + `jibianDuckParams` 鸭爵 | engine-cards | 符号 `zj_si_grant_chyue` / `zj_fuuka_sees_deploy`（repo 0） | 未开始 |
+| 18 | `server/sim/content/bands/meta.js` | 22, 40, 253-255, 258-261 | 炸惊专属策略「祀」「长兄如父」的 prep 侧 + `jibianDuckParams` 鸭爵 | engine-cards | 「祀」prep 侧**已实现**：`K.zj_si_grant_chyue` / `K.zj_si_spend_sui`（meta.js，2026-11-01；test/match/zj-band-si-chain.test.js）。山岸风花的 `zj_fuuka_sees_deploy` 是**战斗键**、已在 `bands/battle.js` 落地（见 55 行，test/match/zj-band-fuuka.test.js）。鸭爵的 `jibianDuckParams` 仍是包内形状，本仓走 `band_zj_*` 之外的同名 global | 「祀」+「风花」已搬 / 鸭爵未开始 |
 | 19 | `shared/constants.js` | 94-95, 97, 104, 115, 119 | `DIFFICULTIES` 加 `ZHAJING`（第五档）、`EMPTY_*` 列表清空、层数上限 9999 | engine-core | 符号 `DIFFICULTIES` 含 `'ZHAJING'`（repo **不含**）；`bondLayerCap`(repo 4/16) | 未开始 |
 | 20 | `public/js/render/vfx/skillfx.js` | 218-219, 898-899, 981, 1014-1018 | Fever 音符特效 `mujicaNotes` / `mujicaFever` 的渲染通道 | client | 符号 `mujicaNotes`（repo 0） | 未开始 |
 | 21 | `server/match/bondsMeta.js` | 27, 34, 41, 106, 128-129 | 装备组合激活盟约 `equipComboBonds(items, gd.zjCombos)`、阈值缓存按合并视图 | engine-core | **装备组合已接**（`bondsMeta.js:49-51` 已有 `if (Array.isArray(gd.zjCombos) …) equipComboBonds(...)`）；差的是 zj 覆盖视图下的阈值缓存与其余注释级差异 | 部分 |
-| 22 | `server/sim/content/bonds/addon/battle.js` | 70, 82, 91, 93, 143 | S.E.E.S 盟约（成员攻击/攻速按层）、炸惊坚守第 3 档（生命转攻击）、炎国人会飞 | engine-cards | 符号 `hasJibian` 使用 + S.E.E.S 常量（repo 0） | 未开始 |
-| 23 | `public/js/data.js` | 32, 61, 219, 366, 427-428 | `zjBondView` 合并视图、`zjLoadout` 数据表、`setZjBonds` 通知订阅者 | client | 符号 `zjLoadout` / `setZjBonds`（repo **0**） | 未开始 |
+| 22 | `server/sim/content/bonds/addon/battle.js` | 70, 82, 91, 93, 143 | S.E.E.S 盟约（成员攻击/攻速按层）、炸惊坚守第 3 档（生命转攻击）、炎国人会飞 | engine-cards | **部分搬**：S.E.E.S 的三段（按层攻击/攻速、<每叠加100层>技力 -1、<每叠加200层>技能时长 -1 s）与召唤器 ×2 已在 `bonds/addon/zjbonds.js`（本仓把 addon 各盟约收在 zjbonds.js，没有这个同名文件），2026-11-01；验收 test/content/zj-sees-bond.test.js（11 例）+ test/match/zhajing-sees-ops.test.js（11 例）。仍缺：<在场5名不同成员>的结城理「S.E.E.S队长」伤害（引擎没有按盟约改天赋伤害的通路）、炸惊坚守第 3 档、炎国人会飞 | 部分 |
+| 23 | `public/js/data.js` | 32, 61, 219, 366, 427-428 | `zjBondView` 合并视图、`zjLoadout` 数据表、`setZjBonds` 通知订阅者 | client | **合并视图已搬**：`setZjBonds` / `zjBondsEnabled` / `getBond()` 合并 `zj` 块 + 通知 `bonds` 订阅者，2026-11-01；验收 test/ui/zj-bond-view.test.js（5 例）。本条里的 `zjLoadout` 数据表是另一件事（默认模组表），状态见 49 行，不在本次范围 | **已搬（合并视图）** |
 | 24 | `public/js/screens/loadout.js` | 62-63, 65, 777-778, 780 | 挂 `ZhajingSwitch` 页签 + `JibianListButtons` 一览按钮、真实房间难度优先 | client | 符号 `ZhajingSwitch` / `JibianListButtons`（repo 0） | 未开始 |
 | 25 | `public/js/ui/choiceOverlay.js` | 28, 32, 35, 72, 78 | 三选一浮层的惊变分支：稀有度、颂乐人偶三张卡的专属卡面、`resolveJibianArt` | client | 符号 `resolveJibianArt` / `MUJICA_CARD_IDS`（repo 0） | 未开始 |
 | 26 | `server/match/match/bossRounds.js` | 42-45, 47, 62, 81 | 隐秘惊变揭示阶段（`_hiddenJibianDone`）+ 死亡回归的 Boss 轮挂点 | engine-core | 符号 `_hiddenJibianDone`、`hiddenJibian`（repo 0） | 未开始 |
@@ -108,11 +117,11 @@
 | 48 | `server/match/player/basics.js` | 21, 140, 142-143 | 部署上限 `deployCapBonus`（人事部文件夹）、炸惊形态皮肤键的放行口径 | engine-core | `deployCapBonus` 机制**已在**（`basics.js:30` / `effectsMeta.js:724`）；缺的是 builtinMeta 的 zhajing +1 分支（表 A-2 #26）与皮肤键放行口径 | 部分 |
 | 49 | `server/sim/Battle.js` | 56, 77, 83, 86, 107-108 | 战斗构造时装 `zj` 视图（`zjBondView`/`zjEquipCombos`），非炸惊为 null | engine-core | 4/7 行匹配；`zjView` 已存在 | 部分 |
 | 50 | `server/sim/content/index.js` | 44, 80-81, 85-86, 88 | `DOMAIN_NAMES` 加 `jibian/forge/ejibian`；kit 别名档（炸惊记录 → 兄弟 `chess_char_*` kit） | engine-core | repo `DOMAIN_NAMES` 已有 `jibian,ejibian,jibianBonds`，**缺 `forge`** | 部分 |
-| 51 | `server/sim/simdata.js` | 252, 604, 606, 612, 626 | 炸惊记录的 baseId/kit 解析（同 tier 的 `chess_char_*` 优先） | engine-core | 符号 `chess_zj_` 引用（repo 0） | 未开始 |
+| 51 | `server/sim/simdata.js` | 252, 604, 606, 612, 626 | 炸惊记录的 baseId/kit 解析（同 tier 的 `chess_char_*` 优先） | engine-core | **已搬**：`simdata.js` 的 `kitSiblingIdOf` 给 `chess_zj_*` 记录派生出 `kitSiblingId`（同 tier 的 `chess_char_*` 兄弟），`content/index.js officialKitKey` 在**炸惊战斗**里依次取 charId 档 → 别名档（`opts.zhajing`），2026-11-01；验收 test/content/zj-kit-resolution.test.js（6 例）+ test/match/zhajing-sees-ops.test.js | **已搬** |
 | 52 | `public/js/render/app/info.js` | 4, 37-38, 40-42 | 敌方惊变染色 `ejibianFx`（'golden'/'rainbow'）与丢失皮肤归因 | client | 符号 `ejibianFx`(repo 1/3) | 未开始 |
 | 53 | `public/js/ui/gameActions.js` | 56, 58, 62, 64 | 四个惊变按钮对应的 `g.*` 意图封装 | client | 符号 `g.sellBanteng` / `g.rewind`（repo 0） | 未开始 |
 | 54 | `server/match/player/diy.js` | 141, 145, 149, 152 | `diyDisabled`：炸惊下自选编队不进池、但保留原始 picks 给「赤霄剑法」 | engine-core | 符号 `diyDisabled`（repo 0） | 未开始 |
-| 55 | `server/sim/content/bands/battle.js` | 16, 63-64, 79-80 | 「祀 / 长兄如父」「山岸风花 神通法」的战斗侧（仅炸惊） | engine-cards | 符号 `zj_si_skill_layers` / `zj_fuuka_sees_deploy`（repo 0） | 未开始 |
+| 55 | `server/sim/content/bands/battle.js` | 16, 63-64, 79-80 | 「祀 / 长兄如父」「山岸风花 神通法」的战斗侧（仅炸惊） | engine-cards | **山岸风花已搬**：`zj_fuuka_sees_deploy`（`bb.mult` × 调度中心等级，部署时加【S.E.E.S】层数；等级读 `input.contentInfo.shopLevel`，见 §36.8.3），2026-11-01；验收 test/match/zj-band-fuuka.test.js（7 例）。「祀」的 `zj_si_skill_layers` **仍不另写**：重岳自带 `garrison_zj_chyue_yan` / `_swift` 已落地 +1，原包同名文件另有一条 band handler（双算 +2），本仓按文案保留 +1（test/match/zj-band-si-chain.test.js 钉住） | **已搬（两条策略）** |
 | 56 | `server/sim/snapshot.js` | 50-51, 53-55, 79 | 把 `ejibianFx` / `ejibianCopy` 透传给客户端 | engine-core | 符号 `ejibianFx` / `ejibianCopy`（repo 0） | 未开始 |
 | 57 | `public/js/battle/observe.js` | 172, 179, 181-182 | 观战标签里的惊变卡名解析（`jibian:` 前缀 → 卡表） | client | 符号 `jibian:` 前缀解析（repo 0） | 未开始 |
 | 58 | `public/js/render/vfx/wiring.js` | 367, 527, 531 | Fever / 音符特效的接线与皮肤映射 | client | 符号 `mujicaFever` / `mujicaNotes`（repo 0） | 未开始 |
@@ -122,6 +131,14 @@
 | 62 | `server/sim/content/kits/index.js` | 32, 38, 53, 60, 67 | 把 5 个颂乐人偶 kit 与 4 个新干员 kit 注册进 kit 表 | engine-cards | **已搬（8/9）**：本仓新增 `ZHAJING_KIT_FILES`（`kits/index.js:364-375`），注册键 = `chess_zj_*_a`、最后合并进 `KITS`（:476）、不进 `KITTED_CHARS`；缺 makoto（`:373` 注释待批次）。口径见 §5 | **已搬** |
 
 **核心 62 汇总（07:57 代码快照；#62 已在 08:24 复核为已搬）**：**已搬 3**（`jibianBonds.js`、`shared/zjBonds.js`、`kits/index.js`）/ **部分 12**（choices、gamedata、phases、spDraft、bondsMeta、support/index、zhajingBase、player/round、player/basics、battle/players、Battle、content/index）/ **未开始 47**。
+
+**2026-11-01（DESIGN §36.8）之后的增量**：**已搬 +4** —— #13 `public/js/screens/sweep.js`（炸惊视图开关）、
+#23 `public/js/data.js`（`zjBondView` 合并视图：`setZjBonds` / `zjBondsEnabled` / `getBond`）、
+#51 `server/sim/simdata.js`（`kitSiblingIdOf` → 炸惊 kit 别名档）、#55 `server/sim/content/bands/battle.js`
+（山岸风花 `zj_fuuka_sees_deploy` + 「祀」的战斗侧判定）。**部分 +2** —— #18 `server/sim/content/bands/meta.js`
+（「祀」的 `K.zj_si_grant_chyue` / `K.zj_si_spend_sui` 已落地，鸭爵仍未搬）、#22 S.E.E.S 盟约的战斗侧（三段 + 召唤器 ×2
+已在 `bonds/addon/zjbonds.js`，仍缺「S.E.E.S队长」伤害 / 炸惊坚守第 3 档 / 炎国人会飞）。以上每一条的验收测试都写在
+对应行的「验收点」列；汇总口径随之变成 **已搬 7 / 部分 14 / 未开始 41**。
 
 ---
 
@@ -407,13 +424,14 @@
 
 ### 5.2 这 9 位带来的卫戍/特质缺口（与表 A-1 #61 `garrisons/meta.js` 呼应）
 
-9 条 `chess_zj_*` 的 `garrisonIds` 里，**只有 4 个 `effectKey` 在本仓 0 处实现**（其余复用既有实现）：
+9 条 `chess_zj_*` 的 `garrisonIds` 里，**2026-11-03 复核后只剩 1 个 `effectKey` 在本仓 0 处实现**（其余已补齐或复用既有实现）：
 
 | effectKey | 出自 | 本仓 | 归属 |
 |---|---|---|---|
-| `act1autochess_gar_levitate_once` | `garrison_zj_60_4_c`（岳羽由加莉） | **0 处** | engine-cards |
-| `act2autochess_gar_event_self_status` | `garrison_zj_60_3_c`（埃癸斯） | **0 处** | engine-cards |
-| `no_deploy_slot`（bb 键） | `garrison_zj_60_2_c`（虎狼丸） | 仅出现在 `kits/ops/chess_zj_60_2-kormr.js`；`server/match/player/placement.js` 侧 **0 处** | engine-core |
+| `act1autochess_gar_levitate_once` | `garrison_zj_60_4_c`（岳羽由加莉） | ✅ `server/sim/content/garrisons/battle.js`（每名敌人一次 + S.E.E.S 附加层） | engine-cards |
+| `act2autochess_gar_event_self_status` | `garrison_zj_60_3_c`（埃癸斯） | ✅ 同上（`statusApplied` + `bbStr.status` 过滤） | engine-cards |
+| `no_deploy_slot`（bb 键） | `garrison_zj_60_2_c`（虎狼丸） | ✅ `player/placement.js` 的 `noDeploySlot` + `player/basics.js deployCount`（「占位人数」，不占名额）；两条替换路径按 projected 查上限 | engine-core |
+| `act1autochess_gar_event_enemy_status_consumed` | `garrison_zj_53_a/_b`（酒神，`bbStr.status: 'palsy'`） | ✅ 2026-11-03：`garrisons/battle.js` 新增分支，监听引擎 `palsyTrigger`（`ctx.keep` 为真 = 没消耗，不加层；优先级 −100 以读到真言等 kit 的最终 keep 判定） | engine-cards |
 | `MUJICA_AMORIS` / `MUJICA_TMORIS` 的 **prep 半边** | 若麦 / 海铃 | 只有 `mujicaBond.js`（battle 半边），`garrisons/meta.js` prep 半边 **0 处** | engine-cards |
 
 **已经存在、不要记成缺口**：`act1autochess_gar_eff_attrByBond`（结城理 `garrison_zj_60_5_c`）与 `act2autochess_gar_event_onstart`（虎狼丸加层）——两者本仓 `server/sim/content/garrisons/battle.js` 已有实现（`test/content/garrisons_battle.test.js` 覆盖）。
@@ -524,8 +542,8 @@ $ids = $zjIds     # 101 个；预计新增 388 个 / 83.5 MB（其余已在库�
 | 归属 | 已完成 | 还差的（按「会不会静默失效」排序） |
 |---|---|---|
 | **data** | ✅ `mode_single_zhajing`（`jibian.pool` 99 / `enemyJibian.pool` 21 / `spPhaseKinds` / `expressPool` / `allyScale`…；`bans.ZHAJING {core:3,addon:4}`）、205 条 `chess_zj_*` + 2 条 `chen3`、238 `garrison_zj_*` + 10 `garrison_mujica_*`、28 条 bonds（21 带 `zj` 块 / 5 条新）、`jibianBonds.json` 18 条、items 11 条 | **`data/zjDefaultLoadout.json`**（84 条默认模组表）——缺它就只是「干员调配看不到默认模组」，不致命但属该模式专属内容 |
-| **engine-core** | ✅ `zjBondView`/`zjCombos` 双路注入、`gamedata` 全套 getter、`allyScale` 折白值、`bonds/addon/zjbonds.js`、`shared/mujicaJibian.js`、8 个 `ZHAJING_KIT_FILES` | `forge` 整套（`shared/forgeData.js`+`content/forge.js`+`FORGE_KILLS_PER`/`forgeTake`/`forgeOnKills`/`BASE_CRIT`/`DOMAIN_NAMES` 的 `forge`）、`setZjDefaultModules`/`zjDefaultModuleId`、`jibianLpPayment`+`sellBanteng`、`hiddenJibian`（隐秘惊变揭示）、`_jibianRewindRound`（死亡回归）、`aspdCap`、`damageCap`、`morphEquipSlot`、`enemyResMul`、`hiddenBossHpMul`/`bossPoolHpMul`、`DIFFICULTIES` 加 `ZHAJING`、`zjOnly` 的大厅放行、`diyDisabled` |
-| **engine-cards** | ✅ `jibian.js`/`ejibian.js`/`jibianBonds.js` 的 120 张卡 handler、8 个 zj kit | 7 张敌方惊变的行为钩子（`waves`/`finalAssault`/`bands/meta`）、`jibian_erjiguan` 两处、`jibian_yanrenhuifei` 的 battle 侧、龙的传人的 `bonds/core` 侧、`jibian_siwanghuigui` 的回归链、`ejibian_quanjunchuji`、§5.2 的 4 个 `effectKey`、`op-makoto.js`（757 行）+ 其 `ZHAJING_KIT_FILES` 一行 |
+| **engine-core** | ✅ `zjBondView`/`zjCombos` 双路注入、`gamedata` 全套 getter、`allyScale` 折白值、`bonds/addon/zjbonds.js`、`shared/mujicaJibian.js`、8 个 `ZHAJING_KIT_FILES`、`shopGift`/`morphEquipSlot`（2026-11-03）、`zjChessPrice` | `forge` 整套（`shared/forgeData.js`+`content/forge.js`+`FORGE_KILLS_PER`/`forgeTake`/`forgeOnKills`/`BASE_CRIT`/`DOMAIN_NAMES` 的 `forge`）、`setZjDefaultModules`/`zjDefaultModuleId`、`jibianLpPayment`+`sellBanteng`、`hiddenJibian`（隐秘惊变揭示）、`_jibianRewindRound`（死亡回归）、`aspdCap`、`damageCap`、`enemyResMul`、`hiddenBossHpMul`/`bossPoolHpMul`、`DIFFICULTIES` 加 `ZHAJING`、`zjOnly` 的大厅放行、`diyDisabled` |
+| **engine-cards** | ✅ `jibian.js`/`ejibian.js`/`jibianBonds.js` 的 120 张卡 handler、8 个 zj kit、§5.2 的 3 条卫戍 effectKey（2026-11-03） | 7 张敌方惊变的行为钩子（`waves`/`finalAssault`/`bands/meta`）、`jibian_erjiguan` 两处、`jibian_yanrenhuifei` 的 battle 侧、龙的传人的 `bonds/core` 侧、`jibian_siwanghuigui` 的回归链、`ejibian_quanjunchuji`、§5.2 剩 1 个 effectKey（若麦/海铃 prep 半边）、`op-makoto.js`（757 行）+ 其 `ZHAJING_KIT_FILES` 一行 |
 | **client** | ✅ `zhajingRules.js`（规则页） | **14 个新文件**（`jibianPanel`/`jibianList`/`enemyJibianOverlay`/`jibianArt`/`forge`/`zhajingSwitch`/`zhajingLoadoutButton`/`bingCue`/`mujicaTraits`/`bench`/`equipSlots`/`modeRules`/`render/mujicaHud`/`loadout-jibian.css`）+ 46 个既有文件的 zj hunk（含 `public/index.html` 的一行 `<link>`）—— **这是现在唯一挡「可玩」的整层** |
 | **验收** | ✅ `test/content/zj-ops.test.js`（8 个 kit 的精确数值 + 双向隔离断言，见 §5.3） | 按本文 §1/§2 的「验收点」列补齐符号级断言；`GOLDEN_FULL=1 node tools/golden.mjs` 钉住 288 场景零位移 |
 

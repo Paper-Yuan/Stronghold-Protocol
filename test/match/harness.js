@@ -150,7 +150,10 @@ export function makeMatch(o = {}) {
         if (ps.isBot || ps.left) continue;
         if (m.phase === 'INFO_CHECK' && !ps.infoReady) m.handle(ps.playerId, { t: 'g.infoReady' });
         if (m.phase === 'BAND_DRAFT' && m.draftTurn() === ps.playerId) m.handle(ps.playerId, { t: 'g.band', bandId: band });
-        if (m.phase === 'SP_DRAFT' && m.spTurn() === ps.playerId) {
+        if (m.phase === 'SP_DRAFT' && m.sp && m.sp.family === 'overlimit') {
+          // 超限「词条」三选一：每人一手（ps.relicDraft），没有 turn/taken —— 谁手上还有牌就替谁选第一张
+          if (ps.alive && ps.relicDraft && m.sp.picks[ps.playerId] == null) m.handle(ps.playerId, { t: 'g.choice', idx: 0 });
+        } else if (m.phase === 'SP_DRAFT' && m.spTurn() === ps.playerId) {
           const idx = m.sp.cards.map((c) => c.idx).find((k) => m.sp.taken[k] == null);
           if (idx != null) m.handle(ps.playerId, { t: 'g.choice', idx });
         }
@@ -204,7 +207,7 @@ function legacyInvariants(m) {
     // the bench width is the MODE's (server/match/PlayerState.js `new Array(gd.benchSize)`: 炸惊 20, every other mode
     // 10) — the same number server/match/invariants.js checks; GEO.HAND_SIZE is only that default, not the width
     assert.equal(ps.hand.length, (ps.gd || m.gd).benchSize, `${ps.playerId} bench width`);
-    assert.ok(ps.temp.length >= GEO.TEMP_SIZE, 'temp retains five visible slots and may have queued overflow');
+    assert.ok(ps.temp.length >= (ps.tempSize ?? GEO.TEMP_SIZE), 'temp retains five visible slots and may have queued overflow');
     assert.ok(ps.shop.level >= 1 && ps.shop.level <= m.gd.maxShopLevel);
     assert.ok(ps.shop.upgradePrice >= 0);
     assert.ok(ps.shop.freeRefreshes >= 0);
@@ -216,7 +219,6 @@ function legacyInvariants(m) {
     const diyHeld = new Map();
     const all = [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)];
     for (const p of all) if (p.kind === 'chess') chessUids.add(p.uid);
-    let deployed = 0;
     const dmap = m.deployMapFor(ps); // a pure read (as server/match/invariants.js): no PlayerState cache touched
     for (const [k, p] of ps.board) {
       const [r, c] = k.split(',').map(Number);
@@ -227,10 +229,12 @@ function legacyInvariants(m) {
       const cls = p.kind === 'chess' ? placeClass(ps, rec) : positionClass(rec);
       assert.ok(canPlace(dmap, cls, r, c), `illegal tile ${p.id} @ ${k}`);
       assert.notEqual(p.kind, 'item', 'items never stand on the board');
-      if (p.kind === 'chess') deployed++;
       if (p.kind === 'token') assert.ok(chessUids.has(p.ownerUid), `orphan token ${p.uid}`);
     }
-    assert.ok(deployed <= ps.deployCap, `${ps.playerId} deployCount ${deployed} > cap ${ps.deployCap}`);
+    // 占位人数, not raw chess count: a 炸惊 卫戍 「部署后不占用可部署位置」 piece (bb.no_deploy_slot, 虎狼丸) stands on the
+    // field without a slot — PlayerState.deployCount is the same number the placement check / the player's
+    // 「剩余可放置」 read, and in every official mode it equals the raw chess count.
+    assert.ok(ps.deployCount <= ps.deployCap, `${ps.playerId} deployCount ${ps.deployCount} > cap ${ps.deployCap}`);
     for (const p of all) {
       note(p);
       if (p.kind === 'chess') {

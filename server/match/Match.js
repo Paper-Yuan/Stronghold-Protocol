@@ -245,10 +245,8 @@ import { MatchRehearsal, REHEARSAL_ANSWER_MS } from './match/rehearsal.js';
 import { MatchReports } from './match/reports.js';
 import { MatchUnite } from './match/unitePhase.js';
 import { MatchBoss } from './match/bossRounds.js';
-// 词条抉择（超限）：Match 的组合列表里缺了这一项，导致 enterTraitDraft / pickTrait 在真实对局里根本不存在，
-// R20 Boss 打完的回调直接抛 "this.enterTraitDraft is not a function"，卡在 FINAL_ASSAULT（2026-10-26 修）。
-import { MatchTraitDraft } from './match/traitDraft.js';
 // 超限「词条」（饰品）三选一（业主 2026-10-31）：复用 SP_DRAFT 与 g.choice，只多一条收尾链与一份记录。
+// 旧版「词条抉择」TRAIT_DRAFT（traitDraft.js / traits.js）已按业主 2026-11-02 的决定删除。
 import { MatchRelicDraft } from './match/relicDraft.js';
 import { MatchSettle } from './match/settle.js';
 import { installTestTrace } from './testTrace.js';
@@ -600,6 +598,9 @@ export class Match {
     this.bossPool = null;
     this.hiddenLayerSum = 0;
     this.hiddenReached = false;
+    // 超限模拟：隐秘核心打穿之后本局还继续（R16…），所以「已通关」必须记在 Match 上，结束时的结果页 / 结算页
+    // 才能像普通模式一样画出隐秘 boss 的徽章（业主 2026-11-02「隐秘boss看不见」）。普通模式仍在 finish() 里传。
+    this.hiddenCleared = false;
     this.outcome = null;
     this._turnToken = 0;
     // [ASSUMED] A real scheduler keeps the 8 ms bot and headless slices, including a test match,
@@ -611,7 +612,7 @@ export class Match {
 }
 
 // the method modules, in this order (a name defined twice is an error, never a silent override)
-for (const part of [MatchPlatform, MatchInfra, MatchMessaging, MatchViews, MatchWatch, MatchIntents, MatchPause, MatchPhases, MatchSetupVote, MatchSpDraft, MatchPrep, MatchCombat, MatchClientCombat, MatchRehearsal, MatchReports, MatchUnite, MatchBoss, MatchTraitDraft, MatchRelicDraft, MatchSettle, MatchTestCommands, MatchOffers]) {
+for (const part of [MatchPlatform, MatchInfra, MatchMessaging, MatchViews, MatchWatch, MatchIntents, MatchPause, MatchPhases, MatchSetupVote, MatchSpDraft, MatchPrep, MatchCombat, MatchClientCombat, MatchRehearsal, MatchReports, MatchUnite, MatchBoss, MatchRelicDraft, MatchSettle, MatchTestCommands, MatchOffers]) {
   for (const key of Reflect.ownKeys(part.prototype)) {
     if (key === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(Match.prototype, key)) throw new Error(`Match.${String(key)} is defined twice`);

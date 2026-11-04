@@ -218,10 +218,19 @@ function buildState() {
  * The 0.1.1 gaps (DESIGN §21.26): `funny` — the match is 标准 (its 本局禁用 bonds: 5 of 变形同构体's 14 pairings off);
  * `morph` — a 变形同构体 in the hand and in the shop's item slot, the first board operator wearing 变形同构体 + 维式重锤 (its
  * card highlights that pairing); `harmony` — 缪尔赛思 (调和) in place of the second board operator, so the core bonds with a
- * member count +1 and carry `harmony` (the bond popup's 调和 row).
+ * member count +1 and carry `harmony` (the bond popup's 调和 row). `infinite` / `abyss` — the in-match mode tag
+ * (2026-11-02): a real 超限 match (m.public.isInfinite + ABYSS) against the same difficulty without it (the red
+ * 「终极模拟」 it used to read as).
  */
 function applyGapVariants() {
   if (VARIANTS.has('funny')) { S.pub.modeId = 'mode_multi_funny'; S.pub.difficulty = 'FUNNY'; }
+  // 超限模拟的局内标签（业主 2026-11-02）：`infinite` = 一局真超限（m.public.isInfinite + difficulty ABYSS），
+  // `abyss` = 普通终极模拟（同一难度的对照：顶栏应当还是红色的「终极模拟」）。
+  if (VARIANTS.has('infinite') || VARIANTS.has('abyss')) {
+    S.pub.difficulty = 'ABYSS';
+    S.pub.modeId = 'mode_multi_abyss';
+    if (VARIANTS.has('infinite')) S.pub.isInfinite = true;
+  }
   if (VARIANTS.has('morph')) {
     const iso = data.list('items').find((i) => i.canGiveBond && !i.isGolden);
     const hammer = data.list('items').filter((i) => i.giveBondId === 'victoriaShip' && !i.isGolden).sort((a, b) => a.tier - b.tier)[0];

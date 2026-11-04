@@ -1,0 +1,22 @@
+{
+ "body": {
+  "x": 328,
+  "y": 179,
+  "w": 28,
+  "h": 46
+ },
+ "particlesOnlyLit": 2473,
+ "sixLit": 2517,
+ "sixMeanD": 42.4,
+ "overlapBody": 91,
+ "withBody_behind": {
+  "lit": 2689,
+  "meanD": 30.8,
+  "lost": 1
+ },
+ "withBody_above": {
+  "lit": 2699,
+  "meanD": 50.9,
+  "lost": 10
+ }
+}

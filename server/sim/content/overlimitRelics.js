@@ -1,12 +1,14 @@
 // server/sim/content/overlimitRelics.js — 超限模拟「词条」（饰品）的战斗侧 + 整备侧（业主 2026-10-31 第二批）。
 //
-// 数据来路：docs/research/23-overlimit-relics.json → data/relicsOverlimit.json（生成物）→ 一局里选走的 id 记在
-// `m.relicsOverlimit.picked`（match/match/relicDraft.js）→ match/player/round.js 的 battleInput 把**本局生效**的
-// `relicsOverlimit: [{ id, at }]` 交给每名玩家（`at` = 选走它的回合）→ 本文件只读 `ps.input.relicsOverlimit`。
+// 数据来路：docs/research/23-overlimit-relics.json → data/relicsOverlimit.json（生成物）→ **每名玩家自己**选走的 id 记在
+// `ps.relicsOverlimit.picked`（match/player/overlimit.js；match/match/relicDraft.js 写入）→ match/player/round.js 的
+// battleInput 把**这名玩家自己生效**的 `relicsOverlimit: [{ id, at }]` 交给他（`at` = 选走它的回合）→ 本文件只读
+// `ps.input.relicsOverlimit`，并按 `unit.ownerId === playerId` 只作用于这名玩家的干员。
 //
 // 开关：`battle.flags.overlimit` 不为真、或一条词条都没有 ⇒ **一个监听器都不挂**（普通 / 湮灭 / 炸惊一帧不变）。
-// 词条是**全队共享**的：每名玩家的 input 里是同一份列表，本文件按 `unit.ownerId === playerId` 分派到各自的干员，
-// 敌方身上那些「全体敌方」状态（破裂 / 人类的威胁）按 buff 键去重，两名玩家不会叠两份。
+// 词条**每人一份、效果各自独立**（业主 2026-11-02）：每名玩家的 input 里只有他自己的清单，本文件按
+// `unit.ownerId === playerId` 分派到各自的干员，挂在敌人身上的状态按 `<playerId>:<键>` 去重，所以同一张地图上
+// 两名玩家不会互相叠加、也不会互相顶掉。
 //
 // 复用引擎既有钩子（不造平行系统，落点写在每段注释里）：
 //   · 属性：support `directMods` + `passiveBuff`（直接乘算，与盟约 / 装备 / 机变同一口径）；flat 值用 hpFlat / resFlat；
@@ -493,22 +495,24 @@ function installPlayer(battle, pid, ids, atMap) {
         S.passiveBuff(battle, u, key('breath'), { critRate: 0.15 * u.mem.olBreath });
       }
     }
-    // LC-002 红绵花不是白棉花：为目标附加 1 层持续 20 秒的[流血]，防御力 −20%，每层 20 秒内造成该次伤害 15%
+    // LC-002 红绵花不是白棉花：为目标附加 1 层持续 10 秒的[流血]，防御力 −20%，10 秒内共造成该次伤害 30%
+    // （业主 2026-11-01：持续时间 10s、当次伤害 30%；每跳 = 总量 ÷ 10，与 1 秒一跳一起决定）
     if (has('LC-002')) {
-      const payout = c.amount * 0.15;
+      const payout = c.amount * 0.3;
       battle.addBuff(t, {
-        key: BLEED_KEY, duration: 20, refresh: 'independent', maxStacks: 5,
+        key: BLEED_KEY, duration: 10, refresh: 'independent', maxStacks: 5,
         mods: { defPct: -0.2 }, interval: 1, data: { payout },
         onTick: ({ battle: b, unit, buff }) => {
           if (!unit.alive || !(buff.data.payout > 0)) return;
           b.dealDamage(null, unit, {
-            amount: buff.data.payout / 20, type: 'true', canDodge: false, sourceless: true,
+            amount: buff.data.payout / 10, type: 'true', canDodge: false, sourceless: true,
             tags: ['dot', 'periodic', TAG, 'bleed'],
           });
         },
       });
     }
-    // LC-007 可还记得曾经的他：消耗 1 层[破裂]，按消耗前层数追加 本次实际伤害 × 2% × 层数 的无来源真伤
+    // LC-007 可还记得曾经的他：消耗 1 层[破裂]，按消耗前层数追加 本次实际伤害 × 2.5% × 层数 的无来源真伤
+    // （业主 2026-11-01：20 层、层数 × 2.5%）
     if (has('LC-007')) {
       const b = t.findBuff(RUPTURE_KEY);
       if (b && b.stacks > 0) {
@@ -516,7 +520,7 @@ function installPlayer(battle, pid, ids, atMap) {
         b.stacks = n - 1;
         if (b.stacks <= 0) battle.removeBuff(t, RUPTURE_KEY);
         else t.markDirty();
-        const extra = c.amount * 0.02 * n;
+        const extra = c.amount * 0.025 * n;
         if (extra > 0) {
           battle.dealDamage(null, t, { amount: extra, type: 'true', canDodge: false, sourceless: true, tags: ['dot', TAG, 'rupture'] });
         }
@@ -524,13 +528,13 @@ function installPlayer(battle, pid, ids, atMap) {
     }
   }, { priority: 60 });
 
-  // ---- 敌方入场：破裂 15 层 / [人类的威胁] / [篡改过去] ----------------------------------------------------------
+  // ---- 敌方入场：破裂 20 层 / [人类的威胁] / [篡改过去] ----------------------------------------------------------
   if (has('LC-007') || has('FGO_X') || has('FGO-01')) {
     const onSpawn = (c) => {
       const e = c && c.enemy;
       if (!e || !e.alive) return;
       if (has('LC-007') && !e.findBuff(RUPTURE_KEY)) {
-        battle.addBuff(e, { key: RUPTURE_KEY, stacks: 15, maxStacks: 15, persist: true });
+        battle.addBuff(e, { key: RUPTURE_KEY, stacks: 20, maxStacks: 20, persist: true });
       }
       if (has('FGO_X') && !e.findBuff(THREAT_KEY)) {
         // 全体敌方[人类的威胁]：两名玩家共享同一个 buff 键（去重，不叠两份）

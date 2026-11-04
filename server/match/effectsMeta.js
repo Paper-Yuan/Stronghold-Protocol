@@ -584,16 +584,17 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     /** 湮灭模拟's own state ({ owned, draft, counters, flags }) — see server/match/relics.js. */
     relics: () => ps.relics || null,
     /**
-     * 超限模拟「词条」——本局**生效**的词条 id（业主 2026-10-31 第二批；失效条款已在 `activeRelicIds` 里剔掉）。
-     * 非超限局 / 一条都没选：空数组。`content/overlimitRelics.js` 的 registerMeta 用它读每回合资金、免费刷新与价格。
+     * 超限模拟「词条」——**这名玩家自己**生效的词条 id（业主 2026-10-31 第二批；2026-11-02 改为每人一份：
+     * 失效条款也只在他自己的清单里判）。非超限局 / 一条都没选：空数组。
+     * `content/overlimitRelics.js` 的 registerMeta 用它读每回合资金、免费刷新与价格。
      */
-    overlimitRelics: () => (ps.m && typeof ps.m === 'object' ? overlimitActiveIds(ps.m) : []),
+    overlimitRelics: () => overlimitActiveIds(ps),
     /**
-     * 超限模拟「负面词条」——本局选走的负面词条 `[{ id, at, tier }]`（业主 2026-10-31 第二批，与饰品那一份**分开**：
-     * 「每拥有一件饰品」这类条文只数饰品）。非超限局 / 一条都没选：空数组。
-     * `content/overlimitNegative.js` 的 registerMeta 用它读每回合经费（破坏力 Ⅰ/Ⅱ/Ⅲ）。
+     * 超限模拟「负面词条」——**这名玩家自己**选走的负面词条 `[{ id, at, tier }]`（业主 2026-10-31 第二批，与饰品那一份
+     * **分开**：「每拥有一件饰品」这类条文只数饰品）。非超限局 / 一条都没选：空数组。
+     * `content/overlimitNegative.js` 的 registerMeta 用它读每回合经费（破坏力 Ⅰ…Ⅴ）。
      */
-    overlimitNegatives: () => (ps.m && typeof ps.m === 'object' ? negativeBattleList(ps.m) : []),
+    overlimitNegatives: () => negativeBattleList(ps),
     roundStats: () => ({ ...ps.round }),
     shopSlots: () => ps.shop.slots.map((s) => (s ? { kind: s.kind, id: s.id, basePrice: s.basePrice, sold: !!s.sold, frozen: !!s.frozen } : null)),
 
@@ -776,6 +777,20 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     // the same entry, so a deep copy (the reference build's `{ ...e }`) is not enough here.
     effects: () => ps.effects.slice(),
     setEffectCounter: (id, v) => { const e = ps.effects.find((x) => x.id === id); if (!e) return false; e.counter = v; ps.dirty(); return true; },
+    /**
+     * 炸惊模拟「一次性惊变」的去重（docs/ZHAJING.md 的 makeCtx 那一条）：内容侧必须在**改写事件之前**记账。
+     * 存储是玩家级 counters（PlayerState.jibianConsumed / jibianMarkConsumed，键 `jibian:consumed:<effectId>`），
+     * 与死亡回归的 `jibian:siwanghuigui:used` 同一条持久化路径 —— 不新增会被序列化漏掉的 PlayerState 字段。
+     *
+     * ★ 口径 = **每张卡各一次，按卡数量触发**（业主 2026-11-03 明确：「就是按卡数量」）。读的只是**这名玩家自己**
+     *   那份记账，**不要**并队友 / 并全场：四个人各持一张「追忆」就各失效一张、各把队伍送回第 10 回合一次
+     *   （第一圈 A 触发、第二圈 B 触发……共四次），这正是要的行为；合并成「一局只回退一次」是错的。
+     *   同一个人不会持有同一张卡的第二张（惊变草稿已按 `jibianOwnedIds` 排除已拥有，潘多拉魔盒抽的三张也不重复），
+     *   所以「按玩家 × 卡 id 记账」与「按卡数量记账」在可达局面里等价。
+     *   死亡回归那种「每人一次」的卡走自己的 `jibian:siwanghuigui:used`，与本读口径无关。
+     */
+    jibianConsumed: () => (typeof ps.jibianConsumed === 'function' ? ps.jibianConsumed() : new Set()),
+    markJibianConsumed: (id) => (typeof ps.jibianMarkConsumed === 'function' ? ps.jibianMarkConsumed(id) : false),
 
     // ---- bounties / choices
     addBounty: (card) => m.addBounty(ps, card),

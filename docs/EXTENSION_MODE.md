@@ -178,7 +178,11 @@
 * **落点**：`public/js/screens/extensionThemeHall.js`（无状态视图，状态仍在 `lobby.js` 的 `extEntered` / `extErosion` / `extParty`）；`ExtensionHall` 在 `entered` 时把它渲染进**同一个 Modal**，Esc / 返回回列表而不是关屏。
 * **测试钩子**：`data-testid="extension-theme"` / `extension-theme-back`；`单人 / 同盟` 与 `蚀流 1–6` 仍用 `extension-party` / `extension-tiers`，`开始` 仍用 `extension-start`（只是从列表页移到了这一屏；列表页的按钮是 `extension-enter`）。
 * **词条**：新增 `进入`（四包 2585 → 2586），其余复用 `单人` / `同盟` / `蚀流` / `无尽湮灭` / `开始 {name}` / `返回`。
-* **小屏**：`.ext-theme*` 的两档覆盖写在 `lobby.css` **文件末尾**——大厅与协议页的测试按「第一条同查询媒体块」取用，插在前面会让它们读错块。矮屏（≤520 px）里简介与要点让位，但 `攻略说明` 按钮保留（body 收成一行）——它是这一屏唯一的阅读入口，藏掉它等于手机上翻不了手册。
+* **小屏**：`.ext-theme*` 的两档覆盖写在 `lobby.css` **文件末尾**——大厅与协议页的测试按「第一条同查询媒体块」取用，插在前面会让它们读错块。矮屏（≤520 px）里简介与要点**照旧显示**（2026-11-04 修订，见下条），body 收成窄栏 + 自己滚，`攻略说明` / `规则` / `惊变一览` 都在正文流里。
+* **两屏同一版式（2026-11-04，业主）**：炸惊与湮灭的二级页文字位置必须一样。原先有一条 `.ext-theme[data-theme="zhajing"] .ext-theme__body { flex: 1; justify-content: center }`（炸惊 2026-10-28 没有主视觉时让正文垂直居中），1280×720 实测简介首行湮灭 `y=123`、炸惊 `y=286`。现在两屏都从抬头正下方开始，逐值相同。
+* **手机端也画底图与正文（2026-11-04，业主）**：矮屏原先把 `.ext-theme__desc` / `__feats` 整个藏掉，手机版只剩一排按钮；现在正文窄栏（`max-width: 68%`）、从抬头正下方开始、`overflow-y: auto` 自己滚，`margin-bottom` 给左下那摞白板留位。字号带读字下限（简介 `max(11px, .19 * --t)`、要点 `max(10px, …)`）——手机的 `--t` 只有 40 px，`.19 * --t` 会小到 7.6 px。背景图的不透明度由 `.5` 抬到 `.8`（左侧 95 % 的遮罩不动，正文仍 ≥4.5:1）。
+* **左下那摞白板与页脚那条红线**：`.ext-theme__corner` 的 `bottom` 由 `.06rem` 改成 `calc(100% + max(.06rem, 10px))` —— `.06rem` 在真机只有 2 px，白底的白色下沿与页脚的 `border-top`（`rgba(232, 92, 58, .28)`）糊在一起，看着像白底被切掉一块。
+* **旧引擎（WebView 84）**：`compat84.css` 的 `@supports not (inset: 0)` 名单原先缺 `.modal__box.proto / .ally / .ext`、`.proto__bg`、`.ext-theme`、`.ext-theme__art`、`.ext-theme__veil`。`inset` 是 Chrome 87 的属性，84 上这四层全部退回不定位：`.ext-theme` 变成 shrink-to-fit + `overflow: hidden`（844×390 复现为 408×147），`.ext-theme__art` 没有尺寸 —— 底图与正文一起被裁掉。已补进名单。
 
 ### 3.6.1 攻略说明：玩法包自己的战场手册（2026-10-28）
 
@@ -409,6 +413,12 @@ GOLDEN_FULL=1 node tools/golden.mjs                      # 288 场景零位移�
 （`entries` 只发与记录默认值不同的 `{skill, module}`），`PlayerState.zjLoadout` 在炸惊局与 `loadout` 合并交给 `resolveLoadout`
 —— **空档 = 与改动前逐字节一致**。回执路径：`room.state.seats[].zjLoadout`（只在炸惊房、真人、非空时出现）与
 `m.private.zjLoadout`。
+
+**三个入口同一档**（2026-11-02 修）：同一个玩法包房里，「房内」（`from:'room'`）、「进入选择后」的简报（`from:'briefing'`，
+INFO_CHECK）、局内休整期（`from:'prep'`）都开**该房间的档**。此前只有房内那条读了房间（`setTier` 的
+`st.from === 'room'` 分支），另两条落回官方档 —— 于是房内是 99 名炸惊干员、简报里变成官方那 112 名，且保存发的是
+`room.loadout { mode:'normal' }`。现在入口按钮（`LoadoutButton`）把房间的档一起交给 `openLoadout`，屏幕这一侧也在
+玩法包房里按房间兜底；官方房与大厅仍是普通档、`loadout-mode` 三档照旧。
 
 **湮灭那边的同一层**：湮灭的主题大厅多一颗 `extension-feature-settings`（功能设置），面板 `ann-feature-settings` 是 8 行开关
 —— 上 4 行是插件规则表里的四个开关（文案借 `RULE_SWITCHES[].phrase`，零新字面量），下 4 行是湮灭专属 mod 的四项内容

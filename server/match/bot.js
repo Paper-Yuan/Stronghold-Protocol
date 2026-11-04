@@ -2354,10 +2354,19 @@ function* placeTokensSteps(m, ps) {
   }
 }
 
-/** Free equip slots under the room's morph policy. Official numbers stay items.length versus equipPerChess. */
-function slotFree(m, ps, p, incoming = null) {
+/**
+ * Free equip slots under the room's morph policy. Official numbers stay items.length versus equipPerChess.
+ * The policy is built exactly as player/items.js `_slotPolicy` builds it: 炸惊模拟's `morphEquipSlot` is read explicitly
+ * as the SLOT statement (规则7: 变形同构体独立第三格) and the PAIRING switch stays whatever GameData.rulesOf answers, so
+ * the bot's capacity matches what g.equip will actually accept. A GameData-like fixture without `rulesOf` falls back to
+ * the raw room rules, which is what this function read before.
+ * Exported for the equipment-capacity tests (test/match/rules.test.js, test/match/zhajing-morph-slot.test.js).
+ */
+export function slotFree(m, ps, p, incoming = null) {
   const gd = ps?.gd || m.gd;
-  const policy = morphSlotPolicy(ruleOption(m?.rules, 'morphPairing'), (it) => !!gd.item(it?.id)?.canGiveBond);
+  const rule = gd.morphEquipSlot === true ? 'plus'
+    : (typeof gd.rulesOf === 'function' ? gd.rulesOf('morphPairing') : ruleOption(m?.rules, 'morphPairing'));
+  const policy = morphSlotPolicy(rule, (it) => !!gd.item(it?.id)?.canGiveBond);
   const items = p?.items || [];
   return policy.accepts(items, incoming) && (!policy.occupies(incoming) || policy.slotsUsed(items) < policy.slotCap(gd.equipPerChess));
 }

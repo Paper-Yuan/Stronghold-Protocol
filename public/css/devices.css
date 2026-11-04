@@ -82,12 +82,13 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .sp-coarse .ewheel__panel .ewheel__nav.is-prev::before { left: auto; right: 0; }
 .sp-coarse .ewheel__panel .ewheel__nav.is-next::before { left: 0; right: auto; }
 .sp-coarse .ewheel__dot::before { inset: -.02rem -.05rem -.2rem; width: auto; height: auto; transform: none; }
-/* 聊天面板的发送/弹幕/收起与超限 HUD 的倍速/词条按钮：同一条 44px 隐形热区规则（结构不改，只扩大命中区）。
-   与上一段分开写，避免改动已在多处测试里被钉住的通用选择器列表。 */
+/* 聊天面板的发送/弹幕/收起与超限 HUD 的倍速开关：同一条 44px 隐形热区规则（结构不改，只扩大命中区）。
+   与上一段分开写，避免改动已在多处测试里被钉住的通用选择器列表。
+   （旧版「本局词条」徽章 .gtrait__btn 已随旧版词条抉择于 2026-11-02 删除，这里不再列它。） */
 .sp-coarse :is(.chat-send-btn, .chat-danmaku-btn, .chat-collapse-btn, .spchat__send, .spchat__fold, .spchat__danmaku,
-  .gspeed, .gtrait__btn) { position: relative; }
+  .gspeed) { position: relative; }
 .sp-coarse :is(.chat-send-btn, .chat-danmaku-btn, .chat-collapse-btn, .spchat__send, .spchat__fold, .spchat__danmaku,
-  .gspeed, .gtrait__btn)::before {
+  .gspeed)::before {
   content: '';
   position: absolute; left: 50%; top: 50%; z-index: 0;
   width: max(100%, var(--tap-min)); height: max(100%, var(--tap-min));

@@ -16,6 +16,7 @@ import { ANNIHILATION_DIFFICULTY, EROSION_ENDLESS, EROSION_MAX } from '../../sha
 import { ANN_CONTENT_NAMES, ANN_RULE_NAMES } from '../../shared/protocol.js';
 import { RULE_SWITCHES } from '../../shared/plugins/rules.js';
 import { isZhajingDifficulty, isZhajingMode } from '../../shared/zhajing-constants.js';
+import { INFINITE_BOND_LAYER_CAP } from '../../shared/infiniteMode.js';
 import { isShopItem } from '../sim/simdata.js';
 import { zjBondView, zjEquipCombos, overlayBondView } from '../../shared/zjBonds.js';
 import { mergeData } from '../../shared/plugins/dataUtils.js';
@@ -374,6 +375,8 @@ export class GameData {
     this.tuning = this.raw.tuning && typeof this.raw.tuning === 'object' ? this.raw.tuning : {};
     /** standIn memo: chess id → composed 补位 record | null */
     this._standIns = new Map();
+    /** 炸惊模拟 硬价格表 memo: zj chess id → 最终价 (lazy, see zjChessPrice) */
+    this._zjPrices = null;
   }
 
   /**
@@ -439,7 +442,16 @@ export class GameData {
   wave(id) { return own(this.raw.waves, id); }
   stage(id) { return own(this.raw.stages, id); }
   boss(id) { return own(this.raw.bosses, id); }
-  token(id) { return own(this.raw.tokens, id); }
+  /**
+   * A token record: `data/tokens.json` first, then `data/backups.json` `tokens`. The battle resolves ids exactly this way
+   * (`simdata.js rawToken` = `raw.tokens[id] ?? … ?? raw.backups.tokens[id]`), so the prep side must know the same
+   * records — the 自选 / 炸惊 summons live in backups.json with their variants keyed by owner form (`charId@status`), and
+   * reading only tokens.json made `placeableTokens` miss them: 凯尔希·思衡托 S3's 战术锚点
+   * `token_10068_kalts2_mtship` exists nowhere else, so the anchor never reached the hand and 「立刻获得战术锚点」did
+   * nothing (owner's ruling 2026-11-01). Every chess that lists such a summon is 炸惊 / 湮灭 content (`zhajing` /
+   * `annihilation`, `visible: false`), so no official mode's prep sees a new piece.
+   */
+  token(id) { return own(this.raw.tokens, id) ?? own(this.raw.backups && typeof this.raw.backups === 'object' ? this.raw.backups.tokens : null, id); }
   get choices() { return this.raw.choices && typeof this.raw.choices === 'object' ? this.raw.choices : {}; }
   get factions() { return this.raw.factions && typeof this.raw.factions === 'object' ? this.raw.factions : {}; }
 
@@ -521,6 +533,13 @@ export class GameData {
 
   chessPrice(id) {
     const c = this.chess(id);
+    // 炸惊模拟（玩家报「两块钱至简」）: 数据里 zhajing 记录的 SERVER_CHESS_PRICE 特质 bb.price 是**最终价**
+    // （garrison_zj_39_a/_b desc「购买价格为1」），不是折扣 —— 硬价格表最高优先级返回。只收 zj 记录、只在炸惊局生效，
+    // 所以官方模式的 至简 / 红豆 仍走下面的折扣口径（见 server/sim/content/garrisons/meta.js 的 onPrice）。
+    if (this.zhajing) {
+      const hard = this.zjChessPrice(id);
+      if (Number.isFinite(hard)) return hard;
+    }
     const override = this.mode.economy?.chessPrice?.[this.tierOf(id)]?.[c?.isGolden ? 'golden' : 'normal'];
     if (Number.isFinite(override) && override >= 0) return override;
     if (c && Number.isFinite(c.price) && c.price >= 0) return c.price;
@@ -529,6 +548,34 @@ export class GameData {
     const golden = c && c.isGolden;
     if (row && typeof row === 'object') return numOr(golden ? row.golden : row.normal, DEFAULTS.chessPrice[tier] ?? 3);
     return DEFAULTS.chessPrice[tier] ?? 3;
+  }
+
+  /**
+   * 炸惊模拟: the hard price of a `zhajing` chess, from its own `SERVER_CHESS_PRICE` 特质 (`bb.price` read as the FINAL
+   * price — the reference build's `_garrisonPrice`), or null when this mode / record has none.
+   *
+   * Why a table and not the discount: `data/garrisons.json` 的炸惊整备特质是从官方文案生成的（「购买价格为1」），
+   * `bb.price` 因此是**结果**而不是差价；把它当折扣读会得到 3 − 1 = 2（至简「两块钱」的玩家报告）。
+   * 表只在 `this.zhajing` 下建（惰性），键是 zj 记录 id，值是该记录的最终价 —— 官方模式的同名干员读不到它，
+   * 官方的折扣口径（至简 3 − 2 = 1、红豆 2 − 1 = 1）一个字节都不变。
+   * @param {string} id
+   * @returns {number | null}
+   */
+  zjChessPrice(id) {
+    if (!this.zhajing) return null;
+    if (!this._zjPrices) {
+      const m = new Map();
+      for (const [cid, rec] of Object.entries(this._chess)) {
+        if (!rec || rec.zhajing !== true || !Array.isArray(rec.garrisonIds)) continue;
+        for (const gid of rec.garrisonIds) {
+          const g = this.garrison(gid);
+          const v = g && g.effectKey === 'SERVER_CHESS_PRICE' && g.bb ? g.bb.price : null;
+          if (Number.isFinite(v) && v >= 0) { m.set(cid, v); break; }
+        }
+      }
+      this._zjPrices = m;
+    }
+    return this._zjPrices.has(id) ? this._zjPrices.get(id) : null;
   }
 
   sellPrice(id) {
@@ -671,13 +718,16 @@ export class GameData {
    * 无尽湮灭: no fog anywhere — the endless run is already the pressure.
    * @param {'normal'|'unite'|'boss'|'hidden'} kind
    * @param {number} round the match round the field belongs to
-   * @returns {{ terrainLethal?: number, chaosTargeting?: boolean, fog?: { at: number, ramp: number, ratio: number, targets?: 'all' } }|null}
+   * `annihilation: true` is the mode marker `isAnnihilationBattle` accepts on the sim side — the room's modeId alone
+   * would do too, but the explicit flag keeps the gate open for derived fields / specs that carry only the flags
+   * (content/enemies/archetypes.js `times`: 次数怪 的次数不吃湮灭的敌方血量倍率).
+   * @returns {{ annihilation: true, terrainLethal?: number, chaosTargeting?: boolean, fog?: { at: number, ramp: number, ratio: number, targets?: 'all' } }|null}
    */
   annihilationFlags(kind, round) {
     const a = this.annihilation;
     if (!a) return null;
-    /** @type {{ terrainLethal: number, chaosTargeting: boolean, fog?: { at: number, ramp: number, ratio: number, targets?: 'all' } }} */
-    const out = { terrainLethal: a.terrainLethal, chaosTargeting: a.chaosTargeting };
+    /** @type {{ annihilation: true, terrainLethal: number, chaosTargeting: boolean, fog?: { at: number, ramp: number, ratio: number, targets?: 'all' } }} */
+    const out = { annihilation: true, terrainLethal: a.terrainLethal, chaosTargeting: a.chaosTargeting };
     const fogOff = this.endless || kind === 'boss' || kind === 'hidden' || Number(round) >= this.bossRound;
     if (a.fog && !fogOff) {
       out.fog = {
@@ -721,11 +771,53 @@ export class GameData {
   }
 
   /**
-   * 炸惊模拟 规则1: per-bond layer cap of this mode (config modes[*].bondLayerCap; null ⇒ the global BOND_LAYER_CAP of
-   * shared/constants.js, 999). Passed to the battle as `flags.bondLayerCap`.
+   * The mode's own per-bond layer cap; null ⇒ the global BOND_LAYER_CAP of shared/constants.js (999).
+   *   * 炸惊模拟 规则1: `config.modes[*].bondLayerCap` (9999);
+   *   * 超限模拟: the shared INFINITE_BOND_LAYER_CAP (9999, 业主 2026-10-18) — same per-match mechanism, so an
+   *     ordinary room running in the same process is never lifted with it.
+   * Read by every layer writer of the match (prep PlayerState.addLayers, the settle of in-battle gains, 联防, the
+   * client-result bound, the invariants and the bond views) and passed to a battle as `flags.bondLayerCap`
+   * (combat.js / bossRounds.js; the browser's spec carries the same key in clientCombat._startMsg).
    * @returns {number | null}
    */
-  get bondLayerCap() { return this.zhajing ? posIntOr(this.mode.bondLayerCap, null) : null; }
+  get bondLayerCap() {
+    if (this.zhajing) return posIntOr(this.mode.bondLayerCap, null);
+    return this.overlimit ? INFINITE_BOND_LAYER_CAP : null;
+  }
+
+  /**
+   * 炸惊模拟 规则4: `config.modes[*].shopGift { levels, itemId }` — the shop levels at which 调度中心 upgrade hands the
+   * player a free 变形同构体 (the 转职球; `chess_item_6_09_e_a`). Read by player/economy.js levelUp() **after** the
+   * `onLevelUp` dispatch, granted like any other item (so a second one merges into the elite copy when the item can
+   * merge). null for every other mode, and for a block whose `levels` / `itemId` do not resolve — a malformed data entry
+   * must not hand out a phantom gift nor throw inside a level-up.
+   * @returns {{ levels: number[], itemId: string } | null}
+   */
+  get shopGift() {
+    if (!this.zhajing) return null;
+    const g = this.mode.shopGift;
+    if (!g || typeof g !== 'object') return null;
+    const levels = Array.isArray(g.levels) ? g.levels.filter((n) => Number.isInteger(n) && n > 0) : [];
+    if (!levels.length || typeof g.itemId !== 'string' || !this.item(g.itemId)) return null;
+    return { levels, itemId: g.itemId };
+  }
+
+  /**
+   * 炸惊模拟 规则7: the 变形同构体 (the one EQUIP record with `canGiveBond`) gets a third slot of its own — it does not
+   * take one of the two ordinary equip slots. `config.modes[*].morphEquipSlot` in this mode only; every other mode is
+   * false, so their equip arithmetic stays the official one.
+   *
+   * This is ONLY the slot statement (the data fact). The pairing a 变形同构体 grants is a separate question and stays the
+   * official one: 「携带者其它装备上写明的盟约也会一并生效」 (the item's own text) — every other worn item's `giveBondId`
+   * still counts, in the prep view (bondsMeta.pieceBonds) and in the battle (`_morphBattleOpt`). That is why `rulesOf`
+   * does NOT answer 'plus' for this mode: 'plus' couples the third slot to "only the leftmost item grants", which would
+   * silently drop the second bond on both sides (lead's decision of 2026-11-03).
+   *
+   * Call sites therefore read the slot explicitly and combine it with the room's pairing switch:
+   *   `const rule = gd.morphEquipSlot === true ? 'plus' : gd.rulesOf('morphPairing')`
+   * (player/items.js `_slotPolicy`, invariants.js, bot.js `slotFree`) — one shape, three places, no drift.
+   */
+  get morphEquipSlot() { return this.zhajing && this.mode.morphEquipSlot === true; }
 
   /** The mode's 特殊阶段 kind table (`config.modes[ZHAJING].spPhaseKinds`: round → 'jibian' | 'express' | 'bountyHigh'). */
   spPhaseKinds() {
@@ -897,8 +989,11 @@ export class GameData {
    *   ③ the room's `annMods` (`true` = take `options[1]`);
    *   ④ the plugin content set's `rules[name]` — STRONGEST, so a content plugin keeps overriding whatever the room chose
    *      (the priority every existing plugin already relies on).
-   * Only an ANNIHILATION match has ②/③; for every other mode this returns exactly what `ruleOption(contentRules, name)`
-   * returned before, so the official four difficulties and 炸惊 are byte-identical.
+   * Only an ANNIHILATION match has ②/③. This switch is about the PAIRING a 变形同构体 grants (and, for the 'plus'
+   * option, its slot); 炸惊模拟's third equip slot (`morphEquipSlot`) is deliberately NOT expressed here — the slot
+   * arithmetic reads `morphEquipSlot` explicitly (player/items.js, invariants.js, bot.js `slotFree`), so a 炸惊 room keeps
+   * the official pairing (every worn item's `giveBondId` still counts). For every mode this returns exactly what
+   * `ruleOption(contentRules, name)` returned before, so the official four difficulties are byte-identical.
    * @param {'shopBias'|'prepLoadout'|'morphPairing'|'unequip'} name
    * @returns {string} one of that switch's `options`
    */
@@ -912,6 +1007,12 @@ export class GameData {
       if (typeof fromMode === 'string' && spec.options.includes(fromMode)) value = fromMode;
       if (this.annMods[name] === true) value = spec.options[1];
     }
+    // 炸惊模拟 规则7 的第三格**不由 rulesOf 表达**: the slot arithmetic (`morphEquipSlot`) is read explicitly by
+    // player/items.js `_slotPolicy` / invariants.js / bot.js `slotFree`, and it must NOT leak into this switch — the
+    // `plus` option also changes which bonds a 变形同构体 pairing GRANTS (leftmost only), while 炸惊 keeps the official
+    // pairing (every other item's giveBondId still counts). Decoupling the two is the lead's decision of 2026-11-03:
+    // rulesOf answers only what annRules / annMods / the content set declare, so 炸惊's prep view and the battle spec
+    // (`_morphBattleOpt`) both stay on the official pairing.
     // ④ the plugin content set wins — a declared option is validated by the plugin loader; an unrecognised one falls back.
     const fromContent = this._contentRules && this._contentRules[name];
     if (typeof fromContent === 'string' && spec.options.includes(fromContent)) return fromContent;

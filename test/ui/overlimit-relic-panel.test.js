@@ -39,6 +39,7 @@ const RELICS = read('public/js/ui/overlimitRelics.js');
 const CSS = read('public/css/screens/game.css');
 const OWN_CSS = read('public/css/screens/overlimitRelics.css');
 const JIBIAN_CSS = read('public/css/screens/jibian.css');
+const THEME_CSS = read('public/css/theme.css');
 const VIEWS = read('server/match/player/views.js');
 
 // ---- vnode helpers ----------------------------------------------------------------------------------
@@ -81,9 +82,12 @@ test('① 超限局画「已选饰品」键（.gm__gear.gm__relics），非超�
   assert.equal(overlimitRelicsOf({ jibian: { cards: [] }, relics: { owned: [] }, forge: { count: 1 } }), null, '炸惊 / 湮灭的键都在，也没有词条');
   assert.equal(overlimitRelicsOf({ relicsOverlimit: {} }).picked.length, 0, '形状不对时按空列表走（面板给空态，不炸）');
 
-  // 服务端的 gate 就是这一条（isInfiniteMode(room.mode) → Match.isInfinite）
-  assert.match(VIEWS, /this\.m && this\.m\.isInfinite && typeof this\.m\.relicsOverlimitView === 'function'[\s\S]{0,80}relicsOverlimit:/,
+  // 服务端的 gate 就是这一条（isInfiniteMode(room.mode) → Match.isInfinite）；视图本身生产在玩家维度
+  // （player/overlimit.js relicsView，2026-11-02 起每人一份）
+  assert.match(VIEWS, /this\.m && this\.m\.isInfinite && typeof this\.relicsView === 'function'[\s\S]{0,120}relicsOverlimit: this\.relicsView\(\)/,
     'player/views.js 只在超限局把这把钥匙发给端上');
+  assert.match(read('server/match/player/overlimit.js'), /relicsView\(\) \{[\s\S]{0,600}relicTable\(this\.gd\)/,
+    '视图读的是**这名玩家自己**的已选（player/overlimit.js）');
   assert.match(read('server/match/Match.js'), /this\.isInfinite = isInfiniteMode\(opts\.mode\)/);
   const inf = read('shared/infiniteMode.js');
   assert.match(inf, /mode === SOLO_INFINITE \|\| mode === COOP_INFINITE/);
@@ -91,8 +95,8 @@ test('① 超限局画「已选饰品」键（.gm__gear.gm__relics），非超�
   // screens/game.js：键挂在左下角那一行（与设置 / 对话 / 惊变同一排），门是 overlimitRelics
   const corner = GAME.slice(GAME.indexOf('<div class="gm__corner">'), GAME.indexOf('<${AiTakeoverPanel} />'));
   assert.ok(corner.includes('<${JibianHudButton}'), '同一排里已经有炸惊那颗键（照抄的邻居）');
-  assert.match(corner, /overlimitRelics \? html`<\$\{RelicHudButton\} count=\$\{relicPicked\.length\} open=\$\{relicPanelOpen\}/,
-    '超限局才画，且是同一排里的一颗角落键');
+  assert.match(corner, /overlimitRelics \? html`<\$\{RelicHudButton\} count=\$\{relicPicked\.length\} neg=\$\{relicNegPicked\.length\}/,
+    '超限局才画，且是同一排里的一颗角落键（2026-11-01 起同时收正面与负面两个数）');
   assert.match(GAME, /const overlimitRelics = overlimitRelicsOf\(spectator \? null : priv\);/);
   // 面板同门：overlimitRelics 没了（换模式 / 掉线重连没有 priv）面板跟着不画
   assert.match(GAME, /relicPanelOpen && overlimitRelics \? html`<\$\{OverlimitRelicPanel\} picked=\$\{relicPicked\}/);
@@ -110,13 +114,19 @@ test('② 角标 = 已选条数；0 条不画角标，键仍在（炸惊那颗�
   assert.equal(byTestId(RelicHudButton({ count: 0 }), 'zj-relics-n'), undefined, '0 条 → 不画徽标（不画 0）');
   assert.equal(byTestId(RelicHudButton({ count: -5 }), 'zj-relics-n'), undefined, '负数也当 0');
   assert.equal(textOf(byTestId(RelicHudButton({ count: 12 }), 'zj-relics-n')), '12', '两位数原样');
-  // 与炸惊那颗逐条对齐（同一个角标量：位置 / 字号 / 行高 / 配色）
+  // 与炸惊那颗逐条对齐（同一个角标量：字号 / 行高 / 最小宽 / 内边距 / 圆角）
+  const decls = (rule) => rule.slice(rule.indexOf('{') + 1, rule.lastIndexOf('}')).split(';').map((s) => s.trim()).filter(Boolean);
   const jibianRule = /\.gm__jibian__n \{[^}]*\}/.exec(CSS)[0];
   const relicRule = /\.gm__relics__n \{[^}]*\}/.exec(CSS)[0];
-  assert.equal(relicRule.replace(/__relics__n/, '__X__'), jibianRule.replace(/__jibian__n/, '__X__'),
-    '角标规则与 .gm__jibian__n 逐字同量，只换类名');
+  const POSITION_ONLY = new Set(['position', 'top', 'right']);
+  const metricsOf = (rule) => decls(rule).filter((d) => !POSITION_ONLY.has(d.split(':')[0].trim()));
+  assert.deepEqual(metricsOf(relicRule), metricsOf(jibianRule),
+    '小片的字号 / 行高 / 最小宽 / 内边距 / 圆角与 .gm__jibian__n 逐字同量，只换类名');
+  // 位置（top / right 的 -4px 锚点）搬到双色角标的容器上：单枚小片仍落在同一个右上角
+  assert.match(CSS, /\.gm__relics__badges \{ position: absolute; top: max\(-4px, -\.02rem\); right: max\(-4px, -\.02rem\);/,
+    '双色角标容器沿用旧角标的锚点（单数时位置与旧角标逐像素一致）');
   assert.equal(/\.gm__relics\.is-on \{[^}]*\}/.exec(CSS)[0].replace('relics', 'X'), /\.gm__jibian\.is-on \{[^}]*\}/.exec(CSS)[0].replace('jibian', 'X'));
-  // 接线：count 直接来自 picked.length
+  // 接线：count 直接来自 picked.length（负面那半在 overlimit-relic-badge.test.js 里钉）
   assert.match(GAME, /count=\$\{relicPicked\.length\}/);
   assert.match(GAME, /const relicPicked = overlimitRelics \? overlimitRelics\.picked : \[\];/);
 });
@@ -134,7 +144,9 @@ test('③ 面板：全部 picked、顺序稳定、每行图标 / 名 / 编号 / 
   assert.equal(panel.props['aria-label'], '词条');
   assert.equal(textOf(byClass(tree, 'zjpanel__title')[0]), '词条', '抬头是既有 msgid');
   assert.equal(textOf(byClass(tree, 'zjpanel__micro')[0]), 'OVERLIMIT // RELICS', '眉题是技术字，不是 i18n 词条');
-  assert.equal(textOf(byTestId(tree, 'overlimit-relic-total')), '3', '抬头右侧合计 = 已选条数');
+  // 抬头两枚合计（业主 2026-11-02：一左一右、一蓝一红）：这一屏只有正面 3 条 ⇒ 蓝那枚画 3，红那枚不画
+  assert.equal(textOf(byTestId(tree, 'overlimit-relic-total-pos')), '3', '蓝 = 已选饰品条数');
+  assert.equal(byTestId(tree, 'overlimit-relic-total-neg'), undefined, '负面 0 条 ⇒ 不画红那枚（与角标同一零值规则）');
 
   const rows = byClass(tree, 'zjsel');
   assert.equal(rows.length, 3, 'picked 有几条就有几行');
@@ -142,6 +154,12 @@ test('③ 面板：全部 picked、顺序稳定、每行图标 / 名 / 编号 / 
   assert.deepEqual(byClass(tree, 'zjsel__name').map(textOf), ['竟然是炎鳞？！', '旧き過去を紡ぐ糸', '要不要来杯震颤爆发？'],
     '词条名逐字来自 data/relicsOverlimit.json，顺序 = picked 顺序');
   assert.deepEqual(byClass(tree, 'zjsel__rarity').map(textOf), picked, '编号是数据，不翻译');
+  // 效果全文（业主 2026-11-01「点开看已选只看到名字」）：每行都要有 effect，且与三选一卡面同一份 desc 文案
+  assert.deepEqual(byClass(tree, 'zjsel__desc').map((v) => v.props.text),
+    picked.map((id) => ENTRIES.find((e) => e.id === id).desc), '每行的 .zjsel__desc 逐字来自数据里的 desc');
+  // 不截断：jibian.css 的 .zjsel__desc 是两行省略号，已选面板这张补充表要覆盖成整段换行
+  assert.match(OWN_CSS, /\.zjpanel--relics \.zjsel__desc \{ display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible;/,
+    '效果全文不省略号截断（同一枚 class，不另起版式）');
   // 图标：表里每一条都有 icon，画 <img src=数据路径>；行里只有一个 Img
   const imgs = rows.map((r) => find(r, (v) => v.type?.name === 'Img')[0]);
   assert.deepEqual(imgs.map((v) => v.props?.src), picked.map((id) => ENTRIES.find((e) => e.id === id).icon));
@@ -171,7 +189,8 @@ test('④ 空态：一条 picked 都没有时给「还没有选过词条」', ()
   assert.ok(none, '空态节点');
   assert.ok(hasClass(none, 'zjpanel__none'), '炸惊面板同一个空态样式');
   assert.equal(textOf(none), '还没有选过词条', '业主 2026-10-31 定稿的新 msgid（之前借的是 t(\'无\')）');
-  assert.equal(textOf(byTestId(tree, 'overlimit-relic-total')), '0');
+  assert.equal(byTestId(tree, 'overlimit-relic-total-pos'), undefined, '正面 0 ⇒ 不画蓝那枚');
+  assert.equal(byTestId(tree, 'overlimit-relic-total-neg'), undefined, '负面 0 ⇒ 不画红那枚');
   // 纪律守卫：这两块界面用的每个 msgid 都必须在四语包里真的存在（新批的两条也算在内）
   const used = [...RELICS.matchAll(/(?<![\w$.])t\('([^']+)'\)/g)].map((m) => m[1]);
   const pack = JSON.parse(read('public/i18n/en.json'));
@@ -179,6 +198,25 @@ test('④ 空态：一条 picked 都没有时给「还没有选过词条」', ()
   assert.ok(used.length > 0);
   for (const key of used) assert.ok(Object.prototype.hasOwnProperty.call(strings, key), `t('${key}') 必须是既有 msgid`);
   assert.ok(used.includes('还没有选过词条'), '空态就是那条新 msgid');
+});
+
+// =====================================================================================================
+// ④b 抬头两枚合计的颜色：与左下角角标同一组色值（蓝 #9fd4ff 底 / #0a1c2b 字，红 #ff5454 底 / #2a0603 字）
+// =====================================================================================================
+test('④b 抬头两枚合计与角标同色：蓝 / 红都读 theme.css 的 --ice / --red-premium，字色逐字相同', () => {
+  assert.match(THEME_CSS, /--ice: #9fd4ff;/, '蓝底就是这一个变量');
+  assert.match(THEME_CSS, /--red-premium: #ff5454;/, '红底同理');
+  // 角标（game.css）与抬头（overlimitRelics.css）两处：浅底深字 + 同一个变量名，不许各自编色值
+  assert.match(CSS, /\.gm__relics__n--pos \{ color: #0a1c2b; background: var\(--ice\);/, '角标：蓝');
+  assert.match(CSS, /\.gm__relics__n--neg \{ color: #2a0603; background: var\(--red-premium\);/, '角标：红');
+  assert.match(OWN_CSS, /\.zjpanel--relics \.zjcodex__total--pos \{ color: #0a1c2b; background: var\(--ice\);/, '抬头：蓝');
+  assert.match(OWN_CSS, /\.zjpanel--relics \.zjcodex__total--neg \{ color: #2a0603; background: var\(--red-premium\);/, '抬头：红');
+  // 两枚并排（一左一右）：容器 flex + 间距带 px 地板，792×360 上不会叠成一团
+  assert.match(OWN_CSS, /\.zjpanel--relics \.zjcodex__totals \{ display: inline-flex; align-items: center; margin-left: auto;/,
+    '外层容器负责并排与靠右，两枚小片自己不抢 margin');
+  assert.match(OWN_CSS, /\.zjpanel--relics \.zjcodex__totals \{[^}]*gap: max\(calc\(3px \* var\(--sp-ui, 1\)\), \.03rem\);/,
+    '间距有 px 地板（与角标的 gap 同一个写法）');
+  assert.doesNotMatch(OWN_CSS, /\.zjpanel--relics \.zjcodex__total \{ margin-left: auto;/, '每枚不再各自 margin-left: auto');
 });
 
 // =====================================================================================================

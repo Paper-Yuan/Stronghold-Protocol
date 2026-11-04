@@ -48,11 +48,8 @@ function randomIntent(rng, m, ps) {
     // 炸惊模拟 规则5/6: `g.cardRefresh { idx }` redraws one 惊变 slot — idx is 0..6 (a 同盟 惊变 pool holds one card per
     // participant, capped at 6). A vanilla match refuses it (BAD_TARGET), which is exactly what the fuzz run checks.
     case 'g.cardRefresh': return { t, idx: rng.int(7) };
-    // 超限模拟's 词条抉择 lock and the contract pick: both need their own payload, else the generator emits an
-    // invalid message (`{t}` only) and this suite fails on its own input rather than on the engine.
-    case 'g.traitLock': return { t, idx: rng.int(6) };
-    case 'g.traitChoice': return { t, idx: rng.int(6) };
-    case 'g.contract': return { t, id: rng.pick(['c_market', 'constructor', 'x', 'a'.repeat(64)]) };
+    // 旧版词条抉择的 g.traitLock / g.traitChoice 与风险契约的 g.contract 已按业主 2026-11-02 删除（不再是 C2S 的键，
+    // GAME 由 C2S 生成，所以这里没有对应分支）；超限「词条」三选一与惊变共用 g.choice。
     // 超限模拟's 1×/2× battle speed and the client's unit-stats request; the relics' reel start.
     case 'g.combatSpeed': return { t, speed: rng.pick([1, 2]) };
     case 'g.unitStats': return { t, seq: rng.int(1000) };

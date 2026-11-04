@@ -645,6 +645,9 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 }
 @keyframes tempnote-in { from { opacity: 0; } }
 .tempnote__label.is-right { transform: translate(0, -50%); border-left-width: 1px; border-right: 3px solid #ff5a47; }
+/* A2: the third position — above the frame, when the side spot would be covered by the shop bar (underframe.js
+   TempRowNotice). Its left/top come from the inline style (the frame's own left edge, above its top edge). */
+.tempnote__label.is-above { transform: translate(0, -100%); border-left-width: 1px; border-top: 3px solid #ff5a47; }
 .tempnote__title { display: flex; align-items: center; gap: .05rem; font-size: .15rem; font-weight: 700; color: #fff; white-space: nowrap; }
 .tempnote__title .icon { width: .17rem; height: .17rem; color: #ff6a55; flex: none; }
 .tempnote__title .num { color: #ff8a78; font-size: .17rem; }

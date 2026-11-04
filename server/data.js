@@ -113,8 +113,13 @@ export function resetData() {
   forgetOfficialBounds();
 }
 
-/** The files a non-default version's directory holds: DATA_FILES but the art manifest, which stays top-level only. */
-export const VERSION_DATA_FILES = Object.freeze(DATA_FILES.filter((f) => f !== 'assets'));
+/**
+ * The files a non-default version's directory holds: DATA_FILES but the art manifest, which stays top-level only, plus
+ * 超限模拟's two relic tables. They are mode data rather than official tables, so DATA_FILES (the official game's list)
+ * does not name them, but every official version carries them since 2026-11-02 (the owner made 超限 an ordinary mode);
+ * listing them here makes a version directory that lost them warn at load time.
+ */
+export const VERSION_DATA_FILES = Object.freeze([...DATA_FILES.filter((f) => f !== 'assets'), 'relicsOverlimit', 'relicsOverlimitNegative']);
 
 /**
  * The data directory of an official version: `root` itself for the default, root/<entry.dir> for another, null for an

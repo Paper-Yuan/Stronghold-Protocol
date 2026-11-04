@@ -34,6 +34,7 @@ Android 客户端采用 **混合原生架构 (Hybrid Native Architecture)**，�
 
 ### 2.1 符号绑定与执行模型
 - **避免子进程 `exec` 限制**：Android SELinux 策略在目标 SDK 29+ 及 Android 10+ 严格限制在 `filesDir` 等应用私有目录下执行二进制可执行文件（报 `ENOEXEC` 或 `EACCES`）。
+- **match host 必须用 worker，不能 fork**：版本 / 插件对局不在服务器进程里跑，而在「match host」里跑（`server/match/host/`，`server/index.js:155` 决定传输方式）；默认 `process` 传输是在 `filesDir` 里 `child_process.fork` 一个子进程 —— 正好撞上上一条的 `exec` 限制，宿主永远起不来，表现是**服务器默认版本（第二期下半）以外的每个官方版本开模拟都弹「该版本的模拟无法启动」**，插件房同理。因此 `NodeServerService.kt` 启动前设 `SP_MATCH_HOST=worker`（与桌面版 `desktop/main.mjs:38` 同一策略）：worker 线程不 `exec`，在本进程里跑。代价与桌面版相同：worker 里一次超大分配打爆内存会带走整个应用进程（`docs/DEPLOY.md` 的 `SP_MATCH_HOST` 条目）。
 - **动态链接库嵌入**：采用 `libnode.so`（ELF shared object, ARM64-v8a），通过 JNA 的 `NativeLibrary` 动态解析 C++ 导出符号：
   ```
   _ZN4node5StartEiPPc  ->  node::Start(int argc, char** argv)
@@ -138,8 +139,9 @@ Android 壳内嵌的原生动态链接库清单由 [`android/NATIVE_DEPS.json`](
 用户反馈里最难处理的一类是「服务器已就绪、加载条消失、然后纯黑且没有任何提示」。这类黑屏**页面自己救不了**：任何提示都画在同一块坏掉的表面上，所以判断和补救都必须落在原生侧。
 
 - **不再强制硬件层**：`MainActivity.setupWebView()` 里的 `setLayerType(LAYER_TYPE_HARDWARE)` 现在由 `webview_hw_layer` 这个偏好项控制，**默认关闭**。给承载 WebGL canvas 的 WebView 强套硬件层，在部分老 OEM GPU 驱动上会出黑面（页面在画、合成不出来），而窗口底色是 `@color/bg_dark`，玩家看到的就是纯黑。
-- **页面回报**：`public/js/main.js` 的 `reportClientState()` 在 boot 结束时（以及捕获到未处理异常时）通过 `AndroidNative.reportClientState(json)` 把自身状态交给壳层：是否 boot、`#app` 子节点数、canvas 数、`webgl2` / `webgl` 是否可用、dpr、视口、UA、错误文本。原生侧只留最新一份（`MainActivity.clientState`，可用 `AndroidNative.getClientState()` 取回）。
-- **黑屏看门狗**：`onPageFinished` 起 12 秒内没有收到任何回报，弹**原生** `AlertDialog`（原生视图不走 WebView 合成，黑面也看得见），提供「兼容模式重启 / 查看日志 / 继续等」。
+- **页面回报**：`public/js/main.js` 的 `reportClientState()` 在首帧真正绘制之后（首帧后的**第二个** `requestAnimationFrame` 回调里，带 `painted:true`）、以及捕获到未处理异常时，通过 `AndroidNative.reportClientState(json)` 把自身状态交给壳层：是否 boot、`#app` 子节点数、canvas 数、`webgl2` / `webgl` 是否可用、`__SP_PAINT__` 帧计数、dpr、视口、UA、错误文本。原生侧只留最新一份（`MainActivity.clientState`，可用 `AndroidNative.getClientState()` 取回）。
+- **帧计数 `__SP_PAINT__`**：`main.js` 顶层起一个 rAF 循环累加它（60 秒后自停，只为一件事：活过看门狗窗口）。它才是「页面真的在出帧」的证据 —— 模块图没跑起来、主线程被卡死、GPU 表面死的页面，计数器都是不动的。
+- **黑屏看门狗**：`onPageFinished` 起 12 秒内**没有任何一帧的证据**才弹**原生** `AlertDialog`（原生视图不走 WebView 合成，黑面也看得见），提供「兼容模式重启 / 查看日志 / 继续等」。判据（`MainActivity.paintProbe` / `confirmBlankScreen`）：每 1.5 秒采一次 `__SP_PAINT__`，**一涨就取消**；12 秒到点再采一次并等 1.5 秒宽限；没有计数器的页面（旧远端包、模块没跑起来的页面）改看 `WebView.postVisualStateCallback` 是否回报了一帧。**页面的一份「健康回报」本身不足以取消它** —— 页面能看见自己的 DOM，而它背后的表面黑着，正是这条看门狗要抓的东西；后台/切换应用期间不判（rAF 在那里是被节流，不是坏了）。
 - **兼容模式**：写 `compat_mode=true`、`webview_hw_layer=false`、`board_mode=2d`，并给 URL 追加 `?render=fallback`，让客户端走 DOM 版简易棋盘（`ui/fieldHost.js` 读 `render` 参数）。这条路径不需要 WebGL。
 - **已经存在的降级链**（实测确认，不是猜测）：缺 `webgl2` → 自动用 2D 棋盘；完全没有 WebGL → `[field] render engine unavailable, using the simplified view`；3D 上下文丢失 → `2D board until it can be rebuilt`。所以新反馈来了先看 `clientState`，别再从渲染器猜起。
 - **启动即提示过旧的 WebView**：`outdatedWebViewWarning()` 读 `WebView.getCurrentWebViewPackage().versionName` 的主版本号，低于 `MIN_WEBVIEW_CHROME = 87` 时把它写进启动选择框的副标题（Android 12 才自带 Chromium 91；更老的机器常年停在 77–87，且没有 Play 就升不动——正是黑屏反馈集中的人群）。客户端对 Chrome 86/87 的硬依赖是 CSS `inset` 简写与 `Element.replaceChildren`。

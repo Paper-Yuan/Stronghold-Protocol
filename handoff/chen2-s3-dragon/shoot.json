@@ -1,0 +1,983 @@
+{
+ "unit": "char_1050_chen3",
+ "sid": "skchr_chen3_3",
+ "modeName": "S3",
+ "rootClass": "CastSkill",
+ "kind": "lasting",
+ "loopKeys": [
+  "chen3_skill_03_weapon_01",
+  "chen3_skill_03_range_01",
+  "chen3_skill_03_buff_l_01"
+ ],
+ "projectiles": [
+  "projectile_chr_chen3_s3"
+ ],
+ "viewerQuery": "panel=0&tier=full&speed=1&grid=1&bg=#161d1b&unit=char_1050_chen3",
+ "viewport": {
+  "w": 2376,
+  "h": 1080,
+  "scale": 3
+ },
+ "cropCenter3x": {
+  "x": 1018,
+  "y": 582
+ },
+ "maxArea": 83304,
+ "peakRel": 1.9,
+ "sweep": [
+  {
+   "rel": 0.1,
+   "fxT": 0.4,
+   "particles": 0,
+   "bbox": {
+    "x0": 987,
+    "y0": 516,
+    "x1": 1031,
+    "y1": 673,
+    "w": 45,
+    "h": 158,
+    "px": 173
+   }
+  },
+  {
+   "rel": 0.2,
+   "fxT": 0.5,
+   "particles": 2,
+   "bbox": {
+    "x0": 938,
+    "y0": 535,
+    "x1": 1095,
+    "y1": 660,
+    "w": 158,
+    "h": 126,
+    "px": 6302
+   }
+  },
+  {
+   "rel": 0.3,
+   "fxT": 0.6,
+   "particles": 5,
+   "bbox": {
+    "x0": 905,
+    "y0": 516,
+    "x1": 1132,
+    "y1": 678,
+    "w": 228,
+    "h": 163,
+    "px": 10840
+   }
+  },
+  {
+   "rel": 0.4,
+   "fxT": 0.7,
+   "particles": 12,
+   "bbox": {
+    "x0": 895,
+    "y0": 509,
+    "x1": 1135,
+    "y1": 686,
+    "w": 241,
+    "h": 178,
+    "px": 20227
+   }
+  },
+  {
+   "rel": 0.5,
+   "fxT": 0.8,
+   "particles": 17,
+   "bbox": {
+    "x0": 888,
+    "y0": 495,
+    "x1": 1142,
+    "y1": 696,
+    "w": 255,
+    "h": 202,
+    "px": 28639
+   }
+  },
+  {
+   "rel": 0.6,
+   "fxT": 0.9,
+   "particles": 21,
+   "bbox": {
+    "x0": 882,
+    "y0": 470,
+    "x1": 1168,
+    "y1": 702,
+    "w": 287,
+    "h": 233,
+    "px": 38390
+   }
+  },
+  {
+   "rel": 0.7,
+   "fxT": 1,
+   "particles": 42,
+   "bbox": {
+    "x0": 891,
+    "y0": 443,
+    "x1": 1179,
+    "y1": 705,
+    "w": 289,
+    "h": 263,
+    "px": 46573
+   }
+  },
+  {
+   "rel": 0.8,
+   "fxT": 1.1,
+   "particles": 49,
+   "bbox": {
+    "x0": 889,
+    "y0": 418,
+    "x1": 1172,
+    "y1": 708,
+    "w": 284,
+    "h": 291,
+    "px": 49812
+   }
+  },
+  {
+   "rel": 0.9,
+   "fxT": 1.2,
+   "particles": 52,
+   "bbox": {
+    "x0": 888,
+    "y0": 399,
+    "x1": 1154,
+    "y1": 710,
+    "w": 267,
+    "h": 312,
+    "px": 46374
+   }
+  },
+  {
+   "rel": 1,
+   "fxT": 1.3,
+   "particles": 57,
+   "bbox": {
+    "x0": 886,
+    "y0": 427,
+    "x1": 1153,
+    "y1": 711,
+    "w": 268,
+    "h": 285,
+    "px": 43373
+   }
+  },
+  {
+   "rel": 1.1,
+   "fxT": 1.4,
+   "particles": 59,
+   "bbox": {
+    "x0": 885,
+    "y0": 431,
+    "x1": 1154,
+    "y1": 711,
+    "w": 270,
+    "h": 281,
+    "px": 43871
+   }
+  },
+  {
+   "rel": 1.2,
+   "fxT": 1.5,
+   "particles": 59,
+   "bbox": {
+    "x0": 883,
+    "y0": 431,
+    "x1": 1157,
+    "y1": 711,
+    "w": 275,
+    "h": 281,
+    "px": 44486
+   }
+  },
+  {
+   "rel": 1.3,
+   "fxT": 1.6,
+   "particles": 55,
+   "bbox": {
+    "x0": 882,
+    "y0": 424,
+    "x1": 1154,
+    "y1": 711,
+    "w": 273,
+    "h": 288,
+    "px": 45192
+   }
+  },
+  {
+   "rel": 1.4,
+   "fxT": 1.7,
+   "particles": 56,
+   "bbox": {
+    "x0": 882,
+    "y0": 452,
+    "x1": 1154,
+    "y1": 711,
+    "w": 273,
+    "h": 260,
+    "px": 45443
+   }
+  },
+  {
+   "rel": 1.5,
+   "fxT": 1.8,
+   "particles": 55,
+   "bbox": {
+    "x0": 882,
+    "y0": 452,
+    "x1": 1154,
+    "y1": 722,
+    "w": 273,
+    "h": 271,
+    "px": 45711
+   }
+  },
+  {
+   "rel": 1.6,
+   "fxT": 1.9,
+   "particles": 55,
+   "bbox": {
+    "x0": 883,
+    "y0": 453,
+    "x1": 1154,
+    "y1": 711,
+    "w": 272,
+    "h": 259,
+    "px": 45585
+   }
+  },
+  {
+   "rel": 1.7,
+   "fxT": 2,
+   "particles": 58,
+   "bbox": {
+    "x0": 882,
+    "y0": 451,
+    "x1": 1154,
+    "y1": 711,
+    "w": 273,
+    "h": 261,
+    "px": 45445
+   }
+  },
+  {
+   "rel": 1.8,
+   "fxT": 2.1,
+   "particles": 60,
+   "bbox": {
+    "x0": 881,
+    "y0": 451,
+    "x1": 1154,
+    "y1": 711,
+    "w": 274,
+    "h": 261,
+    "px": 45361
+   }
+  },
+  {
+   "rel": 1.9,
+   "fxT": 2.2,
+   "particles": 64,
+   "bbox": {
+    "x0": 881,
+    "y0": 452,
+    "x1": 1154,
+    "y1": 711,
+    "w": 274,
+    "h": 260,
+    "px": 45384
+   }
+  }
+ ],
+ "dragonOnly": {
+  "cast": {
+   "fxT": 4.95,
+   "particles": 2,
+   "live": [
+    "chen3_skill_03_buff_r_01"
+   ],
+   "box": {
+    "x0": 935,
+    "y0": 535,
+    "x1": 1095,
+    "y1": 660,
+    "w": 161,
+    "h": 126,
+    "px": 6228
+   }
+  },
+  "spawn": {
+   "fxT": 5.3,
+   "particles": 21,
+   "live": [
+    "chen3_skill_03_buff_r_01"
+   ],
+   "box": {
+    "x0": 888,
+    "y0": 481,
+    "x1": 1139,
+    "y1": 700,
+    "w": 252,
+    "h": 220,
+    "px": 33922
+   }
+  },
+  "peak": {
+   "fxT": 6.75,
+   "particles": 67,
+   "live": [
+    "chen3_skill_03_buff_r_01"
+   ],
+   "box": {
+    "x0": 878,
+    "y0": 451,
+    "x1": 1154,
+    "y1": 711,
+    "w": 277,
+    "h": 261,
+    "px": 45441
+   }
+  },
+  "fade": {
+   "fxT": 7.467,
+   "particles": 93,
+   "live": [
+    "chen3_skill_03_buff_r_01"
+   ],
+   "box": {
+    "x0": 883,
+    "y0": 453,
+    "x1": 1154,
+    "y1": 711,
+    "w": 272,
+    "h": 259,
+    "px": 44664
+   }
+  }
+ },
+ "spawns": [
+  {
+   "key": "chen3_skill_03_weapon_01",
+   "t": 2.2,
+   "started": true
+  },
+  {
+   "key": "chen3_skill_03_range_01",
+   "t": 2.2,
+   "started": true
+  },
+  {
+   "key": "chen3_skill_03_buff_r_01",
+   "t": 2.2,
+   "started": true
+  }
+ ],
+ "dissolve": [
+  {
+   "rel": 2.067,
+   "fxT": 4.267,
+   "particles": 153,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.083,
+   "fxT": 4.3,
+   "particles": 148,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.1,
+   "fxT": 4.3,
+   "particles": 148,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.117,
+   "fxT": 4.317,
+   "particles": 148,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.133,
+   "fxT": 4.35,
+   "particles": 147,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.15,
+   "fxT": 4.35,
+   "particles": 147,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.167,
+   "fxT": 4.367,
+   "particles": 145,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.183,
+   "fxT": 4.4,
+   "particles": 145,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.2,
+   "fxT": 4.4,
+   "particles": 145,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.217,
+   "fxT": 4.417,
+   "particles": 145,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.233,
+   "fxT": 4.45,
+   "particles": 143,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.25,
+   "fxT": 4.45,
+   "particles": 143,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.267,
+   "fxT": 4.467,
+   "particles": 143,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.283,
+   "fxT": 4.5,
+   "particles": 142,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.3,
+   "fxT": 4.5,
+   "particles": 142,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.317,
+   "fxT": 4.517,
+   "particles": 142,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.333,
+   "fxT": 4.55,
+   "particles": 142,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.35,
+   "fxT": 4.55,
+   "particles": 142,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.367,
+   "fxT": 4.567,
+   "particles": 140,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.383,
+   "fxT": 4.6,
+   "particles": 140,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.4,
+   "fxT": 4.6,
+   "particles": 140,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.417,
+   "fxT": 4.617,
+   "particles": 138,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.433,
+   "fxT": 4.65,
+   "particles": 136,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.45,
+   "fxT": 4.65,
+   "particles": 136,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.467,
+   "fxT": 4.667,
+   "particles": 135,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.483,
+   "fxT": 4.7,
+   "particles": 134,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.5,
+   "fxT": 4.7,
+   "particles": 134,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.517,
+   "fxT": 4.717,
+   "particles": 134,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.533,
+   "fxT": 4.75,
+   "particles": 132,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.55,
+   "fxT": 4.75,
+   "particles": 132,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.567,
+   "fxT": 4.767,
+   "particles": 130,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.583,
+   "fxT": 4.8,
+   "particles": 130,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.6,
+   "fxT": 4.8,
+   "particles": 130,
+   "effects": 3,
+   "live": []
+  },
+  {
+   "rel": 2.617,
+   "fxT": 4.817,
+   "particles": 128,
+   "effects": 2,
+   "live": []
+  },
+  {
+   "rel": 2.633,
+   "fxT": 4.85,
+   "particles": 0,
+   "effects": 0,
+   "live": []
+  }
+ ],
+ "frames": [
+  {
+   "stage": "cast",
+   "pass": "A — skchr_chen3_3 through the wiring (skill demo, hand-stepped)",
+   "rel": 0.1,
+   "fxT": 2.3,
+   "particles": 31,
+   "draws": 3348,
+   "effects": 3,
+   "live": [
+    "chen3_skill_03_weapon_01",
+    "chen3_skill_03_range_01",
+    "chen3_skill_03_buff_r_01"
+   ],
+   "bboxAll3x": {
+    "w": 617,
+    "h": 473,
+    "px": 6976
+   },
+   "dragonBox3x": {
+    "x0": 935,
+    "y0": 535,
+    "w": 161,
+    "h": 126,
+    "px": 6228
+   },
+   "dragonBox792": {
+    "x": 312,
+    "y": 178,
+    "w": 54,
+    "h": 42
+   },
+   "dragonBoxInCrop": {
+    "x": 313,
+    "y": 133,
+    "w": 161,
+    "h": 126
+   },
+   "crop": {
+    "x0": 622,
+    "y0": 402
+   },
+   "file": "handoff\\shots\\chen3-s3-dragon-cast-792x360.png",
+   "wide": "handoff\\shots\\chen3-s3-dragon-cast-wide-792x360.png",
+   "sha256": "a999dbe7f612b513abad559f221e856555aca7f6f81226f2b4d532b3d67b6034"
+  },
+  {
+   "stage": "spawn",
+   "pass": "A — skchr_chen3_3 through the wiring (skill demo, hand-stepped)",
+   "rel": 0.45,
+   "fxT": 2.65,
+   "particles": 64,
+   "draws": 4316,
+   "effects": 3,
+   "live": [
+    "chen3_skill_03_weapon_01",
+    "chen3_skill_03_range_01",
+    "chen3_skill_03_buff_r_01"
+   ],
+   "bboxAll3x": {
+    "w": 735,
+    "h": 500,
+    "px": 81691
+   },
+   "dragonBox3x": {
+    "x0": 888,
+    "y0": 481,
+    "w": 252,
+    "h": 220,
+    "px": 33922
+   },
+   "dragonBox792": {
+    "x": 296,
+    "y": 160,
+    "w": 84,
+    "h": 73
+   },
+   "dragonBoxInCrop": {
+    "x": 266,
+    "y": 79,
+    "w": 252,
+    "h": 220
+   },
+   "crop": {
+    "x0": 622,
+    "y0": 402
+   },
+   "file": "handoff\\shots\\chen3-s3-dragon-spawn-792x360.png",
+   "wide": "handoff\\shots\\chen3-s3-dragon-spawn-wide-792x360.png",
+   "sha256": "25d1955a8aa043453eae8b2c34692790eda0830379ff9d12755503ab78b77389"
+  },
+  {
+   "stage": "peak",
+   "pass": "A — skchr_chen3_3 through the wiring (skill demo, hand-stepped)",
+   "rel": 1.9,
+   "fxT": 4.1,
+   "particles": 140,
+   "draws": 8458,
+   "effects": 3,
+   "live": [
+    "chen3_skill_03_weapon_01",
+    "chen3_skill_03_range_01",
+    "chen3_skill_03_buff_r_01"
+   ],
+   "bboxAll3x": {
+    "w": 731,
+    "h": 520,
+    "px": 113517
+   },
+   "dragonBox3x": {
+    "x0": 878,
+    "y0": 451,
+    "w": 277,
+    "h": 261,
+    "px": 45441
+   },
+   "dragonBox792": {
+    "x": 293,
+    "y": 150,
+    "w": 92,
+    "h": 87
+   },
+   "dragonBoxInCrop": {
+    "x": 256,
+    "y": 49,
+    "w": 277,
+    "h": 261
+   },
+   "crop": {
+    "x0": 622,
+    "y0": 402
+   },
+   "file": "handoff\\shots\\chen3-s3-dragon-peak-792x360.png",
+   "wide": "handoff\\shots\\chen3-s3-dragon-peak-wide-792x360.png",
+   "sha256": "1d391400ae0e4058e859ae0323533cc567f0a6481913087726e9c0a8ee19ef2e"
+  },
+  {
+   "stage": "move",
+   "pass": "B — the official projectile's main effect chen3_skill_03_trail_01, flight 1.5 tiles/s",
+   "rel": 1.1,
+   "fxT": 8.567,
+   "particles": 110,
+   "draws": 16527,
+   "effects": 1,
+   "live": [
+    "chen3_skill_03_trail_01"
+   ],
+   "bboxAll3x": {
+    "w": 696,
+    "h": 273,
+    "px": 76649
+   },
+   "dragonBox3x": {
+    "x0": 856,
+    "y0": 516,
+    "w": 696,
+    "h": 273,
+    "px": 76649
+   },
+   "dragonBox792": {
+    "x": 285,
+    "y": 172,
+    "w": 232,
+    "h": 91
+   },
+   "dragonBoxInCrop": {
+    "x": 222,
+    "y": 112,
+    "w": 348,
+    "h": 137
+   },
+   "crop": {
+    "x0": 412,
+    "y0": 293
+   },
+   "file": "handoff\\shots\\chen3-s3-dragon-move-792x360.png",
+   "wide": "handoff\\shots\\chen3-s3-dragon-move-wide-792x360.png",
+   "sha256": "ee4790183b51faa0372feee456dc13925aa260dc829e8bd24f7cec0eaa638254"
+  },
+  {
+   "stage": "fade",
+   "pass": "A — skchr_chen3_3 through the wiring (skill demo, hand-stepped)",
+   "rel": 2.617,
+   "fxT": 4.817,
+   "particles": 128,
+   "draws": 11996,
+   "effects": 2,
+   "live": [],
+   "bboxAll3x": {
+    "w": 720,
+    "h": 496,
+    "px": 40054
+   },
+   "dragonBox3x": {
+    "x0": 883,
+    "y0": 453,
+    "w": 272,
+    "h": 259,
+    "px": 44664
+   },
+   "dragonBox792": {
+    "x": 294,
+    "y": 151,
+    "w": 91,
+    "h": 86
+   },
+   "dragonBoxInCrop": {
+    "x": 261,
+    "y": 51,
+    "w": 272,
+    "h": 259
+   },
+   "crop": {
+    "x0": 622,
+    "y0": 402
+   },
+   "file": "handoff\\shots\\chen3-s3-dragon-fade-792x360.png",
+   "wide": "handoff\\shots\\chen3-s3-dragon-fade-wide-792x360.png",
+   "sha256": "a41cb9320e4d732b5ba95c36a70b29f8a81beb9b6d5e0cbd489c3810b58cefa3"
+  },
+  {
+   "stage": "closeup",
+   "pass": "B — the flight at 0.9 s, a native 792×360 window on the dragon",
+   "rel": 0.9,
+   "fxT": 8.367,
+   "particles": 102,
+   "draws": 16319,
+   "live": [
+    "chen3_skill_03_trail_01"
+   ],
+   "dragonBoxInCrop": {
+    "x": 113,
+    "y": 43,
+    "w": 565,
+    "h": 274
+   },
+   "dragonShare": {
+    "w": 71.3,
+    "h": 76.1,
+    "area": 54.3
+   },
+   "file": "handoff\\shots\\chen3-s3-dragon-closeup-792x360.png",
+   "sha256": "533738a2121b4e659df6a97df81af2eabeb0bbf6505033dc1861e33050fea8ba"
+  },
+  {
+   "stage": "attack",
+   "pass": "A2 — the same skill, one attack (the S3 cast prefabs start_01/start_02)",
+   "rel": 0.45,
+   "fxT": 9.417,
+   "particles": 68,
+   "draws": 18134,
+   "live": [
+    "chen3_skill_03_weapon_01",
+    "chen3_skill_03_range_01",
+    "chen3_skill_03_buff_r_01",
+    "chen3_skill_03_start_01",
+    "chen3_skill_03_start_02"
+   ],
+   "bboxAll3x": {
+    "w": 757,
+    "h": 503,
+    "px": 115253
+   },
+   "crop": {
+    "x0": 622,
+    "y0": 402
+   },
+   "file": "handoff\\shots\\chen3-s3-dragon-attack-792x360.png",
+   "sha256": "619d7af62ae107f542e35259a0a1356c910c976d092a13a3b0b548fc78230884"
+  }
+ ],
+ "flight": [
+  {
+   "rel": 0.5,
+   "fxT": 7.967,
+   "particles": 67,
+   "box": {
+    "x0": 1002,
+    "y0": 514,
+    "x1": 1604,
+    "y1": 772,
+    "w": 603,
+    "h": 259,
+    "px": 55388
+   }
+  },
+  {
+   "rel": 0.7,
+   "fxT": 8.167,
+   "particles": 93,
+   "box": {
+    "x0": 987,
+    "y0": 516,
+    "x1": 1564,
+    "y1": 783,
+    "w": 578,
+    "h": 268,
+    "px": 63880
+   }
+  },
+  {
+   "rel": 0.9,
+   "fxT": 8.367,
+   "particles": 102,
+   "box": {
+    "x0": 987,
+    "y0": 516,
+    "x1": 1551,
+    "y1": 789,
+    "w": 565,
+    "h": 274,
+    "px": 69182
+   }
+  },
+  {
+   "rel": 1.1,
+   "fxT": 8.567,
+   "particles": 110,
+   "box": {
+    "x0": 856,
+    "y0": 516,
+    "x1": 1551,
+    "y1": 788,
+    "w": 696,
+    "h": 273,
+    "px": 76649
+   }
+  },
+  {
+   "rel": 1.3,
+   "fxT": 8.767,
+   "particles": 110,
+   "box": {
+    "x0": 987,
+    "y0": 516,
+    "x1": 1551,
+    "y1": 785,
+    "w": 565,
+    "h": 270,
+    "px": 70655
+   }
+  },
+  {
+   "rel": 1.5,
+   "fxT": 8.967,
+   "particles": 106,
+   "box": {
+    "x0": 987,
+    "y0": 516,
+    "x1": 1608,
+    "y1": 781,
+    "w": 622,
+    "h": 266,
+    "px": 76553
+   }
+  }
+ ],
+ "problems": []
+}

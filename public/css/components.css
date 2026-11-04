@@ -885,6 +885,11 @@
 .dtag__code { font-family: var(--font-num); font-size: .72em; font-weight: 500; color: var(--text-dim); letter-spacing: .1em; margin-left: .03rem; }
 .dtag--sm { font-size: calc(.15 * var(--t)); }
 .dtag--lg { font-size: calc(.24 * var(--t)); }
+/* 超限模拟（业主 2026-11-02）：这一局的难度名读成紫色的「超限模拟」+ ∞ 徽记，别让超限局在顶栏 / 简报头里
+   仍写成红色的「终极模拟」。颜色与大厅特殊难度卡、房间难度胶囊同一套 --inf-*（theme.css）。 */
+.dtag.is-infinite { text-shadow: 0 0 .18rem var(--inf-glow); }
+.dtag__inf { flex: none; display: inline-grid; place-items: center; min-width: 1.15em; height: 1.15em;
+  font: 900 1em/1 var(--font-num); color: var(--inf-300); text-shadow: 0 0 .18rem var(--inf-glow); }
 
 /* ---- text field ------------------------------------------------------------------------------------ */
 .field { display: flex; flex-direction: column; gap: .07rem; min-width: 0; }

@@ -1,5 +1,6 @@
 // test/match/diy-bonds.test.js — 0.2.0 自选编队: a 自选 piece is a member of each of its derived bonds (data/backups.json
-// diy.operators[charId].bonds — its factions, else 协防; "甄选加入的干员会根据其实际阵营所属分配核心盟约…一个或数个", PRTS 卫戍协议：
+// diy.operators[charId].bonds — its factions, else 协防; a pick the owner named instead (塔露拉: 奥术 + 协防,
+// tools/build-data.mjs DIY_BOND_OVERRIDES) carries exactly those; "甄选加入的干员会根据其实际阵营所属分配核心盟约…一个或数个", PRTS 卫戍协议：
 // 盟约 下半/PRTS盟约记录) in every place membership is decided: the match's bond counts (bondsMeta through the player's
 // data view — BOARD / BOARD_AND_DECK distinct pieces: the normal and elite copies of one slot count once; 煌 counts for
 // 炎 and 维多利亚; 绝技 counts a 自选 elite like any elite), the views (m.private / m.public bonds), the battle input's
@@ -42,16 +43,27 @@ function deploy(h, ps, id) {
   return p;
 }
 
-test('the derived bonds of the data: each owned pick its core bonds or 协防, 煌 alone two, every prototype 协防 (read from the data)', REAL, () => {
+test('the derived bonds of the data: each owned pick its core bonds or 协防, 煌 alone two by faction, every prototype 协防 (read from the data)', REAL, () => {
   const owned = DATA.backups.diy.ownedPool; // never hard-coded: the pool changes (焰狐龙梓兰 left it as a collab operator)
   const core = new Set(Object.entries(DATA.bonds).filter(([, b]) => b && b.isCore).map(([id]) => id));
+  // 业主 2026-11-01 点名指定、不走推导的干员（tools/build-data.mjs DIY_BOND_OVERRIDES）：小盟约的 `powerIdList` 是空的，
+  // 任何势力都推不出奥术 / 迅捷 / 灵巧 / 不屈 —— 三条 v79 是自己小盟约 + 协防干员，顺序照抄；结城理只有不屈，
+  // 丰川祥子只有协防干员（她从炸惊的 chess_zj_oblvns_a 变成普通模式的自选 pick）。
+  const NAMED = {
+    char_4247_oxi: ['arcaneShip', 'emptyShip'],
+    char_4244_tocka: ['swiftShip', 'emptyShip'],
+    char_4246_dminon: ['skillfulShip', 'emptyShip'],
+    char_4217_makoto: ['indomShip'],
+    char_4182_oblvns: ['emptyShip'],
+  };
   for (const id of owned) {
+    if (NAMED[id]) { assert.deepEqual(OPS[id].bonds, NAMED[id], `${id}: the owner's bonds`); continue; }
     const b = OPS[id].bonds;
     assert.ok(b.length >= 1, id);
     assert.ok((b.length === 1 && b[0] === 'emptyShip') || b.every((x) => core.has(x)), `${id}: ${b.join(', ')}`);
   }
   assert.deepEqual(OPS[HUANG].bonds, ['yanShip', 'victoriaShip']);
-  assert.deepEqual(owned.filter((id) => OPS[id].bonds.length > 1), [HUANG], '煌 alone has several');
+  assert.deepEqual(owned.filter((id) => OPS[id].bonds.length > 1), [HUANG, ...Object.keys(NAMED).filter((id) => owned.includes(id) && NAMED[id].length > 1)].sort(), '煌 and the owner\'s named picks with several bonds');
   assert.deepEqual(OPS.char_300_phenxi.bonds, ['lateranoShip']);
   assert.deepEqual(OPS.char_4098_vvana.bonds, ['kazimierzShip']);
   assert.deepEqual(OPS[CROSLY].bonds, ['siracusaShip']);

@@ -1,0 +1,133 @@
+{
+ "map": [
+  {
+   "charId": "char_4183_mortis",
+   "prefabId": "skchr_mortis_1",
+   "resolved": "skchr_mortis_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "prefabId": "skchr_mortis_2",
+   "resolved": "skchr_mortis_2",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "prefabId": "skchr_dolris_1",
+   "resolved": "skchr_dolris_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "prefabId": "skchr_dolris_2",
+   "resolved": "skchr_dolris_2",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "prefabId": "skchr_amoris_1",
+   "resolved": "skchr_amoris_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "prefabId": "skchr_amoris_2",
+   "resolved": "skchr_amoris_2",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "prefabId": "skchr_tmoris_1",
+   "resolved": "skchr_tmoris_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "prefabId": "skchr_tmoris_2",
+   "resolved": "skchr_tmoris_2",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "prefabId": "skchr_aigis_1",
+   "resolved": "skchr_aigis_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "prefabId": "skchr_aigis_2",
+   "resolved": "skchr_aigis_2",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "prefabId": "skchr_yukari_1",
+   "resolved": "skchr_yukari_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "prefabId": "skchr_yukari_2",
+   "resolved": "skchr_yukari_2",
+   "via": "skills"
+  },
+  {
+   "charId": "char_422_aurora",
+   "prefabId": "skchr_aurora_1",
+   "resolved": "skchr_aurora_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_422_aurora",
+   "prefabId": "skchr_aurora_2",
+   "resolved": "skchr_aurora_2",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "prefabId": "skchr_clemnt_1",
+   "resolved": "skchr_clemnt_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "prefabId": "skchr_clemnt_2",
+   "resolved": "skchr_clemnt_2",
+   "via": "skills"
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "prefabId": "skchr_clemnt_3",
+   "resolved": "skchr_clemnt_3",
+   "via": "skills"
+  },
+  {
+   "charId": "char_449_glider",
+   "prefabId": "skchr_glider_1",
+   "resolved": "skchr_glider_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_449_glider",
+   "prefabId": "skchr_glider_2",
+   "resolved": "skchr_glider_2",
+   "via": "skills"
+  },
+  {
+   "charId": "char_473_mberry",
+   "prefabId": "skchr_mberry_1",
+   "resolved": "skchr_mberry_1",
+   "via": "skills"
+  },
+  {
+   "charId": "char_473_mberry",
+   "prefabId": "skchr_mberry_2",
+   "resolved": "skchr_mberry_2",
+   "via": "skills"
+  }
+ ],
+ "dangling": [],
+ "operators": 11,
+ "prefabIds": 21
+}

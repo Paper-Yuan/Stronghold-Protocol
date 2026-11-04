@@ -28,14 +28,26 @@ describe('no forced hardware layer', () => {
   });
 });
 
-describe('the page reports what it can see', () => {
+describe('the page reports what it can see, and keeps counting frames', () => {
   test('reportClientState crosses into the shell and covers the boot and the error path', () => {
     assert.match(mainJs, /function reportClientState\(extra = \{\}\)/);
     assert.match(mainJs, /typeof native\?\.reportClientState !== 'function'/, 'browsers and older shells have no bridge method');
     assert.match(mainJs, /rootChildren: document\.getElementById\('app'\)\?\.childElementCount/);
     assert.match(mainJs, /webgl2: gl\('webgl2'\), webgl: gl\('webgl'\)/);
-    assert.match(mainJs, /globalThis\.__SP__ = \{[^}]*\};\n  reportClientState\(\);/, 'reported once the first render is in');
     assert.match(mainJs, /reportClientState\(\{ error:/, 'an uncaught throw must reach the shell too, not just the console');
+  });
+
+  test('the frame counter is what proves a frame, and it starts before boot', () => {
+    assert.match(mainJs, /globalThis\.__SP_PAINT__ = 0;/, 'the shell polls this counter (PAINT_PROBE_JS)');
+    assert.match(mainJs, /function paintHeartbeat\(until = performance\.now\(\) \+ PAINT_HEARTBEAT_MS\)/);
+    assert.match(mainJs, /requestAnimationFrame\(\(\) => \{\n {4}globalThis\.__SP_PAINT__\+\+;/,
+      'counted inside the callback: the counter is delivered frames, not calls made');
+    assert.match(mainJs, /paintTicks: globalThis\.__SP_PAINT__ \|\| 0/, 'every report carries the counter it saw');
+  });
+
+  test('「已在绘制」 is sent after a frame, not after render() returned', () => {
+    assert.match(mainJs, /requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => reportClientState\(\{ painted: true \}\)\)\)/,
+      'two rAF hops: the second only runs once a frame carrying the routed screen was produced');
   });
 
   test('the bridge carries it across', () => {
@@ -45,12 +57,29 @@ describe('the page reports what it can see', () => {
 });
 
 describe('the shell notices a black screen with a native dialog', () => {
-  test('a page that finishes loading but never reports triggers the watchdog', () => {
+  test('a page that finishes loading without producing a frame triggers the watchdog', () => {
     assert.match(activity, /BLANK_SCREEN_WATCHDOG_MS = 12_000L/);
-    assert.match(activity, /layoutFailedActions\.visibility = View\.GONE\r?\n                scheduleBlankScreenWatchdog\(\)/);
-    assert.match(activity, /if \(isFinishing \|\| clientState != null\) return@Runnable/);
+    assert.match(activity, /startPaintProbe\(\)\r?\n                scheduleBlankScreenWatchdog\(\)/);
+    assert.match(activity, /if \(isFinishing \|\| paintEvidence \|\| blankScreenDecided\) return@Runnable/);
     assert.match(activity, /mainHandler\.postDelayed\(watchdog, BLANK_SCREEN_WATCHDOG_MS\)/);
     assert.match(activity, /override fun onDestroy\(\) \{\r?\n *super\.onDestroy\(\)\r?\n *cancelBlankScreenWatchdog\(\)/, 'no dialog after the activity is gone');
+  });
+
+  test('the judge is frame evidence, never a report on its own', () => {
+    assert.match(activity, /__SP_PAINT__/, 'the probe reads the page counter main.js keeps');
+    assert.match(activity, /private fun probePagePaint\(\)/, 'polled while a page boots');
+    assert.match(activity, /if \(ticks > 0\) markPainted/, 'the first delivered frame is the evidence — an idle screen stops getting frames');
+    assert.match(activity, /postVisualStateCallback\(/, 'a page with no counter falls back to the WebView frame callback');
+    assert.doesNotMatch(activity, /isHealthy[\s\S]{0,200}cancelBlankScreenWatchdog/,
+      'a healthy-looking report used to silence the watchdog: a page can see its DOM while the surface is black');
+    assert.match(activity, /json\.contains\("\\"painted\\":true"\)/, 'only a frame-backed report may cancel it');
+  });
+
+  test('the dialog waits for one last sample before it is shown', () => {
+    assert.match(activity, /private fun confirmBlankScreen\(\)/);
+    assert.match(activity, /FINAL_PROBE_GRACE_MS/);
+    assert.match(activity, /if \(!pageAnswersPaintProbe && visualStateSeen\)/);
+    assert.match(activity, /if \(!appVisible\) return@Runnable/, 'a backgrounded app throttles rAF: not a black screen');
   });
 
   test('the dialog is native and offers a way out, not just a message', () => {
@@ -69,6 +98,9 @@ describe('the shell notices a black screen with a native dialog', () => {
 
   test('a new page load clears the previous report so the watchdog can arm again', () => {
     assert.match(activity, /val targetUrl = buildUrlWithBoardMode\(rawUrl\)\r?\n        clientState = null/);
+    assert.match(activity, /clientState = null\r?\n        paintEvidence = false/, 'the previous load\'s frames say nothing about this one');
+    assert.match(activity, /override fun onPageStarted\([\s\S]{0,400}paintEvidence = false/,
+      'a reload the page did itself must be judged on its own too');
   });
 });
 

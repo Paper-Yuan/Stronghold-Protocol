@@ -158,7 +158,7 @@ export function fillPlaceholders(src, values, formats = []) {
 
 /**
  * The bond's in-battle effect text with its layer-dependent numbers resolved (DATA.md §3:
- * `{i:fmt}` = `bb[base] + bb[perStack] × layers`).
+ * `{i:fmt}` = `bb[base] + bb[perStack] × layers`, or `floor(that / divisor)` when the param names a `divisor`).
  * @param {any} bond bonds.json record
  * @param {number} [layers]
  * @returns {string} rich text (markup kept)
@@ -193,10 +193,22 @@ export function formatBondEffect(bond, layers = 0, opts = null) {
     if (!p || !Number.isInteger(p.index)) continue;
     const base = Number(bb[p.base]) || 0;
     const per = Number(bb[p.perStack]) || 0;
-    // a layer-scaled chance (迅捷 / 不屈 base_prob + prob_per_stack, 奇迹 baseprob + prob) stops at 100 % like the sim's
-    // min(1, …) (bonds/addon procChance, meta.js 奇迹) — the card read 124 % at 266 layers (GitHub #108)
-    const chance = /prob/i.test(`${p.base}|${p.perStack}`);
-    values[p.index] = chance ? Math.max(0, Math.min(1, base + per * L)) : base + per * L;
+    const raw = base + per * L;
+    // `divisor`（DATA.md §3，官方 descParam 的 `divisor`）：这个占位符印的是**次数**，不是层数本身 —
+    // S.E.E.S「<每叠加100层>【S.E.E.S】成员技力需求-1（已触发 {3:0} 次）」= floor((0 + 1×L)/100)：200 层是 2 次，
+    // 之前直接印 `base + perStack×L` 会印成 200（层数）。服务端口径同一份：server/sim/content/bonds/addon/zjbonds.js
+    // 的 `Math.floor(L / 100) * m`（`m` 是「人格面具召唤器让**效果**翻倍」的每干员系数，不影响**触发次数**，所以
+    // 这里不乘）。缺省 / 非正 / 非数一律按 1 —— 数据里只有 seesShip {3} 与 visiShip {0} 带 `divisor`，其余盟约
+    // 的输出逐字节不变。
+    const divisor = Number(p.divisor);
+    if (Number.isFinite(divisor) && divisor > 1) {
+      values[p.index] = Math.floor(raw / divisor);
+    } else {
+      // a layer-scaled chance (迅捷 / 不屈 base_prob + prob_per_stack, 奇迹 baseprob + prob) stops at 100 % like the sim's
+      // min(1, …) (bonds/addon procChance, meta.js 奇迹) — the card read 124 % at 266 layers (GitHub #108)
+      const chance = /prob/i.test(`${p.base}|${p.perStack}`);
+      values[p.index] = chance ? Math.max(0, Math.min(1, raw)) : raw;
+    }
     formats[p.index] = p.format || '0';
   }
   return fillPlaceholders(src, values, formats);

@@ -1,0 +1,672 @@
+{
+ "rows": [
+  {
+   "charId": "char_002_amiya",
+   "name": "阿米娅",
+   "bundle": "battle/prefabs/effects/amiya.ab",
+   "bundleKeys": 28,
+   "modes": [
+    "Default",
+    "S2",
+    "S3"
+   ],
+   "skills": [
+    "skchr_amiya_2",
+    "skchr_amiya_3",
+    "skcom_attack_speed_up"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 4,
+   "refs": 16,
+   "points": [
+    "HitPoint",
+    "MuzzlePoint",
+    "SpecialPoint0",
+    "SpecialPoint1",
+    "HeadPoint"
+   ],
+   "unreferenced": 14,
+   "unreferencedKeys": [
+    "amiya_skill_02_trail_test#1",
+    "amiya_skill_03_trail_test#1",
+    "amiya_attack_01_trail_test#1",
+    "amiya_skill_03_start_test#1",
+    "amiya_skill_03_buff_02_test#1",
+    "amiya_skill_02_buff_test#1",
+    "amiya_attack_01_start_yuan_test#1",
+    "amiya_skill_03_buff_test#1",
+    "amiya_attack_01_start_back_yuan_test#1",
+    "amiya_skill_03_hit_test#1",
+    "amiya_skill_02_buff_02_left_test#1",
+    "amiya_skill_02_buff_02_right_test#1",
+    "amiya_attack_01_hit_test#1",
+    "amiya_skill_02_hit_test#1"
+   ]
+  },
+  {
+   "charId": "char_109_fmout",
+   "name": "远山",
+   "bundle": "battle/prefabs/effects/fmout.ab",
+   "bundleKeys": 6,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_fmout_2",
+    "skcom_attack_speed_up"
+   ],
+   "talents": [
+    "1"
+   ],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 8,
+   "points": [
+    "MuzzlePoint",
+    "SpecialPoint0",
+    "HeadPoint",
+    "HitPoint"
+   ],
+   "unreferenced": 1,
+   "unreferencedKeys": [
+    "fmout_skill_02_hit"
+   ]
+  },
+  {
+   "charId": "char_133_mm",
+   "name": "梅",
+   "bundle": "battle/prefabs/effects/mm.ab",
+   "bundleKeys": 9,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_mm_1",
+    "skchr_mm_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 5,
+   "points": [
+    "HitPoint",
+    "MuzzlePoint",
+    "HeadPoint"
+   ],
+   "unreferenced": 6,
+   "unreferencedKeys": [
+    "mm_attack_01_hit_summer#20",
+    "mm_skill_01_hit_summer#20",
+    "mm_attack_01_start_b_summer#20",
+    "mm_attack_01_start_summer#20",
+    "mm_skill_02_buff_summer#20",
+    "mm_skill_02_hit_summer#20"
+   ]
+  },
+  {
+   "charId": "char_135_halo",
+   "name": "星源",
+   "bundle": "battle/prefabs/effects/halo.ab",
+   "bundleKeys": 29,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_halo_1",
+    "skchr_halo_2"
+   ],
+   "talents": [
+    "1"
+   ],
+   "abilities": 0,
+   "projectiles": 2,
+   "refs": 12,
+   "points": [
+    "HitPoint",
+    "Muzzle",
+    "SpecialPoint0",
+    "HeadPoint"
+   ],
+   "unreferenced": 17,
+   "unreferencedKeys": [
+    "halo_attack_01_trail_epoque#25",
+    "halo_skill_02_trail_epoque#25",
+    "halo_skill_02_line_epoque#25",
+    "halo_beidong_buff_01_epoque#25",
+    "halo_beidong_buff_02_epoque#25",
+    "halo_skill_02_buff_epoque#25",
+    "halo_skill_01_buff",
+    "halo_birth_01_start_epoque#25",
+    "halo_skill_02_hit_epoque#25",
+    "halo_skill_02_begin_epoque#25",
+    "halo_skill_01_start_epoque#25",
+    "halo_beidong_buff_epoque#25",
+    "halo_attack_01_hit_epoque#25",
+    "halo_attack_01_start_epoque#25",
+    "halo_skill_01_hit_epoque#25",
+    "halo_skill_01_trail_epoque#25",
+    "halo_skill_02_buff_02"
+   ]
+  },
+  {
+   "charId": "char_193_frostl",
+   "name": "霜叶",
+   "bundle": "battle/prefabs/effects/frostl.ab",
+   "bundleKeys": 8,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_frostl_1",
+    "skchr_frostl_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 2,
+   "refs": 10,
+   "points": [
+    "HitPoint",
+    "MuzzlePoint",
+    "HeadPoint"
+   ],
+   "unreferenced": 0,
+   "unreferencedKeys": []
+  },
+  {
+   "charId": "char_198_blackd",
+   "name": "讯使",
+   "bundle": "battle/prefabs/effects/blackd.ab",
+   "bundleKeys": 2,
+   "modes": [
+    "Default"
+   ],
+   "skills": [
+    "skchr_blackd_2",
+    "skcom_charge_cost"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 4,
+   "points": [
+    "HitPoint",
+    "HeadPoint"
+   ],
+   "unreferenced": 0,
+   "unreferencedKeys": []
+  },
+  {
+   "charId": "char_215_mantic",
+   "name": "狮蝎",
+   "bundle": "battle/prefabs/effects/mantic.ab",
+   "bundleKeys": 20,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_mantic_1",
+    "skchr_mantic_2"
+   ],
+   "talents": [
+    "1"
+   ],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 12,
+   "points": [
+    "HeadPoint",
+    "HitPoint"
+   ],
+   "unreferenced": 10,
+   "unreferencedKeys": [
+    "mantic_attack_01_start_epoque#19",
+    "mantic_skill_01_start_epoque#19",
+    "mantic_skill_01_start_empty_epoque#19",
+    "mantic_skill_02_hit_epoque#19",
+    "mantic_skill_02_start_01_epoque#19",
+    "mantic_attack_01_hit_epoque#19",
+    "mantic_attack_01_start_empty_epoque#19",
+    "mantic_skill_02_start_epoque#19",
+    "mantic_skill_02_gather_epoque#19",
+    "mantic_skill_01_hit_epoque#19"
+   ]
+  },
+  {
+   "charId": "char_218_cuttle",
+   "name": "安哲拉",
+   "bundle": "battle/prefabs/effects/cuttle.ab",
+   "bundleKeys": 11,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_cuttle_2",
+    "skcom_atk_up"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 2,
+   "refs": 12,
+   "points": [
+    "HitPoint",
+    "MuzzlePoint",
+    "HeadPoint"
+   ],
+   "unreferenced": 0,
+   "unreferencedKeys": []
+  },
+  {
+   "charId": "char_219_meteo",
+   "name": "陨星",
+   "bundle": "battle/prefabs/effects/meteo.ab",
+   "bundleKeys": 24,
+   "modes": [
+    "Default"
+   ],
+   "skills": [
+    "skchr_meteo_1",
+    "skchr_meteo_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 1,
+   "refs": 9,
+   "points": [
+    "HitPoint",
+    "MuzzlePoint",
+    "SpecialPoint",
+    "HeadPoint"
+   ],
+   "unreferenced": 16,
+   "unreferencedKeys": [
+    "meteo_skill_02_hit_sweep#1",
+    "meteo_skill_02_start_summer#22",
+    "meteo_attack_01_trail_summer#22",
+    "meteo_attack_01_hit_sweep#1",
+    "meteo_skill_01_hit_summer#22",
+    "meteo_skill_01_trail_summer#22",
+    "meteo_skill_01_start_summer#22",
+    "meteo_skill_02_trail_summer#22",
+    "meteo_skill_02_start_sweep#1",
+    "meteo_skill_02_trail_sweep#1",
+    "meteo_skill_02_hit_summer#22",
+    "meteo_skill_01_start_sweep#1",
+    "meteo_attack_01_hit_summer#22",
+    "meteo_attack_01_trail_sweep#1",
+    "meteo_skill_01_trail_sweep#1",
+    "meteo_skill_01_hit_sweep#1"
+   ]
+  },
+  {
+   "charId": "char_230_savage",
+   "name": "暴行",
+   "bundle": "battle/prefabs/effects/savage.ab",
+   "bundleKeys": 5,
+   "modes": [
+    "Default"
+   ],
+   "skills": [
+    "skchr_savage_1",
+    "skchr_savage_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 5,
+   "points": [
+    "HitPoint",
+    "SpecialPoint0",
+    "HeadPoint"
+   ],
+   "unreferenced": 0,
+   "unreferencedKeys": []
+  },
+  {
+   "charId": "char_243_waaifu",
+   "name": "槐琥",
+   "bundle": "battle/prefabs/effects/waaifu.ab",
+   "bundleKeys": 12,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_waaifu_1",
+    "skchr_waaifu_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 8,
+   "points": [
+    "HitPoint",
+    "HeadPoint"
+   ],
+   "unreferenced": 7,
+   "unreferencedKeys": [
+    "waaifu_skill_02_range_whirlwind#2",
+    "waaifu_skill_01_range_whirlwind#2",
+    "waaifu_attack_01_start_whirlwind#2",
+    "waaifu_skill_02_birth_01_start_whirlwind#2",
+    "waaifu_skill_01_birth_01_start_whirlwind#2",
+    "waaifu_attack_01_hit_whirlwind#2",
+    "waaifu_skill_02_hit_whirlwind#2"
+   ]
+  },
+  {
+   "charId": "char_260_durnar",
+   "name": "坚雷",
+   "bundle": "battle/prefabs/effects/durnar.ab",
+   "bundleKeys": 17,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_durnar_1",
+    "skchr_durnar_2",
+    "skcom_atk_up"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 9,
+   "points": [
+    "HitPoint",
+    "Special0",
+    "Special1",
+    "HeadPoint"
+   ],
+   "unreferenced": 10,
+   "unreferencedKeys": [
+    "durnar_skill_01_start_02_epoque#42",
+    "durnar_skill_02_buff_03_epoque#42",
+    "durnar_skill_02_hit_epoque#42",
+    "durnar_skill_01_buff_01_epoque#42",
+    "durnar_skill_01_hit_epoque#42",
+    "durnar_skill_02_start_02_epoque#42",
+    "durnar_skill_02_buff_02_epoque#42",
+    "durnar_attack_01_hit_epoque#42",
+    "durnar_skill_02_buff_01_epoque#42",
+    "durnar_skill_01_buff_02_epoque#42"
+   ]
+  },
+  {
+   "charId": "char_271_spikes",
+   "name": "芳汀",
+   "bundle": "battle/prefabs/effects/spikes.ab",
+   "bundleKeys": 28,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_spikes_1",
+    "skchr_spikes_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 2,
+   "refs": 10,
+   "points": [
+    "HitPoint",
+    "MuzzlePoint",
+    "SpecialPoint0",
+    "HeadPoint"
+   ],
+   "unreferenced": 19,
+   "unreferencedKeys": [
+    "spikes_attack_01_hit_winter#2",
+    "spikes_skill_02_start_winter#2",
+    "spikes_skill_02_buff_unveiling#1",
+    "spikes_attack_01_start_02_unveiling#1",
+    "spikes_skill_02_hit_unveiling#1",
+    "spikes_attack_01_start_02_winter#2",
+    "spikes_skill_01_start_winter#2",
+    "spikes_attack_01_start_winter#2",
+    "spikes_attack_01_hit_unveiling#1",
+    "spikes_attack_01_trail_winter#2",
+    "spikes_skill_01_buff_unveiling#1",
+    "spikes_skill_01_hit_winter#2",
+    "spikes_attack_01_trail_unveiling#1",
+    "spikes_attack_01_start_unveiling#1",
+    "spikes_skill_02_hit_winter#2",
+    "spikes_skill_01_start_unveiling#1",
+    "spikes_skill_02_start_unveiling#1",
+    "spikes_skill_02_buff_winter#2",
+    "spikes_skill_01_hit_unveiling#1"
+   ]
+  },
+  {
+   "charId": "char_304_zebra",
+   "name": "暴雨",
+   "bundle": "battle/prefabs/effects/zebra.ab",
+   "bundleKeys": 16,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_zebra_1",
+    "skchr_zebra_2"
+   ],
+   "talents": [
+    "1"
+   ],
+   "abilities": 1,
+   "projectiles": 0,
+   "refs": 8,
+   "points": [
+    "HitPoint",
+    "Special0",
+    "HeadPoint"
+   ],
+   "unreferenced": 8,
+   "unreferencedKeys": [
+    "zebra_buff_02_wild#6",
+    "zebra_skill_01_buff_wild#6",
+    "zebra_skill_02_buff_02_wild#6",
+    "zebra_skill_01_start_wild#6",
+    "zebra_buff_01_wild#6",
+    "zebra_attack_01_start_wild#6",
+    "zebra_skill_02_buff_wild#6",
+    "zebra_attack_01_hit_wild#6"
+   ]
+  },
+  {
+   "charId": "char_345_folnic",
+   "name": "亚叶",
+   "bundle": "battle/prefabs/effects/folnic.ab",
+   "bundleKeys": 8,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_folnic_1",
+    "skchr_folnic_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 2,
+   "refs": 8,
+   "points": [
+    "HitPoint",
+    "MuzzlePoint",
+    "HeadPoint"
+   ],
+   "unreferenced": 1,
+   "unreferencedKeys": [
+    "folnic_skill_02_hit"
+   ]
+  },
+  {
+   "charId": "char_348_ceylon",
+   "name": "锡兰",
+   "bundle": "battle/prefabs/effects/ceylon.ab",
+   "bundleKeys": 4,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_ceylon_1",
+    "skchr_ceylon_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 1,
+   "refs": 5,
+   "points": [
+    "HitPoint",
+    "Muzzle",
+    "HeadPoint"
+   ],
+   "unreferenced": 0,
+   "unreferencedKeys": []
+  },
+  {
+   "charId": "char_355_ethan",
+   "name": "伊桑",
+   "bundle": "battle/prefabs/effects/ethan.ab",
+   "bundleKeys": 6,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_ethan_1",
+    "skchr_ethan_2"
+   ],
+   "talents": [
+    "1"
+   ],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 6,
+   "points": [
+    "MuzzlePoint",
+    "HeadPoint",
+    "HitPoint"
+   ],
+   "unreferenced": 0,
+   "unreferencedKeys": []
+  },
+  {
+   "charId": "char_4004_pudd",
+   "name": "布丁",
+   "bundle": "battle/prefabs/effects/pudd.ab",
+   "bundleKeys": 8,
+   "modes": [
+    "Default",
+    "S2"
+   ],
+   "skills": [
+    "skchr_pudd_2",
+    "skcom_attack_speed_up"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 2,
+   "refs": 9,
+   "points": [
+    "HitPoint",
+    "MuzzlePoint",
+    "SpecialPoint0",
+    "HeadPoint"
+   ],
+   "unreferenced": 0,
+   "unreferencedKeys": []
+  },
+  {
+   "charId": "char_4045_heidi",
+   "name": "海蒂",
+   "bundle": "battle/prefabs/effects/heidi.ab",
+   "bundleKeys": 20,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_heidi_1",
+    "skchr_heidi_2"
+   ],
+   "talents": [],
+   "abilities": 0,
+   "projectiles": 0,
+   "refs": 9,
+   "points": [
+    "SpecialPoint0",
+    "HeadPoint",
+    "HitPoint"
+   ],
+   "unreferenced": 11,
+   "unreferencedKeys": [
+    "heidi_birth_01_start_02_epoque#24",
+    "heidi_skill_01_start_01_epoque#24",
+    "heidi_skill_01_buff_02_epoque#24",
+    "heidi_skill_02_buff_02_epoque#24",
+    "heidi_skill_02_start_02_epoque#24",
+    "heidi_skill_02_start_01_epoque#24",
+    "heidi_skill_02_buff_01_epoque#24",
+    "heidi_skill_01_buff_01_epoque#24",
+    "heidi_birth_01_start_01_epoque#24",
+    "heidi_birth_01_start_02",
+    "heidi_skill_01_start_02_epoque#24"
+   ]
+  },
+  {
+   "charId": "char_4119_wanqin",
+   "name": "万顷",
+   "bundle": "battle/prefabs/effects/wanqin.ab",
+   "bundleKeys": 16,
+   "modes": [
+    "Default",
+    "S1",
+    "S2"
+   ],
+   "skills": [
+    "skchr_wanqin_1",
+    "skchr_wanqin_2",
+    "skcom_assist_cost"
+   ],
+   "talents": [
+    "1"
+   ],
+   "abilities": 1,
+   "projectiles": 0,
+   "refs": 8,
+   "points": [
+    "HitPoint",
+    "HeadPoint"
+   ],
+   "unreferenced": 8,
+   "unreferencedKeys": [
+    "wanqin_buff_02_epoque#41",
+    "wanqin_buff_01_epoque#41",
+    "wanqin_skill_02_range_epoque#41",
+    "wanqin_attack_01_hit_epoque#41",
+    "wanqin_attack_01_start_epoque#41",
+    "wanqin_skill_02_buff_epoque#41",
+    "wanqin_buff_01_range_epoque#41",
+    "wanqin_skill_01_buff_epoque#41"
+   ]
+  }
+ ],
+ "totalKeys": 277,
+ "totalRefs": 173,
+ "totalUnref": 128
+}

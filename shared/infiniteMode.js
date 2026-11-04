@@ -8,6 +8,18 @@ export const SOLO_INFINITE = 'solo_infinite';
 export const COOP_INFINITE = 'coop_infinite';
 
 /**
+ * 超限局真正跑的官方难度（业主 2026-11-03）：**恒为同队型的终极（ABYSS）**，与单人超限建房一致 ——
+ * 超限是「终极难度的无限推演」，房间自己的 difficulty 只是关掉超限后回到哪一档。
+ * 版本没有终极（第一期三个版本的 config.json 只有 funny/normal/hard）时，
+ * server/lobby.js 的 fallbackDifficulty 按既有规则降到 HARD。
+ *
+ * 以前同盟房在房里打开超限只换 room.mode 而不换难度，Match 的 modeId 仍按 room.difficulty 取 ——
+ * 于是一间「标准」同盟房开超限后进的是 mode_multi_funny：briefing 里那 10 条标准静态本局禁用跟着进来、
+ * 战场固定为战场#01，重刷本局既改不了禁用名单也换不了地图（业主报告：「盟约禁用不变」「重刷没效果」）。
+ */
+export const OVERLIMIT_DIFFICULTY = 'ABYSS';
+
+/**
  * 超限模拟单次伤害限额（业主 2026-10-20：99,999,999 → 9,999,999,999）。
  * 这是**单次**伤害的上限，不是总伤害；9,999,999,999 仍在 Number 的安全整数范围内
  * （2^53 ≈ 9.007e15），也远小于 Boss 血池随轮次的增长。
@@ -22,6 +34,37 @@ export const INFINITE_MAX_ROUND = 9999;
 
 /** 物理最小攻击间隔（秒）：15 次/秒上限，防止高攻速爆帧 */
 export const MIN_ATTACK_INTERVAL_SEC = 0.066;
+
+/**
+ * 超限模拟「基本时间」加成：**每一回合的作战基本时限 +15 秒**（业主 2026-11-02 要求）。
+ *
+ * 「基本时间」= 一回合的作战时限，也就是顶栏那枚七段倒计时本身（数据源 `config.modes[m].rounds[r].combatTimeLimit`；
+ * 超限 R16+ 的无尽轮由 `server/match/infiniteWaves.js` 按出怪节奏合成）。这条需求只加在**超限模拟**上：
+ * 普通 / 湮灭 / 炸惊 / 同盟四个模式读到的是原值，一个字节都不变（叠加点的门是 `Match.isInfinite`）。
+ *
+ * 唯一叠加点在 `server/match/match/phases.js` 的 `startRound`（R1–R15 的 `gd.combatTimeLimit(r)` 与 R16+ 的合成时限
+ * 都汇进 `this.wave.timeLimit`，所以一处就覆盖整局每一回合）。**单位是真实秒**——与 data 的 `combatTimeLimit` 同口径；
+ * 战斗时限在引擎内部按**游戏秒**记，所以叠加点乘一次 `gd.combatTimeScale`（默认 2 ⇒ +30 游戏秒 = +15 显示秒）。
+ *
+ * 以后要调，只改这一个数；要撤掉整条需求，把它设成 0 即可（0 时叠加点自动跳过）。
+ */
+export const OVERLIMIT_TIME_BONUS_MS = 15000;
+/** 同一个数的秒制写法（叠加点按秒叠加 `wave.timeLimit`）。 */
+export const OVERLIMIT_TIME_BONUS_SEC = OVERLIMIT_TIME_BONUS_MS / 1000;
+
+/**
+ * 超限模拟「基础资金」加成：**每一回合的基础资金 +2**（业主 2026-11-02 要求）。
+ *
+ * 「基础资金」= 一回合的回合收入那一笔（`gamedata.income(r)` = 模式经济表的 `income[r]`，官方 = min(3 + r, 12)），
+ * 不是利息 / 悬赏 / 出售所得，也不进 `pendingFunds`。这条只加在**超限模拟**上：普通 / 湮灭 / 炸惊 / 同盟读到的仍是
+ * 原值，一个字节都不变（叠加点的门是 `Match.isInfinite`）。
+ *
+ * 唯一叠加点在 `server/match/player/round.js` 的 `PlayerState.startRound`：在派发 `onIncome` **之前**加到
+ * `ev.income` 上，所以它是基础收入的一部分 —— 老鲤这类「本回合收入不发 / 改写收入」的钩子照旧对含加成的基础收入
+ * 生效，利息、`onIncome` 的倍率也一起算在它上面。以后要调，只改这一个数；要撤掉整条需求，把它设成 0 即可
+ * （0 时叠加点自动跳过）。
+ */
+export const OVERLIMIT_FUNDS_BONUS = 2;
 
 /**
  * 判定当前模式是否为超限模拟

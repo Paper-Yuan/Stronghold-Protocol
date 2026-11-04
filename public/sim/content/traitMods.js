@@ -50,6 +50,12 @@ import { textCount } from '../../../shared/plugins/textNumber.js';
 // 自选 picks (shared/diy.js) are scanned too: 黑键 / 维伊 MSC-Y 「拥有已储存的攻击能量时，攻击速度+30」 rides a hidden
 // module talent like 圣约送葬人's, and their 自选 kits own it (ops/op-ebnhlz.js, ops/op-veen.js — refused as 'kit').
 //
+// ONE LINE IS REFUSED BY RECORD, NOT BY CLAUSE: 丰川祥子 (char_4182_oblvns — 炸惊 chess_zj_oblvns_b and her 自选 picks,
+// 模组 uniequip_002_oblvns). Her trait sentence is word-for-word the REA-Y line evaluated above, but her kit
+// (ops/chess_zj_oblvns-oblvns.js) applies `trait.bb.attack_speed` itself (`mujica:oblvns:module`), so the engine must
+// NOT apply it too — that double count was 145 instead of 133 (base 105 + kit 12 + T1 16). The clause cannot tell the
+// two apart (圣约送葬人 / 隐德来希 need the engine), hence `KIT_OWNED_RECORDS` below: ownership by record id.
+//
 // Tests: test/sim/trait_attack_speed.test.js. PR #293 by @LimitlessHPPK (0.2.2); wired from battle/players.js _setupUnit.
 
 /** Finite number or `d` (blackboard values may be strings). Kept local: this file is imported by the engine itself
@@ -106,6 +112,33 @@ const KIT_OWNED = [
  * `traitRangeExtend` skips 空弦 ISW-A for exactly this reason), so they are refused here too.
  */
 const MODE_SPECIFIC = [/在集成战略中/];
+
+/**
+ * Lines a kit already implements even though their CLAUSE is a shape this file DOES evaluate — refused by RECORD, never
+ * by clause, because the clause is shared with the two operators the engine rule exists for:
+ *   丰川祥子 char_4182_oblvns — 炸惊 chess_zj_oblvns_b and every 自选 pick of her (tier 5 / 6, `uniequip_002_oblvns`).
+ *     Her kit (kits/ops/chess_zj_oblvns-oblvns.js, imported by kits/ops/op-oblvns.js) applies `trait.bb.attack_speed`
+ *     itself while 2+ enemies stand in her grid (`mujica:oblvns:module`), so the engine applying the same line as well
+ *     counts the stat twice (145 instead of 133: base 105 + engine 12 + kit 12 + T1 16). The sentence is word-for-word
+ *     圣约送葬人 / 隐德来希's REA-Y line, which those two DO need the engine for — hence the record key, not `KIT_OWNED`.
+ *   The module id is listed beside her: a record that carries the line only through 模组 `uniequip_002_oblvns` owns it
+ *   the same way (`def.raw.module.id`), so a future record equipping that module is refused too.
+ * Keys are matched against the resolved def's `charId` and its active module's id (`kitOwnedRecord`); the value is the
+ * `reason` the rule reports.
+ */
+const KIT_OWNED_RECORDS = {
+  char_4182_oblvns: 'kit',        // 丰川祥子 — kits/ops/chess_zj_oblvns-oblvns.js (`mujica:oblvns:module`)
+  uniequip_002_oblvns: 'kit',     // 丰川祥子 LOR-Y 模组「无言的约定」— the module line the same kit owns
+};
+
+/** The `reason` of the kit-owned record `def` is filed under, or null when it is not one (see `KIT_OWNED_RECORDS`). */
+function kitOwnedRecord(def) {
+  const charId = def?.charId;
+  if (typeof charId === 'string' && Object.hasOwn(KIT_OWNED_RECORDS, charId)) return KIT_OWNED_RECORDS[charId];
+  const moduleId = def?.raw?.module?.id;
+  if (typeof moduleId === 'string' && Object.hasOwn(KIT_OWNED_RECORDS, moduleId)) return KIT_OWNED_RECORDS[moduleId];
+  return null;
+}
 
 /** The buff key the engine rule installs (one per operator; `refresh:'keep'` so a check never extends its duration). */
 export const TRAIT_ASPD_BUFF = 'trait:attack_speed';
@@ -173,9 +206,13 @@ export function traitAttackSpeedRule(def) {
   if (!sources.length) return null;
   const value = num(sources[0].attack_speed);
   if (!value) return null;
+  // Ownership is decided by RECORD first (`KIT_OWNED_RECORDS`): 丰川祥子's line reads exactly like the REA-Y shape this
+  // file evaluates, so the clause alone cannot tell her kit-owned copy from 圣约送葬人 / 隐德来希's engine one.
+  const owned = kitOwnedRecord(def);
   for (const text of traitClauses(def)) {
     const clause = conditionClause(text);
     if (!clause) continue;
+    if (owned) return { value, condition: null, clause, source: text, reason: owned };
     for (const match of CONDITIONS) {
       const condition = match(clause);
       if (condition) return { value, condition, clause, source: text, reason: 'ok' };
@@ -184,6 +221,7 @@ export function traitAttackSpeedRule(def) {
     if (KIT_OWNED.some((re) => re.test(clause))) return { value, condition: null, clause, source: text, reason: 'kit' };
     return { value, condition: null, clause, source: text, reason: 'unknown' };
   }
+  if (owned) return { value, condition: null, clause: '', source: null, reason: owned };
   return { value, condition: null, clause: '', source: null, reason: 'no-text' };
 }
 

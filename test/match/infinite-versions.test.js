@@ -13,7 +13,7 @@ const ids = VERSIONS.map((v) => v.id);
 const dataOf = (id) => loadData(id === DEFAULT_VERSION ? undefined : versionDataDir(id), { log: { info() {}, warn() {}, error() {} } });
 
 for (const id of ids) {
-  test(`超限在 ${id} 下可运行到 R21（含 R20 Boss 与词条抉择）`, () => {
+  test(`超限在 ${id} 下可运行到 R21（含 R20 Boss 与词条三选一）`, () => {
     const data = dataOf(id);
     assert.ok(data, `${id} 数据不可用`);
     const modes = Object.keys(data.config?.modes || {});
@@ -25,31 +25,35 @@ for (const id of ids) {
     h.autoHumans();
     try {
       assert.equal(h.m.isInfinite, true);
-      // 一路推进到 R21：R20 是 Boss 轮，打完会进词条抉择；自动选第一张可选的卡
+      // 超限数据（业主 2026-11-02）：每个官方版本都必须带词条表 —— R3 的饰品三选一与 R5 的负面三选一都要真的开起来。
+      // 驱动器（h.drive）会替真人选掉自己那一手；这里在它推进的每一步记录阶段，用来证明牌真的发到了玩家手里。
+      const relicSeen = [];
+      const probeRelic = () => {
+        if (h.m.phase === 'SP_DRAFT' && h.m.sp && h.m.sp.family === 'overlimit') {
+          const ps = [...h.m.players.values()].find((p) => !p.isBot);
+          relicSeen.push({ round: h.m.round, kind: h.m.sp.relicKind, cards: ps?.relicDraft?.cards?.length ?? 0 });
+        }
+      };
+      // 一路推进到 R21：R20 是 Boss 轮，打完会进**词条三选一**（h.drive 替真人各自选掉自己那一手）；选完由
+      // finishRelicDraft 直接 startRound(21)，中间不再有旧版「词条抉择」（TRAIT_DRAFT 已按业主 2026-11-02 删除）。
+      const phases = new Set();
       let guard = 0;
       let reached = false;
-      let affixSeen = null;
       while (!h.ended && guard++ < 200) {
-        if (h.m.roundBossAffix) affixSeen = h.m.roundBossAffix;
-        if (h.m.phase === 'TRAIT_DRAFT') {
-          const t = h.m.trait;
-          const idx = (t?.cards || []).findIndex((_, i) => i !== t?.lockedIdx);
-          const ps = [...h.m.players.values()].find((p) => !p.isBot);
-          h.m.handle(ps.playerId, { t: 'g.traitChoice', idx: idx < 0 ? 0 : idx });
-          continue;
-        }
         if (h.m.phase === 'PREP' && h.m.round >= 21) { reached = true; break; }
         const ok = h.drive(() => {
-          if (h.m.roundBossAffix) affixSeen = h.m.roundBossAffix;
-          return h.ended != null || h.m.phase === 'TRAIT_DRAFT' || (h.m.phase === 'PREP' && h.m.round >= 21);
+          probeRelic();
+          phases.add(h.m.phase);
+          return h.ended != null || (h.m.phase === 'PREP' && h.m.round >= 21);
         });
         if (!ok) break;
       }
       assert.ok(reached, `${id} 未推进到 R21（停在 R${h.m.round} / ${h.m.phase}）`);
+      assert.equal(phases.has('TRAIT_DRAFT'), false, `${id} 全程不再出现旧版词条抉择（TRAIT_DRAFT）`);
+      assert.ok(relicSeen.some((x) => x.round === 3 && x.kind === 'lc' && x.cards === 3), `${id} R3 没有 3 张饰品词条`);
+      assert.ok(relicSeen.some((x) => x.round === 5 && x.kind === 'negative' && x.cards === 3), `${id} R5 没有 3 张负面词条`);
       assert.ok(Array.isArray(h.m.infiniteBossKills) && h.m.infiniteBossKills.some((k) => k.round === 20),
         `${id} R20 的 Boss 击杀未进档案`);
-      assert.ok(affixSeen && affixSeen.id, `${id} R20 未记录 Boss 词缀`);
-      assert.ok(affixSeen.name, `${id} 词缀缺少名称`);
     } finally {
       h.m.dispose?.();
     }

@@ -1,7 +1,8 @@
 # 超限模拟 · 开发进度存档
 
 > 存档时间：2026-10-19
-> 状态：**阶段一完成**（机制骨架 + 数值曲线 + 六条大盟约重构 + 词条抉择 + 2 倍速），可进实机测试
+> 状态：**阶段一完成**（机制骨架 + 数值曲线 + 六条大盟约重构 + **词条三选一**（正面饰品 / 负面词条，2026-10-31
+> 起取代旧版「词条抉择」；旧版与「风险契约」已于 2026-11-02 删除，见 §1.5）+ 2 倍速），可进实机测试
 > 分支：`main`，工作区干净
 
 ---
@@ -24,7 +25,7 @@ R1–R15   常规流程（R14 最终攻势 → R15 隐秘核心）
 R16+     无限轮次
   ├─ 普通轮：3 种战术特训怪 × 4–20 只
   └─ Boss 轮：R20/25/30…（普通波次 + 额外 1 只领袖）
-        └─ 打死领袖 → 下一轮开【词条抉择】
+        └─ 打死领袖 → 下一轮开【词条三选一】（按 Boss 轮交替抽负面 / 饰品，见 §1.5）
 ```
 
 **Boss 轮不是「最终攻势」**：不建共享血池、没有加时、不分场，就是「有 Boss 的特殊普通轮次」。
@@ -77,7 +78,30 @@ R16+     无限轮次
 | R25 | 16 | 3 | 5 |
 | R30 | 19 | 3 | 6 |
 
-### 1.5 词条抉择（TRAIT_DRAFT）
+### 1.5 词条三选一（正面饰品 / 负面词条）—— 旧版「词条抉择」已删除（2026-11-02）
+
+> **旧版「词条抉择」（`TRAIT_DRAFT`）已于 2026-11-02 按业主决定整体删除**：`server/match/traits.js`、
+> `server/match/match/traitDraft.js`、`public/js/ui/traitOverlay.js`、`public/css/traitOverlay.css` 删除；阶段
+> `PHASE.TRAIT_DRAFT`、意图 `g.traitChoice` / `g.traitReroll` / `g.traitSkip` / `g.traitLock`、`m.public.traitMods`、
+> `m.public.trait` 阶段视图、HUD「本局词条」徽章（`TraitBadge`）、超限档案里的 `traitMods` 全部移除；`traitSpawn`
+> （下一轮多一只不带悬赏的怪）、三只特化怪（复仇-火与钢 / 坚甲随身Ⅲ / 气定神闲Ⅲ）、`traitSettleBundle`（富足 / 贫乏 /
+> 集群 / 离散 / 苛责 / 蜂拥 / 不和 等每回合结算）随之一并消失。同日删除的还有**「风险契约」**（`BOSS_CONTRACTS` /
+> `offerBossContract` / `chooseContract` / `g.contract` / `m.public.contractOffer` / `m.public.contract` /
+> `public/js/ui/contractOverlay.js`）。
+
+**现行规则 = 正面饰品 / 负面词条三选一**：实现 `server/match/match/relicDraft.js`（阶段 `PHASE.SP_DRAFT`，
+`sp.family === 'overlimit'`）＋池与权重 `server/match/relicsOverlimit.js`；数据 `data/relicsOverlimit.json`
+（36 条饰品）与 `data/relicsOverlimitNegative.json`（17 行 = 16 项负面）。逐条细节见 §9。
+
+| 项 | 现行 |
+|---|---|
+| 正常段 | R3 / R8 抽**饰品**（池 = 还没选过的 LC，7 → 6 → 5）；R5 / R11 抽**负面**（只用 Ⅰ 档） |
+| 无限段 | 每个 Boss 轮（R20/25/30…）的领袖**真被消灭**后的下一回合一次：R21 / R31 / R41 负面、R26 / R36 / R46 饰品 |
+| 负面档位 | **Ⅰ–Ⅴ**（业主 2026-11-03 扩档，每 30 回合一档）：Ⅰ = R5 / R11、Ⅱ = R21 起、Ⅲ = R50 起、Ⅳ = R80 起、Ⅴ = R110 起（含本回合）；判据 `server/match/relicsOverlimit.js` 的 `NEGATIVE_TIER_FROM = [21, 50, 80, 110]`（`NEGATIVE_LATE_FROM` = 50 是 Ⅲ 档起点的旧名）。Ⅳ/Ⅴ 的数值是 `[ASSUMED]` 外推，见 §9.6 |
+| 抽法 | **每人一手、无放回**：候选 `ps.relicDraft`（只进 `m.private`），已选 `ps.relicsOverlimit.picked / negPicked`，房间级只剩排期 `m.relicDraftRounds`（§9.8）；没有时限（`sp.untimed`） |
+| 协议 | 复用机变通道 `g.choice { idx }`；**战术撤退**仍是 `g.retreat {}`，按钮在新版词条三选一浮层的右下角（只在无限段 R21 起出现），服务端 `MatchRelicDraft.retreatNow` 以**当前回合**结算（`victory` + `reason: 'retreat'`） |
+
+#### 1.5.1 旧版实现存档（**已删除，2026-11-02**；以下原文保留，代码里已不存在）
 
 **触发**：R20/25/30… 打死领袖后的下一轮
 
@@ -175,7 +199,7 @@ R16+      gameSpeed = 2     ← 只影响战斗推进
 | 类别 | 数量 | 理由 |
 |---|---|---|
 | BOSS | 33 | 走 Boss 轮 |
-| 悬赏怪 | 88 | 走悬赏 / 词条抉择 |
+| 悬赏怪 | 88 | 走悬赏（旧版「词条抉择」已删除，2026-11-02，不再从这里出怪） |
 | 召唤物/弹体（tokenOnly） | 8 | 不是独立敌人 |
 | 召唤子怪 | 19 | 只由召唤者带出 |
 | 次数怪（_msf / _vts） | 14 | Boss 分身 / 计数靶 |
@@ -207,6 +231,11 @@ R20 假想敌：铳
 - 筛选规则：**整条折线**（起、终、每个折点）都在矩形内
 - 飞行怪：沿地面折点飞（不直冲蓝门）
 - 上下路：地面路径均匀轮转，飞行路径上/下各一条
+- **首领走官方模板路线（业主 2026-11-03：「15 轮之后的铳还会进入蓝门，路径不正确」）**：首领与模板自带的随从
+  （碎铳之簧这类部件）按 `data/bosses.json` 的 `templates[modeId].template` 里自己的 `routeIndex` 取路线 ——
+  那些路线带 `steps:[{t:'patrol'}]`，由 sim 的 patrolLoop 变成巡逻循环，终点 `[1,3]` / `[2,2]` 只有冲破循环才成立。
+  地面路径仍保留在路径表尾部，只给模板里没有的召唤物。波次必须带 `templateId`（→ `bopts.waveId`），
+  sim 才解析得到模板并挂上巡逻；少了它首领就会沿地面折线一路走进蓝门。
 
 ---
 
@@ -217,9 +246,12 @@ R20 假想敌：铳
 | R20 卡死 | Boss spawn 丢 `tag:'boss'` → 不绑血池 → 战斗挂到 timeLimit | 补 tag |
 | R20 卡死（另一条） | Boss 随从丢 `tag:'part'` → counted 不一致 → 结果被拒 | 保留 tag |
 | 怪从图外冒出来 | 路径未按战场矩形筛 | 整条折线筛 |
+| Boss 走进蓝门（R20+ 的铳） | 首领 `routeIndex` 固定 0 → 地面路径的终点 `[2,2]` 就是蓝门，且没有 `patrol` 步骤 | 首领 / 部件按官方模板的 `routeIndex` 取路线，波次带 `templateId`；守 `test/match/overlimit-boss-path.test.js` |
 | 怪每次都一样 | `gd.data?.enemies` 是 undefined → 走三条兜底 | 改 `gd.raw.enemies` |
 | R16–R19 没数值加成 | `k = floor((r-15)/5)` 在 R16–R19 是 0 | 改逐回合 |
-| 回合数显示 `??` | HUD 用 `round > lastRound(14)` 判隐藏核心 | 加 `pub.isInfinite` |
+| 回合数显示 `??` | HUD 用 `round > lastRound(14)` 与 `phase === HIDDEN_CORE` 判隐藏 | 超限局不隐藏：`gameLogic` 的 `roundTextOf` 前面加 `!pub.isInfinite`（R15 与 R16+ 都显示真实回合数）；普通模式不变 |
+| 隐秘 boss 看不见 | 超限的 R14 / R15 两条捷径分支不记 `hiddenReached` / `hiddenCleared`；敌方情报只画 `bossId` | 进入 R15 记 reached、打穿记 cleared（结局牌 / 结算页画出隐秘领袖徽章）；隐秘回合的敌方情报改读 `hiddenBossId` |
+| 层数上限 9999 没生效 | `gd.bondLayerCap` 只认炸惊；超限只把 9999 塞进客户端战斗的 `b.start` | 超限也报 `INFINITE_BOND_LAYER_CAP` 并随战斗 `flags.bondLayerCap` 下发（整备 / 结算 / 联防 / 审计全覆盖，进程级上限不动） |
 | 60 秒超时误判漏怪 | wave 没 `timeLimit` → 兜底 60s，怪要 73s 才出完 | 按出怪节奏算 |
 | 敌方预览显示基础值 | 预览没带 `mods` | previewOf 带 mods |
 | 局内盟约文本是原版 | 局内读 `descRaw`，超限文本只在 sweep 里 | 文案进 `data/bonds.json` 的 `inf` 块；局内超限局用同一套数值分色 |
@@ -236,9 +268,10 @@ R20 假想敌：铳
 
 ### 5.2 机制
 
-- [ ] 主动战术撤退（休整期【归档结算】按钮）
+- [x] 主动战术撤退 —— 保留 `g.retreat {}`，按钮已从旧词条界面挪到**新版词条三选一浮层右下角**（仅无限段 R21 起出现，
+  `ps.relicDraft.retreat === true`）；服务端 `MatchRelicDraft.retreatNow` 以当前回合结算（`victory` + `reason: 'retreat'`）
 - [ ] 双 Boss（R45+）—— `buildInfiniteBossWave` 已有 `isDouble`，但未验证
-- [ ] 词条抉择的客户端自动选（非人类回合）
+- [x] ~~词条抉择的客户端自动选（非人类回合）~~ —— 旧版 `TRAIT_DRAFT` 已删除（2026-11-02）；新版词条三选一仍由玩家自己选
 
 ### 5.3 未实现的设计项（来自 docs/INFINITE_MODE.md）
 
@@ -247,7 +280,7 @@ R20 假想敌：铳
 | 原设计 | 当前实现 |
 |---|---|
 | 生命 $(1+0.13)^n$、攻击线性 $(1+0.05n)$ | 全部逐回合指数（业主改的） |
-| 周期词条：每周期困难 + 每 3 周期正面 | 简化为「每个 Boss 轮后一次，正负交替」 |
+| 周期词条：每周期困难 + 每 3 周期正面 | 简化为「每个 Boss 轮后一次三选一」，按 Boss 轮交替抽负面 / 饰品（旧版「正负交替 + 怪 + 词条」的 `TRAIT_DRAFT` 已删除） |
 | 拉特兰弹药 600 层封顶 | 未做（弹药量本身没封顶） |
 | 阿戈尔吞噬改必杀真伤 | 未做（仍是 5000 物理） |
 | 卡西米尔 6 人真伤 AOE | 未做 |
@@ -258,7 +291,7 @@ R20 假想敌：铳
 
 - [ ] R16–R40 完整跑通（当前只验证到 R30）
 - [ ] 双 Boss 轮（R45+）
-- [ ] 词条抉择连续 5 次（正负交替）
+- [ ] 词条三选一连续 5 次（R21/R26/R31/R36/R41：负面 / 饰品按 Boss 轮交替）
 - [ ] 手机端实机（APK 未包含最新改动）
 
 ---
@@ -267,15 +300,17 @@ R20 假想敌：铳
 
 | 文件 | 职责 |
 |---|---|
-| `server/match/traits.js` | 词条池、怪物池、特化、flags 映射 |
-| `server/match/match/traitDraft.js` | 词条抉择阶段、抽卡、选卡、下一轮出怪 |
+| `server/match/relicsOverlimit.js` | 词条（饰品 / 负面）的池、权重、档位与随机（现行） |
+| `server/match/match/relicDraft.js` | 词条三选一阶段（`SP_DRAFT` / family `overlimit`）、每人一手、`retreatNow` |
+| ~~`server/match/traits.js`~~ | **已删除（2026-11-02）**：旧版词条池、怪物池、特化、flags 映射 |
+| ~~`server/match/match/traitDraft.js`~~ | **已删除（2026-11-02）**：旧版词条抉择阶段、抽卡、选卡、下一轮出怪 |
 | `server/match/infiniteWaves.js` | 无限波次生成、Boss 波次、七类出怪 |
 | `server/match/match/phases.js` | `startRound` 的 Boss 轮判定、`_infiniteRoutes` |
-| `server/match/match/bossRounds.js` | Boss 胜利后直接进词条抉择 |
+| `server/match/match/bossRounds.js` | Boss 轮的阶段推进（旧版的「Boss 胜利后进词条抉择」与「风险契约」已删除，2026-11-02） |
 | `server/match/gamedata.js` | `baseEnemyScale` 的 `overlimit` 分支 |
 | `shared/infiniteMode.js` | `enemyInfiniteScale` / `getInfiniteBossHp` |
 | `server/sim/content/bonds/core.js` | 六条大盟约的 overlimit 分支 |
-| `public/js/ui/traitOverlay.js` | 词条抉择界面 |
+| `public/js/ui/overlimitRelics.js` | 词条三选一浮层（现行；旧版 `public/js/ui/traitOverlay.js` 已删除，2026-11-02） |
 | `public/js/ui/overlimitBondText.js` | 超限盟约文案的数值分色：切段 + 强调节点（局内局外共用一份） |
 | `public/js/screens/sweep.js` | 盟约报告（含超限分支） |
 | `tools/bond-matrix.mjs` | 盟约 DPS 测量工具（`--fair` / `--marginal` / `--headroom` / `--solve` / `--simulate` / `--final` / `--calibrate` / `--survive`） |
@@ -337,7 +372,8 @@ solo_normal/hard/abyss    publicView.isInfinite = false
 | 时机 | 池子 | 实现 |
 |---|---|---|
 | R3、R8（正常段） | 还没选过的 LC | `MatchPhases.afterRoundStart` → `enterRelicDraft`，选完接同一回合的机变 / 整备 |
-| R16+ 每个 Boss 轮之后的下一回合 | 全池 − 已选走 | `MatchBoss.afterSettle`（与既有词条抉择同一时点，先词条、再 TRAIT_DRAFT） |
+| R5、R11（正常段） | 负面池（只用 Ⅰ 档） | 同一入口，`relicDraftKind` 返回 `negative`，见 §9.6 |
+| R16+ 每个 Boss 轮之后的下一回合 | 全池 − 已选走；抽饰品还是负面按 Boss 轮交替（R21/R31/R41 负面、R26/R36/R46 饰品）；负面抽哪一档看回合：Ⅱ = R21–49、Ⅲ = R50–79、Ⅳ = R80–109、Ⅴ = R110+ | `MatchBoss.afterSettle` → `enterRelicDraft`（旧版「先词条、再 `TRAIT_DRAFT`」的两步已随 `TRAIT_DRAFT` 一起删除，2026-11-02）；档位判据 `negativeTierIndexForRound`，见 §9.6 |
 
 阶段 = `PHASE.SP_DRAFT`（family `overlimit`），选卡 = `g.choice { idx }` → `pickCard` → `_applyCard`（词条分支只记录），
 收尾 = `finishSpDraft` → `finishRelicDraft`。随机 = `createRng(deriveSeed(seed, 'overlimit-relic:<kind>:<round>:<已选数>'))`，
@@ -419,7 +455,7 @@ B 类另加：LC-001 的记分 buff 与爆发同寿（第一次命中时对齐�
 **测试**：`test/content/overlimit_relics_effects.test.js`（36 条逐条数值 + 两条开关回归）、
 `test/match/overlimit-relics.test.js`（数据 / 失效 / battleInput / 整备侧）。
 
-### 9.6 负面词条（第二批）—— 触发 / 档位 / 权重与放回（业主 2026-10-31 第三单定稿）
+### 9.6 负面词条（第二批）—— 触发 / 档位 / 权重与放回（业主 2026-10-31 第三单定稿；档位 2026-11-03 扩到 Ⅰ–Ⅴ）
 
 表：`docs/research/24-overlimit-negative-relics.json` → `data/relicsOverlimitNegative.json`（**17 行**：D01–D15 +
 D16A/D16B 蜚蠊那对；业主按「攻击害虫 / 防御害虫」合并算 16 项）；效果在 `server/sim/content/overlimitNegative.js`，
@@ -431,23 +467,32 @@ D16A/D16B 蜚蠊那对；业主按「攻击害虫 / 防御害虫」合并算 16 
 | 触发点 | 候选 |
 |---|---|
 | R5、R11 | **只用 Ⅰ 档**（`LC-D01…D08` 这 8 条；无挡位条目**不在**这两个池子里） |
-| 无限段 R50 之前 | **Ⅱ 档 + 无挡位条目** |
-| 无限段 R50 之后（含 R50） | **Ⅲ 档 + 无挡位条目** |
+| 无限段 R21–R49 | **Ⅱ 档 + 无挡位条目** |
+| 无限段 R50–R79 | **Ⅲ 档 + 无挡位条目** |
+| 无限段 R80–R109 | **Ⅳ 档 + 无挡位条目**（业主 2026-11-03 扩档） |
+| 无限段 R110 起（含 R110） | **Ⅴ 档 + 无挡位条目**（业主 2026-11-03 扩档） |
 
-判据入口 = `negativeTierIndexForRound(round)`（回合 → 0/1/2）与 `negativeTierOf(entry, round)`：同一回合永远同一档，
-不掷骰。所以 D01（「我方每回合发放的经费 −2 / −4 / −6」）在 R5 = −2、R45 = −4、R55 = −6。
+判据入口 = `negativeTierIndexForRound(round)`（回合 → 0/1/2/3/4，常量 `NEGATIVE_TIER_FROM = [21, 50, 80, 110]`）
+与 `negativeTierOf(entry, round)`：同一回合永远同一档，不掷骰。所以 D01（「我方每回合发放的经费 −2 / −4 / −6 / −8 / −10」）
+在 R5 = −2、R45 = −4、R55 = −6、R85 = −8、R115 = −10。
+
+**Ⅳ / Ⅴ 是 `[ASSUMED]` 外推**（业主原表只有 Ⅰ/Ⅱ/Ⅲ）：按 Ⅰ→Ⅲ 的相邻差值等差续推（二阶差分恒定）——
+D01 −8 / −10；D02 生命·攻击·防御·法抗 55% / 80%、D04 生命·攻击 55% / 80%；D03 65% / 90%；D05 生命 85% / 115%；
+D06 生命 40% / 60%、受伤 30% / 35%、造成伤害恒 +10%；D07·D08 250% / 290%。原始 Ⅰ–Ⅲ 一字未动，口径记在 research
+的 `tierNote`；业主给真表后只换数值：改 `docs/research/24-overlimit-negative-relics.json` 的 `name` / `desc` / `tiers`
+与 `server/sim/content/overlimitNegative.js` 的 `TIERS`（战斗侧那份手抄表），再跑 `npm run build-data` —— 不动逻辑。
 
 **B. 权重与放回**
 
 | 类型 | 权重 | 抽中后 |
 |---|---:|---|
-| 有挡位（Ⅰ/Ⅱ/Ⅲ） | **1.0** | **留在池里**，可反复抽（跨阶段再抽到 = 升到更强的那一档）；**同档已拥有不再进候选**（B′，见下） |
+| 有挡位（Ⅰ/Ⅱ/Ⅲ/Ⅳ/Ⅴ） | **1.0** | **留在池里**，可反复抽（跨阶段再抽到 = 升到更强的那一档）；**同档已拥有不再进候选**（B′，见下） |
 | 无挡位 | **0.5**（有挡位的一半） | **移出池子**，本局不再出现 |
 
 同一次三选一的三张仍互不相同、不加刷新。`data/relicsOverlimitNegative.json` 里每条 `weight: 1` 只是生成期占位
 （表里没有权重列），真正的抽取权重由 `negativeWeightOf` 按「有无档位」给出。
 `[ASSUMED]`①：同一条有挡位词条再次抽中时不叠加两份，而是把档位升到更高的那一档（Ⅱ 期抽过 D01 = −4，Ⅲ 期又抽到
-= −6 覆盖前值，记录仍只有一条）；同档 / 更低档按「已拥有」处理，不改数值。
+= −6、Ⅳ 期 = −8、Ⅴ 期 = −10，覆盖前值，记录仍只有一条）；同档 / 更低档按「已拥有」处理，不改数值。
 
 **B′. 空选修复（业主 2026-10-31 第四单）**：有挡位条目「留在池里」不等于「同档还能再抽到」——R5 选走 D01(Ⅰ) 后，
 R11 的池子仍是 Ⅰ 档，若 D01 再出现，`takeNegativeRelic` 只会按「已拥有」回 false，玩家点了等于空选。所以
@@ -464,11 +509,40 @@ R11 的池子仍是 Ⅰ 档，若 D01 再出现，`takeNegativeRelic` 只会按�
 | R25 / R35 / R45 | R26 / R36 / R46 | **饰品** |
 
 落点 `NEGATIVE_EVEN_MODE = 'boss'`（`isNegativeInfiniteRound`）；8 次无限三选一里负面恰 4 次。
-`[ASSUMED]`②：池子是全队共享的，所以「无挡位抽出即移出」= 移出全队后续候选；D16A / D16B 与其它无挡位条目同待遇
+`[ASSUMED]`②（2026-11-02 作废，见 §9.8）：以前池子是**全队共享**的，「无挡位抽出即移出」= 移出全队后续候选；
+现在每名玩家各有自己的池子与已选（`ps.relicsOverlimit`），「抽出即移出」只移出**他自己**后续的候选 —— 队友抽走
+不影响我，同一张无挡位条目两个人可以各自抽中一次。D16A / D16B 与其它无挡位条目同待遇
 （0.5 权重、抽中一次即出池），它们互相点名的「同时拥有…翻倍」只在战斗侧生效。
 
 **测试**：`test/match/overlimit-negatives.test.js`（档位 / 权重 2:1 大样本 / 放回 / 相位 R21·R26 / R41 与 R51 的档位）、
 `test/content/overlimit_negatives_effects.test.js`（17 条逐条数值 + 两条开关回归）。
+
+### 9.8 词条改为**每人一份**：抽选、已选与效果都落在玩家维度（业主 2026-11-02）
+
+业主报：「超限里词条选择应该是各玩家独立抽选、效果也各自独立，现在却像是共享的」。根因是三层都挂在房间级
+（详见 `handoff/overlimit-per-player/REPORT.md`）：`enterRelicDraft` 只抽一手 3 张给全房（`m.sp.cards`）、
+`m.relicsOverlimit.{picked,negPicked}` 是单一对象、`battleInput` / 整备期钩子 / LC-SP1 的 +10 都读房间状态。
+
+现在：
+
+| 层 | 旧 | 新 |
+|---|---|---|
+| 候选 | `m.sp.cards`（一手共享，`sp.taken` 互斥） | `ps.relicDraft`（**每人一手**，只进 `m.private.relicDraft`） |
+| 已选 | `m.relicsOverlimit.picked / negPicked / log` | `ps.relicsOverlimit.picked / negPicked / log`（每人一份，无放回只在自己池子里成立） |
+| 排期 | 同一个对象的 `roundsDone` | `m.relicDraftRounds`（**只**记「哪几回合开过」，不含任何词条数据） |
+| 战斗 | `overlimitBattleList(m)` → 每人都拿到同一份 | `overlimitBattleList(ps)` → 只发他自己那份 |
+| 整备 | `ctx.overlimitRelics()` 读 `ps.m` | 读 `ps`（收入 / 免费刷新 / 价格 / LC-EX1 跨回合经费） |
+| 选取即到账 | LC-SP1 的 +10 发给**每名存活玩家** | 只发给选走它的那名玩家 |
+| 客户端 | 浮层读 `m.public.sp.cards` | 浮层读 `m.private.relicDraft`（`ui/gameLogic/draft.js overlimitRelicSp`） |
+
+**单人局逐字节不变**：第一位庄家的 RNG salt 沿用旧形状（`<kind>:<round>:<已选数>`），第二人起才追 `:<playerId>`，
+所以单人（只有一名存活玩家）抽到的牌、已选、效果与改动前完全一致（`test/match/overlimit-per-player.test.js`
+「单人局：第一位庄家沿用旧 RNG salt」按旧 salt 重算逐条比对）。协议上唯一的差别是：三选一进行中 `m.public.sp.cards`
+空、候选改从 `m.private.relicDraft` 读（客户端同一次改动）。
+守卫：`test/match/overlimit-per-player.test.js`（双人房：候选独立 / 各选各的 / 效果各算各的 / 公开帧不泄漏）、
+`test/match/overlimit-relics.test.js`、`test/match/overlimit-negatives.test.js`。
+负面词条的**敌人侧**效果（敌方全体增益）在共享战场（Boss 双人场 / 联防）上仍按「这一场的参战者」取并集 ——
+敌人是共享的，这一层不可能按玩家切开；单人局就是他自己那一份。
 
 ### 9.7 局外图鉴：S.W.E.E.P. 词条页的两段（业主 2026-10-31 第四单）
 

@@ -1,0 +1,22 @@
+char_002_amiya [charpack/char_002_amiya.ab] 3 modes, 3 skills, 4 projectiles, 16 effect keys -> 16 prefabs / 43 texture refs / 8 mesh refs, 5 mount points (chararts/char_002_amiya.ab defaultskin) - all resolve
+char_109_fmout [charpack/char_109_fmout.ab] 2 modes, 2 skills, 0 projectiles, 8 effect keys -> 8 prefabs / 24 texture refs / 7 mesh refs, 4 mount points (chararts/char_109_fmout.ab defaultskin) - all resolve
+char_133_mm [charpack/char_133_mm.ab] 2 modes, 2 skills, 0 projectiles, 5 effect keys -> 5 prefabs / 15 texture refs / 3 mesh refs, 3 mount points (chararts/char_133_mm.ab defaultskin) - all resolve
+char_135_halo [charpack/char_135_halo.ab] 2 modes, 2 skills, 2 projectiles, 12 effect keys -> 12 prefabs / 49 texture refs / 11 mesh refs, 4 mount points (chararts/char_135_halo.ab defaultskin) - all resolve
+char_193_frostl [charpack/char_193_frostl.ab] 2 modes, 2 skills, 2 projectiles, 10 effect keys -> 10 prefabs / 20 texture refs / 4 mesh refs, 3 mount points (chararts/char_193_frostl.ab defaultskin) - all resolve
+char_198_blackd [charpack/char_198_blackd.ab] 1 modes, 2 skills, 0 projectiles, 4 effect keys -> 4 prefabs / 10 texture refs / 2 mesh refs, 2 mount points (chararts/char_198_blackd.ab defaultskin) - all resolve
+char_215_mantic [charpack/char_215_mantic.ab] 3 modes, 2 skills, 0 projectiles, 12 effect keys -> 12 prefabs / 19 texture refs / 15 mesh refs, 2 mount points (chararts/char_215_mantic.ab defaultskin) - all resolve
+char_218_cuttle [charpack/char_218_cuttle.ab] 2 modes, 2 skills, 2 projectiles, 12 effect keys -> 12 prefabs / 24 texture refs / 7 mesh refs, 3 mount points (chararts/char_218_cuttle.ab defaultskin) - all resolve
+char_219_meteo [charpack/char_219_meteo.ab] 1 modes, 2 skills, 1 projectiles, 9 effect keys -> 9 prefabs / 20 texture refs / 5 mesh refs, 4 mount points (chararts/char_219_meteo.ab defaultskin) - all resolve
+char_230_savage [charpack/char_230_savage.ab] 1 modes, 2 skills, 0 projectiles, 5 effect keys -> 5 prefabs / 11 texture refs / 3 mesh refs, 3 mount points (chararts/char_230_savage.ab defaultskin) - all resolve
+char_243_waaifu [charpack/char_243_waaifu.ab] 3 modes, 2 skills, 0 projectiles, 8 effect keys -> 8 prefabs / 25 texture refs / 9 mesh refs, 2 mount points (chararts/char_243_waaifu.ab defaultskin) - all resolve
+char_260_durnar [charpack/char_260_durnar.ab] 3 modes, 3 skills, 0 projectiles, 9 effect keys -> 9 prefabs / 20 texture refs / 5 mesh refs, 4 mount points (chararts/char_260_durnar.ab defaultskin) - all resolve [skill alias {'skcom_atk_up': 'skchr_durnar_1'}]
+char_271_spikes [charpack/char_271_spikes.ab] 3 modes, 2 skills, 2 projectiles, 10 effect keys -> 10 prefabs / 24 texture refs / 6 mesh refs, 4 mount points (chararts/char_271_spikes.ab defaultskin) - all resolve
+char_304_zebra [charpack/char_304_zebra.ab] 2 modes, 2 skills, 0 projectiles, 8 effect keys -> 8 prefabs / 24 texture refs / 8 mesh refs, 3 mount points (chararts/char_304_zebra.ab defaultskin) - all resolve
+char_345_folnic [charpack/char_345_folnic.ab] 2 modes, 2 skills, 2 projectiles, 8 effect keys -> 8 prefabs / 23 texture refs / 11 mesh refs, 3 mount points (chararts/char_345_folnic.ab defaultskin) - all resolve
+char_348_ceylon [charpack/char_348_ceylon.ab] 2 modes, 2 skills, 1 projectiles, 5 effect keys -> 5 prefabs / 18 texture refs / 6 mesh refs, 3 mount points (chararts/char_348_ceylon.ab defaultskin) - all resolve
+char_355_ethan [charpack/char_355_ethan.ab] 3 modes, 2 skills, 0 projectiles, 6 effect keys -> 6 prefabs / 15 texture refs / 7 mesh refs, 3 mount points (chararts/char_355_ethan.ab defaultskin) - all resolve
+char_4004_pudd [charpack/char_4004_pudd.ab] 2 modes, 2 skills, 2 projectiles, 9 effect keys -> 9 prefabs / 25 texture refs / 7 mesh refs, 4 mount points (chararts/char_4004_pudd.ab defaultskin) - all resolve
+char_4045_heidi [charpack/char_4045_heidi.ab] 3 modes, 2 skills, 0 projectiles, 9 effect keys -> 9 prefabs / 22 texture refs / 5 mesh refs, 3 mount points (chararts/char_4045_heidi.ab defaultskin) - all resolve
+char_4119_wanqin [charpack/char_4119_wanqin.ab] 3 modes, 3 skills, 0 projectiles, 8 effect keys -> 8 prefabs / 39 texture refs / 7 mesh refs, 2 mount points (chararts/char_4119_wanqin.ab defaultskin) - all resolve [skill alias {'skcom_assist_cost': 'skchr_wanqin_1'}]
+
+all fx references of the 20 entries resolve to files on disk

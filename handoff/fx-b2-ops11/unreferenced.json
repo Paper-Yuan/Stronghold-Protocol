@@ -1,0 +1,914 @@
+{
+ "skinVariant": [
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_attack_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_attack_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_skill_1_buff_01_avemujica#1"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_skill_1_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_skill_1_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_skill_2_buff_01_avemujica#1"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_skill_2_buff_02_avemujica#1"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_skill_2_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_skill_2_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4183_mortis",
+   "key": "mortis_switchout_01_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_attack_01_start_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_buff_01_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_heal_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_loop_01_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_skill_01_buff_01_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_skill_01_buff_02_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_skill_02_buff_01_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_skill_02_buff_02_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_skill_02_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4184_dolris",
+   "key": "dolris_skill_02_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_attack_01_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_attack_01_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_01_buff_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_01_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_01_hit_02_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_01_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_01_start_02_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_01_start_03_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_buff_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_hit_02_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_range_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_01_b_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_02_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_02_b_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_03_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_03_b_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_04_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_04_b_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_05_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_05_b_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_06_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_06_b_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_07_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_07_b_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_08_avemujica#1"
+  },
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_start_08_b_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_attack_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_attack_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_1_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_1_range_01_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_1_range_02_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_1_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_2_buff_01_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_2_debuff_01_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_2_hit_01_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_2_range_01_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_2_range_02_avemujica#1"
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_2_start_01_avemujica#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_attack_01_hit_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_attack_01_start_02_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_attack_01_start_b_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_attack_01_start_f_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_brith_01_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_brith_02_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_01_b_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_01_f_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_02_b_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_02_f_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_03_b_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_03_f_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_04_f_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_05_b_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_05_f_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_06_b_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_06_f_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_07_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_08_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_hit_01_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_start_01_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_start_02_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_start_03_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_01_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_02_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_03_01_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_03_02_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_03_03_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_03_07_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_03_08_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_03_09_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_04_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_start_02_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_start_03_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_start_04_f_02_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_start_04_f_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_start_05_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_start_b_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_start_f_p3r#1"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_trail_01_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_attack_hit_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_attack_start_down_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_attack_start_front_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_attack_start_up_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_attack_trail_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_birth_01_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_heal_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_01_hit_01_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_01_hit_02_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_01_start_01_2_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_01_start_01_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_01_start_02_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_01_trail_1_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_01_trail_2_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_buff_1_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_buff_2_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_hit_01_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_start_01_2_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_start_01_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_start_02_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_start_03_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_start_04_2_p3r#1"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_start_04_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_attack_hit_01_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_attack_start_01_l_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_attack_start_01_r_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_talent_hit_01_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_talent_hit_02_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_talent_hit_03_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_talent_hit_04_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_talent_hit_05_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_talent_hit_06_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_talent_start_01_l_p3r#1"
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_talent_start_01_r_p3r#1"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_attack_hit_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_attack_hit_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_attack_start_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_attack_start_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_attack_trail_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_attack_trail_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_birth_01_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_birth_01_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_birth_02_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_01_buff_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_01_buff_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_01_hit_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_01_hit_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_01_start_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_01_start_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_01_trail_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_01_trail_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_02_buff_01_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_02_buff_01_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_02_buff_02_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_02_buff_02_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_02_hit_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_02_hit_nian#10"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_02_trail_epoque#17"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_02_trail_nian#10"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_attack_01_hit_epoque#14"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_attack_01_hit_nian#9"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_attack_01_start_epoque#14"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_attack_01_start_nian#9"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_attack_01_trail_epoque#14"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_attack_01_trail_nian#9"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_skill_02_buff_01_2_nian#9"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_skill_02_buff_01_epoque#14"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_skill_02_buff_01_nian#9"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_skill_02_buff_02_epoque#14"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_skill_02_buff_02_nian#9"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_skill_02_range_epoque#14"
+  },
+  {
+   "charId": "char_473_mberry",
+   "key": "mberry_skill_02_range_nian#9"
+  }
+ ],
+ "chainedByPrefab": [
+  {
+   "charId": "char_4185_amoris",
+   "key": "amoris_skill_02_range_01",
+   "namedBy": [
+    "amoris_skill_02_buff_01",
+    "amoris_skill_02_buff_01_avemujica#1"
+   ]
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_1_range_02",
+   "namedBy": [
+    "tmoris_skill_1_range_01"
+   ]
+  },
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_2_range_02",
+   "namedBy": [
+    "tmoris_skill_2_range_01",
+    "tmoris_skill_2_range_01_avemujica#1"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_brith_02",
+   "namedBy": [
+    "aigis_brith_01"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_01_b",
+   "namedBy": [
+    "aigis_skill_01_buff_01_f"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_02_b",
+   "namedBy": [
+    "aigis_skill_01_buff_02_f"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_02_f",
+   "namedBy": [
+    "aigis_skill_01_buff_01_f"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_03_b",
+   "namedBy": [
+    "aigis_skill_01_buff_03_f"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_03_f",
+   "namedBy": [
+    "aigis_skill_01_buff_01_f"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_04_f",
+   "namedBy": [
+    "aigis_skill_01_buff_01_f"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_05_b",
+   "namedBy": [
+    "aigis_skill_01_buff_05_f"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_05_f",
+   "namedBy": [
+    "aigis_skill_01_buff_01_f"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_06_b",
+   "namedBy": [
+    "aigis_skill_01_buff_06_f"
+   ]
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_06_f",
+   "namedBy": [
+    "aigis_skill_01_buff_01_f"
+   ]
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_01_start_01_2",
+   "namedBy": [
+    "yukari_skill_01_start_01"
+   ]
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_start_01_2",
+   "namedBy": [
+    "yukari_skill_02_start_01"
+   ]
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_start_04_2",
+   "namedBy": [
+    "yukari_skill_02_start_04"
+   ]
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_attack_start_01_r",
+   "namedBy": [
+    "kormr_attack_start_01_l"
+   ]
+  },
+  {
+   "charId": "char_4220_kormr",
+   "key": "kormr_talent_start_01_r",
+   "namedBy": [
+    "kormr_talent_start_01_l"
+   ]
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "key": "clemnt_skill_03_buff_01_r",
+   "namedBy": [
+    "clemnt_skill_03_buff_01_l"
+   ]
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "key": "clemnt_skill_03_range_end",
+   "namedBy": [
+    "clemnt_skill_03_range"
+   ]
+  }
+ ],
+ "namedByNothing": [
+  {
+   "charId": "char_4186_tmoris",
+   "key": "tmoris_skill_2_debuff_01"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_01_buff_08"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_03_04"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_03_05"
+  },
+  {
+   "charId": "char_4218_aigis",
+   "key": "aigis_skill_02_hit_03_06"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_heal"
+  },
+  {
+   "charId": "char_4219_yukari",
+   "key": "yukari_skill_02_buff_2"
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "key": "clemnt_skill_02_bullet_01"
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "key": "clemnt_skill_02_bullet_02"
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "key": "clemnt_skill_02_bullet_range_01"
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "key": "clemnt_skill_02_mark_02"
+  },
+  {
+   "charId": "char_4231_clemnt",
+   "key": "clemnt_skill_02_mark_enemy"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_attack_hit"
+  },
+  {
+   "charId": "char_449_glider",
+   "key": "glider_skill_01_start"
+  }
+ ],
+ "summary": {
+  "skinVariant": 172,
+  "chainedByPrefab": 21,
+  "namedByNothing": 14,
+  "skinTags": {
+   "1": 134,
+   "17": 12,
+   "10": 13,
+   "14": 6,
+   "9": 7
+  },
+  "chainedPrefabs": 400
+ }
+}

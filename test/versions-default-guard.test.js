@@ -35,7 +35,7 @@ const HOW = 'an intended change of the default version must regenerate test/fixt
  * ZHAJING · anniversary manifest files that server/data.js now loads. */
 const GAMEPLAY = ['asset-hashes', 'backups', 'bands', 'bonds', 'bosses', 'cdn-resource-config', 'chess', 'choices', 'config',
   'effects', 'enemies', 'factions', 'garrisons', 'items', 'jibianBonds', 'namecards', 'relics', 'relicsOverlimit',
-  'resource-admission-files', 'resource-manifest-frozen', 'skin-voices', 'skins', 'skins-installed', 'stages', 'thanks',
+  'relicsOverlimitNegative', 'resource-admission-files', 'resource-manifest-frozen', 'skin-voices', 'skins', 'skins-installed', 'stages', 'thanks',
   'tokens', 'tuning', 'waves', 'zjDefaultLoadout'];
 
 const VERSION_ENV = ['SP_VERSIONS', 'SP_VERSION_DEFAULT', 'SP_MAX_VERSION_HOSTS'];

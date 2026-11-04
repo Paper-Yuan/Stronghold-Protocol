@@ -1691,10 +1691,19 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
   .ext-theme { gap: .1rem; padding: .16rem .2rem .14rem; }
   .ext-theme__kicker { font-size: max(10px, calc(.11 * var(--t))); }
   .ext-theme__name { font-size: min(calc(.34 * var(--t)), .34rem); }
-  /* 简介与要点让位（矮屏没有空间），但「攻略说明」必须留下来 —— 它是这一屏唯一的阅读入口，藏掉它等于手机上
-     看不了玩法包的手册。所以 body 只收成一行：按钮在左，文字都不画。 */
-  .ext-theme__body { display: flex; flex-direction: row; align-items: center; gap: .1rem; max-width: none; }
-  .ext-theme__desc, .ext-theme__feats { display: none; }
+  /* 2026-11-04 业主：手机端的二级页也要看得见背景与正文。原先这里把 .ext-theme__desc / __feats 整个藏掉，手机版只剩
+     一排按钮 —— 两个玩法包在手机上读起来一模一样，也看不出自己在哪一屏。现在正文收成窄栏、从抬头正下方开始
+     （与桌面、与另一个玩法包都是同一位置），栏底给左下那摞白板留出高度（margin-bottom），放不下时正文自己滚，
+     页脚（开始 / 单人同盟 / 蚀流）永远留在视口里。
+     字号带读字下限：手机上的 --t 只有 40px，`.19 * --t` 会小到 7.6px（量过），等于白写。 */
+  .ext-theme__body {
+    flex-direction: column; align-items: stretch; gap: .06rem;
+    max-width: 68%; min-width: 0; flex: 1 1 auto;
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    margin-bottom: max(.9rem, 80px);
+  }
+  .ext-theme__desc { font-size: max(11px, calc(.19 * var(--t))); line-height: 1.5; }
+  .ext-theme__feats li { font-size: max(10px, calc(.17 * var(--t))); line-height: 1.45; }
   .ext-theme__guide { margin-top: 0; padding: .06rem .12rem; min-height: max(.44rem, 30px); font-size: calc(.15 * var(--t)); }
   .ext-theme__foot { gap: .12rem; padding-top: .1rem; }
   .ext-theme__start { min-width: 1.3rem; font-size: calc(.17 * var(--t)); }
@@ -1807,10 +1816,14 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
 }
 /* 矮屏：角落那颗与 CTA 都收小但仍 ≥30px 触摸地板。
    业主 2026-10-30：**背景图手机上也要画**（和桌面同一张），只把不透明度收一档、遮罩照旧，保证字仍可读
-   （原来这里是 `display: none`，手机二级页是纯深色底）。 */
+   （原来这里是 `display: none`，手机二级页是纯深色底）。
+   业主 2026-11-04：`.5` 在真机上基本看不出有底图（再叠一层 95 % 的黑遮罩，左侧几乎纯黑）—— 抬到 `.8`，
+   模糊收到 3px：右侧仍是被压暗的人物轮廓，左侧正文所在的 95 % 黑遮罩不动，正文因此还是 ≥4.5:1。
+   同一条修订里把左下那摞白板抬离页脚那条红线（见下面 .ext-theme__corner）：原先只留 `.06rem`（真机实测 2px），
+   白板的白色下沿和页脚那条红线的反光糊在一起，看着像白底被切掉一块。 */
 @media (max-height: 520px) {
-  .ext-theme[data-theme] .ext-theme__art-img { display: block; opacity: .5; }
-  .ext-theme__corner { left: 0; bottom: calc(100% + .06rem); gap: .04rem; }
+  .ext-theme[data-theme] .ext-theme__art-img { display: block; opacity: .8; filter: blur(3px) saturate(1.05) brightness(.72); }
+  .ext-theme__corner { left: 0; bottom: calc(100% + max(.06rem, 10px)); gap: .04rem; }
   .ext-theme__dock { gap: .04rem; }
   .ext-theme__slot { min-height: max(.34rem, 30px); padding: 0 .1rem; }
   /* 干员调配在矮屏仍是 32px 触摸地板（它是一扇门，不是装饰），只收窄不收高 */
@@ -1851,12 +1864,11 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
   .ext-theme__rules, .ext-theme__pool { min-height: max(.44rem, 30px); padding: .04rem .1rem; }
 }
 
-/* 炸惊模拟的二级页：没有主视觉时把档案与要点**垂直居中**（业主 2026-10-28 晚）——让空白看起来是排版，而不是缺图。
-   只作用于 [data-theme="zhajing"]：湮灭那一屏有主视觉，逐字节不变。矮屏仍从顶部排列（见下面的 media）。 */
-.ext-theme[data-theme="zhajing"] .ext-theme__body { flex: 1; justify-content: center; }
-@media (max-height: 520px) {
-  .ext-theme[data-theme="zhajing"] .ext-theme__body { flex: none; justify-content: flex-start; }
-}
+/* 两个二级页的文字位置必须一致（业主 2026-11-04）。
+   这里原先有一条 `.ext-theme[data-theme="zhajing"] .ext-theme__body { flex: 1; justify-content: center }`：炸惊当时没有
+   主视觉，业主 2026-10-28 让正文垂直居中，「让空白看起来是排版，而不是缺图」。炸惊后来有了自己的 key art
+   （`theme.art` = zhajing-key.webp），这条居中反而把两屏推成两种版式 —— 1280×720 实测简介首行：湮灭 y=123，
+   炸惊 y=286（正文块 507px 高、内容仅 180px，垂直居中的结果）。现在两屏都从抬头正下方开始，逐值相同。 */
 
 /* ==========================================================================================
    湮灭模拟 · 二级页的「功能设置」（业主 2026-10-28 晚）：8 个开关（4 条规则 + 4 条内容）。

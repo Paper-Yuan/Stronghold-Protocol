@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bgmKeyFor, resolveBgm, SfxLimiter, AudioManager, normalAttackSfx, installAudio, audio, combatTrackFor, COMBAT_TRACK_SWITCH_ROUND, VoiceGate, resultSpeaker, resultVoiceSlot, VOICE_PRIORITY, VOICE_COOLDOWN_MS, voiceLine, VOICE_TREES } from '../../public/js/audio.js';
 import { mediaUrl } from '../../public/js/media.js';
+import { voiceLangFor } from '../../public/js/voicePrefs.js';
 import { PHASE } from '../../shared/constants.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 
@@ -345,7 +346,7 @@ describe('operator battle voice', () => {
       a.install();
       fw.fire('pointerdown');
       await tick();
-      assert.equal(a.voiceLang, 'cn');
+      assert.equal(a.voiceLang, 'jp', 'the manager starts on the app default: 日本語 since 0.3.3');
       a.setVoiceLang('jp');
       assert.equal(a.voiceLang, 'jp');
       assert.equal(a.voice('char_a', 'select'), true);
@@ -366,7 +367,7 @@ describe('operator battle voice', () => {
       a.setVoiceLang('kr');
       assert.equal(a.voiceLang, 'kr', '한국어 is a dub');
       a.setVoiceLang('xx');
-      assert.equal(a.voiceLang, 'cn', 'an unknown value stays 中文');
+      assert.equal(a.voiceLang, 'jp', 'an unknown value falls back to the default 日本語');
       // the settings store hands the choice over (installAudio and ui/settings.js)
       const settings = readFileSync(path.join(ROOT, 'public/js/ui/settings.js'), 'utf8');
       assert.match(settings, /audio\.setVoiceLang\(s\.voiceLang, s\.voiceOverrides\)/);
@@ -420,6 +421,46 @@ describe('operator battle voice', () => {
       assert.equal(a.voiceNode?.url, '/a/voice/native/char_a_ita/cn_021.mp3');
       a.volumes.muted = true;
       assert.equal(a.previewVoice(id, 'en'), false, 'muted stays silent');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('a 联动 (LINKAGE) operator — 結城理 / 丰川祥子 — speaks its one official dub: 选中干员 on a tap, and 试听', async () => {
+    // The manifest files a LINKAGE operator under voiceJp only (no audio.voice entry at all), so 中文 is not a fallback
+    // they have: before this rule a tap on their 自选 / shop card was silent in every phase, and 试听 refused outright
+    // because it read audio.voice. The URL still names the operator's own file — nothing is copied between the trees.
+    const link = 'char_4217_makoto';
+    const audioM = {
+      voice: { char_a: { select: '/a/voice/cn/char_a/cn_021.mp3' } },
+      voiceJp: { [link]: { start: '/a/voice/jp/char_4217_makoto/cn_019.mp3',
+        select: ['/a/voice/jp/char_4217_makoto/cn_021.mp3', '/a/voice/jp/char_4217_makoto/cn_022.mp3'] } },
+    };
+    assert.deepEqual(voiceLine(audioM, link, 'select', voiceLangFor(link, 'cn', {}, { audio: audioM }), () => 0),
+      { url: '/a/voice/jp/char_4217_makoto/cn_021.mp3', fallback: null }, '语音语言 中文: the 选中干员 line of the dub it has');
+    const fw = fakeWindow();
+    const origFetch = globalThis.fetch;
+    const urls = [];
+    globalThis.fetch = async (u) => { urls.push(u); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; };
+    const tick = () => new Promise((r) => setTimeout(r, 10));
+    try {
+      const a = new AudioManager({ win: fw.win, getManifest: () => ({ audio: { sfx: { ui: {}, battle: {}, units: {} }, ...audioM } }) });
+      a.voiceGate = new VoiceGate({ gapMs: 0 });
+      a.install();
+      fw.fire('pointerdown');
+      await tick();
+      assert.equal(a.voice(link, 'select'), true, 'a tap on the operator speaks');
+      await tick();
+      assert.match(a.voiceNode?.url ?? '', /^\/a\/voice\/jp\/char_4217_makoto\/cn_02[12]\.mp3$/, 'the LINKAGE dub, not silence');
+      assert.ok(asked(urls, '/a/voice/jp/char_4217_makoto/cn_021.mp3') || asked(urls, '/a/voice/jp/char_4217_makoto/cn_022.mp3'),
+        'the operator\'s own file was fetched');
+      a._stopVoice();
+      a.voiceGate = new VoiceGate({ gapMs: 60_000 });
+      assert.equal(a.previewVoice(link), true, '试听 takes the channel although audio.voice has no entry for it');
+      await tick();
+      assert.match(a.voiceNode?.url ?? '', /^\/a\/voice\/jp\/char_4217_makoto\/cn_02[12]\.mp3$/);
+      a._stopVoice();
+      assert.equal(a.previewVoice('char_zz'), false, 'an operator no dub voices (a stand-in) still has nothing to 试听');
     } finally {
       globalThis.fetch = origFetch;
     }

@@ -13,6 +13,7 @@ import { checkLoadout, checkLoadoutOps, cultivationCharIds, checkNotOwned, resol
 import { cultivationOf } from '../../../shared/potential.js';
 import { zjRosterIds } from '../../../shared/zhajingBase.js';
 import { tileKey, boardOrder } from '../board.js';
+import { noDeploySlot } from './placement.js';
 
 /** The charIds a player may set a potential / 练度 for, per game-data object (shared/protocol.js cultivationCharIds). */
 const OPS_IDS = new WeakMap();
@@ -29,7 +30,19 @@ export class PlayerBasics {
   get botControlled() { return this.isBot || this.left || this.autoplay; }
 
   get deployCap() { return Math.max(1, this.gd.deployCap + this.deployCapBonus, this.deployCapMin); }
-  get deployCount() { let n = 0; for (const p of this.board.values()) if (p.kind === 'chess') n++; return n; }
+  /**
+   * The 可部署位 in use: chess standing on the board, EXCEPT the ones whose 卫戍 特质 reads 「部署后不占用可部署位置」
+   * (`bb.no_deploy_slot`, 炸惊模拟 虎狼丸 garrison_zj_60_2_c/_d — placement.js noDeploySlot). So such a piece neither stops at
+   * the cap nor takes a slot from anyone else, and the player's 「剩余可放置」 (views.js) does not go down when it lands
+   * (owner's report 2026-10-17: 「我在剩余1的时候放了它会变成0然后也放不了其他干员」). The semantics stay right for the
+   * readers that just count 「how many people occupy the field」: the bots, the deployCap view, audit.js and aiDigest.js.
+   * @type {number}
+   */
+  get deployCount() {
+    let n = 0;
+    for (const p of this.board.values()) if (p.kind === 'chess' && !noDeploySlot(this.gd, p)) n++;
+    return n;
+  }
   get tempEmpty() { return this.temp.every((x) => x == null); }
 
   /**
@@ -403,6 +416,41 @@ export class PlayerBasics {
   jibianCount(effectId) {
     if (!effectId) return 0;
     return this.effects.filter((e) => e && e.key === `jibian:${effectId}`).length;
+  }
+
+  /**
+   * 惊变 一次性卡的「已消耗」集合 —— 计数器 `jibian:consumed:<effectId>` = 1 的那些 id（玩家级、跨回合持久）。
+   * 存法刻意与死亡回归的 `jibian:siwanghuigui:used` 一致：走已有的 counters 持久化 / 重连 / 存档路径，不新增
+   * PlayerState 字段。docs/ZHAJING.md「match/effectsMeta.js makeCtx」承诺的 `ctx.jibianConsumed()` 就是它。
+   * 追忆用它在**第二次**打到第 14 回合时不再回退（业主 2026-11-03「炸惊追忆重复触发」）。
+   * @returns {Set<string>}
+   */
+  jibianConsumed() {
+    const out = new Set();
+    const c = this.counters || {};
+    for (const k of Object.keys(c)) {
+      if (typeof k !== 'string' || !k.startsWith('jibian:consumed:')) continue;
+      if (!(Number(c[k]) > 0)) continue;
+      const id = k.slice('jibian:consumed:'.length);
+      if (id) out.add(id);
+    }
+    return out;
+  }
+
+  /**
+   * Mark 惊变 `effectId` consumed for the rest of the match (a persistent counter, so it survives a reconnect like
+   * every other once-per-match flag).
+   * @param {string} effectId
+   * @returns {boolean} whether this call is what marked it (false = already consumed / bad id)
+   */
+  jibianMarkConsumed(effectId) {
+    if (!effectId || typeof effectId !== 'string') return false;
+    if (!this.counters) this.counters = {};
+    const k = `jibian:consumed:${effectId}`;
+    if (Number(this.counters[k]) > 0) return false;
+    this.counters[k] = 1;
+    this.dirty?.();
+    return true;
   }
 
   /** The ids of every 惊变 card this player owns (no duplicates, in pick order). */

@@ -398,6 +398,53 @@ K.preparation_start_add_special_goods_every_n_round = (ps) => ({
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// 炸惊模拟 · 祀（`band_zj_si`【长兄如父】，`zjOnly`）。这条策略的三个 buff 键此前**一个 handler 都没有**：
+// `bandMetaHandler` 对不认识的键 `continue`，一个都不认识就返回 null，`registerMeta` 因此从不
+// `registry.band('band_zj_si', …)` —— 整条策略在局内是**空转**（发不出重岳，也拿不到那 50 资金换的岁干员）。
+//
+//   文案：第1回合获得一名精锐重岳（炎 / 岁 / 迅捷盟约），其发动技能时使已激活的【炎】、【迅捷】层数+1；
+//         累计花费50资金后，获得1名4阶及以上随机的精锐<岁>干员。（技能局内可切换）
+//
+//   zj_si_grant_chyue  → R1 整备期发一名**精锐重岳**（`chess_zj_chyue_b`：data/chess.json 里
+//                        `grantOnly: true` + `visible: false`，它本来就不进商店池、不进名册，只能被发放，
+//                        所以必须 `requirePool: false`，否则 `grantChess` 会因为卡池没有这份拷贝而拒发）。
+//   zj_si_skill_layers → **不另写 handler**：那半句是重岳自己的卫戍（`garrison_zj_chyue_yan` /
+//                        `garrison_zj_chyue_swift`，`act1autochess_gar_event_useskill` → 开启技能时已激活的【炎】/
+//                        【迅捷】各 +1），随棋子一起到场；再写一遍就是双算（test/match/zj-band-si-chain.test.js 钉住 +1）。
+//   zj_si_spend_sui    → 本局累计花费 ≥ bb.spend（50）时，发一名 4 阶以上的**精锐**<岁>干员：先抽一条 4 阶以上的
+//                        本体《岁》记录，再取它的 goldenId（「精锐」= `_b` 记录，不另编数字）。
+const ZJ_SI_CHYUE = Object.freeze(['chess_zj_chyue_b', 'chess_zj_chyue_a']);
+
+K.zj_si_grant_chyue = () => ({
+  onPrepStart(ctx) {
+    if (ctx.round !== 1 || ctx.counter('band:zj_si:chyue') > 0) return;
+    const id = ZJ_SI_CHYUE.find((cid) => ctx.gd.chess(cid));
+    if (id && ctx.grantChess(id, { source: 'band', requirePool: false })) ctx.setCounter('band:zj_si:chyue', 1);
+  },
+});
+
+K.zj_si_spend_sui = (ps) => ({
+  onSpend(ctx, ev) {
+    if (ctx.counter('band:zj_si:sui') > 0) return;
+    const need = Math.max(1, int(ps[0].spend, 50));
+    const spent = ctx.incCounter('band:zj_si:spent', Math.max(0, int(ev.amount, 0)));
+    if (spent < need) return;
+    // 4 阶及以上的《岁》：抽本体（精锐记录不进池），再升成它的精锐（gd.goldenIdOf）。抽不到就不记「已发」——
+    // 下一笔花费重试，别把这条一局一次的效果吞掉。
+    const base = ctx.rollChess({
+      bond: 'suiShip',
+      maxTier: 6,
+      filter: (cid) => {
+        const c = ctx.gd.chess(cid);
+        return !!c && !c.isGolden && Math.max(1, int(c.tier, 1)) >= 4;
+      },
+    });
+    const id = base ? ctx.gd.goldenIdOf(base) : null;
+    if (id && ctx.grantChess(id, { source: 'band', requirePool: false })) ctx.setCounter('band:zj_si:sui', 1);
+  },
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 // 鸭爵 “神秘顾客”: "从第5回合起，你和队友遭遇的部分敌人可能会替换为<鸭爵><高普尼克><流泪小子><圆仔>，击倒这些敌人者获得1资金奖励
 // （包括联防阶段）". A global handler rewrites the battle spawn list of every alive player while the band is held by that
 // player or a teammate: from round `round`, in the normal battle, the Final Assault and the Hidden Core (PRTS 卫戍协议：盟约

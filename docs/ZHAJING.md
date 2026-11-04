@@ -223,7 +223,7 @@
 | `player/round.js:62`（`endPrep` 清资金） ⏳ | `if (!this.gd.leftoverKeptBands.includes(this.bandId)) this.funds = 0;` | `&& !this.gd.leftoverFundsKept` | 炸惊资金永不清零 |
 | `player/round.js:138`（`bondsView`） ✅ | `bondsWithGains(this.bonds, this.pendingLayerGains)` | 若在 0.3.3 保留 `layerGainRoom` 的全局 cap，则这里要按 `gd.bondLayerCap` 再夹一次 | 视图层的层数显示 |
 | `player/round.js:198`（`battleInput` 组装） ⏳ | `bonds: bondSnapshot(...)` | 加 `jibianFlags: { doubler: … 'jibian:diecengshou:until' >= round }`（包内做法） | 叠层手/加入大群这类「整备侧事实 → 战斗侧」的透传 |
-| `player/items.js:116`/`138`（装备槽） ⏳ | `const policy = morphSlotPolicy(ruleOption(this.m?.rules, 'morphPairing'), …)`；`policy.slotCap(this.gd.equipPerChess)` | **两条路选一**：①`gd.morphEquipSlot` 直接让 `_isMorphItem` 走第三槽（包内做法）；②复用现成的 `morphPairing: 'plus'` 房间规则 | 变形同构体不占格。见第 8 节 Q-2 |
+| `player/items.js:116`/`138`（装备槽） ✅ | `const rule = gd.morphEquipSlot === true ? 'plus' : gd.rulesOf('morphPairing')`；`morphSlotPolicy(rule, …)` / `policy.slotCap(this.gd.equipPerChess)` | 走 Q-2 的路线①：`gd.morphEquipSlot`（模式数据）只声明**槽位**，借 `plus` 的槽位算术（不占普通格、只接受一件、替换最左普通件），**配对仍是官方口径**（其它装备的 `giveBondId` 全部生效）；`rulesOf` 不被第三格污染。`player/items.js`、`invariants.js`、`bot.js slotFree` 三处同一表达式 | 变形同构体占第三格而不占普通格。见第 8 节 Q-2 |
 | `player/views.js:34`（`effectsView`） ⏳ | `for (const e of this.effects)` 搬 `id/name/desc/iconKind/iconId` | 透传 `jibian` / `rarity` / `flavor` / `enemy` 四个键（包内 `:68`） | 「已选惊变」面板要品质与描述；不透传就只有裸 id |
 | `player/views.js`（`privateView` 的按钮态） ⏳ | — | `spRefresh` / `mysticRefresh` / `deathReturn` / `banteng` / `cheque` / `lpPayment` 六个键 | 惊变卡带的商店栏按钮；缺了按钮不出现（静默） |
 | `player/economy.js:49`（`addLayers` 封顶） ✅ | `this.gd.annihilation && this.gd.unlimitedLayers ? … : layerGainRoom(before, …)` | 同 `settle.js:79` | 层上限 |
@@ -233,15 +233,37 @@
 | `PlayerState.js:221`（`this.effects = []`）/ `:232`（`this.counters = {}`） | 已是通用容器 | 惊变靠 `effects`（`key = jibian:<id>`）与 `counters`（`jibian:<card>:<slot>`）承载，**不需要新字段** | 见 5.2 的「棋盘外状态」 |
 | `PlayerState.js`（新增 `jibianHas(effectId)`） ⏳ | — | `this.effects.some(e => e.key === 'jibian:' + effectId)` | 整备侧问「这名玩家有没有这张卡」的唯一入口（战斗侧对应 `support/index.js:322 hasJibian`） |
 | `match/effectsMeta.js:73`（`KEY_RE`） ⏳ | `/^(garrison\|band\|bond\|item\|choice\|effect\|global):[A-Za-z0-9_\-.:#]+$/` | **加 `jibian`** | **不改＝99 张惊变的整备侧全部静默失效**（注册时直接 `TypeError`，被 try/catch 吞掉）。本稿的第一号静默风险 |
-| `match/effectsMeta.js:494`（`makeCtx`） ⏳ | ctx 提供 `modeId` / `setCounter` / `addFunds` / `addLayers` / `grantItem` / `grantChess` / `rollChess` / `addDeployCap` / `setDeployCapAtLeast` | 加 `enemyJibian: () => m.enemyJibianCards`、`jibianConsumed: () => ps.jibianConsumed`、`markJibianConsumed(id)` | 敌方惊变「神秘顾客」换将要读它；追忆/111真复活吗哥要靠 consumed 集合防重复 |
+| `match/effectsMeta.js:494`（`makeCtx`） ⏳ | ctx 提供 `modeId` / `setCounter` / `addFunds` / `addLayers` / `grantItem` / `grantChess` / `rollChess` / `addDeployCap` / `setDeployCapAtLeast` | 加 `enemyJibian: () => m.enemyJibianCards`（**未做**）、`jibianConsumed: () => ps.jibianConsumed`、`markJibianConsumed(id)`（**已落地**，2026-11-03：落在 `PlayerState.jibianConsumed()` / `jibianMarkConsumed(id)`，键 `jibian:consumed:<effectId>`，与死亡回归的 `jibian:siwanghuigui:used` 同一条 counters 持久化路径） | 敌方惊变「神秘顾客」换将要读它；追忆要靠 consumed 集合防重复 —— 见下方「追忆重复触发」补记 |
 | `match/effectsMeta.js:204`（`investRepeat`） ⏳ | 「获得时」触发次数 | 加 `gd.zhajing` 时的 `investRepeat` 口径：惊变「投资人」把每个 `onGain` 触发两次、真·投资人翻倍 | 包内 `:202-216` |
 | `match/bondsMeta.js:39-44`（`pieceBonds`） ⏳ | `grantedBondsByMorph(items, (id) => gd.item(id), {mode, bondOk})` | 后面追加：`if (gd.zjCombos?.length) for (const id of equipComboBonds(items.map(i=>i.id), gd.zjCombos)) …` | 「同时装备护盾无人机 + 变形同构体 → 企鹅物流」。原版 `giveBondId` 表达不了「特定两件配对」 |
 | `match/builtinMeta.js:134`（人事部文档） ⏳ | `ctx.setDeployCapAtLeast(int(paramsOf(ctx, ev.item).count, 9))` | `if (gd.zhajing) { ctx.addDeployCap(1); return; }` | 炸惊口径是「可部署人数 +1」而不是把上限设成 9 |
 | `match/invariants.js:75`（层数不变式） ✅ | `v <= BOND_LAYER_CAP` | 按 `gd.bondLayerCap` 放宽 | 否则 ZHAJING 局会被自己的不变式判死 |
-| `match/invariants.js:105`（装备槽不变式） ⏳ | `morphSlotPolicy(ruleOption(m.rules,'morphPairing'), …)` | 与 `player/items.js` 用**同一个** policy 对象 | 两处口径不一致＝不变量误报 |
+| `match/invariants.js:105`（装备槽不变式） ✅ | `morphSlotPolicy(gd.morphEquipSlot === true ? 'plus' : gd.rulesOf('morphPairing'), …)` | 与 `player/items.js` 用**同一个**表达式 | 两处口径不一致＝不变量误报 |
 | `match/pool.js:32`（`drawDisabledBonds`）/ `:68`（`SharedPool`） ✅ | 全部经 `gd.visibleChess` | **不需要改** | 池子隔离的收益所在 |
 | `match/finalAssault.js:137`（`hiddenEligible`） ⏳ | `gd.hiddenCore.difficulties` 判定 | 数据侧补 `ZHAJING` | 见 3.1 `hiddenCore` 行 |
 | `match/results.js:72`（称号表） ⏳ | `tr.hiddenCore[gd.difficulty]` | 数据侧给 `ZHAJING` 的行，或确认回落可接受 | 结算称号缺失（不报错） |
+
+> **补记 2026-11-03 ——「追忆重复触发」（业主报）**：惊变「追忆」(`jibian_zhuiji`) 只把 `onRoundWouldStart` 的
+> `ev.round` 从 14 改写成 10，**从来没有记账**。当时 `ctx.jibianConsumed` / `ctx.markJibianConsumed` 在本仓根本不存在，
+> 而卡里写的是可选调用（`?.()`），缺失被静默吞成 `undefined` ⇒ 守卫恒假、记账恒空 ⇒ 每一圈打到第 14 回合都被打回
+> 第 10 回合，整局卡在 10→14 的循环里（单元测试用 mock ctx 提供了这两个方法，所以没抓到）。
+> 现状：`PlayerState.jibianConsumed()` / `jibianMarkConsumed(id)`（`server/match/player/basics.js`，键
+> `jibian:consumed:<effectId>`）经 `makeCtx` 暴露成 ctx 上的同名方法；卡先记账再改写，第二次到 14 不再回退。
+> 回归用例 `test/match/zhajing-zhuiji.test.js` 走真实 Match（含整条 settle → startRound 链），本文件 3.3 表里
+> `jibianConsumed` 那一行因此改为「已落地」。
+>
+> **同日追加 —— 多人多张「追忆」（业主口径：「就是按卡数量」）**：`ctx.jibianConsumed()` 只读**持卡人自己**那份
+> 记账（玩家级 counters，键 `jibian:consumed:<effectId>`），所以**一张卡失效一次**：四人房四人各持一张「追忆」，
+> 就依次把队伍送回第 10 回合四次（第一圈 A 触发、第二圈 B 触发……），四张都用完后再到第 14 回合才正常进入。
+> 不要把它并成队友 / 全场的集合 —— 那会变成「一局只回退一次」，是错的（同一天先这么改过一次，被业主否掉）。
+> 同一个人不会持有同一张卡的第二张（惊变草稿按 `jibianOwnedIds` 排除已拥有，潘多拉魔盒抽的三张也互不重复），
+> 所以「按玩家 × 卡 id 记账」与「按卡数量触发」在可达局面里等价。死亡回归这类「每人一次」的卡走自己的
+> `jibian:siwanghuigui:used`，与本读口径无关。用例：4 人 coop 房每人一张 → 回退 4 次、播报 4 次、四个人各记一次账。
+>
+> **8 / 12 人房同理（业主 2026-11-03「8人 12人房同理」）**：多队房走同一套「按卡数量」口径 —— 8 人房八张 = 回退
+> 8 次、12 人房十二张 = 回退 12 次；12 人房只有 2 张（且分属不同队）就只回退 2 次，与人数 / 队伍数无关，也不因
+> 跨队而失效。MakeCtx 是玩家视角（`ps` 自己那张卡的记账），所以这里不需要任何按队 / 按房的额外分支。用例在
+> `test/match/zhajing-zhuiji.test.js` 的 8 / 12 人房三条（`maxSeats` 走 Match 的 multiTeam 分支）。
 
 ---
 
@@ -281,9 +303,17 @@
 | `content/bonds/addon/zjbonds.js`（新增） ⏳ | 5 条新盟约的战斗实现（战斗里没有效果，数值全在 `zj` 块） | 照搬 | — |
 | `content/bands/battle.js` / `bands/meta.js` ⏳ | 策略实现 | 只在「鸭爵」那条读 `ctx.enemyJibian()` | 敌方惊变「谁选的鸭爵？？」 |
 | `content/garrisons/battle.js` ⏳ | 特质实现 | 二极管（`jibian_erjiguan`）叠层 50/50；塑心 zj 版 | 两张卡的机制 |
-| `content/traitMods.js` ⛔ | 超限模拟的「词条」 | **与炸惊无关**：参考包的 `traitMods.js` 里没有任何 zj 引用（已核对）。不要往这里加东西 | — |
+| `content/traitMods.js` ⛔ | 超限模拟的「词条」 | **与炸惊无关**：参考包的 `traitMods.js` 里没有任何 zj 引用（已核对）。不要往这里加东西——**唯一的例外是业主 2026-11-01 批准的按记录拒绝，见本节末尾** | — |
 | `content/devices.js` ⛔ | 地形与关卡器械 | **与炸惊无关**（参考包同样零引用）。`annihilationFlags().terrainLethal` 是湮灭的，炸惊不用 | — |
 | `content/forge.js` ⛔ | 0.3.3 **没有这个文件** | 参考包的 `forge.js` 是它的自有玩法（用 `battle.zj` 判炸惊）；0.3.3 的对应物是 DSL / `extensions.js`。**不要移植** | — |
+
+**`traitMods.js` 的本条例外（业主 2026-11-01 批准，DESIGN §36.6）**：丰川祥子 `char_4182_oblvns` 自选精英 5 阶 +
+模组 `uniequip_002_oblvns` 的「攻击范围内存在2名及以上敌人时攻击速度+12」被引擎与她的 kit 各算一次
+（普通局 145→133、炸惊局 147→135），修法是按记录拒绝：`KIT_OWNED_RECORDS`（key = charId 与模组 id → `reason:'kit'`）。
+判据是「**只按 charId / 模组 id 拒绝，无 `chess_zj_*` 分支、无炸惊条件判断**」——引擎读到的那张表对炸惊与普通局完全
+一样，炸惊的两个商店棋 `chess_zj_64_b` / `chess_zj_67_b` 照旧由引擎接管（它们解析到 generic kit，引擎规则是唯一实现）。
+这是修正缺陷，不是改炸惊配置。**后续同类改动同样要保持「无炸惊分支」**：谁的 kit 已经实现了某条特性词条，就只往
+`KIT_OWNED_RECORDS` 里加记录，不准在 `traitMods.js` 里写 zj 判断。
 
 ---
 
@@ -338,6 +368,26 @@
 | `match/views.js:140` | `publicView` 带 `spPhaseKind`，客户端据此给特殊阶段换标题 |
 | `player/economy.js` | 恶魔契约（用目标生命支付）、维多利亚的秘密/神秘商店的特殊刷新按钮、板藤套现、高卢银行支票提现 |
 | `public/js/ui/*` | 惊变三选一浮层、已选惊变面板（我方/敌方/羁绊三页）、惊变一览、炸惊规则页、干员调配炸惊页签（`allyScale` 折算后的展示值） |
+
+---
+
+### 3.9 2026-11-03 玩家六条实机报告的修复落点
+
+业主在同一份反馈里给了六条（「两块钱至简 / 虎狼丸占用部署位 / 调和应该 +2 实际 +1 / 3、5、6 本的转职球没给 /
+叠层最多 999 / 酒神的特质不生效 / 转职球占用槽位」——转职球两条合一条算）。逐条根因与落点：
+
+| 报告 | 根因（修复前） | 落点 | 回归用例 |
+|---|---|---|---|
+| 至简卖 2 块 | 炸惊 `chess_zj_39_a/_b` 的 `garrison_zj_39_a/_b` 把 `bb.price: 1` 写成**最终价**（参考包口径），本仓把它当折扣：3 − 1 = 2。`gamedata.chessPrice` 又只读到记录自带 `price: 3` | `gamedata.zjChessPrice()` 硬价格表（只收 `zhajing` 记录、只在炸惊局生效）+ `chessPrice` 最高优先级；`garrisons/meta.js` 的 `SERVER_CHESS_PRICE.onPrice` 在炸惊 zj 记录上 `ctx.setPrice(p)`，官方仍 `modifyPrice(-p)`（至简 3−2=1、红豆 2−1=1 不变） | `test/match/zhajing-simplified-price.test.js` |
+| 虎狼丸占部署位 | `deployCount` 把带 `bb.no_deploy_slot` 的棋也算进去；原来只放行「它自己能不能放」，名额仍被吃掉 | `player/basics.js deployCount` 排除这类棋；`player/placement.js` hand/temp→board 与 board→hand 两条替换路径都按 projected 查上限（防止「虎狼丸 ↔ 普通干员」反复换位刷满场） | `test/match/zhajing-no-deploy-slot.test.js` |
+| 调和人数应 +2 实际 +1 | `bondsMeta.computeBonds` 把加成硬编码成 1，没用 `maniShip.zj.bb.count = 2` | 读 `maniShip.bb.count`（缺省 1）；`harmony` 记实际加成（官方 1 / 炸惊 2），视图与弹窗自动跟着变 | `test/match/zhajing-harmony-count.test.js` |
+| 3/5/6 本没给转职球 | `mode.shopGift = { levels: [3,5,6], itemId: chess_item_6_09_e_a }` 在本仓**没有读取者**（0.3.3 移植时留成「将来可接」的数据） | `gamedata.shopGift` getter + `player/economy.js levelUp()` 在 `onLevelUp` 之后 `acquireItem(itemId, { source: 'shopLevel' })`。注意转职装备**不止这一件**：谜の假面（首次祐天寺若麦）与“S.E.E.S”袖章（首次虎狼丸）是原包另外两件 `canGiveBond` 转职装备，赠礼早已在 `bonds/addon/meta.js` / `mujicaBond.js`；本轮补的是它们在客户端的生效显示 | `test/match/zhajing-shop-gift.test.js`、`test/ui/morph-bonds.test.js` |
+| 叠层最多 999 | 服务端三条写层路径已按 `gd.bondLayerCap`（9999）；剩下的 999 在客户端：战斗 HUD 的 `withLiveLayers` 用共享常量二次夹 999，且 `b.start` 只在超限局带 `bondLayerCap`、`WorkerSimHost.start` 从不把它交给 worker | `shared/constants.js bondLayerCapOf(mode)`；`watchBonds` 按当前模式上限夹（官方/拿不到模式 → 999）；`clientCombat._startMsg` 用 `this.gd.bondLayerCap`（炸惊/超限 9999，普通不下发）；`runner` / `simHost` / `simWorkerRuntime` 把 `b.start.bondLayerCap` 透传成 worker 的实时上限 | `test/match/zhajing-client-cap.test.js`、`test/ui/watch-bonds.test.js` |
+| 酒神的特质不生效 | 卫戍特质 `act1autochess_gar_event_enemy_status_consumed`（麻痹消耗加【维多利亚】层）在 `content/garrisons/battle.js` 的 `INSTALLERS` 里**没有分支**，整条静默失效；后半句「2 个合成精锐」由 `upgradeNum: 2` 早已生效 | 新分支监听引擎 `palsyTrigger`（`ctx.keep === true` = 没消耗，不加层；注册在默认优先级之下，读得到真言等 kit 的最终 keep 判定）→ `fireGain`（bond_by_id + requireActive + 每场 cap） | `test/content/zhajing_garrison_traits.test.js` |
+| 转职球占用槽位 | 炸惊 `mode.morphEquipSlot: true` 在本仓没有读取者，变形同构体按官方两格算；客户端又只按房间规则判断槽位，三件 `canGiveBond` 装备（变形同构体 / 谜の假面 / “S.E.E.S”袖章）在界面上都按两格显示 | 服务端：`gamedata.morphEquipSlot`；三处槽位口径统一为 `gd.morphEquipSlot === true ? 'plus' : gd.rulesOf('morphPairing')`（物品卡/不变式/机器人），配对仍是官方口径（见 Q-2）。客户端：`morphSlotMode` = `mode.morphEquipSlot`（与配对 `morphMode` 分开），接入 `placementContext` / `equipReplaces` / `replaceRequest` 与详情卡；谜の假面 / 袖章 单件生效靠 `zjCombosOf`（bonds.json `zj.equipCombo`）补进详情卡盟约 chips 与盟约弹窗成员行 | `test/match/zhajing-morph-slot.test.js`、`test/ui/morph-bonds.test.js`、`test/ui/plugin-rules.test.js` |
+
+**客户端镜像**：`public/sim/**` 是 `server/sim/**` 的生成镜像（`tools/sync-static-web.mjs`），发版/打包前必须重跑一次，
+否则浏览器里的步兵特质实现仍是旧版（本轮改的是 `content/garrisons/battle.js` 与 `content/garrisons/meta.js`）。
 
 ---
 
@@ -562,7 +612,8 @@
 | `get spRounds()` 里读 `process.env` | 无，且不要加 | 见 3.7 |
 | `spPhaseKind`（含 `process.env` 包裹） | 已落地，**无 env**（`gamedata.js:566`） | 干净版 |
 | `chessInRoster` | 已落地（`:673`） | 名称保留，与参考包一致 |
-| `get leftoverFundsKept` / `get interest` / `get shopGift` / `get enemyCountMul` / `get morphEquipSlot` / `diyDisabled` / `get banish` | **均无** | 按 3.1 / 3.8 分批加 |
+| `get leftoverFundsKept` / `get interest` / `get enemyCountMul` / `diyDisabled` / `get banish` | 仍无 | 按 3.1 / 3.8 分批加 |
+| `get shopGift` / `get morphEquipSlot` | ✅ `gamedata.shopGift`（校验 levels/itemId，非法 ⇒ null）与 `gamedata.morphEquipSlot`（`zhajing && mode.morphEquipSlot === true`），见 3.1 / 3.8 | 2026-11-03：玩家报「3/5/6 本没给转职球」「转职球占槽位」后接线 |
 | `mergeCount` / `poolCopies` | 0.3.3 的 `poolCopies` 多了 co-op 双倍（`:423`，`coopPoolMultiplier`） | 照 0.3.3 的，不要退回参考包版本 |
 | `sellPrice` | 0.3.3 多了 `mode.chessSell` 覆盖（`:361` 附近） | 同上 |
 | `get generation` | 0.3.3 有 `annihilation` 的三段分支（`:1085`） | 炸惊要**自己在最前面早退**：`if (this.mode.difficulty !== ANNIHILATION_DIFFICULTY) return over ? {...base, ...over} : base` —— 已在，直接复用 |
@@ -646,12 +697,16 @@
 收益：零协议改动、零守卫审查。若要「不可跳过」，再用 `paused` 那套帧级状态，而不用新阶段。
 
 **Q-2 变形同构体「不占格」走 `gd.morphEquipSlot` 还是复用现成的 `morphPairing: 'plus'`？**
-0.3.3 已经把这件事做成了**房间规则开关**（`shared/plugins/rules.js:36-39`、`morphSlotPolicy`、`invariants.js:105`），
-而炸惊的模式字段是 `morphEquipSlot: true`。
-*不决的后果*：两条路并行 → 两处装备槽判定口径不一致 → `invariants.js` 误报（`BAD_TARGET` / `carries N items`）。
-*本文推荐*：**复用 `morphPairing: 'plus'`**，但**前提是**先裁决「内置玩法模式能不能声明房间规则」——
-`rules` 现在是插件概念，并且**进 `cs` 哈希**（`shared/plugins/rules.js:6`）。若内置模式不许声明，就走 `gd.morphEquipSlot`，
-并且 `_isMorphItem`（`player/items.js:109` 一带）与 `invariants.js:105` **必须共用同一个 policy 对象**。
+**已裁决（2026-11-03，按参考包口径）**：`gd.morphEquipSlot`（模式数据）只声明**槽位**，三处调用点
+（`player/items.js _slotPolicy`、`invariants.js`、`bot.js slotFree`）统一写成
+`gd.morphEquipSlot === true ? 'plus' : gd.rulesOf('morphPairing')`，借 `plus` 的槽位算术：不占普通格、只接受一件、
+第三件普通装备替换最左普通件。**配对语义不借**：`rulesOf('morphPairing')` 在炸惊仍是 `official`，变形同构体与
+其它装备同穿时「其它装备写明的盟约一并生效」（物品文案），与参考包一致；`'plus'` 房间规则（只配最左一件）仍是
+插件/房间自己的选择。`rulesOf` 不再为第三格特判，因此也不会把 `plus` 的配对口径漏进战斗侧
+（`combat.js _morphBattleOpt` / `sim/spec.js` / `support/index.js` 全走官方配对）。
+*历史*：0.3.3 先把这件事做成房间规则开关（`shared/plugins/rules.js:36-39`、`morphSlotPolicy`），而炸惊的模式字段是
+`morphEquipSlot: true`；两条路并行的风险是两处装备槽判定口径不一致（`invariants.js` 误报 `carries N items`），
+现在由「同一表达式、三处复制」消除。
 
 **Q-3 `bondLayerCap: 9999` 怎么落地？**
 0.3.3 的层上限是进程级 `bondLayerCapLive`（`shared/constants.js:130-140`，超限局用 `setBondLayerCap(9999)` 临时抬高）。

@@ -210,7 +210,8 @@ export class MatchSettle {
 
   finish({ victory, hiddenCleared = false, reason = 'defeat' }) {
     // A command that ends a test match must be audited/counted before publishing its result.
-    if (this.test && this._testApplying) { this._testOutcome = { victory, hiddenCleared, reason }; return; }
+    const hiddenClearedAll = !!hiddenCleared || this.hiddenCleared === true;
+    if (this.test && this._testApplying) { this._testOutcome = { victory, hiddenCleared: hiddenClearedAll, reason }; return; }
     if (this.ended || this.disposed) return;
     this.offersDispose();
     this.ended = true;
@@ -224,7 +225,7 @@ export class MatchSettle {
     this.phase = PHASE.RESULT;
     this.deadline = 0;
     for (const f of this.fields) f.live = false;
-    this.outcome = { victory: !!victory, hiddenReached: this.hiddenReached, hiddenCleared: !!hiddenCleared, reason };
+    this.outcome = { victory: !!victory, hiddenReached: this.hiddenReached, hiddenCleared: hiddenClearedAll, reason };
     let result;
     try {
       result = buildResult(this, this.outcome);

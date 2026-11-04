@@ -2,8 +2,10 @@
 //
 // 在大厅页里动态 import 组件，用 preact 直接挂到 DOM，验证：
 //   · ui/chatBox.js 的面板、日志行、触发按钮
-//   · ui/infiniteHud.js 的 1×/2× 开关（2× 的 is-fast 状态）与「本局词条」弹层
+//   · ui/infiniteHud.js 的 1×/2× 开关（2× 的 is-fast 状态）
 // 这样不必真的开一局超限，也能证明组件在真实 CSS/浏览器里画得出来。
+// 旧版「本局词条」徽章（TraitBadge / .gtrait*）已随 TRAIT_DRAFT 于 2026-11-02 删除；Boss 词缀 pill（.gaffix）
+// 也于 2026-11-03 随整条词缀机制一起删除，这里都不再有它们。
 //
 //   SP_BASE=http://127.0.0.1:3011 SP_VIEWPORT=667x375 node devtools/render-check-hud.mjs
 import fs from 'node:fs';
@@ -39,7 +41,7 @@ const result = await page.evaluate(async () => {
   const { render } = await import('/vendor/preact.module.js');
   const { html } = await import('/js/ui/components.js');
   const { ChatBox } = await import('/js/ui/chatBox.js');
-  const { InfiniteSpeedToggle, TraitBadge } = await import('/js/ui/infiniteHud.js');
+  const { InfiniteSpeedToggle } = await import('/js/ui/infiniteHud.js');
   const sp = globalThis.__SP__;
   sp.store.set({ chatMessages: [
     { playerId: 'p1', name: '博士甲', seat: 0, isSpectator: false, text: '攻打右路！', at: Date.now() },
@@ -53,21 +55,14 @@ const result = await page.evaluate(async () => {
   render(html`<div class="gm">
     <div style="position:absolute;right:0;top:0;display:flex;gap:6px">
       <${InfiniteSpeedToggle} speed=${2} onSpeed=${(s) => speeds.push(s)} />
-      <${TraitBadge} mods=${[
-        { round: 17, id: 'guard', name: '守御', polarity: 'pos', text: '防御力提升' },
-        { round: 18, id: 'weak', name: '虚弱', polarity: 'neg', text: '攻击力下降' },
-      ]} />
     </div>
     <${ChatBox} active=${false} onToggle=${() => {}} showTrigger=${true} />
   </div>`, host);
   await new Promise((r) => setTimeout(r, 300));
   const speed = host.querySelector('.gspeed');
   speed?.click();
-  const badge = host.querySelector('.gtrait__btn');
-  badge?.click();
   await new Promise((r) => setTimeout(r, 300));
   const panel = host.querySelector('.chat-panel');
-  const pop = host.querySelector('.gtrait__pop');
   return {
     chat: !!panel,
     chatTrigger: !!host.querySelector('.chat-trigger-btn'),
@@ -76,17 +71,14 @@ const result = await page.evaluate(async () => {
     speed: !!speed,
     speedFast: !!host.querySelector('.gspeed.is-fast'),
     speedClicked: speeds,
-    badge: !!badge,
-    popup: !!pop,
-    popupRows: pop ? pop.querySelectorAll('.gtrait__row').length : 0,
   };
 });
 console.log('hud:', JSON.stringify(result));
 await page.screenshot({ path: `${OUT}/8-hud-${vw}x${vh}.png` });
 
-// the chat panel / trait popup are fixed overlays: make sure they stay inside this viewport
+// the chat panel is a fixed overlay: make sure it stays inside this viewport
 const bounds = await page.evaluate(() => {
-  const rects = ['.chat-panel', '.gtrait__pop'].map((s) => {
+  const rects = ['.chat-panel'].map((s) => {
     const el = document.querySelector(s);
     if (!el) return null;
     const r = el.getBoundingClientRect();
@@ -103,7 +95,6 @@ await browser.close();
 
 const ok = result.chat && result.chatTrigger && result.chatLines === 2 && result.chatFixed === 'fixed'
   && result.speed && result.speedFast && result.speedClicked[0] === 1
-  && result.badge && result.popup && result.popupRows === 2
   && bounds.every((b) => b && b.inside) && own.length === 0;
 console.log('\nRESULT:', ok ? `OK — 聊天与超限 HUD 组件在 ${vw}×${vh} 内渲染/交互正常` : 'CHECK ABOVE');
 process.exit(ok ? 0 : 1);

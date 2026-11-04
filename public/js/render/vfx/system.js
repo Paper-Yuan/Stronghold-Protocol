@@ -23,6 +23,10 @@ import { FxGL } from './gl.js';
 import { Effect } from './effect.js';
 import { FrameData, cameraBasis } from './geom.js';
 import { mat4, mat4Mul } from './math.js';
+import { POST } from './post.js';
+
+/** Which pass blooms: the over pass (particles) does, the ground pass's flat decals do not (see POST.ground). */
+const BLOOM_PASS = Object.freeze({ ground: POST.ground, over: true });
 
 export const TIERS = Object.freeze(['off', 'lite', 'full']);
 export const MAX_EFFECTS = Object.freeze({ lite: 90, full: 220 });
@@ -131,6 +135,12 @@ export class OfficialFx {
     this.fd = new FrameData();
     this.items = { ground: [], over: [] };
     this.needDepth = false;
+    // per pass: the ZTest materials of a pass need the board heightfield in ITS depth buffer (with the HDR target each
+    // pass has its own; without it both share the canvas's, one pre-pass a frame)
+    this.needDepthPass = { ground: false, over: false };
+    this.depthDonePass = { ground: -1, over: -1 };
+    // HDR accumulation + bloom of the over pass (render/vfx/post.js; 0 = off = the effects draw straight onto the canvas)
+    this.postLevel = 0;
     this.particles = 0;
     this.dropped = 0;
     this.hfSig = null;
@@ -159,6 +169,14 @@ export class OfficialFx {
   get active() { return this.tier !== 'off' && !this.unsupported && this.lib.available; }
 
   get lite() { return this.tier === 'lite'; }
+
+  /** Bloom level 0 | 1 | 2 (0 = off). Applied to the renderer now and to the one a later frame builds. */
+  setPost(level) {
+    const lv = level === 1 || level === 2 ? level : 0;
+    this.postLevel = lv;
+    if (this.glr) this.glr.setPost(lv);
+    return this.postLevel;
+  }
 
   setTier(t) {
     const tier = TIERS.includes(t) ? t : 'off';
@@ -345,10 +363,10 @@ export class OfficialFx {
     fd.reset();
     const g = this.items.ground, o = this.items.over;
     g.length = 0; o.length = 0;
-    let seq = 0, depth = false;
+    let seq = 0, depth = false, depthGround = false, depthOver = false;
     const sink = (e) => {
       e.seq = seq++;
-      if (e.mat.state.zTest) depth = true;
+      if (e.mat.state.zTest) { depth = true; if (e.ground) depthGround = true; else depthOver = true; }
       (e.ground ? g : o).push(e);
     };
     for (const fx of this.effects) fx.gather(basis, sink);
@@ -371,6 +389,8 @@ export class OfficialFx {
       list.length = w;
     }
     this.needDepth = depth;
+    this.needDepthPass.ground = depthGround;
+    this.needDepthPass.over = depthOver;
     this.glr.upload(fd);
   }
 
@@ -389,9 +409,24 @@ export class OfficialFx {
     try {
       if (pass === 'ground' || this.prepared !== this.frameNo) this._warmStep();
       if (this.prepared !== this.frameNo) this._prepare(renderer);
+      // the renderer may have been built after this view's post level was set (a battle's first frame)
+      if (this.glr.post.level !== this.postLevel) this.glr.setPost(this.postLevel);
       const items = this.items[pass];
-      if (this.needDepth && this.depthDone !== this.frameNo) { this.glr.depthPrepass(this.vpB); this.depthDone = this.frameNo; }
-      if (items.length) this.glr.draw(items, { vp: this.vpU, cam: this.camU, time: this.time, half: this.lite, pass: this.frameNo * 2 + (pass === 'over' ? 1 : 0) });
+      // HDR + bloom (render/vfx/post.js): the pass draws into its own RGBA16F target and is composited back here, at
+      // this pass's place in the frame, before Pixi draws the next layer. Off / unsupported / nothing to draw → the old
+      // direct path, untouched (postLevel 0 never binds a framebuffer).
+      const hdr = items.length > 0 && this.glr.post.begin();
+      try {
+        const needDepth = hdr ? this.needDepthPass[pass] : this.needDepth;
+        const done = hdr ? this.depthDonePass[pass] : this.depthDone;
+        if (needDepth && done !== this.frameNo) {
+          this.glr.depthPrepass(this.vpB);          // into the depth buffer that is bound: the target's, or the canvas's
+          if (hdr) this.depthDonePass[pass] = this.frameNo; else this.depthDone = this.frameNo;
+        }
+        if (items.length) this.glr.draw(items, { vp: this.vpU, cam: this.camU, time: this.time, half: this.lite, pass: this.frameNo * 2 + (pass === 'over' ? 1 : 0) });
+      } finally {
+        if (hdr) this.glr.post.end(pass === 'over' ? BLOOM_PASS.over : BLOOM_PASS.ground);
+      }
     } catch (err) {
       if (!this._warned) { this._warned = true; console.error('[fx] render failed', err); }
     } finally {
@@ -406,6 +441,9 @@ export class OfficialFx {
       tier: this.tier, available: this.available, effects: this.effects.length, pending: this.pending.length, particles: this.particles, reused: this.pooled,
       systems, dropped: this.dropped, draws: this.glr ? this.glr.stats.draws : 0, programs: this.glr ? this.glr.stats.programs : 0,
       textures: this.glr ? this.glr.stats.textures : 0, texMB: this.glr ? Math.round(this.glr.stats.texBytes / 1048576) : 0,
+      // HDR + bloom: the level in force, whether the target exists, its size and the smoothed fx-side ms of the post chain
+      post: this.postLevel, postActive: !!(this.glr && this.glr.post.active), postMs: this.glr ? Math.round(this.glr.post.stats.ms * 100) / 100 : 0,
+      postRT: this.glr ? `${this.glr.post.stats.width}x${this.glr.post.stats.height}` : null, postMB: this.glr ? this.glr.post.stats.rtMB : 0,
     };
   }
 

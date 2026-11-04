@@ -39,6 +39,17 @@ const VOICE_ID_LANG = 'CN';
  * same slots and lines as `audio.voice`, under `audio/voice/jp/`. The client plays it when the player picks 日本語
  * (settings 语音语言) and falls back to `audio.voice` for a line it lacks (public/js/audio.js voiceLine). The owner's
  * request of 2026-10-08 「全套的日配语音」: the JP dub of every line the game plays, beside the Chinese one.
+ *
+ * What decides membership, and why it is NOT 「already in `audio.voice`」 (2026-11-01): a `voiceJp` entry needs the
+ * operator to be fielded (`chars[charId]`) and to have `CN_*` voice words in the zh_CN charword table — the slot index
+ * (audio.mjs indexVoice) is a *numbering*, never a list of downloaded files. A 联动 operator has its official lines
+ * only as `LINKAGE`: charword `voiceLangDict` carries `LINKAGE` and no `CN_MANDARIN` / `JP` / `EN` / `KR`, so
+ * ArknightsAssets2 dumps the lines under `voice/` (the JP tree) and never under `voice_cn/` — every
+ * `voice_cn/<charId>/cn_nn.mp3` is a 404. 结城理 `char_4217_makoto`, 丰川祥子 `char_4182_oblvns` and the BanG Dream
+ * collab five are exactly that, so they hold a `voiceJp` entry and NO `voice` one: the Chinese tree is never filled
+ * from the JP files (`voice_cn/` stays empty for them), and the client plays their JP line with no fallback
+ * (voiceLine). Gating this tree on `voice[charId]` would drop the only dub these operators have — which is why the
+ * gate below is `chars`, not `voice`.
  */
 export const VOICE_JP_LANG = 'jp';
 
@@ -772,6 +783,8 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
   const voiceTree = (lang, dirOf = null) => {
     const tree = {};
     for (const [charId, slots] of voiceSlotsByChar) {
+      // `chars` is the ONLY gate — deliberately not `voice[charId]`. A LINKAGE-only collab operator (no 中配 at all,
+      // its official lines exist under `voice/` only; VOICE_JP_LANG above) belongs in the JP tree and nowhere else.
       if (!chars[charId]) continue;          // only the operators this game can field (`chars`: the 138 pool charIds and the 自选 picks)
       const dir = dirOf ? dirOf(charId) : null;
       if (dirOf && !dir) continue;

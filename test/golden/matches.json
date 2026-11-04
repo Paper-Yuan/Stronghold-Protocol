@@ -2001,7 +2001,7 @@
       }
     },
     "coop2-NORMAL-1-unowned-roster": {
-      "about": "coop NORMAL, 1 bot seat(s) + 1 human seat (AI 托管) without 64 operators (补位 stand-ins), seed 1",
+      "about": "coop NORMAL, 1 bot seat(s) + 1 human seat (AI 托管) without 55 operators (补位 stand-ins), seed 1",
       "fast": true,
       "mode": "coop",
       "difficulty": "NORMAL",

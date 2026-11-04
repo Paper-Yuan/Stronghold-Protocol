@@ -117,6 +117,15 @@
 .sw-text .rt span, .sw-cd__desc span, .sw-cd__abil .rt span { font-size: inherit; }
 .sw-text__h { margin: 0 0 .04rem; font-size: max(calc(.21 * var(--t)), 13px); color: var(--mint-300, #8ff0d2); }
 .sw-text .sw-text__bonds { margin-top: .12rem; display: flex; flex-wrap: wrap; align-items: center; gap: .08rem; font-size: max(calc(.16 * var(--t)), 11px); color: #c7cfcd; }
+/* 效果按档拆开 (业主 2026-11-01): a negative relic whose record carries Ⅰ/Ⅱ/Ⅲ tiers no longer prints one stuck-together
+   line (「20% / 30% / 45%」) in the codex detail; it prints one row per tier — tier mark + that tier's own effect. The
+   cutting is the in-match one (`tierRowsOf`, ui/overlimitRelics.js); this file only styles it. The codex has no
+   "current tier", so all three rows are even: no is-cur, no dimming. */
+.sw-tiers { display: flex; flex-direction: column; gap: .04rem; }
+.sw-tiers__line { display: flex; align-items: baseline; gap: .1rem; min-width: 0; overflow-wrap: anywhere; }
+.sw-tiers__lab { flex: none; min-width: 1.1em; padding: 0 .08rem; font-style: normal; text-align: center;
+  font-size: max(calc(.16 * var(--t)), 11px); line-height: 1.5; color: var(--mint-300, #8ff0d2);
+  border: 1px solid rgba(143, 240, 210, .45); border-radius: .06rem; }
 /* 超限视图的盟约强化块 (业主 2026-11-01): the `inf` overlay's 超限模拟 lines, read from data/bonds.json. A lit plate
    with the bond's own accent so the strengthening is visible without scrolling the description; the header reuses the
    existing 超限模拟 msgid. */

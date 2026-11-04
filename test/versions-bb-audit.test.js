@@ -178,8 +178,9 @@ const VERSION_ONLY = Object.freeze({
 // (MUJICA_AMORIS / MUJICA_TMORIS) and two play-set garrison traits, and the 上半 levitate trait V2_1 never had.
 const MISSING_KEYS = Object.freeze({
   'data/versions/act2autochess-v2_1': [
-    'act1autochess_gar_levitate_once', 'act2autochess_gar_event_self_status', 'bond_multi_layer_char_goods_price_bond_discount',
-    'MUJICA_AMORIS', 'MUJICA_TMORIS', 'SERVER_ADD_MULTIPLE_BOND', 'silence_attachment',
+    'act1autochess_gar_event_enemy_status_consumed', 'act1autochess_gar_levitate_once', 'act2autochess_gar_event_self_status',
+    'bond_multi_layer_char_goods_price_bond_discount', 'MUJICA_AMORIS', 'MUJICA_TMORIS', 'SERVER_ADD_MULTIPLE_BOND', 'silence_attachment',
+    'zj_fuuka_sees_deploy', 'zj_si_grant_chyue', 'zj_si_spend_sui',
   ],
 });
 

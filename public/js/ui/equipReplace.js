@@ -38,7 +38,7 @@ export function replaceRequest(ctx, intent, getChess = () => null, getItem = () 
   const equipped = (Array.isArray(target.items) ? target.items : []).filter((it) => isObj(it) && Number.isInteger(it.uid));
   const rec = (id) => getItem(id) || null;
   let options = equipped;
-  if (ctx?.morphMode === 'plus') {
+  if ((ctx?.morphSlotMode ?? ctx?.morphMode) === 'plus') {
     const policy = morphSlotPolicy('plus', (it) => !!rec(typeof it === 'string' ? it : it?.id)?.canGiveBond);
     if (!policy.occupies(rec(item.id))) return null;
     if (policy.slotsUsed(equipped) < policy.slotCap(2)) return null;

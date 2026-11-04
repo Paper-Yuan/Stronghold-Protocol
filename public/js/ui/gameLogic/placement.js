@@ -195,9 +195,9 @@ export function indexPieces(priv) {
  * (`field` = `deployFieldOf(pub, myId)`: the own board, or the player's half of the boss field in a boss round).
  * @param {{ priv:any, stage:any, editable:boolean, field?:'normal'|'bossL'|'bossR', getChess?:(id:string)=>any,
  *   getToken?:(id:string)=>any, getItem?:(id:string)=>any, getEffect?:(id:string)=>any,
- *   morphMode?:'official'|'plus' }} o
+ *   morphMode?:'official'|'plus', morphSlotMode?:'official'|'plus' }} o
  */
-export function placementContext({ priv, stage, editable, field = 'normal', getChess = () => null, getToken = () => null, getItem = () => null, getEffect = () => null, backups = null, morphMode = 'official' }) {
+export function placementContext({ priv, stage, editable, field = 'normal', getChess = () => null, getToken = () => null, getItem = () => null, getEffect = () => null, backups = null, morphMode = 'official', morphSlotMode = null }) {
   const pieces = indexPieces(priv);
   const boardAt = new Map();
   for (const e of pieces.values()) if (e.area === 'board') boardAt.set(tileKey(e.row, e.col), e);
@@ -217,7 +217,7 @@ export function placementContext({ priv, stage, editable, field = 'normal', getC
   // server's authoritative bench (shared/constants.js benchSizeOf), never from GEO.HAND_SIZE — the constant is only the
   // fallback for a priv that carries no hand (unit tests, a half-built state), which keeps the official paths identical
   const handSize = benchSizeOf(priv);
-  return { priv, pieces, boardAt, handAt, handSize, deploy, cap, count, field, editable: !!editable, getChess, getToken, getItem, backups, morphMode: morphMode === 'plus' ? 'plus' : 'official' };
+  return { priv, pieces, boardAt, handAt, handSize, deploy, cap, count, field, editable: !!editable, getChess, getToken, getItem, backups, morphMode: morphMode === 'plus' ? 'plus' : 'official', morphSlotMode: morphSlotMode === 'plus' ? 'plus' : (morphSlotMode === 'official' ? 'official' : null) };
 }
 
 /**
@@ -427,7 +427,8 @@ const PROMOTE_KEYS = new Set(['use_equip_upgrade_char', 'equip_round_start_upgra
  */
 export function equipReplaces(ctx, uid, targetPiece) {
   const items = targetPiece?.items;
-  if (ctx?.morphMode === 'plus') {
+  // 炸惊's third equip slot (morphSlotMode) is the SLOT rule; a room's 'plus' rule uses the same arithmetic.
+  if ((ctx?.morphSlotMode ?? ctx?.morphMode) === 'plus') {
     if (!Array.isArray(items)) return false;
     const policy = morphSlotPolicy('plus', (it) => !!ctx.getItem?.(typeof it === 'string' ? it : it?.id)?.canGiveBond);
     const incoming = ctx.getItem?.(ctx.pieces?.get(uid)?.piece?.id);

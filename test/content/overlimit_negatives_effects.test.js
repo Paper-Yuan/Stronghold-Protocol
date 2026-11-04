@@ -1,19 +1,30 @@
 // test/content/overlimit_negatives_effects.test.js — 超限模拟「负面词条」第二批：战斗侧 + 整备侧逐条数值
 // （业主 2026-10-31 第二批，17 行表文逐条对齐 docs/research/24-overlimit-negative-relics.json）。
+// 业主 2026-11-03 把带档位的 8 条从 Ⅰ–Ⅲ 扩到 Ⅰ–Ⅴ（Ⅳ/Ⅴ 是 [ASSUMED] 外推），本文件的数值断言同步到 5 档。
 //
 // 口径（与 test/content/overlimit_relics_effects.test.js 同一套）：
 //   · 每条**至少一条带具体数值的断言**（属性倍率 / 层数 / 次数 / 定值 / 闪避概率）；
 //   · 对照局 = 同样的场、**一条负面词条都没有**（`negs: []`），所以断言的是「这条负面带来的那一份」；
 //   · 随机项（D15 的闪避掷骰）用 `b.rng = () => …` 钉死，不依赖真实骰子；
 //   · 普通 / 湮灭 / 炸惊一帧不变：`flags.overlimit` 为假时**一个监听器都不挂**（最后两条）。
+//   · 「数据 5 档 ↔ sim 的 TIERS 表逐条一致」用行为侧的观测值钉住（TIERS 不导出）：8 条 × 5 档全部比一遍，
+//     见「数据 ↔ sim」那一节。
 //
 // 落点写在每条 test 的名字里：敌方属性走 buff mods（units.js _recalc）、入场走 enemySpawn、免死走 fatal、
 // 闪避走 hit、定值走 damageOutput / heal、抵消负面走 beforeStatus、每回合经费走 registerMeta 的 onIncome。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
 import { install as installNegative, registerMeta } from '../../server/sim/content/overlimitNegative.js';
+
+/** 负面词条数据（sim 的 TIERS 是它的手抄本，这里逐条比）。 */
+const NEG = JSON.parse(readFileSync(new URL('../../data/relicsOverlimitNegative.json', import.meta.url), 'utf8')).entries;
+const negById = new Map(NEG.map((e) => [e.id, e]));
+/** 带档位的 8 条（D01…D08）：数据里 tiers 有 5 条。 */
+const TIERED = NEG.filter((e) => Array.isArray(e.tiers) && e.tiers.length).map((e) => e.id);
+const TIER_LABELS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
 
 const OP_ID = 'olneg_op_a';
 const ENEMY = 'olneg_enemy';
@@ -67,15 +78,17 @@ const hit = (h, amount = 1000, opts = {}) => {
 const hookCounts = (b) => Object.fromEntries(['hit', 'damaged', 'fatal', 'beforeStatus', 'damageOutput', 'enemySpawn', 'deploy', 'heal', 'skillStart']
   .map((k) => [k, (b._hooks[k] || []).length]));
 
+/** registerMeta 注册出来的整备侧规则（`overlimit_negatives`，本文件只有这一条）。 */
+const META = [];
+registerMeta({ global: (name, handler) => META.push({ name, ...handler }) });
+
 // =====================================================================================================================
 // 整备侧（D01）
 
-test('LC-D01 破坏力Ⅰ/Ⅱ/Ⅲ：我方每回合发放的经费 −2 / −4 / −6（registerMeta onIncome，最低到 0）', () => {
-  const globals = [];
-  registerMeta({ global: (name, handler) => globals.push({ name, ...handler }) });
-  assert.equal(globals.length, 1);
-  assert.equal(globals[0].name, 'overlimit_negatives');
-  const onIncome = globals[0].onIncome;
+test('LC-D01 破坏力Ⅰ–Ⅴ：我方每回合发放的经费 −2 / −4 / −6 / −8 / −10（registerMeta onIncome，最低到 0）', () => {
+  assert.equal(META.length, 1);
+  assert.equal(META[0].name, 'overlimit_negatives');
+  const onIncome = META[0].onIncome;
   const incomeOf = (negs, base = 10) => {
     const ev = { income: base };
     onIncome({ overlimitNegatives: () => negs }, ev);
@@ -85,8 +98,14 @@ test('LC-D01 破坏力Ⅰ/Ⅱ/Ⅲ：我方每回合发放的经费 −2 / −4 /
   assert.equal(incomeOf([{ id: 'LC-D01', tier: 0 }]), 8, 'Ⅰ：−2');
   assert.equal(incomeOf([{ id: 'LC-D01', tier: 1 }]), 6, 'Ⅱ：−4');
   assert.equal(incomeOf([{ id: 'LC-D01', tier: 2 }]), 4, 'Ⅲ：−6');
+  // 业主 2026-11-03 扩档：Ⅳ/Ⅴ 两档在整备期按 −8 / −10 结算（基数放大到 20，避免撞到 0 的下限）
+  assert.equal(incomeOf([{ id: 'LC-D01', tier: 3 }], 20), 12, 'Ⅳ：−8');
+  assert.equal(incomeOf([{ id: 'LC-D01', tier: 4 }], 20), 10, 'Ⅴ：−10');
+  assert.deepEqual([0, 1, 2, 3, 4].map((t) => incomeOf([{ id: 'LC-D01', tier: t }], 100)), [98, 96, 94, 92, 90],
+    '五档逐档 = 数据里 tiers[].v.funds');
   assert.equal(incomeOf([{ id: 'LC-D01', tier: null }]), 8, 'tier 缺失按 Ⅰ 读');
   assert.equal(incomeOf([{ id: 'LC-D01', tier: 2 }], 3), 0, '经费最低到 0，不会变成负数');
+  assert.equal(incomeOf([{ id: 'LC-D01', tier: 4 }], 5), 0, 'Ⅴ 档同样夹到 0');
   assert.equal(incomeOf([{ id: 'LC-D02', tier: 2 }]), 10, '别的负面词条不碰经费');
   // 非超限局 / 旧 ctx：没有 overlimitNegatives 就什么都不做
   const ev = { income: 10 };
@@ -97,7 +116,7 @@ test('LC-D01 破坏力Ⅰ/Ⅱ/Ⅲ：我方每回合发放的经费 −2 / −4 /
 // =====================================================================================================================
 // 敌方属性（D02 / D03 / D04 / D05 / D06 / D09 / D11）
 
-test('LC-D02 基础威力增强Ⅰ/Ⅱ/Ⅲ：敌方基础生命 / 攻击 / 防御 +10/20/35%、法抗 ×(1+30%)（Ⅲ 档实测）', () => {
+test('LC-D02 基础威力增强Ⅰ–Ⅴ：敌方基础生命 / 攻击 / 防御 +10/20/35/55/80%、法抗 ×(1+同值)（Ⅲ 档实测）', () => {
   const plain = field({ negs: [] }).enemies()[0];
   assert.equal(plain.s.maxHp, 5e6);
   assert.equal(plain.s.atk, 100);
@@ -112,39 +131,44 @@ test('LC-D02 基础威力增强Ⅰ/Ⅱ/Ⅲ：敌方基础生命 / 攻击 / 防�
   near(e.s.def, 135, '防御 +35%');
   near(e.s.res, 27, '法抗 ×1.35（百分比属性按乘算）');
 
-  // Ⅰ / Ⅱ 档
-  for (const [tier, mul] of [[0, 1.1], [1, 1.2]]) {
+  // 五档逐档（Ⅳ/Ⅴ = +55% / +80%，业主 2026-11-03 扩档）
+  for (const [tier, mul] of [[0, 1.1], [1, 1.2], [2, 1.35], [3, 1.55], [4, 1.8]]) {
     const x = field({ negs: [{ id: 'LC-D02', tier }] }).enemies()[0];
     near(x.s.maxHp, 5e6 * mul, `档 ${tier} 生命`);
     near(x.s.atk, 100 * mul, `档 ${tier} 攻击`);
+    near(x.s.def, 100 * mul, `档 ${tier} 防御`);
+    near(x.s.res, 20 * mul, `档 ${tier} 法抗`);
   }
 });
 
-test('LC-D03 最终威力增强：敌方造成的伤害 +20/30/45%', () => {
-  for (const [tier, mul] of [[0, 1.2], [1, 1.3], [2, 1.45]]) {
+test('LC-D03 最终威力增强：敌方造成的伤害 +20/30/45/65/90%', () => {
+  for (const [tier, mul] of [[0, 1.2], [1, 1.3], [2, 1.45], [3, 1.65], [4, 1.9]]) {
     const e = field({ negs: [{ id: 'LC-D03', tier }] }).enemies()[0];
     near(e.s.dmgDealtMul, mul, `档 ${tier}：造成的伤害 ×${mul}`);
   }
   assert.equal(field({ negs: [] }).enemies()[0].s.dmgDealtMul, 1, '对照局没有增伤');
 });
 
-test('LC-D04 拼点威力增强：敌方攻击力和生命 +10/20/35%', () => {
+test('LC-D04 拼点威力增强：敌方攻击力和生命 +10/20/35/55/80%', () => {
   const e = field({ negs: [{ id: 'LC-D04', tier: 2 }] }).enemies()[0];
   near(e.s.atk, 135, '攻击 +35%');
   near(e.s.maxHp, 5e6 * 1.35, '生命 +35%');
-  const i = field({ negs: [{ id: 'LC-D04', tier: 0 }] }).enemies()[0];
-  near(i.s.atk, 110, 'Ⅰ 档 +10%');
+  for (const [tier, mul] of [[0, 1.1], [4, 1.8]]) {
+    const x = field({ negs: [{ id: 'LC-D04', tier }] }).enemies()[0];
+    near(x.s.atk, 100 * mul, `档 ${tier} 攻击`);
+    near(x.s.maxHp, 5e6 * mul, `档 ${tier} 生命`);
+  }
 });
 
-test('LC-D05 生长：敌方生命值 +25/40/60%', () => {
-  for (const [tier, mul] of [[0, 1.25], [1, 1.4], [2, 1.6]]) {
+test('LC-D05 生长：敌方生命值 +25/40/60/85/115%', () => {
+  for (const [tier, mul] of [[0, 1.25], [1, 1.4], [2, 1.6], [3, 1.85], [4, 2.15]]) {
     const e = field({ negs: [{ id: 'LC-D05', tier }] }).enemies()[0];
     near(e.s.maxHp, 5e6 * mul, `档 ${tier}：生命 ×${mul}`);
     near(e.hp, 5e6 * mul, `档 ${tier}：入场满血`);
   }
 });
 
-test('LC-D06 肉体强化：生命 +25%（Ⅲ）、受到伤害 −25%、造成伤害 +10%', () => {
+test('LC-D06 肉体强化：生命 +25%（Ⅲ）、受到伤害 −25%、造成伤害 +10%；Ⅳ/Ⅴ 生命 40/60%、受伤 30/35%', () => {
   const h = field({ negs: [{ id: 'LC-D06', tier: 2 }] });
   const e = h.enemies()[0];
   near(e.s.maxHp, 5e6 * 1.25, '生命 +25%');
@@ -155,6 +179,13 @@ test('LC-D06 肉体强化：生命 +25%（Ⅲ）、受到伤害 −25%、造成�
   near(dealt, 675, '打到它身上的伤害 ×0.75', 1e-3);
   const plain = field({ negs: [] });
   near(hit(plain, 1000), 900, '对照局：1000 − def 100 = 900', 1e-3);
+  // Ⅳ/Ⅴ：生命 40% / 60%，受伤 30% / 35%，造成伤害恒 +10%
+  for (const [tier, hp, taken] of [[3, 1.4, 0.7], [4, 1.6, 0.65]]) {
+    const x = field({ negs: [{ id: 'LC-D06', tier }] }).enemies()[0];
+    near(x.s.maxHp, 5e6 * hp, `档 ${tier} 生命`);
+    near(x.s.dmgTakenMul, taken, `档 ${tier} 受伤乘区`);
+    near(x.s.dmgDealtMul, 1.1, `档 ${tier} 造成伤害恒 +10%`);
+  }
 });
 
 test('LC-D09 底力：移动速度 / 攻击速度 / 防御力 +25%', () => {
@@ -181,7 +212,7 @@ test('LC-D11 灼烧着的伤口：防御 / 法抗 −50%，攻击力 +75%、造�
 // =====================================================================================================================
 // 成长（D07 / D08）
 
-test('LC-D07 锐利：入场后攻击力在 30 秒内爬升到原来的 130/170/210%（Ⅲ 档，到期不回落）', () => {
+test('LC-D07 锐利：入场后攻击力在 30 秒内爬升到原来的 130/170/210/250/290%（Ⅲ 档实测，到期不回落）', () => {
   const h = field({ negs: [{ id: 'LC-D07', tier: 2 }] });
   const e = h.enemies()[0];
   near(e.s.atk, 100, '刚入场：还没开始加');
@@ -191,15 +222,94 @@ test('LC-D07 锐利：入场后攻击力在 30 秒内爬升到原来的 130/170/
   near(e.s.atk, 210, '30 秒后到 210%', 1e-3);
   h.run(5);
   near(e.s.atk, 210, '到期后换成常驻 buff，数值不回落', 1e-3);
+  // Ⅳ / Ⅴ（业主 2026-11-03 扩档）：250% / 290%
+  for (const [tier, to] of [[3, 250], [4, 290]]) {
+    const y = field({ negs: [{ id: 'LC-D07', tier }] });
+    near(y.enemies()[0].s.atk, 100, `档 ${tier} 刚入场：原值`);
+    y.run(31);
+    near(y.enemies()[0].s.atk, to, `档 ${tier}：30 秒后到 ${to}%`, 1e-3);
+  }
 });
 
-test('LC-D08 坚韧：入场后防御力与法抗在 30 秒内爬升到原来的 130/170/210%', () => {
+test('LC-D08 坚韧：入场后防御力与法抗在 30 秒内爬升到原来的 130/170/210/250/290%', () => {
   const h = field({ negs: [{ id: 'LC-D08', tier: 0 }] });
   const e = h.enemies()[0];
   near(e.s.def, 100, '刚入场：原值');
   h.run(31);
   near(e.s.def, 130, '30 秒后防御 130%（Ⅰ 档）', 1e-3);
   near(e.s.res, 26, '30 秒后法抗 ×1.3', 1e-3);
+  // Ⅳ / Ⅴ：防御与法抗都到 250% / 290%
+  for (const [tier, to] of [[3, 2.5], [4, 2.9]]) {
+    const y = field({ negs: [{ id: 'LC-D08', tier }] });
+    y.run(31);
+    const ey = y.enemies()[0];
+    near(ey.s.def, 100 * to, `档 ${tier}：30 秒后防御 ${to * 100}%`, 1e-3);
+    near(ey.s.res, 20 * to, `档 ${tier}：30 秒后法抗 ×${to}`, 1e-3);
+  }
+});
+
+// =====================================================================================================================
+// 数据 ↔ sim：TIERS 表逐条一致（业主 2026-11-03 扩到 Ⅰ–Ⅴ）
+//
+// sim 的 `TIERS` 是模块私有的（不导出），所以这里不抄它的字面量，而是**按档位跑一遍**、把观测到的数值与
+// `data/relicsOverlimitNegative.json` 的 `tiers[].v` 逐键比：8 条 × 5 档全部比一遍，哪一档哪一键抄错都会红。
+
+/**
+ * 一条负面词条在某一档（0–4）的**可观测数值**，键名与数据 `tiers[].v` 同口径：
+ *   · funds   每回合经费的增减（onIncome 前后差）；
+ *   · hp / atk / def  敌方属性相对基础值的增量（0.25 = +25%）；
+ *   · res     法抗相对基础值的增量；
+ *   · dealt   造成伤害的增量（×1.2 → 0.2）；taken 受到伤害的减量；
+ *   · to      D07 / D08 的爬升目标倍率（D08 的法抗同倍率，另给 resTo）。
+ * 取 6 位小数，免得浮点尾巴把「数值一致」误判成不一致。
+ * @param {string} id @param {number} tier
+ */
+function observeTier(id, tier) {
+  const round6 = (n) => +Number(n).toFixed(6);
+  // 与 sim 的 tv() 同口径：缺失 / 非整数按 Ⅰ 读，越界夹到最后一档
+  const at = Number.isInteger(tier) ? Math.min(4, Math.max(0, tier)) : 0;
+  const v = negById.get(id).tiers[at].v;
+  if (id === 'LC-D01') {
+    const ev = { income: 100 };
+    META[0].onIncome({ overlimitNegatives: () => [{ id, tier: at }] }, ev);
+    return { funds: round6(ev.income - 100) };
+  }
+  const h = field({ negs: [{ id, tier: at }] });
+  const e = h.enemies()[0];
+  if (id === 'LC-D07' || id === 'LC-D08') h.run(31);      // 30 秒爬满（到期换成常驻 buff）
+  const out = {};
+  if ('hp' in v) out.hp = round6(e.s.maxHp / 5e6 - 1);
+  if ('atk' in v) out.atk = round6(e.s.atk / 100 - 1);
+  if ('def' in v) out.def = round6(e.s.def / 100 - 1);
+  if ('res' in v) out.res = round6(e.s.res / 20 - 1);
+  if ('dealt' in v) out.dealt = round6(e.s.dmgDealtMul - 1);
+  if ('taken' in v) out.taken = round6(1 - e.s.dmgTakenMul);
+  if ('to' in v) {
+    out.to = round6(id === 'LC-D07' ? e.s.atk / 100 : e.s.def / 100);
+    if (id === 'LC-D08') out.resTo = round6(e.s.res / 20);   // 法抗与防御同倍率（table 只写了一列）
+  }
+  return out;
+}
+
+/** 数据侧期望：`tiers[tier].v` 原样；D08 额外要求法抗同倍率。 */
+const expectedTier = (id, tier) => {
+  const v = negById.get(id).tiers[tier].v;
+  return id === 'LC-D08' ? { to: v.to, resTo: v.to } : { ...v };
+};
+
+test('数据 ↔ sim TIERS：D01–D08 × Ⅰ–Ⅴ（8 × 5 = 40 组）逐条一致', () => {
+  assert.deepEqual(TIERED, ['LC-D01', 'LC-D02', 'LC-D03', 'LC-D04', 'LC-D05', 'LC-D06', 'LC-D07', 'LC-D08']);
+  for (const id of TIERED) {
+    const e = negById.get(id);
+    assert.equal(e.tiers.length, 5, `${id}: 数据是五档`);
+    assert.deepEqual(e.tiers.map((t) => t.label), TIER_LABELS, `${id}: 档位标记 Ⅰ–Ⅴ`);
+    for (let tier = 0; tier < 5; tier++) {
+      assert.deepEqual(observeTier(id, tier), expectedTier(id, tier), `${id} @ ${e.tiers[tier].label}（tier ${tier}）`);
+    }
+    // 档位越界 / 缺失按 Ⅰ 读（tv 的夹取口径），越界夹到 Ⅴ
+    assert.deepEqual(observeTier(id, null), expectedTier(id, 0), `${id}: tier 缺失按 Ⅰ`);
+    assert.deepEqual(observeTier(id, 99), expectedTier(id, 4), `${id}: 越界夹到 Ⅴ`);
+  }
 });
 
 // =====================================================================================================================

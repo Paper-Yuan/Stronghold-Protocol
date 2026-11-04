@@ -8,11 +8,12 @@
 // Membership = the chess's own `bonds` + bonds granted by 变形同构体 (an item with `canGiveBond`) worn together with
 // an item that has a `giveBondId` (research 02 §2.1).
 // Special rules:
-//   调和 (maniShip): while active, every CORE bond that already has ≥ 1 real member on the board gets count +1
-//                    (one +1 total, research 02 §2.1 [ASSUMED]). Such a state carries `harmony: 1` — the views send it
-//                    (bondList: m.private bonds, m.public players[].bonds), so the client's bond popup can say where the
-//                    extra count comes from without re-deriving the rule (DESIGN §21.26); the battle input does not
-//                    (bondSnapshot).
+//   调和 (maniShip): while active, every CORE bond that already has ≥ 1 real member on the board gets count + bb.count
+//                    (one bonus total, research 02 §2.1; the size comes from the record's `bb.count` — 1 in the official
+//                    data, 2 in 炸惊模拟 where the `zj` overlay block raises it, so this file holds no second constant).
+//                    Such a state carries `harmony: <that bonus>` — the views send it (bondList: m.private bonds,
+//                    m.public players[].bonds), so the client's bond popup can say where the extra count comes from
+//                    without re-deriving the rule (DESIGN §21.26); the battle input does not (bondSnapshot).
 //   助力 (deputShip): tier 1 needs `thresholds[0]` distinct operators; the upper tiers count operators that differ
 //                    in name OR elite state (PRTS 修正).
 //   独行 (soloShip, count_threshold_downward): active iff 1 ≤ count ≤ maxCount (distinct 独行 operators).
@@ -135,7 +136,8 @@ const layersIn = (ps, id) => {
 };
 
 /**
- * Compute every bond's state for a player. `harmony` (only present when it applies) = the +1 that 调和 added to `count`.
+ * Compute every bond's state for a player. `harmony` (only present when it applies) = the bonus 调和 added to `count`
+ * (`maniShip.bb.count`: 1 official, 2 in 炸惊模拟).
  * @param {import('./gamedata.js').GameData} gd
  * @param {{ board: Map<string, any>, hand: Array<any>, layers: Record<string, number>, bondCountBonus?: Record<string, number> }} ps
  * @returns {Record<string, { count: number, active: boolean, tier: number, layers: number, harmony?: number }>}
@@ -156,12 +158,13 @@ export function computeBonds(gd, ps) {
     if (gd.modeInactiveBonds.has(id)) continue;
     raw[id] = rawCount(gd, id, mem, ps);
   }
-  // 调和: +1 to core bonds with ≥ 1 real board member while it is active
+  // 调和: +bb.count (official 1, 炸惊 2) to core bonds with ≥ 1 real board member while it is active
   const harmony = gd.bond(HARMONY_BOND);
   const harmonyActive = harmony && raw[HARMONY_BOND] != null && tierFor(harmony, raw[HARMONY_BOND]) >= 1;
+  const harmonyAdd = Math.max(0, Math.floor(Number(harmony && harmony.bb && harmony.bb.count) || 1));
   for (const id of Object.keys(raw)) {
     const bond = gd.bond(id);
-    const harmonyBonus = harmonyActive && bond.isCore && (onBoard.get(id)?.size ?? 0) >= 1 ? 1 : 0;
+    const harmonyBonus = harmonyActive && bond.isCore && (onBoard.get(id)?.size ?? 0) >= 1 ? harmonyAdd : 0;
     const count = raw[id] + harmonyBonus;
     let tier = tierFor(bond, count);
     if (id === DEPUTY_BOND && tier >= 1) {
@@ -228,9 +231,10 @@ export function activatedLayers(bonds) {
 
 /**
  * View list for m.private / m.public: bonds with members or layers, active first, then layers desc, then data order.
- * An entry whose count includes 调和's +1 carries `harmony: 1` (both views; absent otherwise). `off` (offBondCounts): the
- * mode-off bonds the player has members of follow, in data order, as `{ bondId, count, active: false, tier: 0, layers,
- * off: true }` — the strip's grey 本局禁用 discs; never in computeBonds, so never in the battle input.
+ * An entry whose count includes 调和's bonus carries `harmony: <that bonus>` (both views; absent otherwise). `off`
+ * (offBondCounts): the mode-off bonds the player has members of follow, in data order, as
+ * `{ bondId, count, active: false, tier: 0, layers, off: true }` — the strip's grey 本局禁用 discs; never in
+ * computeBonds, so never in the battle input.
  * @param {import('./gamedata.js').GameData} gd
  * @param {ReturnType<typeof computeBonds>} bonds
  * @param {{ full?: boolean, off?: ReturnType<typeof offBondCounts> }} [opts] full → include thresholds/countsHand (m.private)

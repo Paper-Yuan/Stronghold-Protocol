@@ -106,6 +106,36 @@ export function normalizeSp(sp, players = []) {
   };
 }
 
+/**
+ * 超限「词条」三选一的浮层数据：**每人一手**（服务端 `m.private.relicDraft` = `{ kind, round, negative, cards, retreat? }`，
+ * 见 server/match/match/relicDraft.js）。公开帧 `m.public.sp` 只剩阶段骨架、**不带任何卡片** —— 别人看不到你的候选，
+ * 你也看不到别人的；你选完以后自己那一手就消失（`finishRelicDraft` 清空），浮层随之收起等别人。
+ *
+ * `retreat === true` 只在无限段（R21 起）的词条三选一里下发，意思是「战术撤退」的按钮这一手要画出来
+ * （业主 2026-11-02：撤退按钮从旧版词条抉择浮层挪到这里）；公开帧仍然不变。
+ *
+ * 这里把私有那一手拼成浮层本来就认得 `normalizeSp` 形状（order/turn 都是自己、picks 空、untimed），
+ * 于是 ui/overlimitRelics.js 与 ui/choiceOverlay.js 的两段式点击（armedCard / spTap / cardPickable）一个字节都不用改。
+ * @param {any} pub m.public @param {any} priv m.private @param {string} myId
+ * @returns {any|null} null = 这一帧我没有要展示的手牌（还没轮到我 / 已经选过 / 观战席）
+ */
+export function overlimitRelicSp(pub, priv, myId) {
+  const d = priv && priv.relicDraft;
+  if (!d || !Array.isArray(d.cards) || !d.cards.length || typeof myId !== 'string') return null;
+  const base = normalizeSp(
+    { family: 'overlimit', cards: d.cards, order: [myId], turn: myId, picks: {}, untimed: true },
+    [{ playerId: myId }],
+  );
+  return {
+    ...base,
+    relicKind: (pub && pub.sp && pub.sp.relicKind) || d.kind || null,
+    round: (pub && pub.sp && Number.isInteger(pub.sp.round)) ? pub.sp.round : d.round,
+    negative: d.negative === true || !!(pub && pub.sp && pub.sp.negative === true),
+    // 战术撤退只在无限段（R21+）的词条三选一里出现；浮层按 sp.retreat 决定画不画那颗按钮
+    retreat: d.retreat === true,
+  };
+}
+
 /** Adapt only the recipient's current PREP choice; never write it into the public draft. */
 export function normalizePersonalChoice(pub, priv, myId) {
   const choice = priv?.personalChoice;

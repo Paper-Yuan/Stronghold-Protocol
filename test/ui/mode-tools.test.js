@@ -105,8 +105,10 @@ describe('① the bottom-left corner: 表情 → 设置 → 对话 → 全屏', 
     assert.doesNotMatch(EMOTES_JS, /btnSprite/);
     assert.doesNotMatch(EMOTES_JS, /--ewheel-btn\b/);
     assert.doesNotMatch(EMOTES_JS, /ewheel__label/);
-    // 面板锚点：正方形键的左下角；外框回到官方 313×231（3.13×2.31rem），实高才不会再从按钮顶部往下画
-    assert.match(EMOTES, /\.ewheel__panel \{\n {2}position: absolute; left: -\.15rem; bottom: calc\(100% \+ \.02rem\); z-index: 5;/);
+    // 面板锚点：正方形键的左下角，底边留 .06rem（手机矮屏抬到 .14rem），再叠 --gm-corner-extra（窄屏角落折成两行时抬过上面那行）；
+    // 外框回到官方 313×231
+    assert.match(EMOTES, /\.ewheel__panel \{\n {2}position: absolute; left: -\.15rem; bottom: calc\(100% \+ var\(--gm-corner-extra, 0px\) \+ \.06rem\); z-index: 5;/);
+    assert.match(EMOTES, /@media \(max-height: 600px\) and \(pointer: coarse\), \(max-height: 600px\) and \(any-pointer: coarse\) \{[\s\S]*?\.ewheel__panel \{ bottom: calc\(100% \+ var\(--gm-corner-extra, 0px\) \+ \.14rem\); \}/);
     assert.match(EMOTES, /\.ewheel__panel \{[^}]*width: min\(3\.13rem, calc\(100vw - 24px\)\);\n {2}height: min\(2\.31rem, calc\(\(100vw - 24px\) \* 0\.738019\)\);/);
     // 类名里不带设置键的类（`querySelector('.gm__gear')` 必须命中设置键）
     assert.doesNotMatch(EMOTES_JS, /cx\('gm__gear', 'ewheel__btn'/);
@@ -129,7 +131,9 @@ describe('① the bottom-left corner: 表情 → 设置 → 对话 → 全屏', 
     }
     // …and the settings key really is the first `.gm__gear` in the corner: after the 表情 key (its own component), before
     // the chat / metrics keys — `page.click('.gm__gear')` in the older e2e files still opens 设置
-    const corner = GAME.slice(GAME.indexOf('<div class="gm__corner">'), GAME.indexOf('</div>', GAME.indexOf('<div class="gm__corner">')));
+    const start = GAME.indexOf('<div class="gm__corner"');
+    assert.ok(start > 0, 'the corner element is there');
+    const corner = GAME.slice(start, GAME.indexOf('</div>', start));
     assert.ok(corner.indexOf('data-testid="hud-settings"') > 0);
     assert.ok(corner.indexOf('data-testid="hud-chat"') > corner.indexOf('data-testid="hud-settings"'), 'the chat key sits after 设置');
     assert.ok(corner.indexOf('<${EmoteWheel}') < corner.indexOf('data-testid="hud-settings"'), 'the 表情 key comes first');
@@ -158,15 +162,17 @@ describe('② the chat panel: the corner key opens it, 80% opaque and wider', ()
     assert.match(css, /\.gm \.chat-panel\.is-active \.chat-danmaku-mini \{ display: inline-block; \}/);
   });
 
-  test('hidden by default, 80% opaque, width 3.4rem on desktop and a special 61vw / 240px on phones; z-index 2 under the corner layer (130)', () => {
+  test('collapsed = three messages, 80% opaque, width 3.4rem on desktop and a special 61vw / 240px on phones; z-index 2 under the corner layer (130)', () => {
     const css = read('public/css/room-chat.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const plates = [...css.matchAll(/\.gm \.chat-panel \{([^}]*)\}/g)].map((m) => m[1]).filter((b) => /background/.test(b));
     assert.equal(plates.length, 1);
     assert.match(plates[0], /z-index: 2;/);
-    assert.match(plates[0], /display: none;/);
+    assert.match(plates[0], /display: flex;/, '业主 2026-11-04: 收起是常显的三条日志，不再整块隐藏');
     assert.match(plates[0], /width: min\(max\(3\.4rem, 32px, calc\(220px \* var\(--sp-ui, 1\)\)\), 34vw\);/);
     assert.match(plates[0], /background: rgba\(14, 18, 17, \.8\)/);
     assert.match(css, /\.gm \.chat-panel\.is-active \{ display: flex; \}/);
+    assert.match(css, /\.gm \.chat-panel\.is-hid \{ display: none; \}/, '挑表情时整块让开');
+    assert.match(css, /\.gm \.chat-panel\.is-empty \{ display: none; \}/, '还没有消息时不画空框');
     // 手机端单独一条宽度，不再跟着 34px 的角落键走
     assert.match(css, /@media \(max-width: 767px\), \(max-height: 600px\) and \(pointer: coarse\), \(max-height: 600px\) and \(any-pointer: coarse\) \{\n {2}\.gm \.chat-panel \{\n {4}width: min\(61vw, 240px\);/);
     assert.match(CSS, /\.gm__corner \{[^}]*z-index: 130/);
@@ -235,7 +241,7 @@ describe('④ the forge capsule (top bar) and the 惊变 corner key', () => {
   test('the top bar hosts it on ONE row with the difficulty tag (the meta column is vertical)', () => {
     // task-27（业主 2026-10-30）：胶囊进 `.gtop__modeslot`（0 高的独立层），不再是最外层 grid 的那一格 ——
     // 但仍在模式位那一行、仍在难度名右侧，且**只有 modeEntry 在时**才带 has-tools / 挂槽位（官方模式 DOM 不变）。
-    assert.match(HUD, /<div class=\$\{cx\('gtop__moderow', modeEntry \? 'has-tools' : null\)\}>\n {10}\$\{pub\?\.difficulty \? html`<\$\{DifficultyTag\} difficulty=\$\{pub\.difficulty\} size="sm" \/>` : null\}\n {10}\$\{modeEntry \? html`<div class="gtop__modeslot">\$\{modeEntry\}<\/div>` : null\}/);
+    assert.match(HUD, /<div class=\$\{cx\('gtop__moderow', modeEntry \? 'has-tools' : null\)\}>\n {10}\$\{pub\?\.difficulty \? html`<\$\{DifficultyTag\} difficulty=\$\{pub\.difficulty\} size="sm" infinite=\$\{!!pub\?\.isInfinite\} \/>` : null\}\n {10}\$\{modeEntry \? html`<div class="gtop__modeslot">\$\{modeEntry\}<\/div>` : null\}/);
     // 那一行是 grid：[难度名 auto | 1fr]；行本身撑到左格右缘（align-self: stretch），再把顶栏的 gap 也算进来
     assert.match(CSS, /\.gtop__moderow \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\); align-items: center; column-gap: 0;\n {2}align-self: stretch; margin-right: calc\(-1 \* var\(--gtop-gap\)\); min-width: 0; \}/);
     assert.match(CSS, /--gtop-gap: \.2rem;/, 'the top bar gap is one variable, not two copies of .2rem');

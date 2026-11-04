@@ -28,14 +28,16 @@
 // class (css/components.css) — this screen's css carries none.
 // Styles: css/screens/sweep.css (sw-*).
 
-import { useMemo, useState } from '../../vendor/hooks.module.js';
+import { useEffect, useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, Modal, roman } from '../ui/components.js';
 import { Img, RichText, GIcon } from '../ui/gameComponents.js';
 import { OverlimitValueLine } from '../ui/overlimitBondText.js';
+// 超限词条的按档切分（业主 2026-11-01）：局外图鉴的效果与局内卡面 / 已选面板走**同一套**口径，不在这里抄第二套。
+import { tierRowsOf } from '../ui/overlimitRelics.js';
 import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, chessAvatarUrl } from '../ui/assetUrls.js';
 import { attackInterval, fmtNum } from '../ui/gameLogic.js';
 import { abilityRows } from '../ui/abilityLines.js';
-import { data, useData } from '../data.js';
+import { data, useData, getBond, setZjBonds, zjBondsEnabled } from '../data.js';
 import { contentSet, pageVersion, retryContentSet } from '../content.js';
 import { DEFAULT_VERSION, shownVersion } from '../versions.js';
 import { useStore, loadPref, savePref } from '../store.js';
@@ -102,6 +104,42 @@ export const bondDisplayName = (b, overlimit) => (overlimit && REWRITTEN_BONDS.h
 
 /** `data/bonds.json` 的 `inf` 块里，超限专属行的前缀（与 tools/build-data.mjs 的源文件同一词）。 */
 export const OVERLIMIT_MARK = '【超限模拟】';
+
+// ---- 普通 / 炸惊 的盟约视图 (业主 2026-11-01「S.E.E.S 相关效果在 sweep 里没有」) ------------------------------
+// 参考包 0.3.1-mod.4 的 `screens/sweep.js:238-255` 就是这个开关：炸惊把每个盟约的数值/阈值/文案写在记录的 `zj`
+// 块里（shared/zjBonds.js 合并），浏览器只拿得到原文，所以由界面翻 `data.js` 的开关，`getBond()` 随之返回合并后的
+// 记录。**不新增 msgid**：「普通」是已有 msgid；「炸惊」取该玩法包在 data/config.json 里的名字（`mode.name`），
+// 取不到时用字面量并标 i18n-ignore（与 OVERLIMIT_COPY 同一口径）。
+const ZJ_VIEW_LABEL = '炸惊'; // i18n-ignore: 不新增 msgid（取不到 mode.name 时才用）
+
+/**
+ * 盟约名 / 玩法包名：炸惊视图的名字从 `data/config.json` 的 `mode_single_zhajing.name` 读（数据驱动，不写死）。
+ * @returns {string}
+ */
+function zjViewName() {
+  const cfg = data.get('config') || {};
+  const rec = (cfg.modes || {}).mode_single_zhajing || null;
+  const name = rec && typeof rec.name === 'string' ? rec.name.trim() : '';
+  return name || ZJ_VIEW_LABEL;
+}
+
+/**
+ * 「普通 / 炸惊」切换（参考包同位置同一个组件）：只翻 data.js 的开关，`getBond()` 与 `useData('bonds')` 的
+ * 订阅者自动重绘；不写 pref、不动数据。
+ */
+function ZjSwitch() {
+  const on = zjBondsEnabled();
+  const label = zjViewName();
+  const btn = (active) => 'all:unset;cursor:pointer;padding:0 .08rem;font-weight:700;opacity:' + (active ? '1' : '.4');
+  return html`<span class="sw-pill" role="group" aria-label=${`${t('普通')} / ${label}`} title=${`${t('普通')} / ${label}`}
+      data-zj-view=${on ? 'on' : 'off'}>
+    <button type="button" style=${btn(!on)}
+      onClick=${() => setZjBonds(false)} aria-pressed=${on ? 'false' : 'true'}>${t('普通')}</button>
+    <span style="opacity:.35;padding:0 .04rem">/</span>
+    <button type="button" style=${btn(on)}
+      onClick=${() => setZjBonds(true)} aria-pressed=${on ? 'true' : 'false'}>${label}</button>
+  </span>`;
+}
 
 /**
  * 一条盟约在超限视图里的展示数据 —— **全部读 `data/bonds.json` 的 `inf` 覆盖块**，本文件不写死任何文案或数值：
@@ -306,6 +344,22 @@ function ValueLine({ text }) {
   return html`<${OverlimitValueLine} text=${text} class="sw-inf__line" />`;
 }
 
+/**
+ * 炸惊视图下的盟约描述：把数字包成蓝字（参考包 0.3.1-mod.4 的 `screens/sweep.js:182-198` `blueNumbers`，
+ * 业主 2026-10-13 要求）。炸惊的 `zj` 文案是纯文本、没有富文本标记，所以自动包 `<@ba.vup>`：
+ *   · 跳过 `{0:0%}` 这类占位符（那是界面动态填的，包起来会坏）；
+ *   · 已在标签里的数字会嵌套（同色，无害）；
+ *   · 只在炸惊视图生效；普通视图原样返回（逐字节不变）。
+ * @param {string|any} src
+ * @returns {string}
+ */
+export function zjRichText(src) {
+  const text = String(src == null ? '' : src);
+  if (!text || !zjBondsEnabled()) return text;
+  const parts = text.split(/(\{[^}]*\})/);
+  return parts.map((seg, i) => (i % 2 === 1 ? seg : seg.replace(/(\d+(?:\.\d+)?\s*%?)/g, '<@ba.vup>$1</>'))).join('');
+}
+
 function BondPanel({ bond, m, notOwned, variant = DEFAULT_SWEEP_VARIANT }) {
   const off = new Set(Array.isArray(notOwned) ? notOwned : []);
   const ids = Array.isArray(bond.visibleMembers) && bond.visibleMembers.length ? bond.visibleMembers : (bond.members || []);
@@ -324,6 +378,7 @@ function BondPanel({ bond, m, notOwned, variant = DEFAULT_SWEEP_VARIANT }) {
       <span class="sw-pill">${t('激活所需人数')}<b class="num">${bond.activeCount ?? steps[0] ?? '—'}</b></span>
       ${steps.length > 1 ? html`<span class="sw-pill sw-pill--ghost" title=${t('达到这些人数时效果增强')}>${t('档位')}<b class="num">${steps.join(' / ')}</b></span>` : null}
       <span class="sw-kind">${bond.isCore ? t('核心盟约') : t('附加盟约')}</span>
+      <${ZjSwitch} />
     </div>
     ${ov.changes.length ? html`<section class="sw-inf" data-overlimit="bond">
       <h4 class="sw-text__h sw-inf__h">${t('超限模拟')}</h4>
@@ -377,7 +432,7 @@ function BondsTab({ m, sel, onSel, modeId = null, variant = DEFAULT_SWEEP_VARIAN
 
 function BandPanel({ band, m }) {
   const modes = (Array.isArray(band.modeTypeList) ? band.modeTypeList : []).filter((k) => MODE_NAME[k]);
-  const bonds = (Array.isArray(band.bondIds) ? band.bondIds : []).map((id) => data.lookup('bonds', id)).filter(Boolean);
+  const bonds = (Array.isArray(band.bondIds) ? band.bondIds : []).map((id) => getBond(id)).filter(Boolean);
   return html`<div class="sw-detail">
     <${Hero} src=${bandIconUrl(m, band.bandId)} art=${true} name=${band.name}
       fallback=${html`<span class="sw-hero__txt">${[...(band.name || '?')][0]}</span>`} />
@@ -419,6 +474,10 @@ function BandsTab({ m, sel, onSel, modeId = null }) {
 //   第二段 `负面词条` 一字不动；页签与详情抬头仍用既有的 t('词条') / t('词条抉择')，未实装标记暂借 t('暂不可用')。
 // 详情大图（同批）：RelicPanel 的 Hero 过去 `src` 恒为 null，那块大图因此永远画首字；现在有 `icon` 就画 <img>
 //   （与瓦片同一套 object-fit: cover，圆形容器沿用现状），数据缺 `icon` 或加载失败才回落首字。
+// 业主 2026-11-01 收尾（「局外名字不改，效果显示改掉」）：负面词条详情抬头的名字**仍是数据原文**
+//   「破坏力Ⅰ/Ⅱ/Ⅲ/Ⅳ/Ⅴ」（不套 ui/overlimitRelics.js 的 tierName，局内才按当前档显示）；效果 desc 则改成与局内**同一套
+//   按档拆行**（`tierRowsOf`，Ⅰ–Ⅴ 各一行「档位标记 + 该档 effect」，见 RelicPanel）。无档位条目
+//   （D09–D16B，`tiers: []`）与正面饰品照旧画一条整段 desc。
 
 /** 词条表（data/relicsOverlimit.json）：{ entries: [...] }，表还没到货时是空数组。 */
 const relicEntriesOf = () => {
@@ -435,6 +494,12 @@ const negativeEntriesOf = () => {
 export function RelicPanel({ relic }) {
   if (!relic) return null;
   const pending = relic.impl === 'pending';
+  // 效果按档拆开（业主 2026-11-01 收尾：「局外名字不改，效果显示改掉」）—— 名字仍是数据原文「破坏力Ⅰ/Ⅱ/Ⅲ/Ⅳ/Ⅴ」
+  // （**不**套 ui/overlimitRelics.js 的 tierName）；效果改走同一套切分口径 `tierRowsOf`（与局内三选一卡面 / 已选面板
+  // 同一个函数，这里不抄第二套），Ⅰ–Ⅴ 各一行「档位标记 + 该档 effect」。局外没有「当前档」可高亮：
+  // `current` 缺省 ⇒ 各档平铺、都不 is-cur。无档位条目（D09–D16B，`tiers: []`）与正面饰品（表里没有 `tiers`）
+  // → `tierRowsOf` 返回 null，照旧画原来那一条整段 desc，一个字节都不变。
+  const tiers = tierRowsOf(relic);
   return html`<div class="sw-detail">
     <${Hero} src=${relic.icon || null} icon=${!!relic.icon} glyph=${true} name=${relic.name} sub=${relic.id}
       fallback=${html`<span class="sw-hero__txt">${[...(relic.name || '?')][0]}</span>`} />
@@ -444,7 +509,11 @@ export function RelicPanel({ relic }) {
       <span class="sw-kind">${relic.group}</span>
     </div>
     <div class="sw-text">
-      <${RichText} as="p" text=${relic.desc || ''} />
+      ${tiers
+        ? html`<div class="sw-tiers" data-testid="sweep-relic-tiers">${tiers.map((x) => html`<p key=${x.label}
+            class="sw-tiers__line" data-testid=${`sweep-relic-tier-${x.label}`}>
+            <i class="sw-tiers__lab num">${x.label}</i><${RichText} text=${x.text} /></p>`)}</div>`
+        : html`<${RichText} as="p" text=${relic.desc || ''} />`}
       ${relic.flavor ? html`<p class="sw-text__bonds"><span class="sw-chip">${relic.flavor}</span></p>` : null}
     </div>
   </div>`;
@@ -657,11 +726,28 @@ function handbookPage() {
 }
 
 /**
+ * 这份报告按哪一档过滤（`officialBonds` / `officialBands` 的 modeId）：显式 `extension`（二级页交进来的玩法包 id）
+ * 优先，否则跟着**当前房间 / 对局**的模式走；两者都没有（大厅还没进房）= null = 官方子集。
+ *
+ * 业主报的「炸惊的 S.W.E.E.P. 报告里没有 S.E.E.S」就是这一条：`extension` 只有二级页会传，大厅那条入口
+ * （lobby.js 的 S.W.E.E.P. 铭牌）一个都不传 ⇒ 报告按官方子集过滤（23 条），于是炸惊的 5 条 zjOnly
+ * （S.E.E.S / 岁 / 企鹅物流 / 医师 / 颂乐人偶）和 2 条专属策略（山岸风花 / 祀）全被滤掉，而数据里一条都不缺。
+ * @param {string|null|undefined} extension @param {string|null|undefined} roomMode
+ * @returns {string|null}
+ */
+export const sweepModeOf = (extension, roomMode = null) => {
+  if (typeof extension === 'string' && extension) return extension;
+  if (typeof roomMode === 'string' && roomMode) return roomMode;
+  return null;
+};
+
+/**
  * The report overlay.
  * `extension`（业主 2026-10-30：「炸惊的 sweep 里没显示对应特色策略」）：这份报告属于哪个玩法包 ——
  * 二級页（extensionThemeHall.js）把 `mode.id` 交进来，于是 策略报告 带上该玩法包的专属策略（炸惊的
  * band_zj_fuuka / band_zj_si），盟约报告带上它的专属盟约（炸惊 5 条 zjOnly / 湮灭 2 条 annOnly）。
- * 大厅里打开时是 null = 官方子集，与改动前逐字节相同。
+ * 大厅里打开时是 null = 官方子集，与改动前逐字节相同 —— 除非大厅本身就在某个房间 / 对局里，
+ * 那时用那个模式（`sweepModeOf`，业主 2026-11-01：炸惊房里打开报告也看得见 S.E.E.S）。
  * `variant`（业主 2026-10-31）：'official' | 'overlimit'，默认 official —— 超限是官方模式上的难度标记，不是玩法包，
  * 所以不走 `extension`。它只是**开场视图**：打开后头部那组「原版 / 超限」随时可切，只换视图、不动数据。
  * 超限房打开时（大厅判出 `solo_infinite` / 当前难度就是超限）由大厅传 'overlimit'，并因此显示“当前对局使用超限数值”。
@@ -681,7 +767,10 @@ export function SweepReport({ onClose, extension = null, variant = DEFAULT_SWEEP
   const ready = filesReady && pageVersion() === version
     && (version === DEFAULT_VERSION || (content.version === version && content.status === 'ready'));
   const m = data.get('assets');
-  const modeId = typeof extension === 'string' && extension ? extension : null;
+  // 没有显式 `extension` 时跟着当前房间 / 对局的模式走（`sweepModeOf` 的头注释：大厅入口漏传 modeId 就是 S.E.E.S
+  // 在报告里消失的原因）。没进房时两者都是 null ⇒ 仍是官方子集，与改动前逐字节相同。
+  const roomMode = useStore((s) => s.room?.difficulty ?? s.room?.modeId ?? s.match?.public?.modeId ?? null, Object.is);
+  const modeId = sweepModeOf(extension, roomMode);
   const notOwned = useStore((s) => s.notOwned, Object.is, loadoutStore);
   const [tab, setTabState] = useState(() => { const v = loadPref(TAB_PREF, 'bonds'); return TABS.some((x) => x.id === v) ? v : 'bonds'; });
   const setTab = (v) => { setTabState(v); savePref(TAB_PREF, v); };
@@ -696,13 +785,21 @@ export function SweepReport({ onClose, extension = null, variant = DEFAULT_SWEEP
   const [view, setView] = useState(() => (SWEEP_VARIANTS.includes(variant) ? variant : DEFAULT_SWEEP_VARIANT));
   // the report was opened FROM an overlimit room: the banner says so; switching the pill does not change that fact
   const live = (SWEEP_VARIANTS.includes(variant) ? variant : DEFAULT_SWEEP_VARIANT) === 'overlimit';
+  // 参考包同一行（`useEffect(() => () => { setZjBonds(false); }, [])`）：报告只是个查看器，关掉时把炸惊视图退回普通，
+  // 免得大厅里手动切的视图漏给别的界面。
+  useEffect(() => () => { setZjBonds(false); }, []);
 
   // defaults once the data is there: the first tile of each tab
-  const bonds = ready ? officialBonds(data.list('bonds'), modeId).filter((b) => b && b.bondId).sort((a, b) => (a.identifier ?? 99) - (b.identifier ?? 99)) : [];
+  // 普通 / 炸惊 开关开着时，报告按炸惊这一档取记录（= 炸惊房的视图；大厅里手动切也一样），列表因此带上 5 条
+  // `zjOnly` 盟约（岁 / 企鹅物流 / 医师 / S.E.E.S / 颂乐人偶）。
+  const listRoom = modeId || (zjBondsEnabled() ? 'ZHAJING' : null);
+  const bonds = ready ? officialBonds(data.list('bonds'), listRoom).filter((b) => b && b.bondId).sort((a, b) => (a.identifier ?? 99) - (b.identifier ?? 99)) : [];
   // 超限视图的横幅说事实：这份报告（当前赛季 / 玩法包）里带 `inf` 覆盖块 = 已配置强化的盟约条数
   const configuredBonds = ready ? overlimitConfiguredCount(bonds) : null;
   const bands = ready ? officialBands(data.list('bands'), modeId).filter((b) => b && b.bandId).sort((a, b) => (a.sortId ?? 99) - (b.sortId ?? 99)) : [];
-  const bond = data.lookup('bonds', bondSel) || bonds[0] || null;
+  // 左栏读的是**当前视图的记录**：炸惊开关开着时 `getBond()` 返回 `zj` 块合并后的记录（参考包同做法），否则
+  // 逐字节等于 `data.lookup('bonds', id)`。
+  const bond = getBond(bondSel) || (bonds[0] ? getBond(bonds[0].bondId) : null) || bonds[0] || null;
   const band = data.lookup('bands', bandSel) || bands[0] || null;
   const firstBoss = ready ? bossList()[0] : null;
   const eSel = enemySel || (firstBoss ? { kind: 'boss', id: firstBoss.bossId } : null);

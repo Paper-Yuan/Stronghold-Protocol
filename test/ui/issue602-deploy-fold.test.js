@@ -54,6 +54,19 @@ describe('deployFoldsShop: the deploy interaction temporarily folds the shop', (
     assert.equal(deployFoldsShop({ ...own, drag: true }), true, 'enabled omitted stays on');
   });
 
+  // Owner, 2026-11-02: 炸惊's 临时整备区 is the 2x2 block on cols -2/-1 — outside the stage grid and outside the
+  // shop-collapsed camera (cols 0..10). Folding there pushed (8,-2) to x = −65.5 (1280) / −5.0 (667) as soon as a piece
+  // was picked up, so a release where the player had seen the pads read as `{ area: 'outside' }` instead of a temp
+  // cancel. The bench width decides it, and only 炸惊's 20-slot bench is off the grid.
+  test('炸惊 (off-grid temp block) keeps the shop camera; every 10-slot bench folds as before', () => {
+    assert.equal(deployFoldsShop({ ...own, drag: true, benchSize: 20 }), false, '炸惊: picked up, no fold');
+    assert.equal(deployFoldsShop({ ...own, facing: true, benchSize: 20 }), false, '炸惊: direction wheel, no fold');
+    assert.equal(deployFoldsShop({ ...own, drag: true, facing: true, benchSize: 20 }), false);
+    assert.equal(deployFoldsShop({ ...own, drag: true, benchSize: 10 }), true, 'official 10-slot bench: unchanged');
+    assert.equal(deployFoldsShop({ ...own, drag: true, benchSize: undefined }), true, 'no benchSize: the official bench');
+    assert.equal(deployFoldsShop({ ...own, drag: true, benchSize: 20, enabled: false }), false);
+  });
+
   test('the zoom it causes is exactly issue #5\'s folded-shop camera, on the boss prep half too', () => {
     const pl = (id, seat) => ({ playerId: id, seat, alive: true });
     const pub = { round: 6, bossRound: 14, hiddenRound: 15, players: [pl('a', 0), pl('b', 1)] };
@@ -224,7 +237,7 @@ describe('game.js wiring', () => {
   const game = read('public/js/screens/game.js');
 
   test('deployFold is derived from the interaction state on the own editable prep board, never written into `collapsed`', () => {
-    assert.match(game, /const deployFold = deployFoldsShop\(\{\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep, editable, pen, drag: !!drag, facing: !!facing,\n\s+enabled: playerSettings\.prepDeployFold !== false,\n\s+\}\);/);
+    assert.match(game, /const deployFold = deployFoldsShop\(\{\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep, editable, pen, drag: !!drag, facing: !!facing,\n\s+enabled: playerSettings\.prepDeployFold !== false,\n\s+benchSize: benchSizeOf\(priv\),\n\s+\}\);/);
     // the player's own state feeds the camera state only ORed with the temporary fold (pen behavior untouched)
     assert.match(game, /const shopFolded = showShop && \(pen \? penRef\.current\.collapsed : \(collapsed \|\| deployFold\)\);/);
     assert.match(game, /const barCollapsed = collapsed \|\| deployFold;/);

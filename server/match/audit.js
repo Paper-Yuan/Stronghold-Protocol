@@ -10,7 +10,7 @@
 //                 progress when it is first seen at a prep end. No temp piece may outlive its due prep.
 //   prep end      leftover funds lost (carry bands excepted), temp resolved (only pieces due at a later prep stay),
 //                 queued reward offers kept until picked (2026-10-15)
-//   round start   income = config income(r) (= min(3 + r, 12)) + pending funds, upgrade price −1 (floor 0) from R2,
+//   round start   income = config income(r) (= min(3 + r, 12); 超限模拟 +2) + pending funds, upgrade price −1 (floor 0) from R2,
 //                 temp not wiped (nothing overdue), every queued offer kept, frozen slots kept in
 //                 place (same id; chess slots keep their index, the item slot(s) follow the chess slots, so a
 //                 level-up moves them right), everything else rerolled with tier ≤ shop level from the unbanned pool,
@@ -47,6 +47,7 @@ import { mergeTile, pieceDir, canPlace, placeClass } from './board.js';
 import { bossPoolHp, hiddenEligible } from './finalAssault.js';
 import { helperOrder } from './unite.js';
 import { BAND_TURN_SECONDS } from './Match.js';
+import { OVERLIMIT_FUNDS_BONUS } from '../../shared/infiniteMode.js';
 
 /**
  * @param {import('./Match.js').Match} m
@@ -149,7 +150,8 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
       check('round start', () => {
         const id = ps.playerId;
         const inc = incomeEv.get(ps);
-        const want = gd.income(r);
+        // 超限模拟的基础资金 +2（shared/infiniteMode.js）与 PlayerState.startRound 的叠加点同口径
+        const want = gd.income(r) + (m.isInfinite ? OVERLIMIT_FUNDS_BONUS : 0);
         if (want !== Math.min(3 + r, 12) && !gd.economy.income) fail(`income(${r}) ${want}`);
         if (!inc) fail(`${id}: no onIncome dispatch`);
         else {
@@ -336,6 +338,8 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
     check('sp turn', () => {
       if (m.phase !== PHASE.SP_DRAFT || !m.sp) return;
       const s = m.sp;
+      // 超限「词条」三选一没有轮次也没有倒计时（每人一手、选完就等别人）：不查 turn / deadline。
+      if (s.family === 'overlimit') return;
       if (s.idx >= s.order.length) return;
       if (m.soloUntimed) { if (m.deadline) fail('untimed 机变 is timed'); } else expectDeadline(s.idx === 0 ? gd.timer('spFirst') : gd.timer('spTurn'), `SP_DRAFT turn ${s.idx}`);
     });
@@ -343,7 +347,13 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
   });
   wrap(m, 'finishSpDraft', function (orig) {
     const s = m.sp;
-    if (m.phase === PHASE.SP_DRAFT && s) check('sp draft', () => {
+    // 超限「词条」三选一（server/match/match/relicDraft.js）：没有共享卡面、没有 taken —— 每人一手，`picks` 只记
+    // 「这个人选过自己的第几张」。所以这里查的是「拿到手牌的人都选过了」+「公开帧不带候选」。
+    if (m.phase === PHASE.SP_DRAFT && s && s.family === 'overlimit') check('relic draft', () => {
+      for (const ps of m.alivePlayers()) if (ps.relicDraft && s.picks[ps.playerId] == null) fail(`${ps.playerId} ends 词条三选一 without a relic`);
+      if (s.cards.length) fail(`词条三选一的公开帧带了 ${s.cards.length} 张候选`);
+    });
+    if (m.phase === PHASE.SP_DRAFT && s && s.family !== 'overlimit') check('sp draft', () => {
       const alive = m.alivePlayers().map((p) => p.playerId);
       const want = m.isSolo ? 3 : 6;
       if (s.cards.length > want) fail(`${s.cards.length} 机变 cards (max ${want})`);
@@ -486,7 +496,11 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
         const t = p.title && cfg.find((x) => x.id === p.title.id);
         if (t && t.onlyOnWin && !r.victory) fail(`${p.playerId}: win-only title ${t.id} on a defeat`);
         const ps = m.players.get(p.playerId);
-        const want = !ps.alive && ps.eliminatedRound != null ? Math.max(0, ps.eliminatedRound - 1) : r.victory ? gd.bossRound + (r.hiddenCleared ? 1 : 0) : Math.max(0, Math.min(m.round, gd.bossRound) - 1);
+        // 超限（solo_infinite / coop_infinite）没有终点：胜利时的回合数就是实际回合（results.js 的同一分支），
+        // 不按 bossRound(+1) 封顶 —— 否则 R16+ 的撤退局会被判成 roundsPassed 错。其它模式的算式不变。
+        const want = !ps.alive && ps.eliminatedRound != null ? Math.max(0, ps.eliminatedRound - 1)
+          : r.victory ? (m.isInfinite ? Math.max(0, m.round) : gd.bossRound + (r.hiddenCleared ? 1 : 0))
+            : Math.max(0, Math.min(m.round, gd.bossRound) - 1);
         if (p.roundsPassed !== want) fail(`${p.playerId}: roundsPassed ${p.roundsPassed}, expected ${want}`);
       }
       if (r.hiddenReached && !m.hiddenReached) fail('hiddenReached mismatch');

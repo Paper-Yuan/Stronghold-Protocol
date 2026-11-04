@@ -552,8 +552,10 @@ renderers (its chararts' `Front` / `Back` / `Spine` MeshRenderers) sit on the De
 order 0, so an effect renderer on a lower layer, or on the Default layer with a negative order, is drawn before every
 unit — behind it (野鬃 S2's ring of lances at −3, a bubble's back half at −2; 5,637 of the used set's 34,061 enabled
 renderers) —, a positive order after them, and order 0 by distance with them. The web runtime draws the first kind in
-its pass under the units (`render/vfx/effect.js` `behindUnits`) along with the renderers lying flat on the ground,
-and — for order 0 — the renderers of an effect authored behind its unit: a root `static_offset` node deeper in the
+its pass under the units (`render/vfx/effect.js` `behindUnits`) along with the mesh renderers lying flat on the ground
+— that flat-on-the-ground rule applies only to a renderer that ties with the units (Default layer, order 0), since a
+positive order is drawn after them (2026-11-01: 塔露拉 S3's six fire planes at +1…+4 were under her body) —, and — for
+order 0 — the renderers of an effect authored behind its unit: a root `static_offset` node deeper in the
 board than the anchor (`pos` z > 0; 50 prefabs of the used set — auras, the `*_back` halves, a slash for a unit
 facing up) puts the effect farther from the camera than the unit's tilted body, which lies at its feet's depth, so
 Unity draws it first (0.3.1: 瑕光 S3's horses, wings and halo, z +0.23 and 0.5–1.1 tiles behind her feet, covered her);
@@ -1551,7 +1553,9 @@ index.json — version 1 and the version 2 fields (§33.12, §33.15; Phase 3c) �
   combat modes are not played.
 * **Sorting against the units**: a renderer that sorts before the units (§33.6: a lower sorting layer, or the Default
   layer with a negative order) draws in the pass under them (`effect.js behindUnits`), with those lying flat on the
-  ground; skinned meshes read the influences per vertex their file stores (`geom.js skinStride`, §33.9).
+  ground — a mesh renderer's flat rule reads its sorting layer and order too, so only a decal that ties with the units
+  (order 0) goes under them and a positive order stays over them; skinned meshes read the influences per vertex their
+  file stores (`geom.js skinStride`, §33.9).
 
 Coverage of the roster (`tools/vfx-skill-coverage.mjs`, version 1 → version 2; version 3 below): operator (unit, skill)
 pairs 547 → 548 of 549 in the index, 501 → 502 with a plan the battle view drives (91.4 %); summons 2 → 71 of 78, 2 → 23
@@ -1834,6 +1838,57 @@ BoneFollower does not follow F_UVA_01's rotation — and lies flat). Not drawn: 
 procedural blast), a unit hidden while its owner is stunned (`setActiveFalseWhenPause`: no signal ties a unit's pause
 to a status).
 
+
+### 33.19 A kit's own named prefabs (`arkOperatorFx`, 0.3.3)
+
+One kit plays official prefabs the index cannot place from a sim signal: 塔露拉 S3 日冕重烈's 耀火波. The client flies it as
+`projectile_chr_oxi_s_3_heatwave` — `_mainEffect` = `oxi_skill_03_trail_01`, its hit actions' `CreateEffectOnProjectile`
+= `oxi_skill_03_hit_01` — while our sim's wave is a per-tile buff tick with no projectile entity (`viewProjectiles: 0`),
+and `FxWiring` starts a projectile effect only from a sim projectile. The kit therefore sends a presentation-only event
+and the renderer plays it (`content/kits/ops/op-oxi.js` `waveFx`; `render/vfx/wiring.js` `arkOperatorFx`, dispatched from
+`simFx`):
+
+```
+battle.fx('arkOperatorFx', { unitId, nativeKey, kind: 'trail' | 'hit', wave, dir, speed, step, half, overload, last })
+```
+
+- `nativeKey` is a fx/index.json prefab key; the two rows above are preloaded through the skill's own projectile
+  (`skills[skchr_oxi_3].projectiles` → `projectiles[...].effects`, skillfx.js `keys`). A key the index does not list draws
+  nothing: these rows have no procedural stand-in, so nothing is faked.
+- `kind: 'trail'` is the wave's front (x = column, y = row, the band's centre line): `2·half + 1` effects per (unit, wave)
+  — one per row of the band, 5 rows at 簇火's official `normal_half_width` 2 and 13 at `overload_half_width` 6 — moved to
+  each tick's front with `place()` at the sim's cadence (1 tile per 0.5 s tick), stopped after the wave's `last` tick or
+  `ARK_TRAIL_HOLD` (1.5 s) after its last word.
+- `kind: 'hit'` is one enemy the wave struck: a one-shot at its tile.
+- Nothing settlement-side reads these events — no damage, no timing, no RNG. The golden digests see them only as fx
+  counters (`events.fx`, `fx.arkOperatorFx`) in the scenarios that play her S3; no gameplay field moves.
+- Placement uses the board frame of render/vfx/pluginPlayer.js (`[x - 10, y - 9, 0]`); the trail's yaw is the deploy
+  direction (the prefab's body axis is +x, the way the client's `rotateToTarget` projectile turns it).
+
+### 33.20 A sim wave on the official projectile's own effect (`chen3Wave` → `chen3_skill_03_trail_01`, 0.3.3)
+
+赤刃明霄陈 S3 赤霄·天喟's 龙剑气 is the second kit whose official effect the index cannot place from a sim signal, and it
+needs no new event: the kit already sends the wave's place and heading every 0.12 s
+(`battle.fx('chen3Wave', { x, y, fromX, fromY, dr, dc, id })`, §27.36), so the client binds that kind to the prefab
+`projectile_chr_chen3_s3` flies — `_mainEffect` = `chen3_skill_03_trail_01` (`render/vfx/wiring.js`
+`SIM_FX_OFFICIAL`, played by `ownTrail`):
+
+- One looping instance per (caster, kind), spawned on the first event at the wave's tile, crossed from its last place to
+  each new one over the gap the effects' own clock measured between the two events (0.12 s of *battle* time; the effect
+  clock runs at the game's time scale, so a crossing timed by `distance / _speed` arrives a tile and more behind — the
+  head must ride the sim's front) and turned onto `dr`/`dc`. A gap over 0.6 tile (a load, a frozen tab) lands the dragon
+  on the event's place instead of crossing. The dragon's body is a trail, so it only draws while the effect keeps
+  travelling — a still spawn shows its head alone.
+- It is stopped by its caster's `UF.SKILL` flag (`tick()`): the wave is the skill's own probe (it dies with the skill, or
+  when she leaves), so no extra `last` event is needed and none of the golden digests move — the `chen3Wave` events and
+  their counters are exactly as before. (塔露拉's 耀火波 has no such flag to follow: its wave outlives nothing, so that kit
+  names its last tick, §33.19.)
+- The yaw is `atan2(dRow, -dCol)` (RIGHT π, UP π/2, LEFT 0, DOWN −π/2): the art is authored facing −x at yaw 0 — its body
+  is node 3's 180° Y turn, a mirror in a billboard frame — so the plain `atan2(dRow, dCol)` of a flying projectile would
+  fly it tail-first. [ASSUMED: the mirror is the 2D reading of the client's 3D dragon; the 3D model is symmetric enough
+  that the mirrored profile still reads as the official dragon.]
+- `render/fx/kinds.js` keeps `chen3Wave → 'qi'` (the procedural blade) as the fallback: the sim's fx still reaches it
+  whenever the official layer is off or the prefab is not in the extracted set, and `simFx` returns false then.
 
 ### Reported effects after 0.3.0 (§34.31, 2026-10-17)
 

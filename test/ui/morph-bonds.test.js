@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bondMembers, grantedBonds, pieceBondIds } from '../../public/js/ui/gameLogic.js';
+import { bondMembers, grantedBonds, pieceBondIds, zjCombosOf } from '../../public/js/ui/gameLogic.js';
 import { ownerBoard } from '../../public/js/ui/watchBonds.js';
 import { pieceBonds } from '../../server/match/bondsMeta.js';
 import { GameData } from '../../server/match/gamedata.js';
@@ -30,6 +30,8 @@ const ISO_B = 'chess_item_6_09_e_b';
 const HAMMER = 'chess_item_1_01_e_a'; // 维式重锤 → 维多利亚
 const SHIELD = 'chess_item_1_02_e_a'; // 坚守盾牌 → 坚守
 const WEARER = 'chess_char_1_01_a'; // 隐现 (拉特兰 / 迅捷), not 维多利亚
+const MASK = 'chess_item_mujica_mask_a'; // 谜の假面 → 颂乐人偶（组合表，单件即生效）
+const ARM = 'chess_item_sees_armband_a'; // “S.E.E.S”袖章 → S.E.E.S（组合表，单件即生效）
 const VIC = Object.values(chess).filter((c) => c.visible && !c.isGolden && c.bonds.includes('victoriaShip')).map((c) => c.chessId).sort();
 
 let uid = 0;
@@ -219,5 +221,64 @@ describe('变形同构体 — what the popup and the card show', () => {
     const bare = ChessDetail({ chess: d.chess, piece: null, editable: false, bonds: mine, loadout: null });
     assert.equal(bare.some((b) => b?.key === 'equip'), false);
     assert.deepEqual([...walk(bare)].find((x) => x.type === BondChips).props.granted, []);
+  });
+});
+
+// 2026-11-03 (owner: 「转职球不只这一个可以有效吧，从炸惊原包看」): 变形同构体 is not the only 转职 item. 谜の假面 and
+// “S.E.E.S”袖章 are `canGiveBond` too and grant their OWN bond while worn alone — through 炸惊's equip-combo table
+// (bonds.json `zj.equipCombo`), i.e. the same path the server's bondsMeta.pieceBonds and the battle's support.unitBonds
+// read. The client must show them: the card's chips and the bond popup's granted rows.
+describe('炸惊 转职球 — 谜の假面 / “S.E.E.S”袖章 单件也生效（组合表）', () => {
+  const gds = new Map();
+  const gdFor = (mode) => {
+    if (!gds.has(mode)) gds.set(mode, new GameData(getData({ log: { warn() {}, error() {}, info() {} } }), mode));
+    return gds.get(mode);
+  };
+  const COMBOS = zjCombosOf(bonds);
+
+  test('the equip-combo table lists the two self-granting 转职 items (plus the other 炸惊 pairings)', () => {
+    const ids = COMBOS.map((c) => c.bondId);
+    assert.ok(ids.includes('mujicaShip'), '谜の假面');
+    assert.ok(ids.includes('seesShip'), '“S.E.E.S”袖章');
+    for (const c of COMBOS) assert.ok(Array.isArray(c.items) && c.items.every((k) => typeof k === 'string' && k));
+    assert.deepEqual(zjCombosOf(null), [], 'no bonds.json ⇒ no table');
+    assert.deepEqual(zjCombosOf([]), []);
+  });
+
+  test('pieceBondIds: worn alone, each grants its own bond — identical to the server', () => {
+    const mask = pieceBondIds(chess[WEARER], [MASK], getItem, 'official', COMBOS);
+    const arm = pieceBondIds(chess[WEARER], [ARM], getItem, 'official', COMBOS);
+    assert.ok(mask.includes('mujicaShip') && !mask.includes('seesShip'), '谜の假面 ⇒ 颂乐人偶');
+    assert.ok(arm.includes('seesShip') && !arm.includes('mujicaShip'), '袖章 ⇒ S.E.E.S');
+    // without the table the official pairing needs a second item — the one-item case the player reported as dead
+    assert.ok(!pieceBondIds(chess[WEARER], [MASK], getItem, 'official').includes('mujicaShip'));
+    const gd = gdFor('mode_single_zhajing');
+    assert.deepEqual(mask, pieceBonds(gd, { id: WEARER, items: [{ id: MASK }] }, null), 'server parity: 谜の假面');
+    assert.deepEqual(arm, pieceBonds(gd, { id: WEARER, items: [{ id: ARM }] }, null), 'server parity: 袖章');
+    // 变形同构体 itself has no giveBondId: alone it grants nothing (still true)
+    assert.deepEqual(pieceBondIds(chess[WEARER], [ISO], getItem, 'official', COMBOS), chess[WEARER].bonds);
+    // …and the official room keeps the two-item pairing (the table is 炸惊-only content)
+    assert.ok(!pieceBondIds(chess[WEARER], [MASK], getItem, 'official', null).includes('mujicaShip'));
+  });
+
+  test('the card chip and the popup row exist for a lone 谜の假面 wearer', () => {
+    const ids = pieceBondIds(chess[WEARER], [MASK], getItem, 'official', COMBOS);
+    const chip = [...walk(BondChips({ bondIds: ids, bonds: [], granted: ids.filter((b) => !chess[WEARER].bonds.includes(b)) }))]
+      .find((x) => hasClass(x, 'dbond') && x.props['data-bond'] === 'mujicaShip');
+    assert.ok(chip, 'the granted 颂乐人偶 chip');
+    assert.ok(hasClass(chip, 'is-granted'));
+    // the detail card wires the same table into its BondChips (ChessDetail zjCombos)
+    const d = resolveDetail({ kind: 'chess', id: WEARER, owner: 'p1', items: [MASK] }, new Map());
+    const blocks = ChessDetail({ chess: d.chess, piece: null, editable: false, bonds: [], loadout: null, unitItems: d.unitItems, zjCombos: COMBOS });
+    const chips = [...walk(blocks)].find((x) => x.type === BondChips);
+    assert.ok(chips.props.bondIds.includes('mujicaShip'), 'ChessDetail passes the table through');
+    // popup: 颂乐人偶's member list gains the wearer as a granted (同构) row
+    const priv = privWith({ board: [{ ...piece(WEARER, [MASK]), row: 9, col: 3 }] });
+    const rows = bondMembers(bonds.mujicaShip, priv, [], getChess, getItem, null, 'official', COMBOS);
+    const row = rows.find((r) => r.id === WEARER);
+    assert.ok(row && row.granted && row.onBoard, 'the lone mask wearer is a 颂乐人偶 member');
+    assert.deepEqual(row.items, [MASK]);
+    // without the table the popup does not list them (the pre-fix state)
+    assert.equal(bondMembers(bonds.mujicaShip, priv, [], getChess, getItem, null, 'official', null).some((r) => r.id === WEARER), false);
   });
 });

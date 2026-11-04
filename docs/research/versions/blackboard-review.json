@@ -63,6 +63,10 @@
       ],
       "missingBuffKeys": [
         {
+          "key": "act1autochess_gar_event_enemy_status_consumed",
+          "reason": "A 炸惊 garrison trait (酒神：敌人消耗麻痹次数时加【维多利亚】层) merged into the default data after these versions were frozen; no historical record carries this effect."
+        },
+        {
           "key": "act1autochess_gar_levitate_once",
           "reason": "A 上半 (act1) garrison trait (岳羽由加莉); V2_1 is 下半 and has no such record — the 炸惊 play set merged it into the default data."
         },
@@ -89,6 +93,18 @@
         {
           "key": "silence_attachment",
           "reason": "The historical pocket spell circle has RES only; silence was added on 2026-03-27."
+        },
+        {
+          "key": "zj_fuuka_sees_deploy",
+          "reason": "山岸风花 的 炸惊（S.E.E.S）策略战斗键；这些历史版本没有炸惊策略记录。"
+        },
+        {
+          "key": "zj_si_grant_chyue",
+          "reason": "祀（band_zj_si）的 炸惊 策略整备键（发放重岳）；这些历史版本没有炸惊策略记录。"
+        },
+        {
+          "key": "zj_si_spend_sui",
+          "reason": "祀（band_zj_si）的 炸惊 策略整备键（消耗岁）；这些历史版本没有炸惊策略记录。"
         }
       ],
       "unknownTriggerRules": [],
@@ -360,6 +376,10 @@
       ],
       "missingBuffKeys": [
         {
+          "key": "act1autochess_gar_event_enemy_status_consumed",
+          "reason": "A 炸惊 garrison trait (酒神：敌人消耗麻痹次数时加【维多利亚】层) merged into the default data after these versions were frozen; no historical record carries this effect."
+        },
+        {
           "key": "act1autochess_gar_levitate_once",
           "reason": "A 炸惊 garrison trait (岳羽由加莉) merged into the default data; these first-season versions have no such record."
         },
@@ -546,6 +566,18 @@
         {
           "key": "use_equip_reward_special_goods_char_chess",
           "reason": "No historical record carries this later effect or trait; its handler is intentionally not dispatched. Pinned activity_table and the version-only replacement inventory are the source."
+        },
+        {
+          "key": "zj_fuuka_sees_deploy",
+          "reason": "山岸风花 的 炸惊（S.E.E.S）策略战斗键；这些历史版本没有炸惊策略记录。"
+        },
+        {
+          "key": "zj_si_grant_chyue",
+          "reason": "祀（band_zj_si）的 炸惊 策略整备键（发放重岳）；这些历史版本没有炸惊策略记录。"
+        },
+        {
+          "key": "zj_si_spend_sui",
+          "reason": "祀（band_zj_si）的 炸惊 策略整备键（消耗岁）；这些历史版本没有炸惊策略记录。"
         }
       ],
       "unknownTriggerRules": [],
@@ -930,6 +962,10 @@
       ],
       "missingBuffKeys": [
         {
+          "key": "act1autochess_gar_event_enemy_status_consumed",
+          "reason": "A 炸惊 garrison trait (酒神：敌人消耗麻痹次数时加【维多利亚】层) merged into the default data after these versions were frozen; no historical record carries this effect."
+        },
+        {
           "key": "act1autochess_gar_levitate_once",
           "reason": "A 炸惊 garrison trait (岳羽由加莉) merged into the default data; these first-season versions have no such record."
         },
@@ -1124,6 +1160,18 @@
         {
           "key": "use_equip_reward_special_goods_char_chess",
           "reason": "No historical record carries this later effect or trait; its handler is intentionally not dispatched. Pinned activity_table and the version-only replacement inventory are the source."
+        },
+        {
+          "key": "zj_fuuka_sees_deploy",
+          "reason": "山岸风花 的 炸惊（S.E.E.S）策略战斗键；这些历史版本没有炸惊策略记录。"
+        },
+        {
+          "key": "zj_si_grant_chyue",
+          "reason": "祀（band_zj_si）的 炸惊 策略整备键（发放重岳）；这些历史版本没有炸惊策略记录。"
+        },
+        {
+          "key": "zj_si_spend_sui",
+          "reason": "祀（band_zj_si）的 炸惊 策略整备键（消耗岁）；这些历史版本没有炸惊策略记录。"
         }
       ],
       "unknownTriggerRules": [],

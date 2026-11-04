@@ -11,6 +11,10 @@
 //   operator it was written for (officialKitKey, kits/index.js KIT_CHAR_IDS): that version gives some chess ids to
 //   other operators, whose kit is then found by charId (the tier kit of the record's tier, else a 自选 op-* kit), or
 //   none (generic). The default data and the plugin content sets built on it keep the by-id lookup (DESIGN §35.22.3).
+//   炸惊模拟 (ZHAJING) records are the one exception of the default data: a `chess_zj_*` record whose id is no kit key
+//   takes the kit of its own charId (22 owned-6★ operators, e.g. chess_zj_12_a 凯尔希·思衡托 → ops/op-kalts2.js) and then,
+//   last, the kit of the `chess_char_*` record of its character (def.kitSiblingId, simdata kitSiblingIdOf) — the pack's
+//   0.3.1 kitOf tiers, without which the whole 炸惊 roster ran the generic kit (no talents, no skills, no targeting).
 //   补位 stand-ins (isStandInDef: the def of simdata getStandIn — the chess's ids, another character's body): the kit is
 //   kits[def.charId] (the stand-in's own, kits/ops/standin-<codename>.js), never the chess id's — that is the replaced
 //   operator's kit; without one, the generic kit plus the talents it can apply exactly (generic.js genericTalents).
@@ -120,6 +124,9 @@ const isOtherBody = (def) => isStandInDef(def) || isDiyDef(def);
 
 /** Tier kit key → the charId it was written for (kits/index.js). */
 const KIT_CHAR_IDS = KIT_REGISTRY.KIT_CHAR_IDS ?? Object.freeze({});
+
+/** A 炸惊模拟 chess record (`chess_zj_*`, data/chess.json: `zhajing`, `visible: false`, the mode's own roster). */
+const isZhajingChessDef = (def) => /^chess_zj_/.test(String(def?.baseId ?? def?.id ?? '')) || /^chess_zj_/.test(String(def?.id ?? ''));
 /** charId → its tier kit keys, in KIT_FILES order (kits/index.js). */
 const TIER_KIT_KEYS_BY_CHAR = KIT_REGISTRY.TIER_KIT_KEYS_BY_CHAR ?? Object.freeze({});
 const tierOfKitKey = (key) => Number(/^chess_char_(\d+)_/.exec(key)?.[1]);
@@ -137,28 +144,65 @@ function kitKeyForChar(charId, tier, kits = KITS, tierKeys = TIER_KIT_KEYS_BY_CH
 }
 
 /**
+ * 炸惊模拟 (拓展玩法模式 ZHAJING), first tier after the by-id lookup of the pack's 0.3.1 `kitOf`: the kit registered under
+ * the record's own charId. 炸惊 fields 22 owned-6★ operators as plain `chess_zj_*` records (`isDiy` false, `diyFor` unset,
+ * a charId of a real operator), whose body IS that operator — so their `kits/ops/op-<codename>.js` (registered under the
+ * charId by OPERATOR_KIT_FILES) is the kit they must run. Without this tier they silently ran the generic kit: no
+ * talents, no hand-authored skills and none of the operator's own targeting (owner report 2026-11-01 「天猫索敌逻辑不对」:
+ * 凯尔希·思衡托 `chess_zj_12_a` / `chess_zj_12_b`, char_1052_kalts2, ran the generic kit instead of `ops/op-kalts2.js`).
+ *
+ * Only a `chess_zj_*` def takes this tier: every other record keeps the resolution it had (the 0.3.1 pack has no
+ * `chess_char_9_*` 盟约·干员 records, which this repository does have and which are content of other modes).
+ */
+function zhajingKitKey(def, kits = KITS) {
+  if (!isZhajingChessDef(def)) return null;
+  return def.charId && Object.hasOwn(kits, def.charId) && kits[def.charId] ? def.charId : null;
+}
+
+/**
+ * 炸惊模拟, 别名档 (last, as in the pack): the kit of the `chess_char_*` record of the same character — `def.kitSiblingId`
+ * (simdata DataSource.kitSiblingIdOf: `chess_zj_01_a` 能天使 → `chess_char_3_01`). 炸惊's other ~111 operators are plain
+ * `chess_zj_*` records whose id is no kit key and whose charId has no `ops/op-*.js`; their hand-authored kit hangs on the
+ * `chess_char_<tier>_<n>` record the 炸惊 record was generated from. Tried last, so every tier above keeps its meaning.
+ */
+function zhajingAliasKitKey(def, kits = KITS) {
+  if (!isZhajingChessDef(def)) return null;
+  const alias = def.kitSiblingId;
+  if (typeof alias !== 'string' || !alias) return null;
+  // the sibling's `_a` record is the registered key (`chess_char_3_01_a`); a few kit files also register their `_b`
+  return [alias, `${alias}_a`, `${alias}_b`].find((k) => Object.hasOwn(kits, k) && kits[k]) ?? null;
+}
+
+/**
  * The key of `def`'s kit in KITS, or null (generic). A stand-in's and a 自选 piece's: its charId (isOtherBody), on every
  * data (a version's 自选 pick borrows its tier kit under the charId: kits/index.js DIY_BORROW_CHARS). Any
- * other def: the kit of its id (baseId, the exact id, or the suffix-less id). On another version's build (`data`
- * carries config.version; default: the loaded data) that kit counts only when it was written for the def's charId
- * (KIT_CHAR_IDS), else the kit is found by its charId (kitKeyForChar); a chess whose own kit was written for its
- * operator but failed to load stays generic, as on the default data. Only an official record with a real charId takes
- * that path: test fixtures (charId defaults to the chess id) and plugin chess (chess_x_ ids; forgeImport leaves `kitRef`
- * out on purpose to keep the generic kit) keep the by-id lookup. The default data and the plugin content sets built on
- * it keep the by-id lookup of before versions M0 (test/versions-keying.test.js). `registries` replaces the official
- * registries (KITS, KIT_CHAR_IDS, TIER_KIT_KEYS_BY_CHAR) for tests only, e.g. to model a kit file that failed to load.
+ * other def: the kit of its id (baseId, the exact id, or the suffix-less id), and — **only inside a 炸惊模拟 battle**
+ * (`opts.zhajing`, the battle's `zj` view; the pack's 0.3.1 kitOf tiers) — for a `chess_zj_*` record its own charId
+ * (zhajingKitKey) and then the `chess_char_*` sibling of its character (zhajingAliasKitKey, def.kitSiblingId).
+ * The mode gate is deliberate: a `chess_zj_*` record is 炸惊 content and only that mode fields it, while the official
+ * modes' content audits (test/sim) do field those records synthetically — there they must keep the by-id lookup and with
+ * it the generic kit they had before this tier existed, or the audits stop describing the official set.
+ * On another version's build (`data` carries config.version; default: the loaded data) that kit counts only when it was
+ * written for the def's charId (KIT_CHAR_IDS), else the kit is found by its charId (kitKeyForChar); a chess whose own kit
+ * was written for its operator but failed to load stays generic, as on the default data. Only an official record with a
+ * real charId takes that path: test fixtures (charId defaults to the chess id) and plugin chess (chess_x_ ids;
+ * forgeImport leaves `kitRef` out on purpose to keep the generic kit) keep the by-id lookup. The default data and the
+ * plugin content sets built on it keep the by-id lookup of before versions M0 (test/versions-keying.test.js).
+ * `registries` replaces the official registries (KITS, KIT_CHAR_IDS, TIER_KIT_KEYS_BY_CHAR) for tests only, e.g. to
+ * model a kit file that failed to load.
  */
-export function officialKitKey(def, data, { kits = KITS, kitCharIds = KIT_CHAR_IDS, tierKeys = TIER_KIT_KEYS_BY_CHAR } = {}) {
+export function officialKitKey(def, data, { kits = KITS, kitCharIds = KIT_CHAR_IDS, tierKeys = TIER_KIT_KEYS_BY_CHAR, zhajing = false } = {}) {
   if (!def) return null;
   if (isOtherBody(def)) return Object.hasOwn(kits, def.charId) ? def.charId : null;
   const bare = String(def.baseId ?? def.id ?? '').replace(/_[ab]$/, '');
   const byId = [def.baseId, def.id, bare].find((k) => k != null && Object.hasOwn(kits, k) && kits[k]) ?? null;
-  if (!isVersionData(data)) return byId;
+  const zjKey = () => (zhajing ? zhajingKitKey(def, kits) ?? zhajingAliasKitKey(def, kits) : null);
+  if (!isVersionData(data)) return byId ?? zjKey();
   const real = typeof def.charId === 'string' && def.charId.startsWith('char_') && !def.charId.startsWith('char_x_') ? def.charId : null;
   if (!real || isPluginChess(def.baseId ?? def.id)) return byId;
   if (byId && (kitCharIds[byId] ?? real) === real) return byId;
   if (!byId && kitCharIds[`${bare}_a`] === real) return null;
-  return kitKeyForChar(real, def.tier, kits, tierKeys);
+  return kitKeyForChar(real, def.tier, kits, tierKeys) ?? (zhajing ? zhajingAliasKitKey(def, kits) : null);
 }
 
 /**
@@ -168,10 +212,10 @@ export function officialKitKey(def, data, { kits = KITS, kitCharIds = KIT_CHAR_I
  * the suffix-less id of DESIGN §5.6's example. The official registry (KITS) goes through officialKitKey, which also
  * checks the operator; EXTENSIONS and injected Battle opts.kits keep the plain lookup.
  */
-function registeredKit(def, reg) {
+function registeredKit(def, reg, opts = null) {
   if (!def || !reg) return undefined;
   if (reg === KITS) {
-    const key = officialKitKey(def);
+    const key = officialKitKey(def, undefined, opts ?? undefined);
     return key == null ? undefined : KITS[key];
   }
   if (isOtherBody(def)) return Object.prototype.hasOwnProperty.call(reg, def.charId) ? reg[def.charId] : undefined;
@@ -204,8 +248,12 @@ function bindDefaultSkill(k, chess, d) {
   return k;
 }
 
-/** C2 order: extension → DSL → JSON SkillSpec → kitRef → official → generic. */
-export function kitOf(def, reg = KITS) {
+/**
+ * C2 order: extension → DSL → JSON SkillSpec → kitRef → official → generic.
+ * `opts.zhajing` (a 炸惊模拟 battle: `setupUnitKit` passes `!!battle.zj`) enables the pack's 炸惊 kit tiers for
+ * `chess_zj_*` records — see officialKitKey. Omitted everywhere else, so every other caller keeps the by-id lookup.
+ */
+export function kitOf(def, reg = KITS, opts = null) {
   if (!def) return undefined;
   // Explicit Battle opts.kits retain their existing precedence and lookup-only semantics.
   if (reg !== KITS) return registeredKit(def, reg);
@@ -229,7 +277,7 @@ export function kitOf(def, reg = KITS) {
       return bindDefaultSkill(f(bb, chess, d), chess, d);
     };
   }
-  return registeredKit(def, KITS);
+  return registeredKit(def, KITS, opts);
 }
 
 /** The generic kit of an operator def; a stand-in's / 自选 piece's also carries the talents generic.js can apply exactly. */
@@ -256,8 +304,11 @@ export function setupUnitKit(battle, unit, mode = 'full') {
   }
   if (unit.kind !== 'op') return {};
   const injected = battle.opts && battle.opts.kits;
+  // 炸惊模拟: the pack's kit tiers for `chess_zj_*` records apply inside that mode only (`battle.zj` is the mode's
+  // bond view, null everywhere else) — see kitOf / officialKitKey.
+  const kitOpts = battle.zj ? { zhajing: true } : null;
   if (mode === 'full' || injected) {
-    const f = kitOf(def, injected) ?? (mode === 'full' ? kitOf(def, KITS) : undefined);
+    const f = kitOf(def, injected) ?? (mode === 'full' ? kitOf(def, KITS, kitOpts) : undefined);
     if (typeof f === 'function') {
       try {
         const k = f(bb, raw, def);

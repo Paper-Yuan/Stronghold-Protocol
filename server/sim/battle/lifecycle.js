@@ -284,7 +284,8 @@ export class BattleLifecycle {
   }
   /**
    * 超限词条「再生 / 腐蚀」：每 2 秒给所有存活干员回复 / 扣除百分比生命。
-   * flags.allyRegenPct / allyCorrodePct（traits.js traitFlags）。
+   * flags.allyRegenPct / allyCorrodePct —— 这两个旗标原由旧版「词条抉择」（server/match/traits.js `traitFlags`）注入，
+   * 该系统已按业主 2026-11-02 删除；引擎侧的读取保留（外部 / 插件仍可注入同名旗标），没有旗标时逐帧不变。
    */
   _tickTraitDot(dt) {
     const f = this.flags;

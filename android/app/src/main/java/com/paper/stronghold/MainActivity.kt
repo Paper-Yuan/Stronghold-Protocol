@@ -48,6 +48,16 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_HW_LAYER = "webview_hw_layer" // opt-in; forcing it black-screens some OEM GPU drivers
         private const val KEY_COMPAT_MODE = "compat_mode"   // simplified view + 2D + no forced hardware layer
         private const val BLANK_SCREEN_WATCHDOG_MS = 12_000L
+        /** How often the shell samples the page's frame counter while a page is booting. */
+        private const val PAINT_PROBE_INTERVAL_MS = 1_500L
+        /** Last chance before the dialog: one more sample plus the WebView's own visual-state callback. */
+        private const val FINAL_PROBE_GRACE_MS = 1_500L
+        /**
+         * Reads main.js' `__SP_PAINT__` frame counter. `x` means the page has no counter (an older remote bundle, an
+         * error page, a script that never ran) — the shell then falls back to WebView.postVisualStateCallback.
+         */
+        private const val PAINT_PROBE_JS =
+            "(function(){try{var n=globalThis.__SP_PAINT__;return typeof n==='number'?String(n):'x';}catch(e){return 'x';}})()"
         private const val MIN_WEBVIEW_CHROME = 87   // CSS `inset` shorthand; `replaceChildren` needs 86
         private const val KEY_HIGH_REFRESH = "high_refresh"      // true = pin the highest refresh mode (120 Hz+)
         private const val KEY_EDGE_PADDING = "edge_padding_px"   // 0-200 px inset from each side (notch/punch-hole)
@@ -76,6 +86,21 @@ class MainActivity : AppCompatActivity() {
 
     /** The page's own "this is what I see" report; null means the WebView never said anything at all. */
     @Volatile private var clientState: String? = null
+
+    /**
+     * Proof that this WebView really produced a frame (docs/ANDROID.md §8). The old watchdog waited for a JS callback
+     * alone, so a page that loaded and drew but whose report had gone missing — main.js lost the call in a refactor —
+     * got a "画面可能没有出来" dialog on every launch, while a page whose DOM is fine and whose surface never composites
+     * would report itself healthy and keep the dialog away. Only frame evidence may silence the watchdog now.
+     */
+    @Volatile private var paintEvidence = false
+    /** True once the page answered the probe with a number (i.e. it has the counter we can judge by). */
+    private var pageAnswersPaintProbe = false
+    /** `postVisualStateCallback` fired: the WebView itself says a frame is ready to draw. */
+    private var visualStateSeen = false
+    /** The dialog was already offered for this page load; nothing re-arms after it. */
+    private var blankScreenDecided = false
+    @Volatile private var appVisible = true
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private val fileChooserLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -463,11 +488,23 @@ class MainActivity : AppCompatActivity() {
                 return super.shouldInterceptRequest(view, request)
             }
 
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                // A new document: the frames the previous one produced say nothing about this one, and the shell must
+                // judge every page load on its own (a reload can be the page's own doing, not loadServerUrl's).
+                paintEvidence = false
+                pageAnswersPaintProbe = false
+                visualStateSeen = false
+                blankScreenDecided = false
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 FileLogger.i("webview", "page finished: $url")
                 layoutLoading.visibility = View.GONE
                 layoutFailedActions.visibility = View.GONE
+                // Sample frames first, then arm: a page that already drew cancels it on the first sample.
+                startPaintProbe()
                 scheduleBlankScreenWatchdog()
                 notifyWebHighRefresh(isHighRefresh())
             }
@@ -741,6 +778,10 @@ class MainActivity : AppCompatActivity() {
     private fun loadServerUrl(rawUrl: String) {
         val targetUrl = buildUrlWithBoardMode(rawUrl)
         clientState = null
+        paintEvidence = false
+        blankScreenDecided = false
+        pageAnswersPaintProbe = false
+        visualStateSeen = false
         runOnUiThread {
             layoutLoading.visibility = View.VISIBLE
             layoutFailedActions.visibility = View.GONE
@@ -773,18 +814,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Receive the page's self-report (see main.js reportClientState). Anything it says is better than the player
-     * seeing nothing, so an error report also stops the watchdog and is shown with the diagnostics.
+     * Receive the page's self-report (main.js reportClientState): what it can see, for 查看日志. Diagnostics only —
+     * a page can describe a healthy DOM while the surface behind it never composites (the exact black screen this
+     * watchdog exists for), so a report never silences the dialog by itself. `"painted":true` is the exception: the
+     * page sends it from the second rAF callback after its first render, i.e. a frame really reached the screen.
      */
     fun reportClientState(json: String) {
-        val isHealthy = json.contains("\"booted\":true") && !json.contains("\"layoutCollapsed\":true")
-        if (isHealthy) {
-            clientState = json
-            cancelBlankScreenWatchdog()
-        } else {
-            Log.w(TAG, "client state reported unready or collapsed: $json")
-        }
+        clientState = json
+        if (json.contains("\"painted\":true")) markPainted("page reported a painted frame")
         Log.i(TAG, "client state: $json")
+        FileLogger.i("webview", "client state: $json")
     }
 
     fun getClientState(): String = clientState ?: "null"
@@ -793,8 +832,10 @@ class MainActivity : AppCompatActivity() {
         cancelBlankScreenWatchdog()
         val watchdog = Runnable {
             blankWatchdog = null
-            if (isFinishing || clientState != null) return@Runnable
-            showBlankScreenDialog()
+            if (isFinishing || paintEvidence || blankScreenDecided) return@Runnable
+            // The player is in another app: rAF is throttled there, which is not a black screen. Re-arm on the way back.
+            if (!appVisible) return@Runnable
+            confirmBlankScreen()
         }
         blankWatchdog = watchdog
         mainHandler.postDelayed(watchdog, BLANK_SCREEN_WATCHDOG_MS)
@@ -805,6 +846,92 @@ class MainActivity : AppCompatActivity() {
         blankWatchdog = null
     }
 
+    /**
+     * The page's frame counter, sampled every [PAINT_PROBE_INTERVAL_MS] while a page boots. This is the evidence the
+     * old "did a JS callback arrive?" test could not give: a page that drew but whose report was lost has a counter
+     * above zero, and a page that renders its DOM but never gets a frame (dead surface, blocked main thread, a module
+     * graph that never ran) leaves it at zero. Any frame is enough — an idle screen stops receiving rAF callbacks, so
+     * waiting for the counter to keep moving would report every finished lobby as black.
+     */
+    private val paintProbe = object : Runnable {
+        override fun run() {
+            if (isFinishing || paintEvidence || blankScreenDecided) return
+            probePagePaint()
+            mainHandler.postDelayed(this, PAINT_PROBE_INTERVAL_MS)
+        }
+    }
+
+    private fun startPaintProbe() {
+        stopPaintProbe()
+        pageAnswersPaintProbe = false
+        visualStateSeen = false
+        mainHandler.postDelayed(paintProbe, PAINT_PROBE_INTERVAL_MS)
+    }
+
+    private fun stopPaintProbe() {
+        mainHandler.removeCallbacks(paintProbe)
+    }
+
+    private fun probePagePaint() {
+        try {
+            webView.evaluateJavascript(PAINT_PROBE_JS) { raw ->
+                val ticks = raw?.trim()?.trim('"')?.toIntOrNull()
+                if (ticks != null) {
+                    pageAnswersPaintProbe = true
+                    if (ticks > 0) markPainted("frame counter at $ticks")
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
+    /** The WebView's own answer: it has a frame ready to draw. Used only when the page has no counter to judge by. */
+    private fun askVisualState() {
+        try {
+            webView.postVisualStateCallback(
+                System.currentTimeMillis(),
+                object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) {
+                        visualStateSeen = true
+                    }
+                },
+            )
+        } catch (_: Exception) {}
+    }
+
+    /** Frames were seen: this page is drawing, so the black-screen dialog must never be offered for it. */
+    private fun markPainted(why: String) {
+        if (paintEvidence) return
+        paintEvidence = true
+        Log.i(TAG, "paint evidence: $why")
+        FileLogger.i("webview", "paint evidence: $why")
+        cancelBlankScreenWatchdog()
+        stopPaintProbe()
+    }
+
+    /**
+     * Nothing painted in [BLANK_SCREEN_WATCHDOG_MS]: one last sample, then the dialog only if the page still has no
+     * frame to show. A page without a counter (an older remote bundle, a page whose module graph never ran) is judged
+     * by the WebView's own visual-state callback instead, so a slower build of the client does not get the dialog.
+     */
+    private fun confirmBlankScreen() {
+        if (isFinishing || paintEvidence || blankScreenDecided) return
+        probePagePaint()
+        askVisualState()
+        mainHandler.postDelayed(object : Runnable {
+            override fun run() {
+                if (isFinishing || paintEvidence || blankScreenDecided) return
+                if (!pageAnswersPaintProbe && visualStateSeen) {
+                    markPainted("visual state callback with no page counter")
+                    return
+                }
+                blankScreenDecided = true
+                stopPaintProbe()
+                FileLogger.i("webview", "blank screen dialog shown: no frame in $BLANK_SCREEN_WATCHDOG_MS ms")
+                showBlankScreenDialog()
+            }
+        }, FINAL_PROBE_GRACE_MS)
+    }
+
     /** A native dialog is the only thing that can reach the player when the WebView surface itself is dead. */
     private fun showBlankScreenDialog() {
         val webviewVersion = try {
@@ -813,7 +940,8 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("画面可能没有出来")
             .setMessage(
-                "页面已加载完成，但游戏没有回报「已在绘制」。如果屏幕是黑的，试试「兼容模式重启」：" +
+                "页面已加载完成，但 ${BLANK_SCREEN_WATCHDOG_MS / 1000} 秒内没有检测到任何一帧绘制。" +
+                    "如果屏幕是黑的，试试「兼容模式重启」：" +
                     "改用简易棋盘、不加载 3D、并关闭强制硬件加速层。\n\n" +
                     "WebView 版本：$webviewVersion\n" +
                     "（重启后仍有问题，请点「查看日志」把信息发给我们。）",
@@ -1354,6 +1482,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        appVisible = true
+        // A page that never got its frames before the player switched apps gets its 12 s again on the way back;
+        // one that already painted is done for this page load.
+        if (!paintEvidence && !blankScreenDecided && layoutLoading.visibility == View.GONE) {
+            startPaintProbe()
+            scheduleBlankScreenWatchdog()
+        }
         try {
             webView.onResume()
             requestAudioFocus()
@@ -1388,6 +1523,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        appVisible = false
+        // rAF and the frame counter are throttled in the background, so neither is evidence of a black screen there.
+        cancelBlankScreenWatchdog()
+        stopPaintProbe()
         abandonAudioFocus()
         try {
             webView.evaluateJavascript("globalThis.__SP__?.audio?.suspend?.()", null)
@@ -1398,6 +1537,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         cancelBlankScreenWatchdog()
+        stopPaintProbe()
         FileLogger.i("lifecycle", "MainActivity onDestroy (finishing=$isFinishing)")
         abandonAudioFocus()
         NodeServerService.stateListener = null

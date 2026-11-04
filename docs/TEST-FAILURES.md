@@ -18,7 +18,7 @@
 | 测试 | 原因 | 修法 |
 |---|---|---|
 | `match/fuzz` ×2 | `GAME` 从 C2S 自动生成，新增的 `g.combatSpeed` / `g.traitRetreat` 没写分支 → `bad field speed` | `randomIntent` 补两个 case |
-| `match/trait-draft` | `traitFlags('breach')` 多了 `enemyDmgTakenMul` | 更新 `deepEqual`，补 `regen` / `corrode` |
+| ~~`match/trait-draft`~~ | `traitFlags('breach')` 多了 `enemyDmgTakenMul` | 更新 `deepEqual`，补 `regen` / `corrode`。**该测试文件于 2026-11-02 随旧版词条抉择（`TRAIT_DRAFT`）一起删除，本行仅作存档** |
 | `content/bonds_core` | 断言「娜仁图亚不加 ATK」，被「借装备 + 半层收益」取代 | 改成 `atk > 1000` |
 | `ui/gameLogic` | `sanitizeSettings` 期望值缺 `boardMode` / `fps`（0.2.x 加的键） | 补两个键 |
 

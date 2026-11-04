@@ -107,9 +107,8 @@ export const PHASE = Object.freeze({
   FINAL_ASSAULT: 'FINAL_ASSAULT',
   HIDDEN_CORE: 'HIDDEN_CORE',
   RESULT: 'RESULT',
-  // 超限模拟专属阶段（2026-10-26 修复：此前 PHASE 里没有这两个键，值是 undefined，
-  // 导致 m.public.phase 在词条抉择 / 双 Boss 预警时缺字段，只剩「undefined === undefined」的隐式匹配）
-  TRAIT_DRAFT: 'TRAIT_DRAFT',
+  // 超限模拟专属阶段：双 Boss 的第二阶段预警。
+  // （旧版「词条抉择」TRAIT_DRAFT 已按业主 2026-11-02 删除；超限的词条三选一现在复用 SP_DRAFT。）
   BOSS_PHASE2_WARN: 'BOSS_PHASE2_WARN',
 });
 
@@ -117,7 +116,7 @@ export const PHASE_NAMES = {
   LOBBY: N_('等待中'), INFO_CHECK: N_('确认本局信息'), BAND_DRAFT: N_('选择策略'), BATTLE_CHECK: N_('协议启动'),
   ROUND_START: N_('回合开始'), SP_DRAFT: N_('机变阶段'), PREP: N_('休整期'), COMBAT: N_('作战中'), UNITE: N_('联防阶段'),
   SETTLE: N_('结算'), FINAL_ASSAULT: N_('最终攻势'), HIDDEN_CORE: N_('隐秘核心'), RESULT: N_('模拟结束'),
-  TRAIT_DRAFT: N_('词条抉择'), BOSS_PHASE2_WARN: N_('第二阶段预警'),
+  BOSS_PHASE2_WARN: N_('第二阶段预警'),
 };
 
 // Board geometry on the 19x21 stage grid (row 0 = bottom). See DESIGN §3.
@@ -135,9 +134,19 @@ export const GEO = Object.freeze({
   // bound (shared/protocol.js `target()`), which the server then re-checks against its own hand length, so the
   // effective per-mode range does not move.
   HAND_MAX: 20,
-  // 临时整备区 (the five visible overflow slots): row 6 cols 0..4 — the dry front rim under the bench, not the art's
-  // EQUIPMENTS band on row 8 (that band is the 炸惊 bench's second row now). `tempRowOf(stageId)` is the one source.
-  TEMP_ROW: 6, TEMP_C0: 0, TEMP_SIZE: 5,           // temp slot idx 0..4 = row 6 cols 0..4
+  // 临时整备区 (the five visible overflow slots): row 8, cols 4..8 — the art's EQUIPMENTS band behind the bench, where
+  // every build up to 0.2.4 put them (owner's decision 2026-11-01, restoring the pre-0.3.3 row: the row-6 front rim sat
+  // in the bottom HUD margin, so `.tempnote` was covered by the shop bar on desktop and entirely on a 667×375 phone).
+  // A 炸惊 match (20-slot bench, `benchSizeOf` > BENCH_PER_ROW) cannot use row 8: its bench's second row IS row 8 cols
+  // 0..9, so those tiles are bench slots 14..18 and `tileSlot` gives them to the bench. Its four temp cells therefore sit
+  // on the 2x2 block outside the grid (TEMP_ROW_WIDE below; B4, owner 2026-11-02) — `tempSlotsOf` is the one table.
+  TEMP_ROW: 8, TEMP_C0: 4, TEMP_SIZE: 5,           // temp slot idx 0..4 = row 8 cols 4..8
+  // 炸惊 (a bench wider than one row) gets a 2x2 block ATTACHED TO THE LEFT of its 20-slot bench, on the bench's own two
+  // rows (8 and 7), in the two columns just outside the stage grid (-2, -1). Those cells are the rock strip left of the
+  // deck: no floor is painted under them and none is needed -- the temp pads are temporary (owner, 2026-11-02:
+  // 「反正是临时的 也不需要地板」). Four slots, not five: the block is exactly 2x2. The bench itself does not move
+  // (owner, same day).
+  TEMP_ROW_WIDE: 8, TEMP_C0_WIDE: -2, TEMP_ROWS_WIDE: 2, TEMP_COLS_WIDE: 2, TEMP_SIZE_WIDE: 4,
   PARTNER_COL_OFFSET: 8,
 });
 
@@ -195,22 +204,98 @@ export function benchTileOf(idx, handSize = GEO.HAND_SIZE, baseRow = GEO.HAND_RO
   return { row: baseRow + up, col: i % BENCH_PER_ROW };
 }
 
-/** The row `tempRowOf` falls back to where the art leaves no ground on row 6 (act2autochess_m01). */
-export const TEMP_ROW_FALLBACK = 9;
-
 /**
- * The row the 临时整备区 (temp pads, five visible overflow slots) sits on for a stage — one source for every site that
- * positions them: render/drag.js (drop targets / pieceTile), render/app.js (temp pieces / range highlights),
- * ui/underframe.js (the red frame), ui/fallbackField.js (the 2D strip) and server/match/match/views.js (the scouted temp
- * units). Row 6 (`GEO.TEMP_ROW`, cols 0..4, `GEO.TEMP_C0`) is the island's dry front rim under the bench — the only
- * row near the bench that no bench row or field row claims now that the 炸惊 overflow row is row 8.
- * act2autochess_m01 is the exception its art forces: its row 6 is a wall with two blowers standing on it
- * (data/stages.json devices (6,5) / (6,9)), so its five cells move to row 9 (`TEMP_ROW_FALLBACK`).
- * @param {string|null|undefined} stageId the match's stage id (`data/stages.json` key)
+ * The row the 临时整备区 (temp pads, five visible overflow slots) sits on for a bench width — one source for every site
+ * that positions them: render/drag.js (pieceTile / tileSlot), render/app.js (temp pieces / range highlights),
+ * ui/underframe.js (the red frame and its label), ui/fallbackField.js (the 2D strip), screens/game.js (the notice's row)
+ * and server/match/match/views.js (the scouted temp units).
+ *
+ * - A 10-slot bench (every official mode) → row 8 (`GEO.TEMP_ROW`, cols 4..8, `GEO.TEMP_C0`), the art's EQUIPMENTS band
+ *   behind the bench: the 0.2.4 row the owner restored on 2026-11-01 (C). It is the only row near the bench that never
+ *   sits in the bottom HUD margin, so its frame and label stay clear of the shop bar at every viewport
+ *   (`handoff/temp-overflow-row-diagnosis/REPORT.md`).
+ * - A bench wider than one row (炸惊, `economy.benchSize` 20) is NOT one row: it is the 2x2 block of `tempSlotsOf`
+ *   (rows 8 and 7, cols -2 and -1 — attached to the left of the 20-slot bench, outside the stage grid, on the rock
+ *   strip; owner 2026-11-02: 「2x2 左接在长椅这两行，反正是临时的，也不需要地板」). Its 20 slots are `benchTileOf`:
+ *   slots 0..9 on row 7, 10..19 on row 8 (cols 0..9), so row 8 cols 4..8 would be bench slots 14..18 — a drop there is
+ *   a drop onto the bench, never into temp (`handoff/temp-overflow-row-cb/REPORT.md` §7.3). `tempRowOf` / `tempColOf`
+ *   return the block's ORIGIN (row 8, col -2) for that width; every site that needs the four cells takes `tempSlotsOf`.
+ *
+ * The `act2autochess_m01 → row 9` exception of 0.3.3 is gone (owner, 2026-11-01, third segment): after C the detour has
+ * no reason left (the stage's row 8 is the same EQUIPMENTS band as every other stage) and row 9 is `GEO.FIELD.r0` — a
+ * deployable row — so that stage's temp slots sat on the board. It follows the bench width like every other stage.
+ * @param {number} [benchSize] the match's 整备区 width (`benchSizeOf`: 10 every official mode, 20 in 炸惊)
  * @returns {number} board row of the temp pads
  */
-export function tempRowOf(stageId) {
-  return stageId === 'act2autochess_m01' ? TEMP_ROW_FALLBACK : GEO.TEMP_ROW;
+export function tempRowOf(benchSize = GEO.HAND_SIZE) {
+  return benchSize > BENCH_PER_ROW ? GEO.TEMP_ROW_WIDE : GEO.TEMP_ROW;
+}
+
+/**
+ * The temp band's first column for a bench width — the pair of `tempRowOf`: col 4 on the row-8 band of a 10-slot bench,
+ * col -2 (the block's left edge, outside the stage grid) for 炸惊's 2x2 block.
+ * @param {number} [benchSize] the match's 整备区 width (`benchSizeOf`)
+ * @returns {number} board column of temp slot 0
+ */
+export function tempColOf(benchSize = GEO.HAND_SIZE) {
+  return benchSize > BENCH_PER_ROW ? GEO.TEMP_C0_WIDE : GEO.TEMP_C0;
+}
+
+/**
+ * How many visible 临时整备区 slots a match of this bench width has: 5 on the row-8 band of a 10-slot bench, 4 in
+ * 炸惊's 2x2 block (`GEO.TEMP_SIZE_WIDE`). The server builds `ps.temp` with this length (`PlayerState.tempSize`) and the
+ * client draws exactly one cell per index, so the two never disagree.
+ * @param {number} [benchSize] `benchSizeOf`
+ * @returns {number} visible temp slots
+ */
+export function tempSizeOf(benchSize = GEO.HAND_SIZE) {
+  return benchSize > BENCH_PER_ROW ? GEO.TEMP_SIZE_WIDE : GEO.TEMP_SIZE;
+}
+
+/**
+ * The tiles of the 临时整备区, slot index → board tile — the one table every site uses (render/drag.js pieceTile /
+ * tileSlot, render/app.js temp pieces / stand height / range mask, ui/underframe.js the frame, ui/fallbackField.js the
+ * strip, server/match/match/views.js the scouted units). Five cells in one row (row 8 cols 4..8) for a 10-slot bench;
+ * 炸惊's 2x2 block (row 8 cols -2/-1, then row 7 cols -2/-1) for a wider one. The negative columns are deliberate: the
+ * block hangs off the island's left edge, the cells exist only as projections (`tileScreen` handles any column), which
+ * is why nothing that needs a real grid tile (`projection.pickTile`, the 2D/3D pad meshes) ever sees them.
+ * @param {number} [benchSize] `benchSizeOf`
+ * @returns {Array<{row:number, col:number}>} one entry per visible slot, in slot-index order
+ */
+export function tempSlotsOf(benchSize = GEO.HAND_SIZE) {
+  if (benchSize > BENCH_PER_ROW) {
+    const out = [];
+    for (let i = 0; i < GEO.TEMP_ROWS_WIDE; i++) {
+      for (let j = 0; j < GEO.TEMP_COLS_WIDE; j++) out.push({ row: GEO.TEMP_ROW_WIDE - i, col: GEO.TEMP_C0_WIDE + j });
+    }
+    return out;
+  }
+  const out = [];
+  for (let i = 0; i < GEO.TEMP_SIZE; i++) out.push({ row: GEO.TEMP_ROW, col: GEO.TEMP_C0 + i });
+  return out;
+}
+
+/**
+ * The tile of temp slot `idx`, or null (the inverse of `tempIndexAt`).
+ * @param {number} idx @param {number} [benchSize] `benchSizeOf`
+ * @returns {{row:number, col:number}|null}
+ */
+export function tempTileOf(idx, benchSize = GEO.HAND_SIZE) {
+  if (!Number.isInteger(idx) || idx < 0) return null;
+  return tempSlotsOf(benchSize)[idx] || null;
+}
+
+/**
+ * The temp slot index on a tile, or null — the inverse of `tempTileOf`. Works for the off-grid columns too (they are
+ * just numbers here), so a drop judged against a projection can still be recognised as a temp slot.
+ * @param {number} row @param {number} col @param {number} [benchSize] `benchSizeOf`
+ * @returns {number|null}
+ */
+export function tempIndexAt(row, col, benchSize = GEO.HAND_SIZE) {
+  if (!Number.isInteger(row) || !Number.isInteger(col)) return null;
+  const slots = tempSlotsOf(benchSize);
+  for (let i = 0; i < slots.length; i++) if (slots[i].row === row && slots[i].col === col) return i;
+  return null;
 }
 
 /**
@@ -263,17 +348,20 @@ export const BOND_LAYER_CAP = 999;
 /**
  * 实际生效的层数上限（业主 2026-10-18：超限模拟里盟约层数应该能叠到 9999）。
  *
- * `BOND_LAYER_CAP` 是原版（以及所有普通模式）的 999；超限局在 Match 构造时把这里抬到 9999，
- * 对局结束再恢复 —— 改动**只在一个超限局的生命周期内**，普通单机 / 同盟读到的仍是 999。
- * 用它而不是直接改常量，是因为 `layerGainRoom` 是纯函数、被 service 与 sim 两侧共用，
- * 参数化比「按模式到处传参」改动面小得多。
+ * `BOND_LAYER_CAP` 是原版（以及所有普通模式）的 999。**按模式**抬高上限走 `GameData.bondLayerCap`
+ * （炸惊 规则1 与超限模拟都是 9999）：整备期叠层、结算落库、联防、客户端战绩上限与审计都直接读它，
+ * 战斗侧则随 spec 的 `flags.bondLayerCap` 下发（clientCombat 的 b.start 也带同一个键）。
+ * 这样同进程里跑着的普通房间仍读 999，不会被另一间超限房抬高。
  *
- * 服务端与浏览器各有一份 `constants.js`（`shared/` 与 `public/shared/`），两边的这份 API 必须一致：
- * 服务器在对局开始/结束时调 setBondLayerCap，浏览器在自己的 worker 里调同一份。
+ * `setBondLayerCap` / `currentBondLayerCap` 是**另一个**开关：浏览器在自己的 worker 里按 b.start 的
+ * bondLayerCap 设置那一份 `constants.js` 的实时上限（服务端的 spec 下发见 server/match/match/clientCombat.js）。
+ * 服务端对局本身不再改这里的值。
+ *
+ * 服务端与浏览器各有一份 `constants.js`（`shared/` 与 `public/shared/`），两边的这份 API 必须一致。
  */
 let bondLayerCapLive = BOND_LAYER_CAP;
 
-/** The cap `layerGainRoom` enforces right now (999 normally, 9999 inside an overlimit match). */
+/** The cap `layerGainRoom` enforces right now (999 unless the browser worker set a mode's cap from b.start). */
 export function currentBondLayerCap() { return bondLayerCapLive; }
 
 /** Set the live cap; returns the previous one so a caller can restore it. */
@@ -281,6 +369,23 @@ export function setBondLayerCap(v) {
   const prev = bondLayerCapLive;
   bondLayerCapLive = Number.isFinite(v) && v > 0 ? Math.floor(v) : BOND_LAYER_CAP;
   return prev;
+}
+
+/**
+ * 一个**模式**的盟约层数上限，给客户端显示 / worker 实时上限用（服务端自己走 `GameData.bondLayerCap` +
+ * `layerGainRoom`，见上面的 BOND_LAYER_CAP 注释）。与 `layerGainRoom` 同口径：
+ *   - 模式自己配了正数就用它（炸惊 规则1 的两个 mode 记录都是 9999）；
+ *   - 没配（undefined / null）= 官方 999（官方四档、湮灭、训练 —— 逐字节不变）；
+ *   - 显式 0 = 无上限（Infinity）。
+ * 客户端拿不到模式记录时传 null 即得官方 999：显示层不会因为缺配置而崩（public/js/ui/watchBonds.js capOf）。
+ * 服务端与浏览器各有一份 `constants.js`（`shared/` 与 `public/shared/`），两边的这份 API 必须一致。
+ * @param {{ bondLayerCap?: number }|null|undefined} mode config.modes[modeId] 记录
+ * @returns {number}
+ */
+export function bondLayerCapOf(mode) {
+  const v = mode && mode.bondLayerCap;
+  if (v == null) return BOND_LAYER_CAP > 0 ? BOND_LAYER_CAP : Infinity;
+  return v > 0 ? v : Infinity;
 }
 
 /**

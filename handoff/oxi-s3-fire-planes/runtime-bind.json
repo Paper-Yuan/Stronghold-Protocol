@@ -1,0 +1,1698 @@
+{
+ "time": 1.6000000000000016,
+ "state": "play",
+ "nodes": 25,
+ "mats": [
+  {
+   "node": "fire_01",
+   "nodeId": 5,
+   "matIndex": 2,
+   "name": "oxi_03",
+   "shader": "Torappu/Particles/Ram/Disturb(CustomData)",
+   "family": "ramDisturbCd",
+   "fallback": false,
+   "floats": {
+    "_Opacity": 1,
+    "_RamTexChannel": 0,
+    "_PremultiplyAlpha": 5,
+    "_Amount": 0.026,
+    "_BorderWidth": 0.09,
+    "_MainTexChannel": 0,
+    "_DissolvTexChannel": 0,
+    "_DisturbInfluenceMainUV": 1
+   },
+   "vecs": {
+    "_MainColor": [
+     0.773585,
+     0,
+     0.0386794,
+     0.564706
+    ],
+    "_MainTex_ST": [
+     0.8,
+     0.45,
+     0,
+     0
+    ],
+    "_RamTex_ST": [
+     -1,
+     1,
+     0,
+     0
+    ],
+    "_DissolveTex_ST": [
+     0.6,
+     0.5,
+     0,
+     0
+    ]
+   },
+   "state": {
+    "src": 5,
+    "dst": 10,
+    "srcA": 0,
+    "dstA": 10,
+    "op": "Add",
+    "zTest": null,
+    "zWrite": false,
+    "cull": "Off",
+    "colorMask": 15
+   },
+   "textures": [
+    {
+     "name": "_MainTex",
+     "key": "flow_335-6e306020",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DissolveTex",
+     "key": "flow_67-a2340e3d",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_RamTex",
+     "key": "whispr_mask-80bb82af",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DisturbTex",
+     "key": "flow_102-5bc39624",
+     "def": "black",
+     "glSize": null
+    }
+   ]
+  },
+  {
+   "node": "fire_01_add",
+   "nodeId": 6,
+   "matIndex": 3,
+   "name": "oxi_04",
+   "shader": "Torappu/Particles/Ram/Disturb(CustomData)",
+   "family": "ramDisturbCd",
+   "fallback": false,
+   "floats": {
+    "_Opacity": 1,
+    "_RamTexChannel": 0,
+    "_PremultiplyAlpha": 5,
+    "_Amount": 0.276,
+    "_BorderWidth": 0.345,
+    "_MainTexChannel": 0,
+    "_DissolvTexChannel": 0,
+    "_DisturbInfluenceMainUV": 1
+   },
+   "vecs": {
+    "_MainColor": [
+     1,
+     0.481398,
+     0.277358,
+     1
+    ],
+    "_MainTex_ST": [
+     0.8,
+     0.45,
+     0,
+     0
+    ],
+    "_RamTex_ST": [
+     -1,
+     1,
+     0,
+     0
+    ],
+    "_DissolveTex_ST": [
+     0.6,
+     0.5,
+     0,
+     0
+    ]
+   },
+   "state": {
+    "src": 5,
+    "dst": 1,
+    "srcA": 0,
+    "dstA": 10,
+    "op": "Add",
+    "zTest": null,
+    "zWrite": false,
+    "cull": "Off",
+    "colorMask": 15
+   },
+   "textures": [
+    {
+     "name": "_MainTex",
+     "key": "flow_335-6e306020",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DissolveTex",
+     "key": "flow_67-a2340e3d",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_RamTex",
+     "key": "whispr_mask-80bb82af",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DisturbTex",
+     "key": "flow_102-5bc39624",
+     "def": "black",
+     "glSize": null
+    }
+   ]
+  },
+  {
+   "node": "fire_02",
+   "nodeId": 7,
+   "matIndex": 4,
+   "name": "oxi_05",
+   "shader": "Torappu/Particles/Ram/Disturb(CustomData)",
+   "family": "ramDisturbCd",
+   "fallback": false,
+   "floats": {
+    "_Opacity": 1,
+    "_RamTexChannel": 0,
+    "_PremultiplyAlpha": 5,
+    "_Amount": 0.044,
+    "_BorderWidth": 0.091,
+    "_MainTexChannel": 0,
+    "_DissolvTexChannel": 0,
+    "_DisturbInfluenceMainUV": 1
+   },
+   "vecs": {
+    "_MainColor": [
+     0.992453,
+     0.0740052,
+     0.0430686,
+     0.619608
+    ],
+    "_MainTex_ST": [
+     2,
+     1.6,
+     0,
+     0
+    ],
+    "_RamTex_ST": [
+     -1,
+     1,
+     0,
+     0
+    ],
+    "_DissolveTex_ST": [
+     1,
+     0.5,
+     0,
+     0
+    ]
+   },
+   "state": {
+    "src": 5,
+    "dst": 10,
+    "srcA": 0,
+    "dstA": 10,
+    "op": "Add",
+    "zTest": null,
+    "zWrite": false,
+    "cull": "Off",
+    "colorMask": 15
+   },
+   "textures": [
+    {
+     "name": "_MainTex",
+     "key": "flow_65-92cac887",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DissolveTex",
+     "key": "flow_38-3622a5b0",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_RamTex",
+     "key": "mask_rammask_22-2a6748a5",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DisturbTex",
+     "key": "flow_104-69bab45c",
+     "def": "black",
+     "glSize": null
+    }
+   ]
+  },
+  {
+   "node": "fire_01_add",
+   "nodeId": 8,
+   "matIndex": 5,
+   "name": "oxi_06",
+   "shader": "Torappu/Particles/Ram/Disturb(CustomData)",
+   "family": "ramDisturbCd",
+   "fallback": false,
+   "floats": {
+    "_Opacity": 1,
+    "_RamTexChannel": 0,
+    "_PremultiplyAlpha": 5,
+    "_Amount": 0.146,
+    "_BorderWidth": 0.163,
+    "_MainTexChannel": 0,
+    "_DissolvTexChannel": 0,
+    "_DisturbInfluenceMainUV": 1
+   },
+   "vecs": {
+    "_MainColor": [
+     1,
+     0.460855,
+     0.24717,
+     0.807843
+    ],
+    "_MainTex_ST": [
+     2,
+     1.6,
+     0,
+     0
+    ],
+    "_RamTex_ST": [
+     -1,
+     1,
+     0,
+     0
+    ],
+    "_DissolveTex_ST": [
+     1,
+     0.5,
+     0,
+     0
+    ]
+   },
+   "state": {
+    "src": 5,
+    "dst": 1,
+    "srcA": 0,
+    "dstA": 10,
+    "op": "Add",
+    "zTest": null,
+    "zWrite": false,
+    "cull": "Off",
+    "colorMask": 15
+   },
+   "textures": [
+    {
+     "name": "_MainTex",
+     "key": "flow_65-92cac887",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DissolveTex",
+     "key": "flow_38-3622a5b0",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_RamTex",
+     "key": "mask_rammask_22-2a6748a5",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DisturbTex",
+     "key": "flow_104-69bab45c",
+     "def": "black",
+     "glSize": null
+    }
+   ]
+  },
+  {
+   "node": "fire_03 (1)",
+   "nodeId": 9,
+   "matIndex": 6,
+   "name": "oxi_07",
+   "shader": "Torappu/Particles/Ram/Disturb(CustomData)",
+   "family": "ramDisturbCd",
+   "fallback": false,
+   "floats": {
+    "_Opacity": 1,
+    "_RamTexChannel": 0,
+    "_PremultiplyAlpha": 5,
+    "_Amount": 0.044,
+    "_BorderWidth": 0.091,
+    "_MainTexChannel": 0,
+    "_DissolvTexChannel": 0,
+    "_DisturbInfluenceMainUV": 1
+   },
+   "vecs": {
+    "_MainColor": [
+     0.992453,
+     0.0740052,
+     0.0430686,
+     0.647059
+    ],
+    "_MainTex_ST": [
+     5,
+     1.2,
+     0,
+     0
+    ],
+    "_RamTex_ST": [
+     -1,
+     1,
+     0,
+     0
+    ],
+    "_DissolveTex_ST": [
+     1.2,
+     0.5,
+     0,
+     0
+    ]
+   },
+   "state": {
+    "src": 5,
+    "dst": 10,
+    "srcA": 0,
+    "dstA": 10,
+    "op": "Add",
+    "zTest": null,
+    "zWrite": false,
+    "cull": "Off",
+    "colorMask": 15
+   },
+   "textures": [
+    {
+     "name": "_MainTex",
+     "key": "flow_65-92cac887",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DissolveTex",
+     "key": "flow_38-3622a5b0",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_RamTex",
+     "key": "mask_rammask_22-2a6748a5",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DisturbTex",
+     "key": "flow_104-69bab45c",
+     "def": "black",
+     "glSize": null
+    }
+   ]
+  },
+  {
+   "node": "fire_01_add",
+   "nodeId": 10,
+   "matIndex": 7,
+   "name": "oxi_08",
+   "shader": "Torappu/Particles/Ram/Disturb(CustomData)",
+   "family": "ramDisturbCd",
+   "fallback": false,
+   "floats": {
+    "_Opacity": 1,
+    "_RamTexChannel": 0,
+    "_PremultiplyAlpha": 5,
+    "_Amount": 0.146,
+    "_BorderWidth": 0.163,
+    "_MainTexChannel": 0,
+    "_DissolvTexChannel": 0,
+    "_DisturbInfluenceMainUV": 1
+   },
+   "vecs": {
+    "_MainColor": [
+     1,
+     0.521563,
+     0.330189,
+     1
+    ],
+    "_MainTex_ST": [
+     5,
+     1.2,
+     0,
+     0
+    ],
+    "_RamTex_ST": [
+     -1,
+     1,
+     0,
+     0
+    ],
+    "_DissolveTex_ST": [
+     1.2,
+     0.5,
+     0,
+     0
+    ]
+   },
+   "state": {
+    "src": 5,
+    "dst": 1,
+    "srcA": 0,
+    "dstA": 10,
+    "op": "Add",
+    "zTest": null,
+    "zWrite": false,
+    "cull": "Off",
+    "colorMask": 15
+   },
+   "textures": [
+    {
+     "name": "_MainTex",
+     "key": "flow_65-92cac887",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DissolveTex",
+     "key": "flow_38-3622a5b0",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_RamTex",
+     "key": "mask_rammask_22-2a6748a5",
+     "def": "white",
+     "glSize": null
+    },
+    {
+     "name": "_DisturbTex",
+     "key": "flow_104-69bab45c",
+     "def": "black",
+     "glSize": null
+    }
+   ]
+  }
+ ],
+ "plans": [
+  {
+   "progKey": "mesh|ramDisturbCd|000",
+   "mat": "oxi_03",
+   "tex": [
+    {
+     "key": "flow_335-6e306020",
+     "unit": 0,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_102-5bc39624",
+     "unit": 1,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "whispr_mask-80bb82af",
+     "unit": 2,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_67-a2340e3d",
+     "unit": 3,
+     "bound": true,
+     "fallback": false
+    }
+   ],
+   "floats": [
+    [
+     "_HG_UV_ROTATION",
+     0
+    ],
+    [
+     "_MainUSpeed",
+     0.5
+    ],
+    [
+     "_MainVSpeed",
+     0
+    ],
+    [
+     "_DissolveUSpeed",
+     0.4
+    ],
+    [
+     "_DissolveVSpeed",
+     -0.1
+    ],
+    [
+     "_DisturbUSpeed",
+     0.8
+    ],
+    [
+     "_DisturbVSpeed",
+     -0.1
+    ],
+    [
+     "_MainTexChannel",
+     0
+    ],
+    [
+     "_DisturbTexChannel",
+     0
+    ],
+    [
+     "_DissolvTexChannel",
+     0
+    ],
+    [
+     "_RamTexChannel",
+     0
+    ],
+    [
+     "_Opacity",
+     1
+    ],
+    [
+     "_PremultiplyAlpha",
+     5
+    ],
+    [
+     "_DisturbInfluenceDissolveUV",
+     1
+    ],
+    [
+     "_DisturbInfluenceMainUV",
+     1
+    ],
+    [
+     "_Amount",
+     0.026
+    ],
+    [
+     "_BorderWidth",
+     0.09
+    ],
+    [
+     "_IntensityU",
+     0.12
+    ],
+    [
+     "_IntensityV",
+     0.05
+    ]
+   ],
+   "vecs": [
+    [
+     "_MainTex_ST",
+     [
+      0.8,
+      0.45,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DissolveTex_ST",
+     [
+      0.6,
+      0.5,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DisturbTex_ST",
+     [
+      0.8,
+      0.6,
+      0,
+      0
+     ]
+    ],
+    [
+     "_RamTex_ST",
+     [
+      -1,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_MainColor",
+     [
+      0.773585,
+      0,
+      0.0386794,
+      0.564706
+     ]
+    ],
+    [
+     "_Rotation0",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation1",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation2",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation3",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "progKey": "mesh|ramDisturbCd|000",
+   "mat": "oxi_04",
+   "tex": [
+    {
+     "key": "flow_335-6e306020",
+     "unit": 0,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_102-5bc39624",
+     "unit": 1,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "whispr_mask-80bb82af",
+     "unit": 2,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_67-a2340e3d",
+     "unit": 3,
+     "bound": true,
+     "fallback": false
+    }
+   ],
+   "floats": [
+    [
+     "_HG_UV_ROTATION",
+     0
+    ],
+    [
+     "_MainUSpeed",
+     0.5
+    ],
+    [
+     "_MainVSpeed",
+     0
+    ],
+    [
+     "_DissolveUSpeed",
+     0.4
+    ],
+    [
+     "_DissolveVSpeed",
+     -0.1
+    ],
+    [
+     "_DisturbUSpeed",
+     0.8
+    ],
+    [
+     "_DisturbVSpeed",
+     -0.1
+    ],
+    [
+     "_MainTexChannel",
+     0
+    ],
+    [
+     "_DisturbTexChannel",
+     0
+    ],
+    [
+     "_DissolvTexChannel",
+     0
+    ],
+    [
+     "_RamTexChannel",
+     0
+    ],
+    [
+     "_Opacity",
+     1
+    ],
+    [
+     "_PremultiplyAlpha",
+     5
+    ],
+    [
+     "_DisturbInfluenceDissolveUV",
+     1
+    ],
+    [
+     "_DisturbInfluenceMainUV",
+     1
+    ],
+    [
+     "_Amount",
+     0.276
+    ],
+    [
+     "_BorderWidth",
+     0.345
+    ],
+    [
+     "_IntensityU",
+     0.12
+    ],
+    [
+     "_IntensityV",
+     0.05
+    ]
+   ],
+   "vecs": [
+    [
+     "_MainTex_ST",
+     [
+      0.8,
+      0.45,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DissolveTex_ST",
+     [
+      0.6,
+      0.5,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DisturbTex_ST",
+     [
+      0.8,
+      0.6,
+      0,
+      0
+     ]
+    ],
+    [
+     "_RamTex_ST",
+     [
+      -1,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_MainColor",
+     [
+      1,
+      0.481398,
+      0.277358,
+      1
+     ]
+    ],
+    [
+     "_Rotation0",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation1",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation2",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation3",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "progKey": "mesh|ramDisturbCd|000",
+   "mat": "oxi_05",
+   "tex": [
+    {
+     "key": "flow_65-92cac887",
+     "unit": 0,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_104-69bab45c",
+     "unit": 1,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "mask_rammask_22-2a6748a5",
+     "unit": 2,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_38-3622a5b0",
+     "unit": 3,
+     "bound": true,
+     "fallback": false
+    }
+   ],
+   "floats": [
+    [
+     "_HG_UV_ROTATION",
+     0
+    ],
+    [
+     "_MainUSpeed",
+     0.7
+    ],
+    [
+     "_MainVSpeed",
+     0
+    ],
+    [
+     "_DissolveUSpeed",
+     0.2
+    ],
+    [
+     "_DissolveVSpeed",
+     -0.1
+    ],
+    [
+     "_DisturbUSpeed",
+     0.3
+    ],
+    [
+     "_DisturbVSpeed",
+     -0.1
+    ],
+    [
+     "_MainTexChannel",
+     0
+    ],
+    [
+     "_DisturbTexChannel",
+     0
+    ],
+    [
+     "_DissolvTexChannel",
+     0
+    ],
+    [
+     "_RamTexChannel",
+     0
+    ],
+    [
+     "_Opacity",
+     1
+    ],
+    [
+     "_PremultiplyAlpha",
+     5
+    ],
+    [
+     "_DisturbInfluenceDissolveUV",
+     1
+    ],
+    [
+     "_DisturbInfluenceMainUV",
+     1
+    ],
+    [
+     "_Amount",
+     0.044
+    ],
+    [
+     "_BorderWidth",
+     0.091
+    ],
+    [
+     "_IntensityU",
+     0.11
+    ],
+    [
+     "_IntensityV",
+     0.06
+    ]
+   ],
+   "vecs": [
+    [
+     "_MainTex_ST",
+     [
+      2,
+      1.6,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DissolveTex_ST",
+     [
+      1,
+      0.5,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DisturbTex_ST",
+     [
+      2.5,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_RamTex_ST",
+     [
+      -1,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_MainColor",
+     [
+      0.992453,
+      0.0740052,
+      0.0430686,
+      0.619608
+     ]
+    ],
+    [
+     "_Rotation0",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation1",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation2",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation3",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "progKey": "mesh|ramDisturbCd|000",
+   "mat": "oxi_06",
+   "tex": [
+    {
+     "key": "flow_65-92cac887",
+     "unit": 0,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_104-69bab45c",
+     "unit": 1,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "mask_rammask_22-2a6748a5",
+     "unit": 2,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_38-3622a5b0",
+     "unit": 3,
+     "bound": true,
+     "fallback": false
+    }
+   ],
+   "floats": [
+    [
+     "_HG_UV_ROTATION",
+     0
+    ],
+    [
+     "_MainUSpeed",
+     0.7
+    ],
+    [
+     "_MainVSpeed",
+     0
+    ],
+    [
+     "_DissolveUSpeed",
+     0.2
+    ],
+    [
+     "_DissolveVSpeed",
+     -0.1
+    ],
+    [
+     "_DisturbUSpeed",
+     0.3
+    ],
+    [
+     "_DisturbVSpeed",
+     -0.1
+    ],
+    [
+     "_MainTexChannel",
+     0
+    ],
+    [
+     "_DisturbTexChannel",
+     0
+    ],
+    [
+     "_DissolvTexChannel",
+     0
+    ],
+    [
+     "_RamTexChannel",
+     0
+    ],
+    [
+     "_Opacity",
+     1
+    ],
+    [
+     "_PremultiplyAlpha",
+     5
+    ],
+    [
+     "_DisturbInfluenceDissolveUV",
+     1
+    ],
+    [
+     "_DisturbInfluenceMainUV",
+     1
+    ],
+    [
+     "_Amount",
+     0.146
+    ],
+    [
+     "_BorderWidth",
+     0.163
+    ],
+    [
+     "_IntensityU",
+     0.11
+    ],
+    [
+     "_IntensityV",
+     0.06
+    ]
+   ],
+   "vecs": [
+    [
+     "_MainTex_ST",
+     [
+      2,
+      1.6,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DissolveTex_ST",
+     [
+      1,
+      0.5,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DisturbTex_ST",
+     [
+      2.5,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_RamTex_ST",
+     [
+      -1,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_MainColor",
+     [
+      1,
+      0.460855,
+      0.24717,
+      0.807843
+     ]
+    ],
+    [
+     "_Rotation0",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation1",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation2",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation3",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "progKey": "mesh|ramDisturbCd|000",
+   "mat": "oxi_07",
+   "tex": [
+    {
+     "key": "flow_65-92cac887",
+     "unit": 0,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_104-69bab45c",
+     "unit": 1,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "mask_rammask_22-2a6748a5",
+     "unit": 2,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_38-3622a5b0",
+     "unit": 3,
+     "bound": true,
+     "fallback": false
+    }
+   ],
+   "floats": [
+    [
+     "_HG_UV_ROTATION",
+     0
+    ],
+    [
+     "_MainUSpeed",
+     0.9
+    ],
+    [
+     "_MainVSpeed",
+     0
+    ],
+    [
+     "_DissolveUSpeed",
+     0.3
+    ],
+    [
+     "_DissolveVSpeed",
+     -0.1
+    ],
+    [
+     "_DisturbUSpeed",
+     0.3
+    ],
+    [
+     "_DisturbVSpeed",
+     -0.1
+    ],
+    [
+     "_MainTexChannel",
+     0
+    ],
+    [
+     "_DisturbTexChannel",
+     0
+    ],
+    [
+     "_DissolvTexChannel",
+     0
+    ],
+    [
+     "_RamTexChannel",
+     0
+    ],
+    [
+     "_Opacity",
+     1
+    ],
+    [
+     "_PremultiplyAlpha",
+     5
+    ],
+    [
+     "_DisturbInfluenceDissolveUV",
+     1
+    ],
+    [
+     "_DisturbInfluenceMainUV",
+     1
+    ],
+    [
+     "_Amount",
+     0.044
+    ],
+    [
+     "_BorderWidth",
+     0.091
+    ],
+    [
+     "_IntensityU",
+     0.11
+    ],
+    [
+     "_IntensityV",
+     0.06
+    ]
+   ],
+   "vecs": [
+    [
+     "_MainTex_ST",
+     [
+      5,
+      1.2,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DissolveTex_ST",
+     [
+      1.2,
+      0.5,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DisturbTex_ST",
+     [
+      2.5,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_RamTex_ST",
+     [
+      -1,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_MainColor",
+     [
+      0.992453,
+      0.0740052,
+      0.0430686,
+      0.647059
+     ]
+    ],
+    [
+     "_Rotation0",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation1",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation2",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation3",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "progKey": "mesh|ramDisturbCd|000",
+   "mat": "oxi_08",
+   "tex": [
+    {
+     "key": "flow_65-92cac887",
+     "unit": 0,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_104-69bab45c",
+     "unit": 1,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "mask_rammask_22-2a6748a5",
+     "unit": 2,
+     "bound": true,
+     "fallback": false
+    },
+    {
+     "key": "flow_38-3622a5b0",
+     "unit": 3,
+     "bound": true,
+     "fallback": false
+    }
+   ],
+   "floats": [
+    [
+     "_HG_UV_ROTATION",
+     0
+    ],
+    [
+     "_MainUSpeed",
+     0.9
+    ],
+    [
+     "_MainVSpeed",
+     0
+    ],
+    [
+     "_DissolveUSpeed",
+     0.3
+    ],
+    [
+     "_DissolveVSpeed",
+     -0.1
+    ],
+    [
+     "_DisturbUSpeed",
+     0.3
+    ],
+    [
+     "_DisturbVSpeed",
+     -0.1
+    ],
+    [
+     "_MainTexChannel",
+     0
+    ],
+    [
+     "_DisturbTexChannel",
+     0
+    ],
+    [
+     "_DissolvTexChannel",
+     0
+    ],
+    [
+     "_RamTexChannel",
+     0
+    ],
+    [
+     "_Opacity",
+     1
+    ],
+    [
+     "_PremultiplyAlpha",
+     5
+    ],
+    [
+     "_DisturbInfluenceDissolveUV",
+     1
+    ],
+    [
+     "_DisturbInfluenceMainUV",
+     1
+    ],
+    [
+     "_Amount",
+     0.146
+    ],
+    [
+     "_BorderWidth",
+     0.163
+    ],
+    [
+     "_IntensityU",
+     0.11
+    ],
+    [
+     "_IntensityV",
+     0.06
+    ]
+   ],
+   "vecs": [
+    [
+     "_MainTex_ST",
+     [
+      5,
+      1.2,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DissolveTex_ST",
+     [
+      1.2,
+      0.5,
+      0,
+      0
+     ]
+    ],
+    [
+     "_DisturbTex_ST",
+     [
+      2.5,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_RamTex_ST",
+     [
+      -1,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "_MainColor",
+     [
+      1,
+      0.521563,
+      0.330189,
+      1
+     ]
+    ],
+    [
+     "_Rotation0",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation1",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation2",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "_Rotation3",
+     [
+      1,
+      0,
+      0,
+      1
+     ]
+    ]
+   ]
+  }
+ ],
+ "glTexKeys": [
+  "star_02-76db3d03|0",
+  "star_05-7ed23d22|0",
+  "star_12-e96eaf41|0",
+  "flow_335-6e306020|0",
+  "flow_355-162219f0|0",
+  "reed2s_03-79aa6dda|0",
+  "enemy_cshost_05-adfec336|0",
+  "fx_allow_1024_special_object_oxi_01-ab57ff41|0",
+  "flow_242-fbe80177|0",
+  "eltrsm_6-2b6b75ca|0",
+  "flow_10-0f2e7c93|0",
+  "flow_358-7ea26e25|0",
+  "flow_223-3da8d71e|0",
+  "whispr_mask-80bb82af|0",
+  "flow_11-28b7ce9e|0",
+  "flow_14-231f3f42|0",
+  "flow_309-4ac20e8f|0",
+  "mask_75_clamp-9754eac4|0",
+  "trail_470-52cfcfa9|0",
+  "flow_102-5bc39624|0",
+  "mask_15_C_1-c7b8f384|0",
+  "flow_68-23a02dba|0",
+  "flow_67-a2340e3d|0",
+  "fire_44_2-f1e4eda7|0",
+  "flow_264-3622a5b0|0",
+  "fire_78-54a01c80|0",
+  "flow_65-92cac887|0",
+  "flow_104-69bab45c|0",
+  "mask_rammask_22-2a6748a5|0",
+  "flow_38-3622a5b0|0",
+  "fire_46-eadec5ca|0",
+  "spw_sk_05-4ebb918b|0",
+  "star_69-142cf1db|0",
+  "snow_01-af69fa6e|0",
+  "star_128_7-7916470d|0"
+ ],
+ "stats": {
+  "tier": "full",
+  "available": true,
+  "effects": 1,
+  "pending": 0,
+  "particles": 98,
+  "reused": 0,
+  "systems": 10,
+  "dropped": 0,
+  "draws": 25,
+  "programs": 4,
+  "textures": 35,
+  "texMB": 7
+ }
+}

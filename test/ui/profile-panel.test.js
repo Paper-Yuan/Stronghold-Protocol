@@ -265,7 +265,12 @@ test('profile.css: 24px touch floors on the small keys, no !important / :has(), 
   assert.match(css, /\.nc-pick__grid\s*\{[^}]*grid-template-columns: repeat\(auto-fill/s);
   assert.match(css, /\.nc-layer\s*\{[^}]*position: absolute/s);
   assert.match(css, /\.nc-layer img\s*\{[^}]*object-fit: cover/s);
-  assert.match(css, /\.rseat__plate \.nc-layer\s*\{[^}]*opacity/s, 'the seat plate only gets a faint pattern');
+  // 座位牌上的名片（业主 2026-11-04）：要看得见、和立绘框同宽；素材的透明留白要被推出去，不能留黑缝
+  const plateLayer = css.match(/\.rseat__plate \.nc-layer\s*\{[^}]*\}/s)[0];
+  assert.match(plateLayer, /opacity:\s*\.(7[0-9]|8[0-9]|9[0-9]|7|8|9)/, 'the seat plate shows the name card');
+  assert.doesNotMatch(plateLayer, /opacity:\s*\.0?4\b/, 'no longer the invisible 4% texture of 2026-10-29');
+  assert.match(css, /\.rseat__plate \.nc-layer img\s*\{[^}]*transform:\s*scale\(1\.06\)/s, 'the transparent asset margin is pushed out of the plate');
+  assert.match(css, /\.rseat__plate \.nc-layer\s*\{[^}]*left:\s*-1px[^}]*right:\s*-1px/s, 'the name card reaches the plate edges');
 });
 
 test('every literal the panel shows exists in all four i18n packs', () => {

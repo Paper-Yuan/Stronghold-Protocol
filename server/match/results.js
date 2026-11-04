@@ -99,10 +99,6 @@ export function overlimitArchive(m, gd) {
     maxRound: Math.max(Number(m.round) || 0, ...kills.map((k) => Number(k.round) || 0), 0),
     partySize: Array.isArray(m.order) ? m.order.length : (m.players?.size || 1),
     bossKills: kills.map(({ key, ...k }) => k), // key 只用于服务端去重
-    traitMods: (Array.isArray(m.traitMods) ? m.traitMods : []).map((t) => ({
-      round: t.round, id: t.id, name: t.name, polarity: t.polarity,
-      ...(typeof t.text === 'string' ? { text: t.text } : {}),
-    })),
     maxLayers: layers.slice(0, 6),
     bestBond: layers[0] || null,
   };

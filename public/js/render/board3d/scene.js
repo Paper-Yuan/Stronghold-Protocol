@@ -405,8 +405,10 @@ export class BoardScene {
       // stage) plus the EQUIPMENTS band on row 8 (z ≈ 0.38, act2 m01 flat 0.37). That band is exactly where the 炸惊
       // bench's second row sits (idx 10..19, shared/constants.js benchTileOf), so the scene path needs no pad mesh: the
       // pieces stand on the art itself (board3d/benchDeck.js holds the measured deck heights). Row 6 is the island's
-      // front rim (rock top z 0.10–0.21, water notches at cols 6–7) and carries the 临时整备区's own row (tempRowOf);
-      // row 5 is open water. Drawing the procedural pads on the scene (whole board bucket, tops at TILE_H.bench, or
+      // front rim (rock top z 0.10–0.21, water notches at cols 6–7), empty of gameplay pads; the 临时整备区's cells
+      // (shared/constants.js tempSlotsOf) are row 8 cols 4..8 on a 10-slot bench, and 炸惊's 2x2 block at rows 8/7 x
+      // cols -2/-1, off the stage grid (projections only, no pads under them); row 5 is
+      // open water. Drawing the procedural pads on the scene (whole board bucket, tops at TILE_H.bench, or
       // lifted to the art deck's z) floated a second material over the rim/water — reverted (task-27, 2026-10-30).
     }
     this._buildDevices(board);

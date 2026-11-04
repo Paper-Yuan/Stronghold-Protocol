@@ -16,10 +16,9 @@ export const WARN_MS = 2600;
 
 /**
  * 双 Boss 第二阶段的全屏预警。
- * @param {{ on?: boolean, affix?: { name: string, text?: string }|null }} props `on` = pub.phase === PHASE.BOSS_PHASE2_WARN；
- *   `affix` = 本轮的 Boss 词缀（超限，业主 2026-10-26），在副标题里重复一次
+ * @param {{ on?: boolean }} props `on` = pub.phase === PHASE.BOSS_PHASE2_WARN
  */
-export function BossPhaseWarn({ on = false, affix = null }) {
+export function BossPhaseWarn({ on = false }) {
   const rootRef = useRef(null);
   const timerRef = useRef(null);
 
@@ -78,7 +77,6 @@ export function BossPhaseWarn({ on = false, affix = null }) {
       <div class="warn__sub">
         <span>${t('敌方领袖已失去战斗能力，但污染源仍在扩散')}</span>
         <span><b>${t('检测到更高强度的核心反应')}</b> —— ${t('重新建立接触')}</span>
-        ${affix ? html`<span><b>${t('词缀')} · ${affix.name}</b>${affix.text ? html` —— ${affix.text}` : null}</span>` : null}
       </div>
       <div class="warn__data warn__data--bottom">
         <span>SEAL <b>BREACHED</b></span>

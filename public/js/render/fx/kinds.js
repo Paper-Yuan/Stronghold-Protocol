@@ -17,8 +17,10 @@ export const FX_KINDS = Object.freeze({
   frostNova: { a: 'blast', c: 0x9fe6ff, smoke: 0x1c2630 }, sunBurst: { a: 'blast', c: 0xffe28a }, meltdown: { a: 'blast', c: 0xff5a2a, r: 1.5, heavy: true },
   iceSpike: { a: 'blast', c: 0xbfeeff, smoke: 0x1c2630 }, rockfall: { a: 'blast', c: 0xc8a878, smoke: 0x4a3f33 }, rockslide: { a: 'blast', c: 0xc8a878, smoke: 0x4a3f33 },
   finale: { a: 'blast', c: 0xffd45a, r: 1.5 }, swordStorm: { a: 'blast', c: 0xdfe8ff }, swordRain: { a: 'blast', c: 0xdfe8ff }, liberate: { a: 'blast', c: 0xffffff },
-  // 赤刃明霄陈 S3 赤霄·天喟 的龙剑气: a travelling blade, drawn from the sim's per-interval `chen3Wave` events (its own
-  // position + the previous point + direction); `pt` because it is not at the caster (it roams and passes by her tile)
+  // 赤刃明霄陈 S3 赤霄·天喟 的龙剑气: the official layer plays the real thing — `chen3_skill_03_trail_01`, the red dragon
+  // of `projectile_chr_chen3_s3` (render/vfx/wiring.js SIM_FX_OFFICIAL, moved along the sim's per-interval `chen3Wave`
+  // events) — and stands the procedural 'qi' below aside whenever it draws. This entry is that fallback: a travelling
+  // blade at the wave's own position (`pt`), for a machine without the official effects.
   chen3Wave: { a: 'qi', c: 0xdfe8ff, pt: true },
   quadShot: { a: 'volley', c: 0xfff2d0 }, featherArrow: { a: 'counter', c: 0xfff2d0 },
   burst: { a: 'element', c: 0xd0a0ff },

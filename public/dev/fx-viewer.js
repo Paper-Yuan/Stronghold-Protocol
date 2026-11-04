@@ -78,6 +78,11 @@ async function main() {
 
   await assets.ready?.();
   const ofx = new OfficialFx({ P, renderer: app.renderer, assets, cam: () => cam, heightAt: () => 0, tier: q.get('tier') === 'lite' ? 'lite' : 'full' });
+  // HDR + bloom level (render/vfx/post.js): ?post=0|1|2, **default 0 = off** like the game since 2026-11-02 (the owner
+  // kept the effect but does not enable it by default): the viewer only shows it when asked. `window.__fx.setPost(n)`
+  // switches it live — that is how the before/after pictures of one frozen frame are taken (REPORT §4).
+  const postOf = (v) => (v === '1' || v === 'lite' ? 1 : v === '2' || v === 'full' || v === 'on' ? 2 : 0);
+  ofx.setPost(postOf(q.get('post') ?? '0'));
   ofx.setGround(() => 0, 'flat');
   const markers = new P.Graphics();
   app.stage.addChild(ofx.ground, markers, ofx.over);
@@ -394,6 +399,8 @@ async function main() {
     clear: () => { ofx.clear(); state.handle = null; },
     stats: () => ofx.stats(),
     setTier: (t) => ofx.setTier(t),
+    /** HDR + bloom level 0 | 1 | 2 (0 = off = the pre-post path); the frame must be re-rendered to see it. */
+    setPost: (n) => ofx.setPost(n),
     keys: () => keys,
     /** Screen px of a board point (col, row, height): where the tests look. */
     project: (x, y, z = 0) => { const p = cam.project(x, y, z); return { x: p.x, y: p.y, s: p.s }; },

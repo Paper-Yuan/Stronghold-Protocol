@@ -48,9 +48,12 @@ export function createSimWorker({ loadSim, prepareScripts = browserScripts } = {
     switch (method) {
       // 房间模组的 kit 表 (W-C) 在**工人线程里**自己 import（函数过不了 RPC 边界）；`host.start` 保持同步。
       case 'start': {
-        // 超限局的上限要在**工人线程自己的** shared/constants.js 上设一次
+        // 模式自己的盟约层数上限（b.start 的 bondLayerCap：炸惊 规则1 / 超限 9999）要在**工人线程自己的**
+        // shared/constants.js 上设一次。没有这个键的模式（官方四档）按 0 收回官方 999：同一个 worker 会被下一局复用
+        // （simHost 的 parked 复用），不能残留上一局的上限。
         const cap = Number(args[1] && args[1].bondLayerCap);
-        if (cap > 0) { const { setBondLayerCap } = await import('../../../shared/constants.js'); setBondLayerCap(cap); }
+        const { setBondLayerCap } = await import('../../../shared/constants.js');
+        setBondLayerCap(cap);
         host.start(args[0], await loadModuleKits(args[0] && args[0].modules));
         return packet();
       }

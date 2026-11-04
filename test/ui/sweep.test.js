@@ -251,13 +251,19 @@ test('超限盟约回填: the five read the inf overlay, a record without inf st
     assert.deepEqual(view.changes, [], `${rec.bondId}: no overlimit block in the official view`);
     assert.equal(overlimitBondPending(rec, false), false, `${rec.bondId}: official view never shows a placeholder`);
   }
-  // 没有超限数据的赛季版本：0 条已配置，五条仍占位（横幅 N 用同一个函数算，不写死 8）
+  // 赛季版本也带超限数据（业主 2026-11-02）：第二期上半 8 条，第一期上/下没有【卡西米尔】/【叙拉古】，各 6 条。
+  // 横幅 N 用同一个函数算，不写死 8；该版本没有的盟约不会凭空出现一条。
+  const EXPECT_VERSION_INF = { 'act2autochess-v2_1': 8, act1autochess: 6, 'act1autochess-v1_1': 6 };
   for (const v of readdirSync(path.join(ROOT, 'data/versions'))) {
     const recs = Object.values(JSON.parse(read(`data/versions/${v}/bonds.json`)));
-    assert.equal(overlimitConfiguredCount(recs), 0, `${v}: no inf overlays`);
+    assert.equal(overlimitConfiguredCount(recs), EXPECT_VERSION_INF[v], `${v}: inf overlays`);
     for (const id of OVERLIMIT_PENDING_BONDS) {
       const rec = recs.find((b) => b && b.bondId === id);
-      if (rec) assert.equal(overlimitBondPending(rec, true), true, `${v}: ${id} keeps the placeholder`);
+      if (!rec) continue;
+      assert.equal(overlimitBondPending(rec, true), false, `${v}: ${id} reads the version's own inf overlay`);
+      const view = overlimitBondView(rec, true);
+      assert.equal(view.changes.length, 1, `${v}: ${id} one 超限模拟 line`);
+      assert.ok(rec.inf.desc.startsWith(rec.desc.split('\n')[0]), `${v}: ${id} keeps the version's own base text`);
     }
   }
 });

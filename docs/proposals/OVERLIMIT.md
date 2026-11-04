@@ -5,6 +5,14 @@
 > 落地时必须走 i18n 四包）。新增文件仅本文件与（可选）`handoff/overlimit-ui-map.md`。
 > **日期**：2026-10-30
 > **读者**：业主 / 维护者。第 2 节的七条审计发现是**已经存在的问题**，与提案无关也该看。
+>
+> **2026-11-02 更新（业主决定，只加标注、不重写本文）**：超限的**「风险契约」**与旧版**「词条抉择」**
+> （`TRAIT_DRAFT`：怪 + 词条三选一、正负极性交替、重抽 / 跳过 / 锁定、三只特化怪、`traitMods` 战斗 flag 与结算
+> bundle、HUD「本局词条」徽章）**已删除**；现行只剩**词条三选一**（正面饰品 / 负面词条，
+> `server/match/match/relicDraft.js` + `server/match/relicsOverlimit.js`，数据 `data/relicsOverlimit*.json`），
+> 「战术撤退」保留并挪到新版词条三选一浮层的右下角（无限段 R21 起，协议仍是 `g.retreat {}`）。正文里凡把这两套
+> 当作**现有机制**的说明（§0–§14 的叙述、作用域矩阵、各方案「与既有机制对齐」等）都是**提案写作时的现状**，
+> 现值以 §1.2 / §1.3 的标注与 `docs/OVERLIMIT-PROGRESS.md` §1.5 为准。
 
 ---
 
@@ -47,7 +55,7 @@ R1 ─ R14          常规流程（R14 最终攻势）
 R15               隐秘核心
 ────────────────── 以上与非超限局完全一样 ──────────────────
 R16 ─ R19         无限普通轮（不设怪池上限）
-R20               Boss 轮（契约三选一 → 打 → 通过后开词条抉择）
+R20               Boss 轮（旧版：契约三选一 → 打 → 通过后开词条抉择）
 R21 ─ R24         无限普通轮
 R25               Boss 轮 …
 R41 ─ R44         …
@@ -55,28 +63,43 @@ R45               Boss 轮 · 双 Boss 两阶段（BOSS_PHASE2_WARN 全屏预警
 R46 ─ …           继续，无终点
 ```
 
+> **2026-11-02 业主决定（本节的时间轴保留原样作过程记录）**：「风险契约」与旧版「词条抉择」（`TRAIT_DRAFT`）都已删除；
+> 现在 Boss 轮的决策点只有**词条三选一**（正面饰品 / 负面词条，R21/R26/… 按 Boss 轮交替抽负面 / 饰品），实现
+> `server/match/match/relicDraft.js` + `server/match/relicsOverlimit.js`，见 §1.3 与 `docs/OVERLIMIT-PROGRESS.md` §1.5。
+
 - **Boss 轮节奏**：`r ≥ 16 && r % 5 === 0` → R20/25/30/…；双 Boss 从 R45 起（`isInfiniteDoubleBossRound`）。
-- **词条抉择**：只在「刚通过 Boss 轮的下一回合」开（`wantsTraitDraft`：`round ≥ 16` 且 `round−1` 是 Boss 轮且那只领袖**真的被消灭**）。
-  所以决策点实际落在 **R21 / R26 / R31 / R36 / R41 / …**。
-- **风险契约**：只在 Boss 轮的 PREP 给（`offerBossContract` → R20/25/30/… 的休整期）。
-- **一个 5 回合段的形状**：`PREP(契约) → Boss 战 → 词条抉择 → 4 个普通轮`。两个决策点，中间四个普通轮**没有任何决策**。
+- ~~**词条抉择**：只在「刚通过 Boss 轮的下一回合」开（`wantsTraitDraft`：`round ≥ 16` 且 `round−1` 是 Boss 轮且那只领袖**真的被消灭**）。
+  所以决策点实际落在 **R21 / R26 / R31 / R36 / R41 / …**。~~ —— **已删除（2026-11-02，业主决定）**。现在同一时点开的是
+  **词条三选一**（`wantsRelicDraft` → `enterRelicDraft`，`PHASE.SP_DRAFT` / family `overlimit`），决策点仍是
+  **R21 / R26 / R31 / R36 / R41 / …**，按 Boss 轮交替抽负面（R21/R31/R41）或饰品（R26/R36/R46）。
+- ~~**风险契约**：只在 Boss 轮的 PREP 给（`offerBossContract` → R20/25/30/… 的休整期）。~~ —— **已删除（2026-11-02，业主决定）**：
+  `BOSS_CONTRACTS` / `offerBossContract` / `chooseContract` / `g.contract` / `m.public.contractOffer` / `m.public.contract` /
+  `public/js/ui/contractOverlay.js` 一并移除。
+- **一个 5 回合段的形状**（现行）：`PREP → Boss 战 → 词条三选一 → 4 个普通轮`。Boss 轮 PREP 已没有契约这个决策点。
 
 ### 1.3 已有的四个决策面（这是「不许重造」的清单）
 
 | 机制 | 作用域 | 触发 | 形态 | 落点 |
 |---|---|---|---|---|
-| **词条抉择** `TRAIT_DRAFT` | **整局永久** + 下一轮多出一只怪 | 通过 Boss 的下一回合 | 三张卡（怪 + 词条），正负极性交替；牌面是「怪 + 词条」双子 | `server/match/match/traitDraft.js`、`public/js/ui/traitOverlay.js` |
-| **风险契约** | **单个 Boss 波** | Boss 轮 PREP | 三选一（精英 / 限时 90 s / 敌攻速，或「不签」） | `server/match/match/bossRounds.js` `BOSS_CONTRACTS`、`public/js/ui/contractOverlay.js` |
-| **Boss 词缀** | **单个 Boss 波** | 每张 Boss 波用 `rngWaves` 抽 | 狂暴（攻 +20% / 血 +10%）或召唤（+2 只 `tag:'part'` 随从） | `server/match/bossAffixes.js`、`infiniteWaves.js` 末尾 `applyBossAffix` |
-| **战术撤退** | 结束本局 | 词条抉择界面右下角 | 单键 | `traitDraft.js` `retreatNow` |
+| ~~**词条抉择** `TRAIT_DRAFT`~~ | ~~**整局永久** + 下一轮多出一只怪~~ | ~~通过 Boss 的下一回合~~ | ~~三张卡（怪 + 词条），正负极性交替；牌面是「怪 + 词条」双子~~ | **已删除（2026-11-02，业主决定）**：`server/match/match/traitDraft.js`、`public/js/ui/traitOverlay.js` 等已移除 |
+| ~~**风险契约**~~ | ~~**单个 Boss 波**~~ | ~~Boss 轮 PREP~~ | ~~三选一（精英 / 限时 90 s / 敌攻速，或「不签」）~~ | **已删除（2026-11-02，业主决定）**：`bossRounds.js` 的 `BOSS_CONTRACTS`、`public/js/ui/contractOverlay.js` 一并移除 |
+| **词条三选一**（现行） | **整局永久**（每人一份） | 正常段 R3/R8（饰品）、R5/R11（负面）；无限段每个 Boss 轮后的下一回合 | 三张卡（正面饰品 / 负面词条），每人一手、无放回 | `server/match/match/relicDraft.js`、`server/match/relicsOverlimit.js`、`public/js/ui/overlimitRelics.js` |
+| ~~**Boss 词缀**~~ | ~~**单个 Boss 波**~~ | ~~每张 Boss 波用 `rngWaves` 抽~~ | ~~狂暴（攻 +20% / 血 +10%）或召唤（+2 只 `tag:'part'` 随从）~~ | **已删除（2026-11-03，业主决定）**：`server/match/bossAffixes.js` 与 `m.public.bossAffix`、顶栏 pill、`.gaffix` 一并移除（只有「首领攻 +20%」真生效） |
+| **战术撤退** | 结束本局 | **新版词条三选一浮层右下角**（仅无限段 R21 起） | 单键 | `relicDraft.js` `retreatNow`（协议仍是 `g.retreat {}`） |
 
 词条侧的**子机件**（已经存在，可以直接被新方案复用）：
 
-- 重抽 1 次/局（`rerollsLeft = 1 + traitBonusReroll`）、跳过（换 +1 资金）、锁定（带到下一次抉择）、
-  特化三只（`reid` / `mdrock` / `xi`，`SPECIAL_STATS` 直接改 spawn stats）。
-- 词条池：正面 13 / 负面 14（`server/match/traits.js` `TRAITS`）。
-- 词条落到战斗的方式有两条：`traitFlagBundle()`（每个 `newBattle` 合进 `flags`）与
-  `traitSettleBundle()`（每回合结算的 资金 / LP / 层数 / 装备 / 精英）。
+> **以下三 bullets 均为旧版 `TRAIT_DRAFT` 的机件，已随它一起删除（2026-11-02，业主决定）**，留给新方案复用的是
+> 新版词条三选一那一套：`m.private.relicDraft` 的每人一手候选、`g.choice { idx }` 的选卡通道、
+> `public/js/ui/overlimitRelics.js` 的 `.zjov` / `.zjcard` 浮层骨架。
+
+- ~~重抽 1 次/局（`rerollsLeft = 1 + traitBonusReroll`）、跳过（换 +1 资金）、锁定（带到下一次抉择）、
+  特化三只（`reid` / `mdrock` / `xi`，`SPECIAL_STATS` 直接改 spawn stats）。~~
+- ~~词条池：正面 13 / 负面 14（`server/match/traits.js` `TRAITS`）。~~（现行池：`data/relicsOverlimit.json` 36 条饰品 +
+  `data/relicsOverlimitNegative.json` 17 行负面）
+- ~~词条落到战斗的方式有两条：`traitFlagBundle()`（每个 `newBattle` 合进 `flags`）与
+  `traitSettleBundle()`（每回合结算的 资金 / LP / 层数 / 装备 / 精英）。~~（现行：`battleInput().relicsOverlimit` +
+  `server/sim/content/overlimitRelics.js` / `overlimitNegative.js`）
 
 ### 1.4 界面面：现在已经摆了什么（按键全景）
 
@@ -94,7 +117,8 @@ R46 ─ …           继续，无终点
                                                           └ .dactions（出售）
    [表情][设置][对话][统计][调配][全屏][AI]  ← .gm__corner（左下角，超限局 6–7 颗）
    ShopBar（只有休整期）
-   浮层：TraitOverlay / ContractOverlay / BossPhaseWarn / RoundPopup / PhasePopup …
+   浮层：OverlimitRelicOverlay（新版词条三选一）/ BossPhaseWarn / RoundPopup / PhasePopup …
+   ↑ 旧版 TraitOverlay（词条抉择）与 ContractOverlay（风险契约）已于 2026-11-02 删除
 ```
 
 四个「可复用界面」的现状与实价（第 10 节的预算表按这张表算）：
@@ -104,7 +128,10 @@ R46 ─ …           继续，无终点
 | 顶栏胶囊 `gm__modetools` | **只在锻造器 / 惊变房渲染**（`game.js:1962` 的 `forgeInfo || jibianShown`）；超限局**整格空着** | 空 | **低**：`.gtop__moderow` 的第 2 列本来就在等东西，造型/发光/触控热区都已做好 |
 | 左下角落键 `.gm__corner` | 超限局 6–7 颗（表情/设置/对话/统计/调配/全屏/AI）；窄屏两行 `wrap-reverse` | 紧 | **高**：第 8 颗会把 667×375 的两行挤到第三行 |
 | `.dpanel` 底部动作行 | `.dactions` 里只有「出售」（`dpanel__sell`） | 半空 | **中**：动作行存在但语义是「对选中的棋子做事」 |
-| 「回合间面板」 | `RoundPopup`（2.2 s 只读盖板：回合/获得资金）+ PREP 期间的浮层（`ContractOverlay` 就走这条路） | — | **低（浮层）/ 禁止（盖板）**：盖板只读、只活 2.2 s，往上面放可点键必然误触 |
+| 「回合间面板」 | `RoundPopup`（2.2 s 只读盖板：回合/获得资金）+ PREP 期间的浮层（旧版 `ContractOverlay` 走的就是这条路，**已删除，2026-11-02**） | — | **低（浮层）/ 禁止（盖板）**：盖板只读、只活 2.2 s，往上面放可点键必然误触 |
+
+> **2026-11-02 起**：上图里的 `[∞ 词条 3]` 徽章就是 `TraitBadge`，**已随旧版词条抉择删除**；现在超限局顶栏只剩
+> Boss 狂暴 pill、倍速与倒计时。新版词条三选一的已选读数在 `RelicHudButton`（`public/js/ui/hud.js`）。
 
 ### 1.5 数值面（实测，不是文档里的老表）
 
@@ -187,13 +214,13 @@ R46 ─ …           继续，无终点
 |---|---|---|
 | 规则 | `shared/infiniteMode.js` | 模式常量 + 两条曲线（`enemyInfiniteScale` / `getInfiniteBossHp`）+ 控制抗性 |
 | 波次 | `server/match/infiniteWaves.js` | 普通波、Boss 波、双 Boss 分阶段、词缀应用 |
-| 阶段 | `server/match/match/{phases,bossRounds,traitDraft,combat,unitePhase}.js` | 回合起手、Boss 轮、词条抉择、战斗建 spec |
-| 意图 | `server/match/match/intents.js` | `g.traitChoice` / `g.traitReroll` / `g.traitSkip` / `g.traitLock` / `g.retreat` / `g.combatSpeed` / `g.contract` |
-| 协议 | `shared/protocol.js`（712–716 一带） | 上面七条 C2S 的校验 |
-| 视图 | `server/match/match/views.js`（75–113） | `isInfinite` / `bossPhase` / `bossAffix` / `contractOffer` / `contract` / `gameSpeed` / `speedPref` / `traitMods` |
-| 结算 | `server/match/results.js` `overlimitArchive` | `m.result.overlimit = { maxRound, partySize, bossKills, traitMods, maxLayers, bestBond }` |
-| 客户端 HUD | `public/js/ui/infiniteHud.js` | 倍速开关、Boss 词缀 pill、词条 badge |
-| 客户端浮层 | `public/js/ui/{traitOverlay,contractOverlay,bossPhaseWarn}.js` | 词条三选一、契约三选一、双 Boss 全屏预警 |
+| 阶段 | `server/match/match/{phases,bossRounds,relicDraft,combat,unitePhase}.js` | 回合起手、Boss 轮、**词条三选一**（旧版 `traitDraft.js` 已删除，2026-11-02）、战斗建 spec |
+| 意图 | `server/match/match/intents.js` | `g.choice { idx }` / `g.retreat` / `g.combatSpeed`（旧的 `g.traitChoice` / `g.traitReroll` / `g.traitSkip` / `g.traitLock` / `g.contract` 已删除，2026-11-02） |
+| 协议 | `shared/protocol.js`（712–716 一带） | 上面几条 C2S 的校验 |
+| 视图 | `server/match/match/views.js`（75–113） | `isInfinite` / `bossPhase` / `bossAffix` / `gameSpeed` / `speedPref` / `relicDraft`（`contractOffer` / `contract` / `traitMods` 已删除，2026-11-02） |
+| 结算 | `server/match/results.js` `overlimitArchive` | `m.result.overlimit = { maxRound, partySize, bossKills, maxLayers, bestBond }`（`traitMods` 已删除，2026-11-02） |
+| 客户端 HUD | `public/js/ui/infiniteHud.js` | 倍速开关、Boss 词缀 pill（「本局词条」badge `TraitBadge` 已删除，2026-11-02，改由 `RelicHudButton` 显示已选词条数） |
+| 客户端浮层 | `public/js/ui/{overlimitRelics,bossPhaseWarn}.js` | 新版词条三选一（正面饰品 / 负面词条，含战术撤退键）、双 Boss 全屏预警（`traitOverlay` / `contractOverlay` 已删除，2026-11-02） |
 | 结算页 | `public/js/screens/settle.js` `OverlimitArchive` | 档案卡 + 本机最佳 `localStorage['sp.overlimit.best']` |
 | 工具 | `tools/infinite-demand.mjs`、`tools/infinite-teams.mjs`、`tools/bond-matrix.mjs` | 需求曲线 / 队伍 DPS·HPS·一击线 / 盟约横向对比 |
 | 文档 | `docs/OVERLIMIT-PROGRESS.md`、`docs/INFINITE_MODE.md`、`docs/EXTENSION_MODE.md`、`docs/ZHAJING.md` | 进度存档、设计规格、玩法包大厅、炸惊隔离 |
@@ -296,10 +323,12 @@ R46 ─ …           继续，无终点
 **另外两条超限专属的**：
 
 5. **同盟兼容**：`coop_infinite` 存在。凡是「需要一个人拍板」的机制，v1 一律只对 `solo_infinite` 开放
-   （或要求全队同意），否则会在同盟里卡死（现有词条抉择就是「逐人选」的 `trait.order/idx/picks`，可以照抄）。
+   （或要求全队同意），否则会在同盟里卡死（新版词条三选一是「**每人一手、各抽各的**」：候选在 `m.private.relicDraft`，
+   已选在 `ps.relicsOverlimit`，房间级只有排期 `m.relicDraftRounds`；旧版的 `trait.order/idx/picks` 已删除）。
 6. **合成列表的坑**：`Match.js` 末尾的 `for (const part of [...])` 里少放一个 mixin，
    方法就**不存在**，`guard` 会把它吞成 `TypeError` 并让阶段卡死——2026-10-26 已经因为漏了 `MatchTraitDraft`
-   出现过「R20 打完永远进不了词条抉择」。**新 mixin 必须同时加进那张表 + 写一条 e2e 断言**。
+   出现过「R20 打完永远进不了词条抉择」（该 mixin 与那条链路已随旧版词条抉择删除，2026-11-02；现行入口是 `MatchRelicDraft`）。
+   **新 mixin 必须同时加进那张表 + 写一条 e2e 断言**。
 
 ---
 
@@ -312,9 +341,10 @@ R46 ─ …           继续，无终点
 | 炸惊 · 惊变三选一 | `docs/ZHAJING.md` §1.1 | R1（整局一次） | 整局 | 阵容内容（卡 + 羁绊 + 数值） | 1（+ 重抽） |
 | 湮灭 · 负面藏品三选一 | `docs/EXTENSION_MODE.md` §3.2 | R1 | 整局 | 规则/经济/战斗域 | 1 |
 | 湮灭 · 侵蚀档位 | 大厅建房 | 建房前 | 整局（且是**全局指数**） | 敌人数值曲线 | 0（开局定死） |
-| 超限 · 词条抉择 | 本文 §1.3 | 每 Boss 后 | 整局 + 一只怪 | 我方永久 | N（每 5 回合） |
-| 超限 · 风险契约 | 本文 §1.3 | Boss 轮 PREP | **一个 Boss 波** | 该波 + 一次性奖励 | N |
-| 超限 · Boss 词缀 | 本文 §1.3 | 每 Boss 波 | **一个 Boss 波** | 该波敌方 | N（自动抽） |
+| ~~超限 · 词条抉择~~ | ~~本文 §1.3~~ | ~~每 Boss 后~~ | ~~整局 + 一只怪~~ | ~~我方永久~~ | **已删除（2026-11-02，业主决定）** |
+| ~~超限 · 风险契约~~ | ~~本文 §1.3~~ | ~~Boss 轮 PREP~~ | ~~**一个 Boss 波**~~ | ~~该波 + 一次性奖励~~ | **已删除（2026-11-02，业主决定）** |
+| 超限 · 词条三选一（现行） | 本文 §1.3 | 正常段 R3/R8/R5/R11；无限段每 Boss 后 | 整局（每人一份） | 我方永久 | N（每 5 回合） |
+| ~~超限 · Boss 词缀~~ | ~~本文 §1.3~~ | ~~每 Boss 波~~ | ~~**一个 Boss 波**~~ | ~~该波敌方~~ | **已删除（2026-11-03，业主决定）** |
 | **A 深潜**（§5） | 本提案 | 普通轮 PREP | **回合轴线**（跳 1–2 回合） | 这一波的数值 + 记分 | ≤ 3/局 |
 | **B 熔铸**（§6） | 本提案 | 休整期 | **层数 → 永久属性** | 我方永久（花的是**已有**增量） | ≤ 5/局 |
 | **C 通牒**（§7） | 本提案 | Boss 通过后 | **永久（敌方）**，可叠加 | 所有未来 Boss | N（每 Boss 一次） |
@@ -324,8 +354,8 @@ R46 ─ …           继续，无终点
 读法：
 
 - 词条 = 我方的**永久**；通牒 = 敌方的**永久**——两者是一对，不重叠。
-- 契约 = 一个 Boss 波；深潜 = 一个普通波 + 回合轴——两者不重叠。
-- 取点 = 一段 4 个普通波——**比契约大、比词条小**，是唯一一个「段」级作用域，因为只有超限有「段」。
+- ~~契约 = 一个 Boss 波；深潜 = 一个普通波 + 回合轴——两者不重叠。~~（契约已于 2026-11-02 删除，这一对只剩深潜）
+- 取点 = 一段 4 个普通波——**比已删除的契约大、比词条小**，是唯一一个「段」级作用域，因为只有超限有「段」。
 - 熔铸 = 花掉**已有的**层数；没有任何既有机制消耗层数（层数只增不减，除了「离散」词条的随机 −10 层）。
 
 ---
@@ -356,7 +386,7 @@ R46 ─ …           继续，无终点
 |---|---|
 | 炸惊三选一 | 它是 **R1 一次、整局**的阵容选择，与「回合轴」无关。炸惊只有 14 回合，跳一轮等于跳掉 1/14 的流程，没有腾挪空间；超限的回合数是无穷的，**跳过一轮才有意义**。 |
 | 湮灭藏品 + 侵蚀 | 侵蚀是**建房前定死**的全局指数（1–6 档），玩家在局内不能改「自己走多快」；深潜改的正是**局内速度**。 |
-| 既有词条/契约/词缀 | 三者的作用域都是「永久」「一个 Boss 波」「一个 Boss 波」，**没有一个是回合轴**。 |
+| 既有词条/~~契约~~/词缀 | 作用域是「永久」「一个 Boss 波」「一个 Boss 波」，**没有一个是回合轴**（契约已于 2026-11-02 删除，这一档只剩词条与词缀）。 |
 | 结构上的唯一性 | 只有超限有「单调、无上界的回合曲线」：`hp ×1.06`/回合是**纯 r 的函数**，所以「用 r+N 的数值打一波」是良定义且可解释的。14 回合的模式里这个操作没有对象。 |
 
 ### 5.3 可量化的难度曲线
@@ -405,7 +435,7 @@ R46 ─ …           继续，无终点
 | # | 风险 | 说明 | 缓解 |
 |---|---|---|---|
 | 1 | **记分通胀** | 被跳过的回合如果计「通过」，档案 `maxRound` 会比实际打的波数高 | 二选一：①每段 ≤1 次且 ≤2 层（上界 +15%）；②`maxRound` 只记「打过的最高回合」，另存 `dives` |
-| 2 | **回合推进的旁路** | 超限的回合推进不止 `startRound`：`_traitPendingRound`、`_infBossClearedRound`、`wantsTraitDraft` 都按「上一回合是 Boss 轮」判断；跳轮可能让词条抉择判定错位 | 跳轮**永不跨 Boss 轮**（5.1 的封顶规则）；写一条「深潜后仍然在正确回合开词条抉择」的断言 |
+| 2 | **回合推进的旁路** | 超限的回合推进不止 `startRound`：`_infBossClearedRound`、`wantsRelicDraft` 都按「上一回合是 Boss 轮」判断（旧版的 `_traitPendingRound` / `wantsTraitDraft` 已随 `TRAIT_DRAFT` 删除，2026-11-02）；跳轮可能让词条三选一判定错位 | 跳轮**永不跨 Boss 轮**（5.1 的封顶规则）；写一条「深潜后仍然在正确回合开词条三选一」的断言 |
 | 3 | **同盟** | `coop_infinite` 里有人想跳、有人不想 | v1 只开 `solo_infinite`；同盟版走「全票」或「房主决定」 |
 | 4 | **收入/层数结算顺序** | 被跳过的回合如果不发钱，`_settleRound` 的 `pendingFunds` 可能漏结算 | 复用 `gd.income()` 一次算总账，别自己累加 |
 | 5 | **UI 误触** | 胶囊在顶栏，作战期也在 | 只在 `PHASE.PREP` 接受 `g.dive`，服务端拒绝其余阶段 |
@@ -459,7 +489,7 @@ R46 ─ …           继续，无终点
    ├─ 点下去：该盟约 −100 层，熔铸点 +1（第 k 次的价格 = 100 + 50(k−1)）
    └─ 熔铸点在三选一里花：
         ① 全队攻击 +4%（可叠加，无硬上限）
-        ② 下一次词条抉择变「4 选 1」
+        ② 下一次词条三选一变「4 选 1」
         ③ 本段商店可买 tier +1（多买一档装备）
 
 约束：
@@ -474,7 +504,7 @@ R46 ─ …           继续，无终点
 |---|---|
 | 炸惊三选一 | 炸惊的层数上限仍是 **999**（`BOND_LAYER_CAP` 没被改），140 层已经是「一条大盟约的全部家当」，熔铸它会直接把 build 熔没。层数只有在 **9999 上限 + 每回合 +50** 的超限里才是**盈余**。 |
 | 湮灭藏品 + 侵蚀 | 湮灭的成长轴是**侵蚀指数**（开局定死），不是层数；它的藏品是「白拿」的一次性强化，没有可消耗的池子。 |
-| 既有超限机制 | 词条只加不减、契约只影响一波、词缀是敌方的。**没有任何既有机制消耗层数**——层数在超限里是目前唯一「只进不出」的资源。 |
+| 既有超限机制 | 词条只加不减、~~契约只影响一波~~（已删除，2026-11-02）、词缀是敌方的。**没有任何既有机制消耗层数**——层数在超限里是目前唯一「只进不出」的资源。 |
 | 结构上的唯一性 | `INFINITE_BOND_LAYER_CAP = 9999` + 每回合层数收入 ≈ 50 ⇒ 只有在超限里，「某个盟约的边际收益已经掉到 0」这个状态才**可达**（见 6.3 的边际表）。 |
 
 ### 6.3 可量化的难度曲线（用现有盟约规则算边际，不发明新表）
@@ -560,7 +590,7 @@ R46 ─ …           继续，无终点
    ├─ 弹出「通牒」：从 2 张里**必须选 1 张**（不能跳过）
    ├─ 每张 = 一条永久敌方词缀 + 一条对称的我方补偿
    ├─ 立即生效，作用于**所有未来 Boss**（不是下一次）
-   └─ 选完才进入词条抉择（或合并成同一张「段间」界面，见 §9.3）
+   └─ 选完才进入词条三选一（或合并成同一张「段间」界面，见 §9.3）
 
 第一次通牒（R20 后）起：
    敌方 Boss HP ×(1 + 0.06n)、随从 +floor(n/2)
@@ -609,22 +639,22 @@ R46 ─ …           继续，无终点
 |---|---|---|
 | `server/match/bossAffixes.js` | 新增 `BOSS_STAKES` 表 + `applyStakes(wave, stakes[])`（纯函数，复用 `applyBossAffix` 的写法） | 高 |
 | `server/match/infiniteWaves.js:442` | `applyBossAffix(wave, opts.affix \|\| drawBossAffix(rng))` 之后追加 `applyStakes(wave, opts.stakes)` | 高 |
-| `server/match/match/bossRounds.js` | Boss 通过时 `this.bossStakes.push(...)`；`offerStake()` 在「Boss 通过 → 词条抉择」之间插入 | 中（这条链路已经有 `enterTraitDraft` 的 hook，插入点清楚） |
+| `server/match/match/bossRounds.js` | Boss 通过时 `this.bossStakes.push(...)`；`offerStake()` 在「Boss 通过 → 词条三选一」之间插入 | 中（这条链路已经有 `enterRelicDraft` 的 hook，插入点清楚；旧 `enterTraitDraft` 已删除，2026-11-02） |
 | `shared/protocol.js` | `g.stake { id }` | 高 |
 | `server/match/match/views.js` | `…(isInfinite ? { stakeOffer, stakes } : {})` | 高 |
 | `server/match/results.js` | 档案里加 `stakes`（这是「这一局拿了什么」的最好叙事） | 高 |
 | `public/js/ui/infiniteHud.js` | `BossAffixPill` 旁边加 `StakePill`（或把 pill 变成可点的列表入口） | 中 |
-| 新浮层 `public/js/ui/stakeOverlay.js` | 两卡必选一（照抄 `contractOverlay.js` 的骨架与类名风格） | 高 |
+| 新浮层 `public/js/ui/stakeOverlay.js` | 两卡必选一（照抄 `overlimitRelics.js` 的 `.zjov` / `.zjcard` 骨架与类名风格；旧的 `contractOverlay.js` 已删除，2026-11-02） | 高 |
 | 测试 | `test/match/boss-stake.test.js`：必选一、叠加、`tag:'part'` 不计漏怪、普通模式不出现 | 高 |
 
 ### 7.5 风险
 
 | # | 风险 | 说明 | 缓解 |
 |---|---|---|---|
-| 1 | **决策疲劳** | 每 5 回合就多一次「必选」 | 与词条抉择**合并成同一个段间界面**（词条 → 通牒一屏两步），见 §9.3 |
+| 1 | **决策疲劳** | 每 5 回合就多一次「必选」 | 与词条三选一**合并成同一个段间界面**（词条 → 通牒一屏两步），见 §9.3 |
 | 2 | **必选 = 没有决策** | 若两张都是「加码」，玩家只是在选哪种痛 | 每张必须同时给**我方补偿**，且补偿方向不同（攻击 / 重抽 / 商店 / 攻速） |
 | 3 | **叠加失控** | 12 次之后 ×2.0 HP | 硬上限 12 条；到顶后改抽「替换」而不是「叠加」 |
-| 4 | **同盟** | 全队共用一个通牒池，谁选？ | v1 单人；同盟按 `trait.order` 轮流选（现成的轮转机制） |
+| 4 | **同盟** | 全队共用一个通牒池，谁选？ | v1 单人；同盟按既有轮转取号（`m.sp.order`；旧版 `trait.order` 已随 `TRAIT_DRAFT` 删除，2026-11-02） |
 
 ### 7.6 界面草图（ASCII）
 
@@ -712,7 +742,7 @@ R46 ─ …           继续，无终点
 大厅 · 特殊难度
    ┌───────────────────────────────────────────┐
    │ ∞  超限模拟                                │
-   │    无限回合 · 词条抉择 · 风险契约           │
+   │    无限回合 · 词条抉择 · Boss 词缀           │
    │    ▐ 每日同调 ▐  ← 新增 chip（默认关）      │
    └───────────────────────────────────────────┘
 
@@ -772,14 +802,17 @@ R46 ─ …           继续，无终点
 
 ### 9.3 与波次、契约、词条的**对齐关系**
 
+> 表里的「词条抉择」= 现行**词条三选一**（界面文案仍叫「词条抉择」）；「风险契约」那一行**已删除（2026-11-02，业主决定）**，
+> 所以段末 Boss 轮 PREP 现在没有决策点。
+
 | 时点 | 已有决策 | 取点 | 是否撞车 |
 |---|---|---|---|
-| 段的第 1 个回合（R16/R21/…）PREP | —（R21 之前刚做完词条抉择） | **取点在这里** | 不撞：词条是「上一段 Boss 的结算」，取点是「本段的编排」 |
-| 段末 Boss 轮 PREP（R20/25/…） | 风险契约 | — | 不撞：契约只改 Boss 波 |
-| Boss 通过的下一回合 | 词条抉择 | — | 不撞：词条是永久 |
+| 段的第 1 个回合（R16/R21/…）PREP | —（R21 之前刚做完词条三选一） | **取点在这里** | 不撞：词条是「上一段 Boss 的结算」，取点是「本段的编排」 |
+| 段末 Boss 轮 PREP（R20/25/…） | ~~风险契约~~（已删除） | — | 不撞：这一档现在是空的 |
+| Boss 通过的下一回合 | 词条三选一 | — | 不撞：词条是永久 |
 | 任意普通轮 | — | — | 取点不改单波，它改一整段 |
 
-**推荐交互**：把「词条抉择 → 通牒 → 取点」串成**同一个段间界面**（三个页签，顺序执行），
+**推荐交互**：把「词条三选一 → 通牒 → 取点」串成**同一个段间界面**（三个页签，顺序执行），
 这样每 5 回合只有**一次**被打断，而不是三次。
 
 ### 9.4 可量化的难度曲线
@@ -816,7 +849,7 @@ R46 ─ …           继续，无终点
 | 新 mixin `server/match/match/nodePhase.js` + 合成表 | `enterNodeDraft()` / `pickNode(ps, idx)` / `nodeFor(round)` | 高 |
 | `shared/protocol.js` | `g.node { idx }` | 高 |
 | `server/match/match/views.js` | `nodeOffer: { round, segment, cards }`、`nodeCard`（本段生效中的那张） | 高 |
-| 新浮层 `public/js/ui/nodeOverlay.js` | 三卡（照 `contractOverlay.js` 的骨架）；**Esc 不关** | 高 |
+| 新浮层 `public/js/ui/nodeOverlay.js` | 三卡（照 `overlimitRelics.js` 的骨架；旧 `contractOverlay.js` 已删除，2026-11-02）；**Esc 不关** | 高 |
 | 顶栏胶囊 | 显示「段 3/5 · 猎场」 | 中（与 A 共用，见 §10） |
 | 测试 | `test/match/node-draft.test.js`：抽 3 张不重复、同种子同结果、节点只作用于本段 4 轮、Boss 轮不受影响、普通模式拒绝 | 高 |
 
@@ -853,7 +886,7 @@ R46 ─ …           继续，无终点
 
 | 位置 | 现状 | 本方案 | 为什么值得 |
 |---|---|---|---|
-| 段间浮层 | 已有 `TraitOverlay` / `ContractOverlay` 两种 | **+3 卡键**（节点三选一），无跳过 | 三选一是这个系统的全部内容；跳过会让它退化成「不选也行」 |
+| 段间浮层 | 现在只有新版词条三选一 `OverlimitRelicOverlay`（`ui/overlimitRelics.js`）；旧 `TraitOverlay` / `ContractOverlay` 已删除（2026-11-02） | **+3 卡键**（节点三选一），无跳过 | 三选一是这个系统的全部内容；跳过会让它退化成「不选也行」 |
 | 段间浮层的页签 | — | +3 页签键（词条 / 通牒 / 取点） | 把三次打断合成一次；页签本身是「切换」不是「决策」，可以只做 2 个（合并通牒进词条页） |
 | 顶栏胶囊 | 超限局空着 | **+1 常驻键**（段进度 + 本段节点） | 段内需要随时知道「这 4 轮是哪一类」 |
 | `.dpanel` 底部 | 出售 | 不动 | |
@@ -872,9 +905,9 @@ R46 ─ …           继续，无终点
 |---|---|---|---|---|
 | A 深潜 | **+1**（顶栏胶囊空槽） | +2（1 层 / 2 层） | `gm__modetools` 造型、`gameActions`、`views` | 3 |
 | B 熔铸 | +0 | +4（熔铸 + 三选一）→ 可压到 +2 | 盟约 popup、`overlimitBondText` | 2–4 |
-| C 通牒 | +0（pill 升级） | +2（两卡）+1 只读页签 | `BossAffixPill`、`contractOverlay` 骨架 | 2 |
+| C 通牒 | +0（pill 升级） | +2（两卡）+1 只读页签 | `BossAffixPill`、`overlimitRelics` 骨架（旧 `contractOverlay` 已删除） | 2 |
 | D 每日同调 | +0（局内 0） | 0（局外 chip + 1 页签） | 大厅卡、档案卡 | 0（局内） |
-| E 取点 | **+1**（与 A 同一颗） | +3（三卡）+2 页签 | `contractOverlay` 骨架、段间浮层 | 5 |
+| E 取点 | **+1**（与 A 同一颗） | +3（三卡）+2 页签 | `overlimitRelics` 骨架（旧 `contractOverlay` 已删除）、段间浮层 | 5 |
 | A + E 合并后 | **+1**（一颗胶囊显示「段 3/5 · 猎场 · DIVE 1」） | +2 +3 +2 | — | 7 |
 
 **规则（写进提案的判定线）**：
@@ -990,6 +1023,105 @@ R46 ─ …           继续，无终点
 
 ---
 
+## 15. 实施记录 · 超限词条 UI（2026-11-01/02）
+
+> 本节写的是**已经落地**的实现口径，不是提案：九条来自业主 2026-11-01 / 11-02 的两轮收尾意见，当日全部合并。
+> 本文 §1–§14 的提案与审计部分不因此改变；与本节冲突处以本节为准（它描述的是当前代码）。
+> 这一批**没有**新增任何界面文案（没有新的 `t('…')` 键），四包 i18n 一个字节未动。
+>
+> **追记（2026-11-03，覆盖本节所有「三档 / Ⅰ/Ⅱ/Ⅲ / 三行」的说法）**：业主把负面词条档位从 Ⅰ–Ⅲ 扩到 **Ⅰ–Ⅴ**，
+> 按回合分段（每 30 回合一档）：Ⅱ = R21 起、Ⅲ = R50 起、Ⅳ = R80 起、Ⅴ = R110 起（`server/match/relicsOverlimit.js`
+> 的 `NEGATIVE_TIER_FROM = [21, 50, 80, 110]`）。数据侧 D01–D08 的 `name` 改成「…Ⅰ/Ⅱ/Ⅲ/Ⅳ/Ⅴ」、`tiers` 5 条
+> （Ⅳ/Ⅴ 是 `[ASSUMED]` 外推，见 `docs/research/24-overlimit-negative-relics.json` 的 `tierNote`），所以 §15.1 第 1 条
+> 「数据不动」只对 2026-11-01/02 那一批成立。视图层的 `tierTexts` / `tierClause` / `tierRowsOf` / `tierName` 本来就按
+> `tiers.length` / `TIER_MARK` 泛化，逻辑不用改 —— 本节的分条、名字按当前档、已选面板、S.W.E.E.P. 图鉴口径全部不变，
+> 只是**行数从 3 行变 5 行**、卡面与面板的档位标记多出 Ⅳ/Ⅴ。逐条记录见 `docs/history/0.3.3.md` §36.24。
+
+### 15.1 九条口径总表
+
+| # | 口径 | 落点（文件 : 行） |
+|---|---|---|
+| 1 | 负面词条按 Ⅰ/Ⅱ/Ⅲ 分条 | 视图层 `public/js/ui/overlimitRelics.js`：`tierTexts` :220、`tierClause` :246、`tierRowsOf` :290；数据不动 `data/relicsOverlimitNegative.json` |
+| 2 | 名字按当前档显示 | `overlimitRelics.js`：`tierName` :275（正则 `TIER_MARK` :263）、卡面 :68 / :81–82、已选面板 :383 |
+| 3 | 收掉重复的档位小片 | `public/css/screens/overlimitRelics.css`（`.zjcard__tier` / `.zjsel__tier` 已撤，只剩分档行 :60–71）；DOM 侧见 `overlimitRelics.js` :66–67 / :429–430 |
+| 4 | 已选面板显示效果全文 | `overlimitRelics.js` :473；覆写在 `overlimitRelics.css` :94–96（原规则 `public/css/screens/jibian.css` :176） |
+| 5 | 局外图鉴：名字不改、效果分档 | `public/js/screens/sweep.js` :36 / :479–521；样式 `public/css/screens/sweep.css` :124–126 |
+| 6 | 正面饰品数值（LC-002 / LC-007） | `server/sim/content/overlimitRelics.js` :496–498 / :512–514；来源 `docs/research/23-overlimit-relics.json` |
+| 7 | 左下双色角标 + 抬头双合计 | `public/js/ui/hud.js` :130–141；`public/css/screens/game.css` :216–217；`overlimitRelics.js` :451–454；`overlimitRelics.css` :133–143 |
+| 8 | 矮屏三卡等高 | `overlimitRelics.css` :145–166（`@media (max-height: 520px)`，只作用 `.zjov--relic`） |
+| 9 | 图标口径 = 它自己那块文字的高度 | `overlimitRelics.css` :100–124 |
+
+### 15.2 分条（局内三选一卡面 / 已选面板）
+
+- **数据语义不动**：`data/relicsOverlimitNegative.json` 的 17 条里，`LC-D01`…`LC-D08`（下文简称 D01–D08）带 `tiers: [{ label: 'Ⅰ', v }, { label: 'Ⅱ', v }, { label: 'Ⅲ', v }]`，`LC-D09`…`LC-D16B` 的 `tiers` 是 `[]`；效果仍是一条 `desc`，三个数值用 ` / ` 分隔（例：D01 `我方每回合发放的经费 -2 / -4 / -6`）。抽取与战斗侧读的仍是 `tiers[].v`，一个字节没改。
+- **拆分只在视图层**：`tierTexts(desc, count)` 按「，」切小句，每小句交给 `tierClause(clause, n, i)` 取第 i 档；斜杠段数 ≠ 档数的小句（与档位无关的固定部分，如「造成的伤害 + 10%」）原样保留，不猜。`tierRowsOf(entry, current)` 把两者组装成 `[{ label, text, cur }]`，无档条目返回 `null`，调用方落回整段 `desc` 的老路。
+- **卡面**：`overlimitRelics.js` :94–99 画 `.zjcard__tiers`，每档一行「`<i class="zjcard__tierlab num">` 档位标记 + 该档 effect」，当前档带 `is-cur`，testid `relic-tierline-<卡序>-<档位>`。
+- **已选面板**：同文件 :469–473 画 `.zjsel__tiers` / `.zjsel__tierline`，当前档同样 `is-cur`（档位来自 `negPicked[].tier` → `tiers[].label`，见 :375–377）。
+- **一条已选仍是一行**：拆的是行内显示，不改已选条数；面板抬头两数之和 = 列表行数。
+
+### 15.3 名字按当前档
+
+- 数据里的 `name` 仍是连写的「破坏力Ⅰ/Ⅱ/Ⅲ」；视图层 `tierName(name, label)` 用正则 `/(?:[ⅠⅡⅢⅣⅤ]\/)+[ⅠⅡⅢⅣⅤ]$/` 剥掉末尾档位串，再拼上当前档 `label`（`破坏力Ⅰ/Ⅱ/Ⅲ` + `Ⅱ` → `破坏力Ⅱ`）。
+- **无档条目不套**：没有档位标记（D09–D16B）或 `label` 为空时原样返回，不猜档位、不剥标记。
+- 走 `tierName` 的四处：卡面标题 :89、`aria-label` :81、`title` :82（悬停也不会再看到「Ⅰ/Ⅱ/Ⅲ」）、已选面板每条名 :383（面板行 `title` :462 用的是同一个 name）。
+- 当前档的来源：卡面 `cardTierLabel(card)` :255（服务端 `card.tierLabel` → 表里 `tiers[card.tierIndex].label`），面板 `negPicked[].tier`。正面饰品与查不到的 id 都拿到 `null`，因此名字一个字节不变。
+
+### 15.4 收掉重复的档位小片
+
+- `.zjcard__tier`（卡面编号旁那枚）与 `.zjsel__tier`（面板行内那枚）**两条规则与对应 DOM 一起撤掉**：名字已经带当前档，再挂一枚「Ⅲ」是重复信息。
+- **保留**分档三行行首的 Ⅰ/Ⅱ/Ⅲ 标记（`.zjcard__tierlab` / `.zjsel__tierlab`）与 `is-cur` 高亮 —— 那是区分三行的唯一标识，样式见 `overlimitRelics.css` :60–71。
+
+### 15.5 已选面板：效果全文（不再只进 `title`）
+
+- 原先 `desc` 只拼进行的 `title`（点开面板只看得到名字 + 编号 + 图标，业主原话「看不到效果」）；现在每行渲染 `<RichText class="zjsel__desc">`（`overlimitRelics.js` :473），与三选一卡面同一份文案、同一套富文本（`[灼燃爆发]` 之类照旧）。
+- `public/css/screens/overlimitRelics.css` :94–96 覆写 `jibian.css` :176 的「两行 + 省略号」：`display: block`、`line-clamp: unset`、`overflow: visible`，整段换行到底、不截断。覆写选择器收在 `.zjpanel--relics` 下，惊变（炸惊）面板不受影响。
+
+### 15.6 局外图鉴（S.W.E.E.P.）
+
+- **名字不改**：`public/js/screens/sweep.js` 详情仍显示数据原文「破坏力Ⅰ/Ⅱ/Ⅲ」，**不**套 `tierName`（图鉴是「这条词条有哪些档」，与局内「我现在是哪一档」是两件事）。
+- **效果按档拆三行**：复用视图层的 `tierRowsOf`（:36 引入，:502 调用、:513–515 渲染），`tierClause` 因此改为 `export`（`overlimitRelics.js` :246）；无档条目 `tierRowsOf` 返回 `null`，照旧画原来那一条整段 `desc`。
+- 样式在 `public/css/screens/sweep.css` :124–126（`.sw-tiers` / `.sw-tiers__line` / `.sw-tiers__lab`），testid `sweep-relic-tiers` 与 `sweep-relic-tier-<档位>`。
+
+### 15.7 正面饰品数值（LC-002 / LC-007）
+
+| 编号 | 口径（业主 2026-11-01） | 实现 |
+|---|---|---|
+| LC-002 红绵花 | 持续 **10 秒** / 当次伤害 **30%**（每跳 = 总量 ÷ 10，与 1 秒一跳一起决定） | `server/sim/content/overlimitRelics.js` :496–498 |
+| LC-007 可还记得曾经的他 | **20 层** / 层数 × **2.5%**（按消耗前层数追加无来源真伤） | 同文件 :512–514 |
+
+- **链路**：`docs/research/23-overlimit-relics.json` → `npm run build-data` → `node tools/sync-static-web.mjs`。`data/*.json` 是生成产物，**不允许手改**；要再改数值，改 research 的那条记录再跑这两步。
+
+### 15.8 左下双色角标与面板抬头
+
+- `RelicHudButton({ count, neg })`（`public/js/ui/hud.js` :130）：左蓝 = 正面饰品数（`picked`）、右红 = 负面词条数（`negPicked`）。两枚小片沿用旧角标的 `.gm__relics__n` 量（min-width / 字号 / 行高 / 内边距 / 右上角锚点），只按正负分色。
+- 色值与 `public/css/screens/game.css` :216–217 的 `.gm__relics__n--pos/--neg` **同源**：`--ice` #9fd4ff 底 + #0a1c2b 字、`--red-premium` #ff5454 底 + #2a0603 字（变量定义在 `public/css/theme.css` :68–70），1px 亮色内描边照旧。
+- **零值规则**：某一侧为 0 就不画那一枚（:138/:139 的条件渲染），两侧都 0 整枚角标都不画（:137），键本身还在。
+- 面板抬头从一枚单数合计拆成**两枚**：`overlimit-relic-total-pos` / `overlimit-relic-total-neg`（`overlimitRelics.js` :451–454），原来的 `overlimit-relic-total` 已移除，测试同步；样式 `overlimitRelics.css` :133–143。
+
+### 15.9 矮屏三卡等高与图标口径
+
+- **三卡等高**：`overlimitRelics.css` :162–166 一个只作用于 `.zjov--relic` 的 `@media (max-height: 520px)` 块 —— 整排 `align-items: stretch`、卡自身 `height: 100%`、`.zjcard__tiers` 留 `min-height: 0; overflow-y: auto` 兜底。实测 792×360 三卡等高 **164.9**，三档行不再被卡底切掉（问题现象与量测见 :145–157）。
+- **为什么单独一份补充表**：`public/css/screens/jibian.css` 的两个断点块被 `test/ui/zhajing-adapt.test.js`（:100 / :104 / :144）钉成「惊变三选一在这两个断点里一个字都不改」，写进 jibian.css 会被该断言拦下；等高是词条卡面这一屏的诉求，作用域收在 `.zjov--relic` 上，惊变浮层一个字节都没变。
+- **图标口径**：图标 = **它自己那块文字的高度**。卡面把 `.zjcard__top` 改成三列网格，图标 `align-self: stretch` + `aspect-ratio: 1`、`img` 绝对定位居中（:114–121）：@792 由 26 → **38.64**（1920 上 78 → 80）；面板行 `.zjsel__icon` 由 `.44rem` → `.68rem`、图 `.38rem` → `.60rem`（:122–124）：@792 17.59 → **27.19**、@1920 44 → **68**。
+- 桌面卡面受「卡高由内容决定」所限只 +2px（78 → 80）—— 这是取舍，不是没做到；业主已接受「就这样」。
+
+### 15.10 两条注意
+
+1. **不在本批范围**：状态表里还有 `playtest3` 的临时区（temp overflow）断言与 `TEMP_ROW 8 + 左侧 2×2` 的版面口径，属**另一条线**，这一批没有碰，别把两者的失败混在一起看。
+2. **并发改动风险**：`public/js/screens/game.js` 与 `public/css/screens/game.css` 近期被多条线并发改过（曾出现重复 `import` 导致白屏，已修）。合并这一批前建议单独跑 `node --check public/js/screens/game.js`，并先 diff 一眼这两个文件的其它改动再落合。
+
+### 15.11 验收命令
+
+```bash
+node --test test/ui/overlimit-relics.test.js test/ui/overlimit-negative-relics.test.js \
+  test/ui/overlimit-relic-panel.test.js test/ui/overlimit-relic-badge.test.js \
+  test/ui/overlimit-relic-css.test.js test/ui/overlimit-relic-equalheight.test.js \
+  test/ui/zhajing-adapt.test.js
+node --test test/docs-consistency.test.js test/docs-paths.test.js
+```
+
+---
+
 ## 附录 A · 本文实测数据的复现
 
 本文所有数字都来自**只读探针**（写在仓库外：`E:\Workbox\.session-dump\probe-*.mjs`），核心命令等价于：
@@ -1044,7 +1176,9 @@ node tools/bond-matrix.mjs --help  # 盟约横向对比
 
 ## 附录 C · 一句话总结
 
-超限现在**已经有**四层决策（词条 / 契约 / 词缀 / 撤退）和一套完整的 HUD，缺的不是「玩法」而是三样东西：
+超限在本文写作时**已经有**四层决策（词条 / 契约 / 词缀 / 撤退）和一套完整的 HUD；2026-11-02 业主决定删掉其中的
+**风险契约**与旧版**词条抉择**，2026-11-03 又删掉 **Boss 词缀**（只有「首领攻 +20%」真生效），现在是
+「词条三选一 / 战术撤退」两层（见 §1.2 / §1.3 的标注）。缺的不是「玩法」而是三样东西：
 **① 一个能被玩坏的开关和三处死代码（F1/F2/F3）；② 段内的节奏与决策（普通轮需求只有 Boss 轮的 1/15–1/200）；
 ③ 无上界回合轴带来的两个空作用域（回合轴、段）**。
 本文的五个提案分别填这三个洞，且每一个都能落在现成文件上——**没有一个需要新模式、新难度或新数据集**。

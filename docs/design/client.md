@@ -263,6 +263,16 @@ history and the open points: DESIGN §32.14.25.
   loads more than 0.6 s late; a one-shot nobody stops ends after its authored duration, a looping prefab nobody owns
   after 8 s at the latest, and an OnPlayEmitter's looping effect with the effect that played it; finished instances
   are pooled per prefab (up to its `_preloadCnt`, at most 12).
+- **HDR and bloom (0.3.3, `render/vfx/post.js`).** Off by default since 2026-11-02 (the owner's call: the effect is kept
+  but not enabled). Switched on, the over pass draws into an `RGBA16F` target of its own and is
+  composited back where it is drawn, so the add of a faint layer accumulates past 1.0 (149 of the 10,270 extracted
+  prefabs author a material colour above 1, up to 10×) and a real multi-pass bloom (bright pass at 1/2, separable blur
+  at 1/4, additive composite) lifts it off a bright board; the base composite clamps at 1.0, so an already-bright effect
+  keeps its pixels and only gains the halo. The board, the units and the UI are outside the target, so a bloom cannot
+  reach them. Level and switch: `ui/deviceTuning.js` `fxPost` is **0 on every device** (2 = two-level bloom, 1 = single
+  level), so a default page builds no target and binds no framebuffer — the old direct path, bit for bit. To see it:
+  `?fxpost=1|2` (or `off|lite|full`) in the URL, or `ofx.setPost(1|2)` at runtime (both override, neither changes the
+  default); the 机型兼容 setting does not touch it, and the dev viewer opens it with `public/dev/fx-viewer.html?post=2`.
 - **Setting.** 设置「官方特效」 (`officialFx`: auto / off / lite / full; `tier.js resolveOfficialFx`: auto is 完整 on a
   desktop and 精简 on a touch device) shows only when the served list names effects. The files are the server owner's
   extraction (`tools/local-extract`), served to every player of that server: a remote player sees the host's effects,
@@ -348,6 +358,27 @@ the selected variant at battle start (§30.22).
 Audio: autochess BGM per phase, UI SFX (buy/sell/refresh/level/merge/ready/timer), a prep piece's landing sound (its battle deploy sound, once per landing, in landing voices of its own that take over the oldest, §31.8), per-unit attack/hit SFX (throttled; an impact plays for a hostile attack's phys / arts / true damage only, never an operator's skill-mode file for a normal attack; each bank's own instance limit, pitch and delay — §34.25; a skill cue that reaches the client before its unit — the sim emits a deploy-tick cast ahead of the unit's `['spawn']` — is held and sounds once when the unit is tracked, `AudioManager.pendingSkill`, GitHub PR #292 by @LimitlessHPPK; entering a field late hands the sound the buffered `spawn` tuples only, `screens/game/early.js audioEarly`, so no old death, deploy or cast replays), boss music in R14/15. While the music is silent — muted, or the BGM volume at 0 — no BGM is downloaded: the track the screen wants is remembered, a different one still playing stops, and the wanted track is fetched once the music is audible again (`AudioManager.bgmSilent`; about 14 MB a match for a player who turned the music off).
 
 ---
+
+### 炸惊盟约合并视图 (§36.8.5)
+
+`public/js/data.js` exposes `setZjBonds(on)` / `zjBondsEnabled()` / `getBond(id)`; with the view on, `getBond` returns the
+record with its `zj` block merged (the same rule `shared/zjBonds.js` applies on the server), and toggling notifies the
+`bonds` subscribers instead of refetching. The game screen turns it on while the match is 炸惊 and off when it unmounts
+(`screens/game.js`); the S.W.E.E.P. report carries its own 普通 / 炸惊 switch and resets to 普通 when it leaves
+(`screens/sweep.js`). Without the view the five `zjOnly` bonds read as empty stubs in the browser (`desc: ''`,
+`members: []`), so the report and the in-game popups showed no effect at all. A `zjOnly` bond's data still lives in the
+`zj` block only — the merge is a view, never a rewrite of the base record.
+
+### 超限盟约合并视图 (§36.18)
+
+The second view on the same layer: `setInfBonds(on)` / `infBondsEnabled()`, and with it on `getBond` returns the record
+with its `inf` block merged (`shared/zjBonds.js` `overlayBondView(bonds, 'inf')` — the same rule the server's `GameData`
+applies). The game screen turns it on while the match is 超限 (`m.public.isInfinite`) and off when it unmounts
+(`screens/game.js`); every other mode reads the base record byte for byte. Why it exists (owner, 2026-11-02: 「局内大盟约
+的改变实际上没有在局内盟约详情的文本显示出来」): the `inf` block was merged on the server only, while the in-match bond
+popup (`ui/bondStrip.js` `BondPopup`, its record from `getBond`) read the raw `data/bonds.json` — so none of the eight
+core bonds' 超限 lines showed there; the S.W.E.E.P. report reads `b.inf` directly and was always right. The merged view
+is cached against the raw file object (a content set / version switch invalidates it), and both toggles share the cache.
 
 ## 13. Local-client art (optional, host-side)
 
@@ -455,7 +486,8 @@ sliding, so a block — which freezes velocity — still turns it with the front
 
 ### Local preferences and recovery (§28.14, §28.18–20)
 
-Settings persist `textSize` (sm/md/lg/xl; default sm), `voiceLang` (cn/jp/en/kr; default cn), `voiceNative` (the
+Settings persist `textSize` (sm/md/lg/xl; default sm), `voiceLang` (cn/jp/en/kr; default **jp** since 0.3.3 — the
+owner's decision of 2026-11-02; a saved profile keeps whatever it stored), `voiceNative` (the
 本土语言 switch; default false), `voiceOverrides` (charId → cn/jp/en/kr/native; default empty), `prepDeployFold`
 (部署时收起商店; default true — only an explicit false turns the 0.3.0 deploy fold off) and `ammoEnergyCount`
 (显示弹药与能量数量; default false). A saved `ammoCount` or `mysticEnergy` of `true` migrates into `ammoEnergyCount`
@@ -463,8 +495,16 @@ on read and is not written back. CSS text uses `--t`;
 the layout rem, camera and board geometry stay unchanged. Larger text and translated controls wrap within the settings
 modal. The normal roster detail and chosen DIY cards expose each operator's voice preference, shared across that
 charId's forms, listing only the dubs this server has and offering a preview. An absent override follows the global
-preference, then the own-language dub when the switch is on and the operator has one, then Chinese. A missing line
-falls back to the Chinese file of the same name. Changing the global language does not clear per-operator choices.
+preference (日本語 by default), except that an operator whose own-language recording is a 中文方言 (official
+`voiceLangTypeDict.CN_TOPOLECT`: 陈 / 令 / 年 / 夕 / 黍 … — 20 of them) keeps saying 中文 while the global is the default
+日本語, its dialect staying one 本土语言 switch or one per-operator pick away; then the own-language dub when the switch
+is on and the operator has one; then Chinese (中文) for an operator that has a 中配. An operator with none at all — a
+联动 LINKAGE operator such as 結城理 (char_4217_makoto) or 丰川祥子
+(char_4182_oblvns), whose official `charword_table.json voiceLangDict` lists LINKAGE alone and whose lines the manifest
+files under `audio.voiceJp` — says the one dub it was recorded in instead of falling silent, whatever 语音语言 and
+whichever card (shop, 自选干员池, field) is tapped; 试听 reads the slots of that tree as well. A missing line still falls
+back to the Chinese file of the same name, and no file is ever copied between the trees (a fake 中配 is a red line).
+Changing the global language does not clear per-operator choices.
 
 异形屏适配 (`ui/screenFit.js`) persists `sp.pref.screenFit` — four whole pixel offsets `{ l, r, t, b }` in ±100 (inward
 positive; the settings show each as a 0–100 slider, 50 = 0, 2 px a step) — on this device only. While any offset is

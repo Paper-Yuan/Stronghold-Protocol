@@ -191,6 +191,15 @@ export class MatchSpDraft {
 
   startSpTurn() {
     const s = this.sp;
+    // 超限「词条」三选一（server/match/match/relicDraft.js）没有「轮次」也没有共享卡面：每名玩家自己那一手由
+    // ps.relicDraft 驱动，全体选完由 MatchRelicDraft.pickRelic 收尾。走到这里（阶段推进 / 有人离开后的补一刀）
+    // 绝不能按 `sp.cards` 空 ⇒ 收尾 —— 那会把别人的三选一直接吞掉：只剩两个动作，全体都选过了就收尾，
+    // 否则补一遍没选完的 AI 席位。
+    if (s && s.family === RELIC_CARD_FAMILY) {
+      if (this.relicAllPicked()) this.finishRelicDraft();
+      else this.scheduleRelicBots();
+      return;
+    }
     this.cancel(this._turnTimer);
     this._turnTimer = null;
     while (s.idx < s.order.length) { // loop-cap: draft order
@@ -230,13 +239,13 @@ export class MatchSpDraft {
     const token = this._turnToken;
     this.later(this.scaled(DELAYS.BOT_ACTION), () => {
       if (this.phase !== PHASE.SP_DRAFT || token !== this._turnToken || !this.sp) return;
+      // 超限词条（server/match/match/relicDraft.js）不是轮次制：每人一手、各自独立，托管席位由
+      // MatchRelicDraft.scheduleRelicBots 安排（它不知道自己哪一轮，也不该按共享卡面挑）。
+      if (this.sp.family === RELIC_CARD_FAMILY) return;
       const ps = this.players.get(this.spTurn());
       if (!ps || !ps.botControlled) return;
       const avail = this.sp.cards.filter(c => this.spCardAvailable(c)).map(c => c.idx);
       if (!avail.length) return;
-      // 超限词条（server/match/match/relicDraft.js）: 机器人没有可评估的数值模型（还剩 FGO-SP 一条 `impl: 'pending'` 的桩）——
-      // 直接拿第一张可选卡，保证 AI 托管的席位不会卡在这个阶段（untimed 的三选一没有超时兜底）。
-      if (this.sp.family === RELIC_CARD_FAMILY) { this._applyCard(ps, avail[0]); return; }
       const fallback = () => this._applyCard(ps, this.bot.pickCard(this, ps, this.sp.cards, avail));
       if (this.bot.decide?.(this, ps, { kind: 'card',
         valid: () => this.phase === PHASE.SP_DRAFT && token === this._turnToken,
@@ -248,6 +257,8 @@ export class MatchSpDraft {
   pickCard(ps, idx) {
     if (this.phase !== PHASE.SP_DRAFT || !this.sp) return fail(ERR.WRONG_PHASE);
     if (!ps.alive) return fail(ERR.ELIMINATED);
+    // 超限「词条」：每人一手（ps.relicDraft），互不抢 —— 落点在 MatchRelicDraft.pickRelic。
+    if (this.sp.family === RELIC_CARD_FAMILY) return this.pickRelic(ps, idx);
     if (this.sp.picks[ps.playerId] != null) return fail(ERR.ALREADY);
     if (this.spTurn() !== ps.playerId) return fail(ERR.NOT_YOUR_TURN);
     if (!Number.isInteger(idx) || idx < 0 || idx >= this.sp.cards.length) return fail(ERR.BAD_TARGET);
@@ -268,18 +279,11 @@ export class MatchSpDraft {
     // 炸惊模拟: a PICKED 惊变 leaves the pool for the rest of the draft (the ones merely offered go back — `_dealJibianFor`
     // excludes only `claimed`, i.e. what somebody actually took).
     if (s.jibian && card.id) s.jibian.claimed.add(card.id);
-    // 超限模拟「词条」（server/match/match/relicDraft.js）: the relic draft rides this same phase and the same `g.choice`
-    // intent, but a relic is not a choices.json card — applyCard has nothing to say about it. It is only RECORDED
-    // (impl: 'pending' stubs, 业主 2026-10-31), and the record lives in match/relicDraft.js takeOverlimitRelic.
-    if (s.family === RELIC_CARD_FAMILY) {
-      this.takeOverlimitRelic(ps, card);
-    } else {
-      try { applyCard(this, ps, card); } catch (e) { this.reportError(`applyCard ${card.id}`, e); }
-    }
+    // 超限模拟「词条」不走这里：它自己一手牌（ps.relicDraft），pickCard 直接进了 MatchRelicDraft.pickRelic。
+    try { applyCard(this, ps, card); } catch (e) { this.reportError(`applyCard ${card.id}`, e); }
     this.markPrivate(ps);
     this.markPublic();
-    // AI bots say "思考" when they take a bounty (enabled by default; SP_BOT_EMOTES=0 silences it) — a relic has no bounty
-    if (s.family !== RELIC_CARD_FAMILY) onPickCard(this, ps, card);
+    onPickCard(this, ps, card);
     this.startSpTurn();
   }
 

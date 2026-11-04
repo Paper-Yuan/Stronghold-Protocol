@@ -24,7 +24,9 @@
 //   * card art (A)   screens/room.js:341-344 自己的座位卡两颗入口 —— `[data-testid=seat-card-pick]`（更换立绘 → 弹层
 //                    `.cardpick__grid[data-testid=card-picker]`，room.js:252-278）与 `[data-testid=seat-card-art]`
 //                    （立绘调整，仅当这张卡的干员有精二立绘时出现）；立绘弹层 room.js:866-869 → ui/cardArt.js:109-136
-//                    `section.cardart[data-testid=card-art][data-art=e1|e2][data-char]`、`.cardart__vbtn[data-art]`
+//                    `section.cardart[data-testid=card-art][data-art=e1|e2|skin][data-char]`、`.cardart__vbtn[data-art]`
+//                    （精一 / 精二 / 每一套带立绘的皮肤各一颗，皮肤按钮另带 `data-skin=<skinId>`）、`.cardart__opname` 与
+//                    `[data-testid=card-art-pick]`（干员一行，先选干员再选图）
 //                    （精一 / 精二）、`[data-testid=card-art-frame]`、`[data-testid=card-art-zoom]`（input[type=range]
 //                    0.8–2.0×）、`[data-testid=card-art-reset]`（重置）、`.cardart__img`（精一/精二同口径 cover；
 //                    精一读 `char/illust/<id>_1.png` 全幅立绘，`_1` 缺失时 onError 退回精二）
@@ -439,7 +441,7 @@ async function until(fn, ok, ms, what) {
 }
 
 /**
- * step `card-art`（A）：进房后读「更换立绘」的弹层，再点开「立绘调整」验 精一的 contain / 缩放 / 重置。
+ * step `card-art`（A）：进房后读「更换立绘」的弹层，再点开「立绘调整」验 精一（完整显示：整幅都落在框里）/ 缩放 / 重置。
  * 调用前必须已经站在自己的炸惊房里（runZhajingPanels 统一建房，一次巡检只建一间）。
  * @returns {Promise<object>} `{ tiles, withArt, firstImgFit, cardArt }`；cardArt 是立绘调整弹层的读数
  *   （`present:false` + `why` 表示座位卡上根本没有那个入口，由调用方 FAIL 并写明缺什么）。
@@ -480,21 +482,38 @@ export async function readSeatCardPicker(page) {
   await page.click('[data-testid="seat-card-art"]');
   await waitSel(page, '[data-testid="card-art"]', 8000);
   await sleep(340);
-  /** 立绘调整弹层的读数（形状 + 当前 .cardart__img 的 fit）。 */
+  /** 立绘调整弹层的读数（形状 + 当前 .cardart__img 的取景）。 */
   const shape = () => page.evaluate(() => {
     const root = document.querySelector('[data-testid="card-art"]');
     if (!root) return null;
     const img = root.querySelector('.cardart__img');
-    const vbtns = [...root.querySelectorAll('.cardart__vbtn')];
+    const frame = root.querySelector('[data-testid="card-art-frame"]');
+    const vbtns = [...root.querySelectorAll('.cardart__vbtn[data-art]')];
+    const fitbtns = [...root.querySelectorAll('.cardart__vbtn[data-fit]')];
     const zoom = root.querySelector('[data-testid="card-art-zoom"]');
+    const fr = frame ? frame.getBoundingClientRect() : null;
+    const ir = img ? img.getBoundingClientRect() : null;
     return {
       art: root.dataset.art ?? null,
       char: root.dataset.char ?? null,
-      hasFrame: !!root.querySelector('[data-testid="card-art-frame"]'),
-      hasJingyi: vbtns.map((b) => b.dataset.art).join(',') === 'e1,e2',
+      hasFrame: !!frame,
+      // 精一 / 精二 两颗一定在；穿了带立绘的外观时多一颗「皮肤」（顺序不变）
+      hasJingyi: vbtns.map((b) => b.dataset.art).join(',').startsWith('e1,e2'),
+      // 每一套带立绘的皮肤各占一颗（不是一颗「皮肤」），面板顶部还有干员一行
+      skinButtons: vbtns.filter((b) => b.dataset.art === 'skin').length,
+      hasPick: !!root.querySelector('[data-testid="card-art-pick"]'),
+      hasOperator: !!root.querySelector('.cardart__opname'),
+      hasFit: fitbtns.map((b) => b.dataset.fit).join(',') === 'full,fill',
+      fitMode: (fitbtns.find((b) => b.getAttribute('aria-pressed') === 'true') || {}).dataset?.fit ?? null,
       hasZoom: !!zoom && zoom.type === 'range',
       hasReset: !!root.querySelector('[data-testid="card-art-reset"]'),
+      // 新取景管线跑过了：图按 px 摆（旧写法只有 object-fit: cover，没有内联尺寸）
+      positioned: !!img && /left:\s*-?[\d.]+px/.test(img.getAttribute('style') || '')
+        && /width:\s*-?[\d.]+px/.test(img.getAttribute('style') || ''),
+      frameBox: fr ? { w: Math.round(fr.width), h: Math.round(fr.height) } : null,
+      imgBox: ir ? { w: Math.round(ir.width), h: Math.round(ir.height) } : null,
       fit: img ? getComputedStyle(img).objectFit : null,
+      style: img ? (img.getAttribute('style') || '').slice(0, 80) : null,
       zoomValue: zoom ? Number(zoom.value) : null,
       src: img ? (img.getAttribute('src') || '').slice(-64) : null,
       loaded: img ? !!(img.complete && img.naturalWidth > 0) : null,
@@ -503,13 +522,13 @@ export async function readSeatCardPicker(page) {
   const opened = await shape();
   if (!opened) throw new Error('点了「立绘调整」但弹层没出现（[data-testid="card-art"] 不存在）');
 
-  // 点「精一」：`char/illust/<id>_1.png` 在 → 与精二同口径 cover（同一套全幅立绘，无「简略图」角标）；
-  // `_1` 缺失时 cardArt.js 的 onError 按设计退回精二（cover）—— 如实记录，不算脚本失败。
+  // 点「精一」：地址取清单 chars[].illustE1（不再按精二的扩展名拼 _1 —— 24 名干员的精一/精二 webp、png 不同步）；
+  // 缺失时 cardArt.js 的 onError 按设计退回精二 —— 如实记录，不算脚本失败。
   await page.evaluate(() => document.querySelector('[data-testid="card-art"] .cardart__vbtn[data-art="e1"]')?.click());
   await sleep(500);
   const e1 = await shape();
 
-  // 点「重置」→ 回到中立值（精二 / 1.0×）
+  // 点「重置」→ 回到中立值（跟外观走 / 完整 / 1.0×）
   await page.evaluate(() => document.querySelector('[data-testid="card-art-reset"]')?.click());
   await sleep(360);
   const reset = await shape();
@@ -902,25 +921,28 @@ export async function runZhajingPanels({ page, shot, label = '' }) {
     assert(seat.withArt > 0, '名片弹层里没有一张带图的干员卡（img = 0）');
     const ca = seat.cardArt;
     if (!ca.present) throw new Error(`A 立绘调整未落：${ca.why}`);
-    assert(ca.hasFrame && ca.hasJingyi && ca.hasZoom && ca.hasReset,
-      `立绘调整缺件：frame=${ca.hasFrame} 精一/精二=${ca.hasJingyi} 缩放=${ca.hasZoom} 重置=${ca.hasReset}`);
-    // 精一：`char/illust/<id>_1.png` 是**与精二同尺寸的全幅立绘**，所以同口径 cover（没有 contain / 角标特例）；
-    // `_1` 缺失时 cardArt.js 的 onError 按设计退回精二（cover）—— 如实记录，不算脚本失败。
+    assert(ca.hasFrame && ca.hasJingyi && ca.hasFit && ca.hasZoom && ca.hasReset,
+      `立绘调整缺件：frame=${ca.hasFrame} 精一/精二=${ca.hasJingyi} 完整·填满=${ca.hasFit} 缩放=${ca.hasZoom} 重置=${ca.hasReset}`);
+    assert(ca.hasOperator && ca.hasPick, `版面缺件：干员一行=${ca.hasOperator} 更换立绘=${ca.hasPick}`);
+    // 取景：默认「填满」（正方形画布中间框出卡片窗口，窗口外压暗）；两档都要有、点得到
+    assert(ca.fitMode === 'fill' || ca.fitMode === 'full', `取景档位读不到（${ca.fitMode}）`);
+    assert(ca.positioned, `立绘没有按内容框摆位（旧的 object-fit: cover？art=${ca.art} src=${ca.src} style=${ca.style}`);
+    // 精一：地址取清单 chars[].illustE1；缺失时 cardArt.js 的 onError 按设计退回精二 —— 如实记录，不算脚本失败。
     const e1Shown = ca.e1 && ca.e1.art === 'e1';
     if (e1Shown) {
-      assert(ca.e1.fit === 'cover',
-        `精一立绘应与精二同口径 cover，实际 object-fit=${ca.e1.fit}（src=${ca.e1.src}）`);
       assert(ca.e1.loaded !== false, `精一立绘没加载出来：${ca.e1.src}`);
+      assert(ca.e1.positioned, `精一立绘没有按内容框摆位：${ca.e1.src}`);
     }
-    assert(ca.reset && ca.reset.art === 'e2' && ca.reset.zoomValue === 1,
-      `「重置」应回到 精二 / 1.0×，实际 art=${ca.reset && ca.reset.art} zoom=${ca.reset && ca.reset.zoomValue}`);
+    assert(ca.reset && ca.reset.zoomValue === 1 && ca.reset.fitMode === 'fill'
+      && (ca.reset.art === 'e2' || ca.reset.art === 'skin'),
+      `「重置」应回到 跟外观走 / 填满 / 1.0×，实际 art=${ca.reset && ca.reset.art} fit=${ca.reset && ca.reset.fitMode} zoom=${ca.reset && ca.reset.zoomValue}`);
     return {
       tiles: seat.tiles, withArt: seat.withArt, firstImgFit: seat.firstImgFit, char: ca.char,
-      jingyi: ca.hasJingyi, zoom: ca.hasZoom, reset: ca.hasReset,
+      jingyi: ca.hasJingyi, skinButtons: ca.skinButtons, pick: ca.hasPick, fit: ca.fitMode, zoom: ca.hasZoom, reset: ca.hasReset,
       e1: e1Shown
-        ? { fit: ca.e1.fit, src: ca.e1.src }
-        : { fallback: '缺 char/illust/<id>_1.png，按设计退回精二', fit: ca.e1 && ca.e1.fit, src: ca.e1 && ca.e1.src },
-      afterReset: { art: ca.reset.art, zoom: ca.reset.zoomValue },
+        ? { box: ca.e1.imgBox, frame: ca.e1.frameBox, src: ca.e1.src }
+        : { fallback: '清单里没有 illustE1，按设计退回精二', src: ca.e1 && ca.e1.src },
+      afterReset: { art: ca.reset.art, fit: ca.reset.fitMode, zoom: ca.reset.zoomValue },
     };
   });
 

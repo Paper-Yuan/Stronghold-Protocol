@@ -143,14 +143,13 @@
 }
 .chat-header-bar { justify-content: space-between; }
 /* 局内（.gm 之下）：面板就贴在**左下角落键那一行之上**（.gm__corner 是 left .24rem / bottom .24rem，按键 .56rem 高，
-   桌面按键顶边 .8rem，面板从 .9rem 起）。位置只写在这里；宽度 / 层级 / 底板由文件末尾那条同名的 `.gm .chat-panel`
-   给（它才是生效的那一条），手机上的宽度与底边也在那里的一条媒体查询里重算。 */
+   桌面按键顶边 .8rem，面板从 .9rem 起）。left 只写在这里；宽度 / 底边 / 层级 / 底板由文件末尾那条同名的 `.gm .chat-panel`
+   给（它才是生效的那一条，底边是 --chat-bottom + 软键盘的 --chat-kb），手机上的宽度与底边也在那里的一条媒体查询里重算。 */
 .gm .chat-panel {
-  left: .24rem; bottom: .9rem;
+  left: .24rem;
 }
 .gm .chat-panel .chat-header-bar { padding: 0; border-bottom: 0; background: transparent; }
 .gm .chat-panel .chat-log { padding: 0 2px; max-height: 80px; overflow-y: auto; pointer-events: auto; }
-.gm .chat-panel.is-collapsed .chat-log { max-height: 48px; }
 .gm .chat-panel .chat-item { height: 16px; line-height: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gm .chat-panel .chat-seat { margin-right: 2px; }
 @media (pointer: coarse) { .chat-input { font-size: 16px; } }
@@ -216,34 +215,58 @@
 .chat-time { color: #7f8f88; font-size: 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chat-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 局内聊天框（业主 2026-10-29 第三版，宽度第四版）：**默认隐藏**，点「对话唤出」键才出现；80% 不透明底板（alpha .8，
-   不是全透明），高度由内容决定。位置在角落按钮之上（bottom .9rem）。
+/* 局内聊天框（业主 2026-10-29 第三版，宽度第四版；2026-11-04 第五版：收起态常显三条日志 + 向上展开 + 选表情时让开）：
+   **收起**（.is-collapsed，默认）= 只留约三条日志的一条窄框，常显在角落键上方、**不吃指针**（日志点穿到棋盘），
+   新消息直接滚进来；**展开**（.is-active）= 标题栏 + 最多五条日志 + 发言框，底边不动、向上长。
+   角落的「对话唤出」键在两者之间切换；顶部那颗 ▾ 也收起。打开表情盘挑表情时整块让开（.is-hid，见 game.js 的 hidden），
+   表情盘一关就回到原来的态 —— 表情盘与聊天框因此不会叠在一起。
+   80% 不透明底板（alpha .8，不是全透明），高度由内容决定。
    宽度：桌面按 3.4rem 走（1920 参考宽 ≈ 340px，约等于「表情→对话」三键跨度的 1.8 倍；第一版按三键跨度略窄做过，
    真机看着太窄），并带 220px 地板与 34vw 上限；**手机是单独的一条**：角落键只有 34px（三键跨度 ≈ 107px），
    不能跟着键宽走，改成 61vw / 240px 上限（业主 2026-10-29 在 76vw / 300px 的基础上要求再缩 20%），横竖屏都还能读。
    层级：局内聊天在 HUD 之下（.gm__hud 是 z-index 3 的独立层），所以 z-index 2 —— 高于战场、低于整块 HUD；
-   角落那层是 130（表情盘在它里面，z-index 5），所以表情盘永远压在聊天框之上、始终可点。 */
+   角落那层是 130（表情盘在它里面，z-index 5），所以表情盘永远压在聊天框之上、始终可点。
+   底边：--chat-bottom 是「贴着角落键那一行的高度」，--chat-kb 由 ui/chatBox.js 按手机软键盘的 visualViewport 写入，
+   键盘弹出时整块抬起、不挡住发言框。 */
 .gm .chat-panel {
   z-index: 2;
-  display: none;
+  display: flex;
+  /* 面板是 position:fixed（相对视口），角落键却在按安全区缩进的 .gm__hud 里 —— 左右 / 底边都把安全区补回来，
+     刘海屏上聊天框才和角落键同一条竖线、同一个底。 */
+  left: calc(.24rem + var(--sa-l, 0px));
+  /* 底边 = 角落块的真实高度 + 一道缝（--gm-corner-h 由 screens/game.js 量 .gm__corner 写入：窄屏折成两行时聊天框跟着往上抬，
+     不会被惊变 / 词条 / 统计那一行压住；还没有量到（没有 JS）时退回一行键的 .9rem）。 */
+  --chat-bottom: calc(.24rem + var(--gm-corner-h, .56rem) + max(.1rem, 4px) + var(--sa-b, 0px));
+  bottom: calc(var(--chat-bottom) + var(--chat-kb, 0px));
   width: min(max(3.4rem, 32px, calc(220px * var(--sp-ui, 1))), 34vw);
   max-width: calc(100vw - .48rem);
   height: auto;
-  /* 空聊天时也别只剩一条输入行：至少留出约三行日志的高度（桌面 1.7rem；手机上 110px，且不超过 42vh）。 */
+  /* 展开态空聊天时也别只剩一条输入行：至少留出约三行日志的高度（桌面 1.7rem；手机上 110px，且不超过 42vh）。 */
   min-height: min(max(1.7rem, 32px, calc(110px * var(--sp-ui, 1))), 42vh);
+  /* 手机软键盘弹起时整块被 --chat-kb 抬起，这里再封顶一次：顶边永远不进顶栏（矮屏 + 键盘时日志自己缩）。 */
+  max-height: calc(100vh - var(--chat-bottom) - var(--chat-kb, 0px) - max(.3rem, 8px));
   background: rgba(14, 18, 17, .8);
   border-color: rgba(255, 255, 255, .12);
   box-shadow: 0 4px 18px #0006;
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .gm .chat-panel.is-active { display: flex; }
+/* 收起态：三条日志（3 × 18px + 上下 4px 内边距 = 62px），没有标题栏与发言框，日志点穿到棋盘。 */
+.gm .chat-panel.is-collapsed { min-height: 0; }
+.gm .chat-panel.is-collapsed .chat-header-bar { display: none; }
+.gm .chat-panel.is-collapsed .chat-log { max-height: 54px; pointer-events: none; }
+/* 挑表情时整块让开（game.js: hidden=${emoteOpen}）；一条消息都还没有时不画空的窄框。 */
+.gm .chat-panel.is-hid { display: none; }
+.gm .chat-panel.is-empty { display: none; }
+
 /* 手机端（触屏 / 窄屏）单独定宽、定底：角落键的跨度只有 ~107px，聊天文字放不下；业主 2026-10-29 看过真机后要求
    再缩 20% —— 76vw / 300px 的上限改成 61vw / 240px。
-   底边也按手机上放大后的 34px 键重算（横屏 792×360：360 - (.34rem + 34px) = 312.4，键顶 316.4，正好留 4px）。 */
+   底边也按手机上放大后的 34px 键重算（横屏 792×360：360 - (.34rem + 34px) = 312.4，键顶 316.4，正好留 4px）。
+   这里只给 --chat-bottom，bottom 仍由上面那条 `calc(var(--chat-bottom) + var(--chat-kb))` 算 —— 软键盘抬起时同样生效。 */
 @media (max-width: 767px), (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
   .gm .chat-panel {
     width: min(61vw, 240px);
-    bottom: calc(.34rem + max(.56rem, 32px, calc(34px * var(--sp-ui, 1))));
+    --chat-bottom: calc(.24rem + var(--gm-corner-h, max(.56rem, 32px, calc(34px * var(--sp-ui, 1)))) + max(.1rem, 4px) + var(--sa-b, 0px));
   }
 }
 .gm .chat-panel .chat-header-bar {
@@ -264,11 +287,11 @@
 .gm .chat-panel .chat-send-btn { min-height: 26px; }
 .gm .chat-panel .chat-trigger-btn { width: auto; min-width: 30px; height: 24px; }
 
-/* 短屏手机：面板再矮一点，仍保留标题栏与两行日志。 */
+/* 短屏手机：日志压矮一档，但收起态仍是**三条**（3 × 17px = 51px，业主 2026-11-04：收起要看得见最近三条）。 */
 @media (orientation: landscape) and (max-height: 600px) and (any-pointer: coarse) {
   /* 宽度 / 底边由上面那条手机媒体查询给（76vw / 300px 上限；底边按 34px 键重算）。 */
-  .gm .chat-panel .chat-log { max-height: 54px; padding: 3px 5px; }
-  .gm .chat-panel.is-collapsed .chat-log { max-height: 36px; }
+  .gm .chat-panel .chat-log { max-height: 85px; padding: 3px 5px; }
+  .gm .chat-panel.is-collapsed .chat-log { max-height: 51px; }
   .gm .chat-panel .chat-item { height: 17px; line-height: 17px; gap: 3px; }
   .gm .chat-panel .chat-time { display: none; } /* 窄屏优先留名字和正文 */
   .chat-danmaku-mini { min-height: 19px; }

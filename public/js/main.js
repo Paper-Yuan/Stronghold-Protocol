@@ -83,6 +83,63 @@ const EMOTE_KEEP = 20;
 
 const SCREENS = { title: TitleScreen, lobby: LobbyScreen, room: RoomScreen, game: GameScreen };
 
+// ---- the Android shell link (docs/ANDROID.md §8, MainActivity.armBlankScreenWatchdog) -----------------
+//
+// A page whose DOM exists but whose WebView surface never composites looks exactly like a healthy page from inside
+// JavaScript, so the shell may not judge by this file's word alone. Two things cross the bridge instead:
+//
+//   __SP_PAINT__       a count of *delivered* frames that the shell polls; zero means this page never got a frame
+//                      (a blocked main thread, a dead GPU surface, or a page that threw before boot);
+//   reportClientState  what this page can see — boot, layout size, canvases, WebGL, UA, errors — for the 查看日志
+//                      dialog, which is the only evidence a player can read off a black screen.
+//
+// The counter only has to outlive the watchdog's window: a rAF loop that runs forever is a wakeup forever.
+const PAINT_HEARTBEAT_MS = 60_000;
+
+// Counts *delivered* frames, not calls made: a page the compositor never gives a frame to leaves it at 0, and a screen
+// that has finished drawing simply stops counting (an idle page gets no more rAF callbacks — that is not a black
+// screen, so the shell treats the first delivered frame as the evidence and never asks for a stream).
+globalThis.__SP_PAINT__ = 0;
+(function paintHeartbeat(until = performance.now() + PAINT_HEARTBEAT_MS) {
+  requestAnimationFrame(() => {
+    globalThis.__SP_PAINT__++;
+    if (performance.now() < until) paintHeartbeat(until);
+  });
+})();
+
+/**
+ * Tell the Android shell what this page can see (browsers and older shells have no bridge: nothing happens).
+ * `painted: true` is sent only once a frame really reached the screen (see the end of boot()), so the shell never
+ * mistakes a rendered DOM for a drawn one.
+ */
+function reportClientState(extra = {}) {
+  const native = globalThis.AndroidNative;
+  if (typeof native?.reportClientState !== 'function') return;
+  const gl = (type) => { try { return !!document.createElement('canvas').getContext(type); } catch { return false; } };
+  const root = document.querySelector('.app-root') || document.getElementById('app');
+  const renderedW = root?.clientWidth || 0;
+  const renderedH = root?.clientHeight || 0;
+  const layoutCollapsed = renderedW === 0 || renderedH === 0;
+  try {
+    native.reportClientState(JSON.stringify({
+      at: Date.now(),
+      booted: !!globalThis.__SP__ && !layoutCollapsed,
+      layoutCollapsed,
+      renderedW,
+      renderedH,
+      rootChildren: document.getElementById('app')?.childElementCount ?? -1,
+      canvases: document.querySelectorAll('canvas').length,
+      webgl2: gl('webgl2'), webgl: gl('webgl'),
+      paintTicks: globalThis.__SP_PAINT__ || 0,
+      dpr: globalThis.devicePixelRatio || 1,
+      vw: globalThis.innerWidth || 0, vh: globalThis.innerHeight || 0,
+      ua: String(navigator.userAgent).slice(0, 160),
+      ...(layoutCollapsed ? { error: `UI layout collapsed (w=${renderedW}, h=${renderedH})` } : {}),
+      ...extra,
+    }));
+  } catch { /* a reporting failure must never break boot */ }
+}
+
 /** Copy of a server message without transport fields. */
 function payload(msg) {
   const { t, rid, ...rest } = msg; // eslint-disable-line no-unused-vars
@@ -426,6 +483,8 @@ function installGlobalErrorHandlers() {
     if (!(ev instanceof ErrorEvent)) return; // resource load errors are not script errors
     console.error('[app] uncaught error', ev.error || ev.message);
     recordError('error', ev.error || ev.message, ev.error ? null : `${ev.filename || '?'}:${ev.lineno || 0}:${ev.colno || 0}`);
+    // 安卓外壳的黑屏看门狗与诊断弹窗靠这个知道「页面到底有没有起来」：崩了也要把错误报过去（但不说自己画了帧）。
+    reportClientState({ error: String((ev.error && ev.error.message) || ev.message || 'unknown').slice(0, 200) });
   });
 }
 
@@ -508,6 +567,9 @@ async function boot() {
     setTimeout(() => splash.remove(), 300);
   }
   globalThis.__SP__ = { store, net, data, version: 1 };
+  // 「已在绘制」: two frames after the first render. The second rAF callback only runs once a frame carrying the routed
+  // screen has actually been produced — a single rAF would also resolve when render() merely returned.
+  requestAnimationFrame(() => requestAnimationFrame(() => reportClientState({ painted: true })));
   // A page keeps the modules it imported at load time for its whole lifetime, so a deploy cannot reach an open tab
   // (ui/buildGuard.js): watch `/healthz.build`. Outside a match the page reloads itself; during a match the guard says
   // so instead (the connection banner offers 刷新页面) and reloads once the match — settlement screen included — is over,

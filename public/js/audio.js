@@ -29,10 +29,13 @@
 //   operators, then fires dozens of skills, so they run on their own channel (own gain, settings 干员语音) through
 //   VoiceGate: one line at a time, a global gap, a per-unit per-slot cooldown, and a higher-priority line taking the
 //   channel over — the official scheduling of `audio_data.json battleVoice.voiceTypeOptions` (a tap's 选中 line skips
-//   the gap: VOICE_TAP_SLOTS). Dubs: 中文 `audio.voice` (default), 日本語 `audio.voiceJp`, English `audio.voiceEn`,
-//   한국어 `audio.voiceKr` and the operator's own-language dub `audio.voiceNative` (settings 语音语言, the 本土语言
-//   switch and the per-operator override; not tied to the interface language). A line the chosen tree or the host
-//   lacks falls back to the Chinese file of the same name (voiceLine).
+//   the gap: VOICE_TAP_SLOTS). Dubs: 日本語 `audio.voiceJp` (default since 0.3.3), 中文 `audio.voice`, English
+//   `audio.voiceEn`, 한국어 `audio.voiceKr` and the operator's own-language dub `audio.voiceNative` (settings 语音语言,
+//   the 本土语言 switch and the per-operator override; not tied to the interface language). An operator whose own
+//   recording is a 中文方言 speaks 中文 while the global is the default 日本語 (voicePrefs.js voiceLangFor), a line the
+//   chosen tree or the host lacks falls back to the Chinese file of the same name (voiceLine), and an operator with no
+//   中配 at all — a 联动 LINKAGE operator such as 結城理 / 丰川祥子 — speaks the one dub it was recorded in
+//   (voiceLangFor → voiceJp), never silence and never a copied file.
 // - Battle SFX from `b.ev` tuples (`handleBattleEvents`): attack / hit use their official bank's maxSoundAllowed,
 //   popOldest, and the played file's minPitch / maxPitch / delay (audio_data.json, #680). Aliases share a pool; distinct
 //   banks sharing a file do not. [ASSUMED] The remake's MAX_VOICES ceiling, 160 ms per-unit cooldown and 45 ms per-URL
@@ -80,7 +83,7 @@
 // `bgmKeyFor(route, pub)` picks the track for the current screen/phase (main.js calls `audio.install()`,
 // which follows the store).
 
-import { sanitizeVoiceOverrides, voiceLangFor, VOICE_LANGS, VOICE_TREES, VOICE_PICKS, SKIN_TREES } from './voicePrefs.js';
+import { sanitizeVoiceOverrides, voiceLangFor, voiceSlotsOf, VOICE_LANGS, VOICE_TREES, VOICE_PICKS, SKIN_TREES } from './voicePrefs.js';
 export { VOICE_TREES } from './voicePrefs.js';
 import { PHASE } from '../../shared/constants.js';
 import { mediaUrl } from './media.js';
@@ -621,7 +624,7 @@ export class AudioManager {
     this.bondCueToken = 0;
     this.bondCueScope = null;
     this.voiceOverrides = {};
-    this.voiceLang = 'cn';    // settings 语音语言: cn | jp | en | kr (VOICE_TREES; a missing line falls back to audio.voice)
+    this.voiceLang = 'jp';    // settings 语音语言: cn | jp | en | kr (VOICE_TREES; 日本語 by default since 0.3.3)
     this.voiceNative = false; // settings 本土语言: an operator with an own-language dub speaks it unless their own pick wins
     this.startVoiceDone = false; // 行动出发 of this field (the first operator deployed says it)
     this.uiVoices = 0;
@@ -640,6 +643,7 @@ export class AudioManager {
     this.installed = false;
     this._unlock = this._unlock.bind(this);
     this._onVis = this._onVis.bind(this);
+    this._onCheckboxChange = this._onCheckboxChange.bind(this);
   }
 
   /** Attach gesture unlock + visibility handling. Idempotent. */
@@ -649,11 +653,32 @@ export class AudioManager {
     try {
       for (const ev of UNLOCK_EVENTS) this.win.addEventListener(ev, this._unlock, { capture: true, passive: true });
       this.win.document?.addEventListener?.('visibilitychange', this._onVis);
+      // 勾选 / 开关 tick (sfx.ui.checkboxTick) — one delegated listener, see _onCheckboxChange
+      this.win.document?.addEventListener?.('change', this._onCheckboxChange, { capture: true });
       // iOS / iPadOS: a phone call, Siri or another app puts the context into 'interrupted'; coming back to the page
       // (pageshow / focus) resumes it (plus the next gesture, below)
       this.win.addEventListener?.('pageshow', this._onVis);
       this.win.addEventListener?.('focus', this._onVis);
     } catch { /* ignore */ }
+  }
+
+  /**
+   * 勾选 / 开关 tick — the official `ui.ON_CHECKBOX_CLICK` (g_ui_tickup, sfx.ui.checkboxTick).
+   *
+   * A delegated capture listener instead of a call at every control: the client has ~20 `<input type="checkbox">`
+   * switches (大厅's 单人限时 / 测试开关, the four 背景 / 轮播 checkboxes, 插件设置, 测试控制台 …), all plain DOM
+   * inputs whose onChange only writes state, so ticking was silent while 返回 / 确认 / 普通按钮 all sounded. Nothing
+   * else plays a sound on a checkbox change, so this cannot double up with a call site's own `sfx('click')`.
+   * `_play` already bounds it (12 concurrent UI voices), and an exception must never escape into the control's own
+   * handler chain.
+   * @param {Event} e
+   */
+  _onCheckboxChange(e) {
+    try {
+      const el = e?.target;
+      if (!el || el.type !== 'checkbox' || el.disabled) return;
+      this.sfx('checkboxTick', { volume: 0.5 });
+    } catch { /* never throw out of a UI event */ }
   }
 
   get unlocked() { return !!this.ctx; }
@@ -778,15 +803,15 @@ export class AudioManager {
   get bgmSilent() { return this.volumes.muted || this.volumes.bgm <= 0; }
 
   /**
-   * The voice dub (settings 语音语言): a VOICE_LANGS value plays that tree (voiceLine), anything else `audio.voice`
-   * (中文, the default). The line on air finishes in its own dub; the next one follows the setting. A per-operator
+   * The voice dub (settings 语音语言): a VOICE_LANGS value plays that tree (voiceLine), anything else the default
+   * 日本語 (`audio.voiceJp`). The line on air finishes in its own dub; the next one follows the setting. A per-operator
    * override (the second argument, settings.voiceOverrides) wins when this server has that tree (voiceLangFor).
    * Changing the global language does not clear those overrides.
    * @param {string} lang
    * @param {Record<string, string>} [overrides]
    */
   setVoiceLang(lang, overrides = this.voiceOverrides) {
-    this.voiceLang = VOICE_LANGS.includes(lang) ? lang : 'cn';
+    this.voiceLang = VOICE_LANGS.includes(lang) ? lang : 'jp';
     this.voiceOverrides = sanitizeVoiceOverrides(overrides);
   }
 
@@ -1418,6 +1443,8 @@ export class AudioManager {
    * no battle, so it skips VoiceGate's cooldowns and takes the voice channel over from whatever is on air.
    * An omitted `lang` (跟随全局, or a saved choice this server does not have) uses voiceLangFor. An explicit lang
    * plays that tree, with the Chinese file of the same name when the line is missing.
+   * The slot list is read from the tree that will actually play (voiceSlotsOf): a 联动 (LINKAGE) operator has no
+   * `audio.voice` entry — only `audio.voiceJp` — and reading the Chinese tree alone refused their 试听 outright.
    * @param {string} charId
    * @param {string} [lang] cn | jp | en | kr | native
    * @returns {boolean} whether a line exists and started
@@ -1426,12 +1453,13 @@ export class AudioManager {
     try {
       if (!this.ctx || !this.voiceGain || this.volumes.muted || this.volumes.voice <= 0) return false;
       if (typeof charId !== 'string') return false;
-      const slots = this.getManifest()?.audio?.voice?.[charId];
-      if (!slots || typeof slots !== 'object') return false;
+      const audio = this.getManifest()?.audio;
+      const resolved = VOICE_PICKS.includes(lang) ? lang : this._voiceLangOf(charId);
+      const slots = voiceSlotsOf(audio, charId, resolved);
+      if (!slots) return false;
       const slot = ['select', 'place', 'start'].find((s) => slots[s]) || Object.keys(slots)[0];
       if (!slot) return false;
-      const resolved = VOICE_PICKS.includes(lang) ? lang : this._voiceLangOf(charId);
-      const line = voiceLine(this.getManifest()?.audio, charId, slot, resolved, Math.random, this._skinVoice(charId));
+      const line = voiceLine(audio, charId, slot, resolved, Math.random, this._skinVoice(charId));
       if (!line) return false;
       this._stopVoice();
       this.voiceGate.start(slot, null, typeof performance !== 'undefined' ? performance.now() : Date.now());

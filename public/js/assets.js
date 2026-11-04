@@ -133,6 +133,39 @@ export function illustUrl(m, id, opts) {
   return (skin && str(skin.illust)) || str(rec.illust) || null;
 }
 
+/**
+ * Every illustration a card can draw for one operator (ui/cardArt.js artPlan): the 精二 one (`illust`), the 精一 one
+ * (`illustE1`) and the worn appearance's own (`skins[<skinId>].illust`), each null when the manifest has none.
+ * The 精一 URL comes from the manifest, **not** from swapping the extension of the 精二 one: the two halves of a pair are
+ * converted to WebP independently (24 operators have a .png 精二 and a .webp 精一, or the other way round), so a derived
+ * `_1` path 404s on exactly those (owner report 2026-11-02「有一部分干员的立绘显示不全」).
+ * @param {any} m the asset manifest
+ * @param {string} id charId
+ * @param {{ skin?: string | null }} [opts] the appearance the card wears
+ * @returns {{ e1: string|null, e2: string|null, skin: string|null,
+ *   skins: { id: string, name: string, src: string }[] }}
+ *   `skins` is **every** outfit of the operator that has an illustration of its own (ui/cardArt.js lists them
+ *   one by one, named), `skin` only the worn one (null when none / not this page's).
+ */
+export function illustSources(m, id, opts) {
+  const s = str(id);
+  const empty = { e1: null, e2: null, skin: null, skins: [] };
+  if (!s) return empty;
+  const rec = get(get(m, 'chars'), s) || get(get(m, 'chars'), baseCharId(s));
+  if (!rec) return empty;
+  const wanted = opts && str(opts.skin) ? String(opts.skin) : null;
+  const skin = wanted ? get(get(rec, 'skins'), wanted) : null;
+  const records = get(rec, 'skins');
+  const skins = [];
+  if (records && typeof records === 'object' && !Array.isArray(records)) {
+    for (const [key, value] of Object.entries(records)) {
+      const src = value && str(value.illust);
+      if (src) skins.push({ id: key, name: str(value.name) || key, src });
+    }
+  }
+  return { e1: str(rec.illustE1), e2: str(rec.illust), skin: skin ? str(skin.illust) : null, skins };
+}
+
 export function enemyIconUrl(m, enemyId) {
   const rec = get(get(m, 'enemies'), str(enemyId) || '');
   return str(rec && rec.icon);

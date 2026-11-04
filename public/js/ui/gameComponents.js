@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, Tooltip } from './components.js';
-import { data, useData, localAsset } from '../data.js';
+import { data, getBond, useData, localAsset } from '../data.js';
 import { parseRichText, rtClassName } from './richText.js';
 import { lpDisplay } from './gameLogic/format.js';
 import { t as tr } from '../../../shared/i18n.js';
@@ -51,7 +51,7 @@ export function makeLookups(ready = true) {
     m: data.get('assets'),
     config: data.get('config'),
     chess: (id) => data.lookup('chess', id),
-    bond: (id) => data.lookup('bonds', id),
+    bond: (id) => getBond(id),
     item: (id) => data.lookup('items', id),
     band: (id) => data.lookup('bands', id),
     enemy: (k) => data.lookup('enemies', k),
@@ -266,7 +266,7 @@ export function CoinGlyph({ class: cls }) {
 
 /** Bond glyph image (white mask tinted by CSS) or first-letter fallback. */
 export function BondGlyph({ bondId, class: cls }) {
-  const b = data.lookup('bonds', bondId);
+  const b = getBond(bondId);
   const src = bondIconUrl(data.get('assets'), bondId);
   return html`<span class=${cx('bglyph', cls)} title=${b?.name || bondId}>
     <${Img} src=${src} fallback=${html`<span class="bglyph__txt">${[...(b?.name || '?')][0]}</span>`} />

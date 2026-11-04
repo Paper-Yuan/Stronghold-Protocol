@@ -13,7 +13,7 @@ import {
   bondMembers, memberHeadCount, bannedPerBond, priceTone, mergeProgress, shopBlockReason, deploySets, indexPieces, placementContext, canPlace,
   boardTargets, dropIntent, normalizeDraft, heldDraftPub, normalizeSp, normalizePersonalChoice, groupEnemies, factionTypes, snapHud, bossFrac, attackInterval, fmtNum,
   rangeGridBox, shortcutFor, sanitizeSettings, DEFAULT_SETTINGS, QUALITY_TIERS, normalizeResult, cycleField, fieldLabel, homeFieldId,
-  activeBubbles, sortedPlayers, tileKey, prepCapsuleLabel, prepCamera, dropFailureReason, terrainInfo,
+  activeBubbles, sortedPlayers, tileKey, prepCapsuleLabel, prepCamera, deployFieldOf, dropFailureReason, terrainInfo,
 } from '../../public/js/ui/gameLogic.js';
 import { PHASE, GEO } from '../../shared/constants.js';
 import { setLang, setMessages } from '../../shared/i18n.js';
@@ -743,7 +743,7 @@ describe('keyboard & settings', () => {
   test('sanitizeSettings', () => {
     assert.deepEqual(sanitizeSettings(null), { ...DEFAULT_SETTINGS });
     assert.deepEqual(sanitizeSettings({ bgm: 3, sfx: -1, voice: 2, muted: 'yes', damageNumbers: false, quality: 'nope' }),
-      { bgm: 1, sfx: 0, voice: 1, voiceLang: 'cn', voiceNative: false, voiceOverrides: {}, muted: false, damageNumbers: false, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', keys: { ...DEFAULT_SETTINGS.keys } },
+      { bgm: 1, sfx: 0, voice: 1, voiceLang: 'jp', voiceNative: false, voiceOverrides: {}, muted: false, damageNumbers: false, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', keys: { ...DEFAULT_SETTINGS.keys } },
       'a saved profile without `keys` (before 0.2.0) gets the default key map (test/ui/feedback5-hotkeys.test.js); an unknown quality falls back to 高');
     // 显示其他玩家的皮肤 (docs/SKINS.md): on by default, and off only when the profile says so
     assert.equal(DEFAULT_SETTINGS.otherSkins, true);
@@ -751,10 +751,11 @@ describe('keyboard & settings', () => {
     assert.equal(sanitizeSettings({ otherSkins: false }).otherSkins, false);
     assert.equal(sanitizeSettings({ otherSkins: 'no' }).otherSkins, true, 'only `false` turns it off (the renderer reads it the same way)');
     assert.equal(sanitizeSettings({ bgm: 0.5 }).voice, DEFAULT_SETTINGS.voice, 'a saved profile without `voice` gets the default');
-    // 语音语言: 中文 by default. en / kr are dubs (0.3.0); anything else, including the per-operator 'native', stays 中文.
-    assert.equal(DEFAULT_SETTINGS.voiceLang, 'cn');
+    // 语音语言: 日本語 by default (the owner's decision of 2026-11-02). en / kr are dubs (0.3.0); anything else, including
+    // the per-operator 'native', stays 日本語. A saved profile keeps whatever it stored.
+    assert.equal(DEFAULT_SETTINGS.voiceLang, 'jp');
     assert.equal(DEFAULT_SETTINGS.voiceNative, false);
-    assert.equal(sanitizeSettings({ bgm: 0.5 }).voiceLang, 'cn');
+    assert.equal(sanitizeSettings({ bgm: 0.5 }).voiceLang, 'jp');
     assert.equal(sanitizeSettings({ bgm: 0.5 }).voiceNative, false, 'a profile saved before the switch stays off');
     assert.equal(DEFAULT_SETTINGS.combatMetrics, false);
     assert.equal(sanitizeSettings({ bgm: 0.5 }).combatMetrics, false, 'a profile saved before 作战统计 stays off');
@@ -769,7 +770,7 @@ describe('keyboard & settings', () => {
     assert.equal(sanitizeSettings({ voiceLang: 'en' }).voiceLang, 'en');
     assert.equal(sanitizeSettings({ voiceLang: 'kr' }).voiceLang, 'kr');
     assert.equal(sanitizeSettings({ voiceNative: true }).voiceNative, true);
-    for (const bad of ['native', 'JP', 'ja', 1, null]) assert.equal(sanitizeSettings({ voiceLang: bad }).voiceLang, 'cn', String(bad));
+    for (const bad of ['native', 'JP', 'ja', 1, null]) assert.equal(sanitizeSettings({ voiceLang: bad }).voiceLang, 'jp', String(bad));
     assert.equal(sanitizeSettings({ bgm: 0.333 }).bgm, 0.33);
     assert.equal(sanitizeSettings({ quality: 'low' }).quality, 'low');
     // 画面质量 (0.3.4): low / medium / high / ultra / extreme, all stored as-is. The three old values keep working
@@ -846,6 +847,21 @@ describe('prepCamera (research 09 §1.2: the Final Assault prep on the own half 
     assert.equal(prepCamera(pub(14, left), 'b').kind, 'prep', 'an eliminated player has no half');
     // solo / a lone last player: the left half
     assert.deepEqual(prepCamera(pub(14, [pl('a', 0)]), 'a'), { kind: 'bossPrep', opts: { side: 'L' } });
+  });
+  test('超限的 Boss 轮（R20/25/30…）准备期就切到 Boss 场地（业主 2026-11-03）', () => {
+    const inf = (round, players = [pl('a', 0)]) => ({ round, isInfinite: true, bossRound: 14, hiddenRound: 15, players });
+    const plain = (round, players = [pl('a', 0)]) => ({ round, bossRound: 14, hiddenRound: 15, players });
+    // 无限段的 Boss 轮：回合号自己说明，pub.bossRound 只是普通模式的 14
+    for (const r of [20, 25, 30, 45]) assert.equal(prepCamera(inf(r), 'a').kind, 'bossPrep', 'R' + r);
+    assert.deepEqual(prepCamera(inf(20), 'a'), { kind: 'bossPrep', opts: { side: 'L' } });
+    // 无限段的非 Boss 轮仍是自己的场地
+    for (const r of [16, 17, 18, 19, 21, 24, 26]) assert.equal(prepCamera(inf(r), 'a').kind, 'prep', 'R' + r);
+    // 普通 / 湮灭 / 炸惊没有 isInfinite：R20 不是 Boss 轮，仍走普通预备场地
+    assert.equal(prepCamera(plain(20), 'a').kind, 'prep');
+    // 客户端落子场地跟着准备镜头走（服务端 deployFieldOf 读 bossWaves，两边必须一致）
+    assert.equal(deployFieldOf(inf(20), 'a'), 'bossL');
+    assert.equal(deployFieldOf(inf(21), 'a'), 'normal');
+    assert.equal(deployFieldOf(plain(20), 'a'), 'normal');
   });
 });
 

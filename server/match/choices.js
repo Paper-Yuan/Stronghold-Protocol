@@ -585,7 +585,7 @@ export function cardView(c) {
   if (c.impl) v.impl = c.impl;
   if (c.effectColor) v.effectColor = c.effectColor;
   // 超限模拟「负面词条」（server/match/relicsOverlimit.js negativeCardView）：与上面那三个键同一处分发。
-  // `negative` 让客户端换警示色 / 眉题；`tierLabel`/`tierIndex`/`tierValues` 是这张抽到的 Ⅰ/Ⅱ/Ⅲ 档位。
+  // `negative` 让客户端换警示色 / 眉题；`tierLabel`/`tierIndex`/`tierValues` 是这张抽到的 Ⅰ…Ⅴ 档位。
   // 只有负面卡带这四个键，其它 family 的 m.public.sp 逐字节不变。
   if (c.negative === true) {
     v.negative = true;

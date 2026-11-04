@@ -82,3 +82,18 @@ data/local-fx.json
 /public/fonts
 /.cache
 packs/index.json
+
+# --- session scratch & generated snapshots --------------------------------------------------------
+# .sp-tmp/ = WebView/GPU shader cache and ad-hoc dumps; tmp-evidence/ and _bonds3/ = the screenshots
+# and before/after data used while verifying a change. Local only, never committed.
+.sp-tmp/
+tmp-evidence/
+_bonds3/
+_tmp/
+.probe-launch.mjs
+# _annbuild/ keeps its helper scripts and the namecard art under review; only the generated
+# before/after snapshots and the multi-MB head dump are ignored.
+_annbuild/*-before/
+_annbuild/golden-backup-*/
+_annbuild/assets-head.json
+

@@ -17,9 +17,11 @@
 // pickGroup), an UberAnimation emitter's replace groups with their animation, an InCertainMode emitter's rows in its mode
 // only (_rowOk). The skill, talent and charge effects (render/vfx/skills.js plans) are played by `this.skills`
 // (render/vfx/skillfx.js SkillFx): the skill's start / loop / end / ready / range, its attacks' rows, hit groups and
-// projectile, its trigger, the 秘术师 charge, an enemy's skill window and the kit 'fx' tuples it stands for. What
-// index.json cannot drive (an unknown unit, an enemy skill no signal opens) stays procedural: each entry point returns
-// whether it drew the official effect.
+// projectile, its trigger, the 秘术师 charge, an enemy's skill window and the kit 'fx' tuples it stands for. A kit may also
+// name the official prefabs it plays itself — the sim's 'fx' kind 'arkOperatorFx' (塔露拉 S3 的耀火波, which the client
+// flies as a projectile this sim has no entity for): arkOperatorFx plays them where the sim says, the wave's band-wide
+// trail (2·half+1 rows) and the hits it lands. What index.json cannot drive (an unknown unit, an enemy skill no signal
+// opens) stays procedural: each entry point returns whether it drew the official effect.
 //
 //   const w = new FxWiring(ofx, { unitKey: (info) => string|string[]|null, record: (info) => data record,
 //                                 view: (id) => view, speed: (kind) => tiles per game s })
@@ -48,7 +50,7 @@ import { FunnelFx } from './funnelfx.js';
 import { YuWall, YU_WALL_SOURCE } from './yuwall.js';
 import { formModes } from './talents.js';
 import { shotOf } from './skills.js';
-import { UF } from '../../../../shared/constants.js';
+import { UF, GEO } from '../../../../shared/constants.js';
 
 /** Battle seconds a non-oneshot cast effect lasts without its end event. */
 export const CAST_LOOP_S = 0.6;
@@ -77,6 +79,60 @@ const BLOCK_REACH = 0.75, BLOCK_REACH_AIR = 0.95;
 const HP_TYPES = new Set(['phys', 'arts', 'true']);
 /** The identity rotation: the root of a projectile's flying effect (the client parents it to the projectile's body). */
 const ID_ROT = Object.freeze([0, 0, 0, 1]);
+/** Yaw of the four board directions (Unity: +x right, +y up/row) — a kit's own directional effect (arkOperatorFx). */
+const DIR_YAW = Object.freeze({ UP: Math.PI / 2, DOWN: -Math.PI / 2, LEFT: Math.PI, RIGHT: 0 });
+/** Battle seconds after its last event a kit trail (arkOperatorFx 'trail') is stopped (its wave ended unseen). */
+const ARK_TRAIL_HOLD = 1.5;
+/**
+ * Battle seconds a kit trail's band takes to reach full strength when its wave starts. Every wave spawns a fresh band at
+ * its caster (`oxi_skill_03_trail_01` × 2·half+1, `prewarm` on), so without a ramp the whole band lights up on one frame
+ * — a flash at each wave, ~1.3 real seconds apart at the battle's 2× clock, that reads as the fire "jumping" between
+ * waves. The ramp is a colour multiply (Effect.fade), so it costs nothing per frame and the wave still starts where the
+ * sim says it does.
+ */
+const ARK_TRAIL_FADE = 0.25;
+/** Tiles a 日冕重烈 wave's fire starts / ends beyond the board edge, so it flies in from off the board (the screen edge). */
+const ARK_SWEEP_MARGIN = 2;
+/**
+ * Battle seconds one 日冕重烈 sweep takes to cross the board. The sim's wave lives 8 ticks × 0.5 s = 4 s, so the fire is
+ * on screen for about one wave; with a new wave every 2.67 s (normal) / 2 s (过载) one or two sweeps share the board.
+ */
+const ARK_SWEEP_S = 4.5;
+/**
+ * The sim fx kinds whose official prefab the client plays itself, at the place and heading the sim's own events name — a
+ * wave the sim moves itself, with no projectile entity to fly. 赤刃明霄陈 S3 赤霄·天喟's 龙剑气 (`chen3Wave`) is
+ * `projectile_chr_chen3_s3`'s flying effect (its `_mainEffect`) — chen3_skill_03_trail_01, the red dragon whose body is a
+ * trail (it only draws once the effect travels, which is why the events keep coming while the wave runs). The prefab key
+ * is the one fx/index.json names for that projectile; render/fx/kinds.js keeps the procedural 'qi' blade as the fallback
+ * for a machine without the official effects.
+ */
+export const SIM_FX_OFFICIAL = Object.freeze({ chen3wave: 'chen3_skill_03_trail_01' });
+/**
+ * The sim's *hit* fx whose official prefab the client plays at the hit the event names, by the skill tag it carries
+ * (`extra.skill`) — keyed by tag because the kind alone is not enough: `slash` is also 陈 S2's 无影 blade
+ * (`chen3:slash`) and other kits' (chess_zj_60_4-yukari.js, op-chen.js, op-irene.js), which keep the procedural spark.
+ * The tag alone is not enough either: op-chen3.js tags the S3 start's `dash` and every `chen3Wave` probe with the same
+ * `chen3:wave`, so only a `slash` — the kind the sim emits on the enemy it swept — counts as the hit.
+ * 赤刃明霄陈 S3's 龙剑气 hits every enemy it sweeps, once per straight run, with
+ * `battle.fx('slash', { x: e.x, y: e.y, skill: 'chen3:wave' })`; the hit is on the enemy's ground point, so the event's
+ * own x/y is where the prefab goes. The prefab key is what fx/index.json names in `projectile_chr_chen3_s3`'s
+ * EffectBehaviour `_effectsWhenHit` (`onHit` in the same record) — the official hit of that projectile; nothing here is
+ * invented.
+ */
+export const SIM_FX_OFFICIAL_HIT = Object.freeze({ 'chen3:wave': 'chen3_skill_03_hit_04' });
+/**
+ * The dragon's flight in tiles/s: projectile_chr_chen3_s3's AdvancedMovement `_speed`, which the sim's wave also travels
+ * at (`WAVE_SPEED` in op-chen3.js). It sets how far the wave moves between two events, i.e. how fast the client must
+ * carry the dragon to stay on its head.
+ */
+const CHEN3_WAVE_SPEED = 1.5;
+/** Battle seconds between two `chen3Wave` events (`WAVE_FX_EVERY` in op-chen3.js): the crossing of the first gap. */
+const CHEN3_EVENT_S = 0.12;
+/**
+ * The yaw that turns the dragon's head onto a board heading [dRow, dCol]: the art is authored facing −x at yaw 0 (its
+ * body is node 3's 180° Y turn, a mirror in this billboard frame), so RIGHT π, UP π/2, LEFT 0, DOWN −π/2.
+ */
+const headYaw = (dr, dc) => Math.atan2(dr, -dc);
 
 const lc = (k) => (typeof k === 'string' && k ? k.toLowerCase() : null);
 /** Torappu.SharedConsts.Direction order (a directional emitter row's `slots`). */
@@ -239,6 +295,7 @@ export class FxWiring {
     this.healed = new Map();      // target id → battle time of an official heal projectile hit
     this.inAir = new Map();       // target id → official hits on their way [{ from, until, frame, t }] (_expect)
     this.chains = new Map();      // target id → the chain an official shot opened on it { proj, rows, src, line, at, until }
+    this.arkTrails = new Map();   // `${unitId}|${wave}` → a kit's own moving trail (arkOperatorFx 'trail') { items: [{ h, dx, dy }], from, to, at, dur }
     this.keyCache = new Map();    // unit id → index unit key | null
     this.attackN = new Map();     // unit id → attacks so far (onlyOnce / hookEffectAfterFirstAttack rows)
     this.castFrame = new Map();   // unit id → the frame of its last attack (several targets of one attack cast once)
@@ -265,12 +322,18 @@ export class FxWiring {
       // (a point on the ground — a kit fx's tile, SkillFx — has no info and no unit)
       const cands = this.opts.unitKey && v.info ? [].concat(this.opts.unitKey(v.info) || []) : [];
       const rec = v.info ? this.opts.record?.(v.info) : null;
-      if (this.idx.pluginUnits?.[rec?.charId]) cands.unshift(this.idx.pluginUnits[rec.charId]);
+      let heads = 0;                       // the explicit keys (a plugin unit, an operator's fx.unit): they outrank a skin
+      if (this.idx.pluginUnits?.[rec?.charId]) { cands.unshift(this.idx.pluginUnits[rec.charId]); heads++; }
       if (rec?.fx?.unit) {
         this.ofx.lib.notePluginUnit?.(rec.fx.unit);
         // Explicit fx.unit uses exact keys only; the fallback art candidates below still accept suffixes.
-        if (Object.hasOwn(this.idx.units || {}, rec.fx.unit)) cands.unshift(rec.fx.unit);
+        if (Object.hasOwn(this.idx.units || {}, rec.fx.unit)) { cands.unshift(rec.fx.unit); heads++; }
       }
+      // 皮肤专属特效：index 里按 skinId 建了条目时（units[<skinId>]，皮肤战斗 prefab 自己那套效果键，
+      // 如 vvana_skill_01_l_hit_01_epoque#59），穿皮肤的单位优先用它，而不是默认皮肤那套；没有条目就照旧退回。
+      // 插在 heads 之后（= spine / defId 兜底键之前）：info.spine 对穿皮肤的干员仍是 charId，排在兜底键后面就永远轮不到。
+      const worn = v.info?.skin;
+      if (worn && this.idx.units[worn]) cands.splice(heads, 0, worn);
       cands.push(v.info?.spine, v.info?.defId);
       for (const c of cands) {
         if (!c) continue;
@@ -1510,11 +1573,128 @@ export class FxWiring {
   }
 
   /**
+   * b.ev 'fx' of kind 'arkOperatorFx': a kit that names the official prefabs it plays itself. 塔露拉 S3 的耀火波 is the
+   * one such kit — the client plays the two rows of `projectile_chr_oxi_s_3_heatwave` (its `_mainEffect` and the
+   * CreateEffectOnProjectile of its hit actions), while our sim's wave is a per-tile buff tick with no projectile entity
+   * (`op-oxi.js` waveFx sends this pure-presentation event in its place):
+   *   { nativeKey: 'oxi_skill_03_trail_01', kind: 'trail', wave, dir, half, speed, last }
+   *     one 耀火波: 2·half+1 effects per wave, one per row of its band (簇火 is 5 rows wide — official
+   *     `normal_half_width` 2 — and 13 in 过载). The fire **enters from the board edge behind the cast and crosses the
+   *     whole board** (`arkSweep`, 业主 2026-11-02: 从界面左端飞出来、覆盖整个地图；按部署方向决定四条边) instead of
+   *     starting on the caster's tile; presentation only — the damage stays the sim's band at the caster;
+   *   { nativeKey: 'oxi_skill_03_hit_01', kind: 'hit', wave }
+   *     one enemy the wave struck: a one-shot where it stands.
+   * `nativeKey` is a fx/index.json prefab key (not listed → nothing: these rows have no procedural stand-in); x / y are the
+   * tile the sim names (column / row) in the board frame of render/vfx/pluginPlayer.js. Returns whether anything played.
+   */
+  arkOperatorFx(x, y, extra) {
+    if (!this.ofx.active || !extra || typeof extra !== 'object') return false;
+    const key = lc(extra.nativeKey);
+    if (!key || !this.ofx.lib.has(key)) return false;
+    const px = Number(x), py = Number(y);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return false;
+    const yaw = DIR_YAW[String(extra.dir || 'RIGHT').toUpperCase()] ?? 0;
+    if (lc(extra.kind) === 'trail') {
+      const slot = `${extra.unitId ?? extra.id ?? 0}|${Number(extra.wave) || 0}`;
+      const at = { x: px, y: py };
+      // the band's other rows (or columns, for a wave that travels up/down) burn with it: the prefab is one row wide
+      const half = Math.max(0, Math.min(8, Number(extra.half) || 0));
+      const across = extra.dir === 'UP' || extra.dir === 'DOWN';
+      let t = this.arkTrails.get(slot);
+      if (!t) {
+        // the fire enters from the edge behind the cast and crosses the whole board (`arkSweep`; presentation only — the
+        // sim's own 5/13-row band near the caster does the damage)
+        const sweep = arkSweep(at, extra.dir);
+        const items = [];
+        for (let dr = -half; dr <= half; dr++) {
+          const h = this.ofx.spawn(key, {
+            pos: [sweep.from.x + (across ? dr : 0) - 10, sweep.from.y + (across ? 0 : dr) - 9, 0], groundZ: 0, yaw,
+          }, { loop: true, important: true });
+          if (h) items.push({ h, dx: across ? dr : 0, dy: across ? 0 : dr });
+        }
+        if (!items.length) return false;
+        t = { items, sweep: { from: sweep.from, to: sweep.to, t0: this.ofx.time, dur: ARK_SWEEP_S }, at: this.ofx.time, fadeAt: this.ofx.time };
+        this.arkTrails.set(slot, t);
+      } else {
+        t.at = this.ofx.time;   // the wave is still arriving: the sweep itself is clocked from its own spawn
+        for (const it of t.items) it.h.place({ yaw });
+      }
+      return true;
+    }
+    this.ofx.spawn(key, { pos: [px - 10, py - 9, 0], groundZ: 0, yaw }, {});
+    return true;
+  }
+
+  /**
+   * b.ev 'fx' of a kind the official layer owns (SIM_FX_OFFICIAL): the sim names the wave's place and heading every
+   * event, and one looping official effect follows it — spawned on the first event, crossed to each event's place (so
+   * the dragon's trail body keeps drawing) and turned to the heading. Its life is its caster's skill: the wave is the
+   * skill's own probe, so the dragon goes with the skill's flag (`owner` = the caster id) and not with a `last` event.
+   * `dr` / `dc` is the heading in tiles (row / column); a zero heading keeps the last one. Returns whether anything
+   * played (false lets render/fx/kinds.js draw the procedural fallback).
+   */
+  ownTrail(key, kind, x, y, extra) {
+    if (!this.ofx.active || !extra || typeof extra !== 'object' || !this.ofx.lib.has(key)) return false;
+    const px = Number(x), py = Number(y);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return false;
+    const owner = extra.unitId ?? extra.id ?? null;
+    const slot = `${owner ?? 0}|${kind}`;
+    const at = { x: px, y: py };
+    const dr = Number(extra.dr), dc = Number(extra.dc);
+    const turns = Number.isFinite(dr) && Number.isFinite(dc) && (dr !== 0 || dc !== 0);
+    const now = this.ofx.time;
+    let t = this.arkTrails.get(slot);
+    if (!t) {
+      const yaw = turns ? headYaw(dr, dc) : 0;
+      const h = this.ofx.spawn(key, { pos: [at.x - 10, at.y - 9, 0], groundZ: 0, yaw }, { loop: true, important: true });
+      if (!h) return false;
+      t = { items: [{ h, dx: 0, dy: 0 }], from: at, to: at, at: now, dur: 0, last: now, yaw, owner };
+      this.arkTrails.set(slot, t);
+      return true;
+    }
+    // cross from where it is now to the place this event names, over the time the effects' own clock took between the two
+    // events (the sim's 0.12 s are the *battle* clock: the effect clock runs at the game's time scale, so a crossing timed
+    // by distance / speed would arrive late by a tile and more — the wave's front is what the head must ride)
+    t.from = arkAt(t, now);
+    const gap = t.last == null || !(now - t.last > 1e-4) ? CHEN3_EVENT_S : now - t.last;
+    t.dur = Math.min(0.3, Math.max(0.05, gap));
+    t.last = now;
+    t.to = at;
+    t.at = now;
+    if (Math.hypot(at.x - t.from.x, at.y - t.from.y) > CHEN3_WAVE_SPEED * 0.4) t.from = { x: at.x, y: at.y };   // a stall (a load, a freeze): land on it
+    if (turns) t.yaw = headYaw(dr, dc);
+    for (const it of t.items) it.h.place({ yaw: t.yaw });
+    return true;
+  }
+
+  /**
+   * b.ev 'fx' whose event carries a skill tag bound to a hit prefab (SIM_FX_OFFICIAL_HIT): one one-shot instance at the
+   * point the sim named, in the same board frame as the dragon ([x − 10, y − 9, 0]) and with the prefab's own root
+   * orientation — the hit is a point on the ground, not a unit, so nothing is turned onto a heading (the client's
+   * Effect._InitLocation sets no rotation for those either). The prefab is non-looping, so it lives and dies by its own
+   * timeline. Returns whether anything played (false lets render/fx draw the procedural spark).
+   */
+  hitFx(key, x, y) {
+    if (!this.ofx.active || !this.ofx.lib.has(key)) return false;
+    const px = Number(x), py = Number(y);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return false;
+    return !!this.ofx.spawn(key, { pos: [px - 10, py - 9, 0], groundZ: 0, yaw: 0 }, {});
+  }
+
+  /**
    * b.ev 'fx' of a kit: the talents' and abilities' nodes it casts (TalentFx.fx: a fatal blow's 替身 / 不死, a stand-in's
    * end, a talent's added attack) and the skills' bindings (SkillFx.simFx): true when the official layer stands for it
    * (the procedural fx is skipped).
    */
   simFx(kind, x, y, extra) {
+    if (kind === 'arkOperatorFx') return this.arkOperatorFx(x, y, extra);
+    const own = SIM_FX_OFFICIAL[lc(kind)];
+    if (own) return this.ownTrail(own, kind, x, y, extra);
+    // a hit the sim tags with a skill the official layer binds (SIM_FX_OFFICIAL_HIT): the prefab stands for the
+    // procedural spark, the same way the dragon stands for the travelling kind above. Only `slash` is the hit — the
+    // same skill tag rides the S3 start's `dash` and every wave probe, which must not fire a hit burst.
+    const tag = extra && typeof extra === 'object' ? extra.skill : null;
+    if (kind === 'slash' && typeof tag === 'string' && Object.hasOwn(SIM_FX_OFFICIAL_HIT, tag)) return this.hitFx(SIM_FX_OFFICIAL_HIT[tag], x, y);
     if (!this.idx) return false;
     const t = this.talents.fx(kind, extra);
     // the floating units stand for the kit's 'drone' / 'drones' / 'droneLock' / 'overload' (render/vfx/funnelfx.js)
@@ -1566,6 +1746,8 @@ export class FxWiring {
   clear() {
     for (const wall of this.walls) wall.kill();
     this.walls.clear();
+    for (const t of this.arkTrails.values()) for (const it of t.items) it.h.kill();
+    this.arkTrails.clear();
     this.flights.clear();
     this.loops.clear();
     this.melee.clear();
@@ -1590,6 +1772,38 @@ export class FxWiring {
   tick() {
     this.skills.frame++;
     for (const wall of this.walls) { wall.update(); if (!wall.alive) this.walls.delete(wall); }
+    // the kits' own trails (arkOperatorFx, SIM_FX_OFFICIAL): a 日冕重烈 wave's fire sweeps the board from the edge behind
+    // the cast to the far edge (`arkSweep`), a 龙剑气 trail crosses toward the tile the sim named last — and either burns
+    // out when its wave went quiet (the skill ended) or when its caster's skill is over
+    for (const [slot, t] of this.arkTrails) {
+      // a band just spawned: ramp its colours in (ARK_TRAIL_FADE) instead of lighting the whole wave up on one frame
+      if (t.fadeAt != null) {
+        const k = Math.min(1, (this.ofx.time - t.fadeAt) / ARK_TRAIL_FADE);
+        for (const it of t.items) if (it.h.effect) it.h.effect.fade = k;
+        if (k >= 1) t.fadeAt = null;
+      }
+      if (t.sweep) {
+        // the fire rain: clocked from its own spawn, across the whole board; it leaves at the far edge (no event stops it
+        // — the sim's wave is 8 ticks long and the sweep must reach the other side of the map)
+        const s = t.sweep;
+        const k = Math.min(1, Math.max(0, (this.ofx.time - s.t0) / s.dur));
+        if (k >= 1) { for (const it of t.items) it.h.stop(); this.arkTrails.delete(slot); continue; }
+        const x = s.from.x + (s.to.x - s.from.x) * k, y = s.from.y + (s.to.y - s.from.y) * k;
+        for (const it of t.items) it.h.place({ pos: [x + it.dx - 10, y + it.dy - 9, 0] });
+        continue;
+      }
+      if (this.ofx.time - t.at > ARK_TRAIL_HOLD) { for (const it of t.items) it.h.stop(); this.arkTrails.delete(slot); continue; }
+      if (t.owner != null) {
+        const v = this.view(t.owner);
+        if (!v || !((v.flags | 0) & UF.SKILL)) { for (const it of t.items) it.h.stop(); this.arkTrails.delete(slot); continue; }
+      }
+      const p = arkAt(t, this.ofx.time);
+      for (const it of t.items) {
+        const place = { pos: [p.x + it.dx - 10, p.y + it.dy - 9, 0] };
+        if (t.yaw != null) place.yaw = t.yaw;
+        it.h.place(place);
+      }
+    }
     const T = this.ofx.timers;
     if (!T || !T.length) return;
     const now = this.ofx.time;
@@ -1635,6 +1849,36 @@ function bodyYaw(v, pose) {
   if (d === 'LEFT') return Math.PI;
   if (d === 'RIGHT') return 0;
   return pose.left ? Math.PI : 0;
+}
+
+/**
+ * Where a kit trail of the `ownTrail` kind (陈 S3 的龙剑气, SIM_FX_OFFICIAL) stands now, in board tiles: between the tick
+ * it was told about (`at`) and the one before (`from` → `to` over `dur`). A trail told about a place once stays there.
+ * (arkOperatorFx's waves do not use it: they sweep the board — `arkSweep`.)
+ */
+function arkAt(t, now) {
+  const k = t.dur > 1e-6 ? Math.min(1, Math.max(0, (now - t.at) / t.dur)) : 1;
+  return { x: t.from.x + (t.to.x - t.from.x) * k, y: t.from.y + (t.to.y - t.from.y) * k };
+}
+
+/**
+ * The visible sweep of one 日冕重烈 wave (arkOperatorFx 'trail'): the owner's spec is that the fire rain must fly in from
+ * the **screen's edge behind the cast** and cross the whole board, not start on the caster's tile (业主 2026-11-02:
+ * 「火雨是从塔露拉身后出现的，得从界面左端飞出来，覆盖整个地图」；按部署方向决定四条边). It is presentation only: the
+ * sim's own 5-row (过载 13) band at the caster still does the damage.
+ *
+ * `at` is the event's place in board tiles (its cross axis — the row of a left/right wave, the column of an up/down
+ * one — is the band's centre); the sweep starts `ARK_SWEEP_MARGIN` tiles beyond the behind edge and ends as far beyond
+ * the far edge. Board: `GEO` 19 rows × 21 cols, row 0 = bottom.
+ */
+function arkSweep(at, dir) {
+  const d = String(dir || 'RIGHT').toUpperCase();
+  const m = ARK_SWEEP_MARGIN;
+  const farX = GEO.COLS - 1 + m, farY = GEO.ROWS - 1 + m;
+  if (d === 'LEFT') return { from: { x: farX, y: at.y }, to: { x: -m, y: at.y } };
+  if (d === 'UP') return { from: { x: at.x, y: farY }, to: { x: at.x, y: -m } };
+  if (d === 'DOWN') return { from: { x: at.x, y: -m }, to: { x: at.x, y: farY } };
+  return { from: { x: -m, y: at.y }, to: { x: farX, y: at.y } };
 }
 
 /** Run `h.stop()` (or a function) after `s` battle seconds on the effects' clock. */

@@ -2,7 +2,7 @@
 //
 // 把对局里的过场/弹层组件直接挂到 DOM，量它们的实际矩形：
 //   回合开始板（RoundPopup）· 阶段板（PhasePopup）· 阶段横幅（PhaseBanner overlay）· 回合结果框（ResultDialog）
-//   · 轮到你选（TurnPopup）· 双 Boss 预警（BossPhaseWarn）· 词条抉择（TraitOverlay）
+//   · 轮到你选（TurnPopup）· 双 Boss 预警（BossPhaseWarn）
 // 判定：组件中心在视口中心附近（x ≤ 6% / y ≤ 8%），且整块在视口内（含安全区余量）。
 //
 //   SP_BASE=http://127.0.0.1:3012 SP_VIEWPORT=667x375 node devtools/render-check-transitions.mjs
@@ -37,7 +37,6 @@ const result = await page.evaluate(async () => {
   const { PhaseBanner, ResultDialog } = await import('/js/ui/components.js');
   const { TurnPopup } = await import('/js/ui/turnPopup.js');
   const { BossPhaseWarn } = await import('/js/ui/bossPhaseWarn.js');
-  const { TraitOverlay } = await import('/js/ui/traitOverlay.js');
   const host = document.createElement('div');
   host.id = 'transition-check';
   Object.assign(host.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '99999' });
@@ -91,16 +90,6 @@ const result = await page.evaluate(async () => {
   render(html`<${BossPhaseWarn} on=${true} />`, host);
   await new Promise((r) => setTimeout(r, 900));
   out.boss = report('boss', '.warn__body');
-  host.replaceChildren();
-
-  const cards = [
-    { mob: 'enemy_1007_slime', name: '源石虫', boss: false, traitId: 'guard', traitName: '守御', traitText: '防御力提升' },
-    { mob: 'enemy_1007_slime', name: '源石虫', boss: false, traitId: 'assault', traitName: '突击', traitText: '攻击力提升' },
-    { mob: 'enemy_1007_slime', name: '源石虫', boss: false, traitId: 'weak', traitName: '虚弱', traitText: '攻击力下降' },
-  ];
-  render(html`<${TraitOverlay} trait=${{ polarity: 'pos', cards, turn: 'me', picks: {} }} myId="me" onPick=${() => {}} />`, host);
-  await new Promise((r) => setTimeout(r, 1300));
-  out.trait = report('trait', '.traitov__cards');
   host.remove();
   return { vw, vh, out };
 });

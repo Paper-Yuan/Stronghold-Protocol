@@ -1,11 +1,14 @@
 // server/sim/content/overlimitNegative.js — 超限模拟「负面词条」的战斗侧 + 整备侧（业主 2026-10-31 第二批）。
 //
-// 数据来路：docs/research/24-overlimit-negative-relics.json → data/relicsOverlimitNegative.json（生成物）→ 一局里选走的
-// `{ id, tier }` 记在 `m.relicsOverlimit.negPicked`（match/match/relicDraft.js）→ match/player/round.js 的 battleInput 把
-// `relicsOverlimitNegative: [{ id, at, tier }]` 交给每名玩家 → 本文件只读 `ps.input.relicsOverlimitNegative`。
+// 数据来路：docs/research/24-overlimit-negative-relics.json → data/relicsOverlimitNegative.json（生成物）→ **每名玩家自己**
+// 选走的 `{ id, tier }` 记在 `ps.relicsOverlimit.negPicked`（match/player/overlimit.js；match/match/relicDraft.js 写入）→
+// match/player/round.js 的 battleInput 把 `relicsOverlimitNegative: [{ id, at, tier }]` 交给这名玩家 →
+// 本文件只读 `ps.input.relicsOverlimitNegative`。
 //
-// **与饰品词条（content/overlimitRelics.js）完全分开**：两套表、两个键、两个池子。负面词条一局全队共享（与饰品同一
-// 口径），所以这里把各玩家 input 里的负面 id 取并集**只装一次**监听器（不会因为 coop 两名玩家叠两份）。
+// **与饰品词条（content/overlimitRelics.js）完全分开**：两套表、两个键、两个池子。负面词条的效果落在**敌人**身上
+// （敌方全体增益 / 我方全体惩罚），所以按「这一场战斗里参战的玩家」取并集只装一次：单人对局 = 他自己那一份；
+// 同一个战场上的两名玩家（Boss 双人场 / 联防）共用同一批敌人，谁的负面都落在同一批敌人身上（业主 2026-11-02
+// 口径：各自抽选、各自记账；敌人是共享的，这一层不可能按玩家切开）。队友不在这一场里 ⇒ 他的负面不进来。
 //
 // 开关：`battle.flags.overlimit` 不为真、或一条负面词条都没有 ⇒ **一个监听器都不挂**（普通 / 湮灭 / 炸惊一帧不变）。
 //
@@ -19,7 +22,7 @@
 //   · 抵消负面：`beforeStatus`（battle/status.js：`cancel = true` ⇒ 这次施加被吃掉）；
 //   · 每回合过账：`registerMeta` 的 `onIncome`（整备侧，同 content/overlimitRelics.js 的 FGO-09 那条路）。
 //
-// 档位（Ⅰ/Ⅱ/Ⅲ 写在同一行的 8 条，业主表原文）：数字集中在本文件顶部的 TIERS 表里，逐条对
+// 档位（Ⅰ…Ⅴ 写在同一行的 8 条，业主表原文 + 2026-11-03 扩档）：数字集中在本文件顶部的 TIERS 表里，逐条对
 // docs/research/24-overlimit-negative-relics.json 的 tiers[].v；没写档位的 9 条只有一组数。`tier` 缺省按 Ⅰ 读。
 // [ASSUMED]（表里没写死的读数，逐条列）：
 //   · 「生命值 +X%」同时把**当前血量**补到新的上限（敌人入场是满血；只抬 maxHp 会凭空掉一截血，读起来不像「变厚」）；
@@ -67,30 +70,35 @@ const DEBUFF_STATUS = new Set([
 ]);
 
 /**
- * 档位数值（业主表 负面词条列表_16项.xlsx 的「Ⅰ/Ⅱ/Ⅲ」三档；逐条对 docs/research/24-overlimit-negative-relics.json
- * 的 `tiers[].v`，键名与那里一致、符号也照抄表里的写法）。没列在这里的条目没有档位。
+ * 档位数值（业主表 负面词条列表_16项.xlsx 的「Ⅰ/Ⅱ/Ⅲ」三档 + 2026-11-03 扩到 Ⅰ–Ⅴ；逐条对
+ * docs/research/24-overlimit-negative-relics.json 的 `tiers[].v`，键名与那里一致、符号也照抄表里的写法）。
+ * Ⅳ/Ⅴ 是 [ASSUMED] 外推值（见 research 的 tierNote），与数据表逐条一致；没列在这里的条目没有档位。
  */
 const TIERS = Object.freeze({
-  // 我方每回合发放的经费 -2 / -4 / -6（负号就是表里的减号，registerMeta 直接加）
-  'LC-D01': Object.freeze([{ funds: -2 }, { funds: -4 }, { funds: -6 }]),
-  // 敌方的基础生命值、攻击力、防御力，法抗 + 10% / 20% / 35%
+  // 我方每回合发放的经费 -2 / -4 / -6 / -8 / -10（负号就是表里的减号，registerMeta 直接加）
+  'LC-D01': Object.freeze([{ funds: -2 }, { funds: -4 }, { funds: -6 }, { funds: -8 }, { funds: -10 }]),
+  // 敌方的基础生命值、攻击力、防御力，法抗 + 10% / 20% / 35% / 55% / 80%
   'LC-D02': Object.freeze([
     { hp: 0.1, atk: 0.1, def: 0.1, res: 0.1 }, { hp: 0.2, atk: 0.2, def: 0.2, res: 0.2 }, { hp: 0.35, atk: 0.35, def: 0.35, res: 0.35 },
+    { hp: 0.55, atk: 0.55, def: 0.55, res: 0.55 }, { hp: 0.8, atk: 0.8, def: 0.8, res: 0.8 },
   ]),
-  // 敌方获得 20% / 30% / 45% 造成的伤害提升
-  'LC-D03': Object.freeze([{ dealt: 0.2 }, { dealt: 0.3 }, { dealt: 0.45 }]),
-  // 敌方攻击力和生命 + 10% / 20% / 35%
-  'LC-D04': Object.freeze([{ hp: 0.1, atk: 0.1 }, { hp: 0.2, atk: 0.2 }, { hp: 0.35, atk: 0.35 }]),
-  // 敌方生命值 + 25% / 40% / 60%
-  'LC-D05': Object.freeze([{ hp: 0.25 }, { hp: 0.4 }, { hp: 0.6 }]),
-  // 敌方生命值 + 10% / 15% / 25%，受到的伤害 - 15% / 20% / 25%，造成的伤害 + 10%
+  // 敌方获得 20% / 30% / 45% / 65% / 90% 造成的伤害提升
+  'LC-D03': Object.freeze([{ dealt: 0.2 }, { dealt: 0.3 }, { dealt: 0.45 }, { dealt: 0.65 }, { dealt: 0.9 }]),
+  // 敌方攻击力和生命 + 10% / 20% / 35% / 55% / 80%
+  'LC-D04': Object.freeze([
+    { hp: 0.1, atk: 0.1 }, { hp: 0.2, atk: 0.2 }, { hp: 0.35, atk: 0.35 }, { hp: 0.55, atk: 0.55 }, { hp: 0.8, atk: 0.8 },
+  ]),
+  // 敌方生命值 + 25% / 40% / 60% / 85% / 115%
+  'LC-D05': Object.freeze([{ hp: 0.25 }, { hp: 0.4 }, { hp: 0.6 }, { hp: 0.85 }, { hp: 1.15 }]),
+  // 敌方生命值 + 10% / 15% / 25% / 40% / 60%，受到的伤害 - 15% / 20% / 25% / 30% / 35%，造成的伤害 + 10%
   'LC-D06': Object.freeze([
     { hp: 0.1, taken: 0.15, dealt: 0.1 }, { hp: 0.15, taken: 0.2, dealt: 0.1 }, { hp: 0.25, taken: 0.25, dealt: 0.1 },
+    { hp: 0.4, taken: 0.3, dealt: 0.1 }, { hp: 0.6, taken: 0.35, dealt: 0.1 },
   ]),
-  // 敌方入场后攻击力在 30 秒内不断提高至原来的 130% / 170% / 210%
-  'LC-D07': Object.freeze([{ to: 1.3 }, { to: 1.7 }, { to: 2.1 }]),
-  // 敌方入场后防御力和法抗在 30 秒内不断提高至原来的 130% / 170% / 210%
-  'LC-D08': Object.freeze([{ to: 1.3 }, { to: 1.7 }, { to: 2.1 }]),
+  // 敌方入场后攻击力在 30 秒内不断提高至原来的 130% / 170% / 210% / 250% / 290%
+  'LC-D07': Object.freeze([{ to: 1.3 }, { to: 1.7 }, { to: 2.1 }, { to: 2.5 }, { to: 2.9 }]),
+  // 敌方入场后防御力和法抗在 30 秒内不断提高至原来的 130% / 170% / 210% / 250% / 290%
+  'LC-D08': Object.freeze([{ to: 1.3 }, { to: 1.7 }, { to: 2.1 }, { to: 2.5 }, { to: 2.9 }]),
 });
 
 /**
@@ -356,7 +364,7 @@ export function install(battle) {
  */
 export function registerMeta(registry) {
   registry.global('overlimit_negatives', {
-    // D01 破坏力Ⅰ/Ⅱ/Ⅲ「我方每回合发放的经费 -2 / -4 / -6」：最低到 0（经费不会变成负数）
+    // D01 破坏力Ⅰ…Ⅴ「我方每回合发放的经费 -2 / -4 / -6 / -8 / -10」：最低到 0（经费不会变成负数）
     onIncome(ctx, ev) {
       if (!ev) return;
       const list = negativesOf(ctx);

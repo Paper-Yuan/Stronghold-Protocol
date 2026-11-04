@@ -199,9 +199,22 @@
    只有超限局的私有视图带 m.private.relicsOverlimit，别的模式这颗键根本不渲染（screens/game.js）。 */
 .gm__relics { position: relative; }
 .gm__relics.is-on { color: var(--mint-400); border-color: var(--mint-700); background: var(--mint-900); }
-.gm__relics__n { position: absolute; top: max(-4px, -.02rem); right: max(-4px, -.02rem); min-width: max(12px, .14rem);
+/* 双色角标（业主 2026-11-01「计入，一左一右，一蓝一红」）：正面饰品数在左（蓝）、负面词条数在右（红）。
+   容器是按钮内部的绝对定位子节点 ⇒ 不参与 .gm__corner 那一排的排版，键本身仍是 .gm__gear 的 32px 地板
+   （触控目标不变），也不会挤压左下角其它键；右锚点与旧角标同一个 max(-4px, -.02rem)，两枚并排时整排向左生长
+   （两处都是两位数时最多探出键左沿不到半个键距 —— 超限房左邻是「对话」键，它没有角标，不叠字）。
+   两枚小片的 min-width / 字号 / 行高 / 内边距**逐条沿用**旧角标（与 .gm__jibian__n 同一套量），所以单枚时不比
+   以前大、也不比以前小；分色只加在底色 / 描边 / 字色上。 */
+.gm__relics__badges { position: absolute; top: max(-4px, -.02rem); right: max(-4px, -.02rem); display: flex; flex-direction: row;
+  align-items: center; gap: max(calc(2px * var(--sp-ui, 1)), .02rem); }
+.gm__relics__n { min-width: max(12px, .14rem);
   padding: 0 max(calc(3px * var(--sp-ui, 1)), .02rem); font-size: max(10px, calc(.14 * var(--t))); line-height: max(12px, .16rem); text-align: center;
   color: var(--text-on-mint); background: var(--mint-500); border-radius: 99px; }
+/* 蓝 = 正面饰品（--ice #9fd4ff 底 + 近黑蓝字 + 亮蓝内描边）；红 = 负面词条（--red-premium #ff5454 底 + 近黑红字 +
+   亮红内描边）。两侧都是「浅底深字」，明度对齐旧角标的薄荷底 ⇒ 并排时重量一致，只靠色相分辨（字/底对比 ≈ 11:1 / 5.9:1）。
+   描边用 inset box-shadow 而不是 border：border 会把小片撑高 2px，旧角标的 12/16px 行高就不再是同一枚尺寸了。 */
+.gm__relics__n--pos { color: #0a1c2b; background: var(--ice); box-shadow: inset 0 0 0 1px #cfe8ff; }
+.gm__relics__n--neg { color: #2a0603; background: var(--red-premium); box-shadow: inset 0 0 0 1px #ff9c9c; }
 /* 惊变面板（左下角那颗独立键）：外壳 / 页签全部复用 jibian.css 的 .zjpanel —— 业主 2026-10-29 第三次改版后
    screens/game.js 直接挂 ui/jibian.js 的 **JibianPanel 单层三页签**（已选惊变 / 敌方惊变 / 惊变羁绊），
    不再经 hud.js 的两层 ModeToolsPanel，也没有「惊变一览」那一页。
@@ -1405,73 +1418,10 @@
 
 
 
-/* 超限词条按钮 + 面板（业主 2026-10-20）：原来是时钟旁一排小标签，改成右侧一枚按钮 */
-.gtrait{position:relative;display:inline-flex}
-/* Boss 词缀 pill（业主 2026-10-26）：只在超限 Boss 轮出现 */
-.gaffix{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;margin-right:8px;
-  border:1px solid rgba(231,49,24,.5);background:rgba(60,12,8,.55);color:#ffb3a8;
-  font:700 10px/1 var(--font-num);letter-spacing:.08em;white-space:nowrap}
-.gaffix i{font-style:normal;font-size:8px;letter-spacing:.14em;color:#ff8b7a;border:1px solid rgba(231,49,24,.45);padding:1px 4px}
-.gaffix b{color:#fff;font-weight:800;font-size:11px}
-@media (max-width:560px){.gaffix{height:22px;padding:0 6px;margin-right:4px}.gaffix b{font-size:10px}}
-.gtrait__btn{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;cursor:pointer;
-  font:600 11px/1 var(--font-cjk);letter-spacing:.04em;color:var(--pos);
-  /* fallback: no color-mix() */
-  background:rgba(16,49,36,.73);background:color-mix(in srgb,var(--pos) 10%,rgba(10,16,14,.7));
-  border:1px solid rgba(57,255,176,.38);
-  border:1px solid color-mix(in srgb,var(--pos) 38%,transparent);border-radius:5px;
-  transition:background .16s ease,border-color .16s ease}
-.gtrait__btn:hover,.gtrait__btn.is-open{background:rgba(22,79,57,.76);background:color-mix(in srgb,var(--pos) 20%,rgba(10,16,14,.7));
-  border-color:rgba(57,255,176,.6);border-color:color-mix(in srgb,var(--pos) 60%,transparent)}
-.gtrait__ico{font-size:9px;opacity:.8}
-.gtrait__btn b{font:700 11px/1 var(--font-num);color:var(--pos-hi)}
-.gtrait__pop{position:absolute;top:calc(100% + 10px);right:0;width:min(430px,94vw);z-index:60;
-  /* 业主 2026-10-20：手机上（横屏 761×360 之类）面板会顶出屏幕底部，
-     所以它自己限高并在内部滚动 —— 头/计数/说明固定在顶部，只有词条列表滚。 */
-  display:flex;flex-direction:column;
-  max-height:calc(100dvh - 96px);max-height:calc(100vh - 96px);
-  background:rgba(10,16,14,.94);border:1px solid rgba(255,255,255,.12);border-radius:8px;
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  box-shadow:0 18px 44px rgba(0,0,0,.55);padding:10px 0 6px;cursor:default;overflow:hidden}
-.gtrait__head{display:flex;align-items:flex-start;gap:8px;padding:12px 14px 10px;
-  border-bottom:1px solid rgba(255,255,255,.08)}
-.gtrait__title{display:flex;flex-direction:column;gap:4px}
-.gtrait__micro{font:700 8.5px/1 var(--font-num);letter-spacing:.22em;color:var(--pos);opacity:.8}
-.gtrait__title b{font:700 14px/1.2 var(--font-cjk);letter-spacing:.04em;color:var(--text-hi)}
-/* 正 / 负 / 合计 三个计数块 */
-.gtrait__tally{display:flex;gap:1px;margin:10px 14px 0;background:rgba(255,255,255,.07);border-radius:6px;overflow:hidden}
-.gtrait__tal{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;
-  background:rgba(12,18,16,.9)}
-.gtrait__tal b{font:700 16px/1 var(--font-num)}
-.gtrait__tal i{font:600 9px/1 var(--font-cjk);font-style:normal;letter-spacing:.1em;color:var(--text-lo)}
-.gtrait__tal.is-pos b{color:var(--pos-hi)}
-.gtrait__tal.is-neg b{color:var(--neg-hi)}
-.gtrait__tal.is-total b{color:var(--text-hi)}
-.gtrait__note{margin:10px 14px 0;font-size:10.5px;line-height:1.5;color:var(--text-lo)}
-.gtrait__foot{padding:10px 14px 12px;border-top:1px solid rgba(255,255,255,.07);margin-top:8px}
-.gtrait__seal{font:700 9px/1 var(--font-num);letter-spacing:.2em;padding:5px 10px;border-radius:3px;
-  color:var(--pos-hi);border:1px solid rgba(57,255,176,.35);border:1px solid color-mix(in srgb,var(--pos) 35%,transparent);
-  background:rgba(57,255,176,.12);background:color-mix(in srgb,var(--pos) 12%,transparent)}
-.gtrait__x{width:20px;height:20px;margin-left:6px;cursor:pointer;color:var(--text-lo);
-  background:none;border:0;font-size:15px;line-height:1}
-.gtrait__x:hover{color:var(--text-hi)}
-/* 面板内的固定区（头/计数/说明/脚）不参与压缩，只有词条列表伸缩 */
-.gtrait__head,.gtrait__tally,.gtrait__note,.gtrait__foot{flex:0 0 auto}
-.gtrait__list{margin:0;padding:4px 0;list-style:none;flex:1 1 auto;min-height:0;
-  max-height:min(46vh,340px);overflow-y:auto;overscroll-behavior:contain;
-  touch-action:pan-y;-webkit-overflow-scrolling:touch}
-.gtrait__row{display:grid;grid-template-columns:36px auto 1fr;gap:9px;align-items:baseline;
-  padding:7px 14px;font-size:11.5px;line-height:1.55}
-.gtrait__row:hover{background:rgba(255,255,255,.04)}
-.gtrait__r{font:600 9.5px/1 var(--font-num);color:var(--text-lo)}
-.gtrait__n{font-weight:700;color:var(--pos-hi);white-space:nowrap}
-.gtrait__t{color:var(--text-md)}
-.gtrait__row.is-neg .gtrait__n{color:var(--neg-hi)}
-
 /* 超限倍速开关（业主 2026-10-20） */
-/* 超限 HUD 的两个控件自己带颜色变量 —— --pos/--neg/--text-* 只在 .traitov 作用域里定义，
+/* 这颗 HUD 控件自己带颜色变量 —— --pos/--neg/--text-* 只在浮层作用域里定义，
     HUD 在它外面，直接引用会取到空值。 */
-.gspeed,.gtrait{--pos:#39ffb0;--pos-hi:#8dffd4;--neg:#e73118;--neg-hi:#ff6b52;
+.gspeed{--pos:#39ffb0;--pos-hi:#8dffd4;--neg:#e73118;--neg-hi:#ff6b52;
   --text-hi:#eef6f2;--text-md:#c6d4cd;--text-lo:#8ea39a}
 
 /* 超限出怪倍速开关（业主 2026-10-20 定稿）：左边 SPEED 小字，右边 1×/2× 两格滑轨。
@@ -1504,39 +1454,6 @@
 .gspeed.is-fast .gspeed__cap{color:var(--pos-hi)}
 .gspeed.is-fast .gspeed__thumb{transform:translateX(var(--opt));background:var(--pos);
   box-shadow:0 0 12px rgba(57,255,176,.65);box-shadow:0 0 12px color-mix(in srgb,var(--pos) 65%,transparent)}
-
-/* ── 超限词条面板 · 手机端（业主 2026-10-20）────────────────────────────────
-   横屏手机（761×360 这类）上原面板 400×285 会顶出屏幕底部 29px，
-   计数块挤成一条、词条行只有 29px 高。这里把它压成手机上真正能读的形态：
-   面板贴右上、行高加大、正负合计保持一行、列表自己滚。 */
-@media (max-height: 460px) {
-  /* 面板 originally absolute 挂在按钮下面；短屏上那个起点已经吃掉 100px，
-     所以这里改成 fixed 贴右下，高度才真正由视口决定。 */
-  .gtrait__pop{position:fixed;top:auto;right:8px;bottom:8px;
-    width:min(360px,88vw);max-height:calc(100vh - 16px);padding:6px 0 4px}
-  .gtrait__head{padding:8px 12px 6px}
-  .gtrait__micro{font-size:7.5px;letter-spacing:.16em}
-  .gtrait__title b{font-size:12px}
-  .gtrait__x{width:22px;height:22px;font-size:15px}
-  .gtrait__tally{margin:6px 12px 0}
-  .gtrait__tal{padding:5px 3px;gap:2px}
-  .gtrait__tal b{font-size:13px}
-  .gtrait__tal i{font-size:8px;letter-spacing:.06em}
-  .gtrait__note{margin:6px 12px 0;font-size:9.5px;line-height:1.4}
-  .gtrait__list{margin:4px 0 0}
-  .gtrait__row{padding:6px 12px;font-size:10.5px;line-height:1.4;gap:7px;grid-template-columns:30px auto 1fr}
-  .gtrait__r{font-size:9px}
-  .gtrait__foot{padding:6px 12px 8px;margin-top:4px}
-  .gtrait__seal{font-size:8px;padding:4px 8px}
-  .gtrait__btn{height:24px;padding:0 8px;font-size:10px}
-  .gtrait__ico{font-size:9px}
-}
-/* 竖屏手机：面板占满宽度、从下方浮出 */
-@media (max-width: 560px) and (orientation: portrait) {
-  .gtrait__pop{position:fixed;left:8px;right:8px;top:auto;bottom:8px;width:auto;
-    max-height:70vh;border-radius:10px}
-  .gtrait__row{grid-template-columns:32px auto 1fr;font-size:11px}
-}
 
 /* 盟约条的形态在文件上方那一段（bond strip，0.3.1 的常显 / 居中 / 原生横向滚动；两侧 ‹ › 键已删）：
    pen / 机变浮层的让步在那一节里（`.bstrip-scroll *`），这里只剩本仓新增的 Tooltip 锚点和窄屏的高度钉死。 */

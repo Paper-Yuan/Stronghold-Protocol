@@ -26,22 +26,28 @@
 //   pieceDrop      { uid, piece, from, target }
 //   pieceDragEnd   { uid, piece, dropped, cancelled }
 
-import { GEO, benchTileOf, benchIndexAt } from '../../../shared/constants.js';
+import { GEO, benchTileOf, benchIndexAt, tempSlotsOf, tempIndexAt } from '../../../shared/constants.js';
 
 /**
  * Where a piece currently sits, as a tile. `piece.area` 'board' uses row/col; 'hand'/'temp' use idx — the bench's own
  * slot mapping (`shared/constants.js benchTileOf`: 10 slots = row 7 cols 0..9, the 20-slot 炸惊 bench = slots 0..9 on
- * row 7 and 10..19 on the row behind it, row 8); a temp piece sits on the stage's own temp row (`tempRowOf`:
- * row 6 cols 0..4, or row 9 on act2autochess_m01). `handSize` = this match's 整备区 width (`benchSizeOf`).
+ * row 7 and 10..19 on the row behind it, row 8); a temp piece sits on a slot of the match's own temp table
+ * (`tempSlotsOf`, keyed on the bench width: row 8 cols 4..8 for a 10-slot bench, 炸惊's 2x2 block at rows 8/7 x cols
+ * -2/-1 — the rock strip left of its 20-slot bench, which does not move).
+ * `handSize` = this match's 整备区 width (`benchSizeOf`).
  * @param {{area?:string,idx?:number,row?:number,col?:number}} piece
  * @param {number} [handSize]
  * @param {number} [baseRow] the row of the first bench row (`GEO.HAND_ROW`)
- * @param {number} [tempRow] the stage's temp row (`tempRowOf`)
+ * @param {Array<{row:number,col:number}>} [tempSlots] the temp table (`tempSlotsOf(handSize)`)
  */
-export function pieceTile(piece, handSize = GEO.HAND_SIZE, baseRow = GEO.HAND_ROW, tempRow = GEO.TEMP_ROW) {
+export function pieceTile(piece, handSize = GEO.HAND_SIZE, baseRow = GEO.HAND_ROW, tempSlots = tempSlotsOf(handSize)) {
   if (!piece || typeof piece !== 'object') return null;
   if (piece.area === 'hand' && Number.isInteger(piece.idx)) return benchTileOf(piece.idx, handSize, baseRow);
-  if (piece.area === 'temp' && Number.isInteger(piece.idx)) return { row: tempRow, col: GEO.TEMP_C0 + piece.idx };
+  if (piece.area === 'temp' && Number.isInteger(piece.idx)) {
+    // the table the caller passes is the one the match drew (`tempSlotsOf` for its bench width) — an index past its end
+    // has no tile at all (the hidden overflow queue waits for a visible slot: render/app.js setPrep)
+    return Array.isArray(tempSlots) && tempSlots[piece.idx] ? { ...tempSlots[piece.idx] } : null;
+  }
   if (Number.isInteger(piece.row) && Number.isInteger(piece.col)) return { row: piece.row, col: piece.col };
   return null;
 }
@@ -60,8 +66,9 @@ export function pieceSlot(piece) {
  * @param {{row:number,col:number}} tile
  * @param {typeof GEO} [geo] GEO, or `{ ...GEO, HAND_SIZE: benchSize }` for a match whose 整备区 holds more than the
  *   default 10 slots (炸惊 `economy.benchSize` = 20: shared/constants.js `benchSizeOf`). The bench slots are
- *   `benchTileOf(0..HAND_SIZE-1, HAND_SIZE)` — one row for 10 slots, two rows (7 and 8) for 20 — and TEMP_ROW is the
- *   stage's own temp row (`tempRowOf`, a drag controller's `setTempRow`).
+ *   `benchTileOf(0..HAND_SIZE-1, HAND_SIZE)` — one row for 10 slots, two rows (7 and 8) for 20 — and the temp band is
+ *   `tempSlotsOf(geo.HAND_SIZE)` (row 8 cols 4..8 for 10 slots, a 2x2 block at rows 8/7 x cols -2/-1 for 20), so
+ *   the bench wins every tile the two share.
  * @returns {{area:'board',row,col}|{area:'hand',idx}|{area:'temp',idx}|null}
  */
 export function tileSlot(tile, geo = GEO) {
@@ -69,7 +76,8 @@ export function tileSlot(tile, geo = GEO) {
   const { row, col } = tile;
   const bench = benchIndexAt(row, col, geo.HAND_SIZE, geo.HAND_ROW);
   if (bench != null) return { area: 'hand', idx: bench };
-  if (row === geo.TEMP_ROW && col >= geo.TEMP_C0 && col < geo.TEMP_C0 + geo.TEMP_SIZE) return { area: 'temp', idx: col - geo.TEMP_C0 };
+  const tempIdx = tempIndexAt(row, col, geo.HAND_SIZE);
+  if (tempIdx != null) return { area: 'temp', idx: tempIdx };
   const F = geo.FIELD;
   if (row >= F.r0 && row <= F.r1 && col >= F.c0 && col <= F.c1) return { area: 'board', row, col };
   return null;
@@ -127,18 +135,16 @@ export function isLegal(canPlace, piece, slot, geo = GEO) {
 const DEFAULTS = { threshold: 6, touchThreshold: 10, longPressMs: 480 };
 
 /**
- * GEO with this match's 整备区 width and stage temp row. `handSize` = GEO.HAND_SIZE (every official mode) and no temp
- * row of its own returns GEO itself, so the official paths stay byte-identical; a wider bench (炸惊 20) makes the bench
- * two rows (shared/constants.js `benchTileOf` / `benchIndexAt`, keyed off this HAND_SIZE), and a stage whose temp pads
- * sit off row 6 (act2autochess_m01, `tempRowOf`) overrides TEMP_ROW.
+ * GEO with this match's 整备区 width. `handSize` = GEO.HAND_SIZE (every official mode) returns GEO itself, so the
+ * official paths stay byte-identical; a wider bench (炸惊 20) makes the bench two rows (shared/constants.js
+ * `benchTileOf` / `benchIndexAt`) and its temp table (`tempSlotsOf`), both keyed off this
+ * HAND_SIZE — `tileSlot` reads the row and the column from the width, so no site can carry a stale pair.
  * @param {number} handSize
- * @param {number} [tempRow]
  */
-function geoOf(handSize, tempRow = GEO.TEMP_ROW) {
+function geoOf(handSize) {
   const wide = Number.isInteger(handSize) && handSize > 0 && handSize !== GEO.HAND_SIZE;
-  const moved = Number.isInteger(tempRow) && tempRow !== GEO.TEMP_ROW;
-  if (!wide && !moved) return GEO;
-  return { ...GEO, ...(wide ? { HAND_SIZE: handSize } : null), ...(moved ? { TEMP_ROW: tempRow } : null) };
+  if (!wide) return GEO;
+  return { ...GEO, HAND_SIZE: handSize };
 }
 
 /**
@@ -146,10 +152,10 @@ function geoOf(handSize, tempRow = GEO.TEMP_ROW) {
  * @param {{
  *   hitPiece: (x, y) => (object|null),            // piece on the tile under canvas point (render/pick.js); piece.uid required
  *   pickTile: (x, y) => ({row, col}|null),        // grid tile under canvas point
+ *   hitTemp?: (x, y) => ({row, col}|null),        // the temp block's cell under the point (its off-grid columns)
  *   isOverCanvas?: (clientX, clientY) => boolean, // false when DOM UI covers the point (default true)
  *   canPlace?: (piece, row, col, target) => boolean,
  *   handSize?: number,                            // 整备区 width of the match (shared/constants.js benchSizeOf)
- *   tempRow?: number,                             // the stage's temp pads row (shared/constants.js tempRowOf)
  *   emit: (name, payload) => void,
  *   setTimeout?, clearTimeout?, threshold?, touchThreshold?, longPressMs?
  * }} hooks
@@ -160,9 +166,8 @@ export function createDragController(hooks) {
   const clearT = h.clearTimeout || ((id) => clearTimeout(id));
   let editable = false;
   let handSize = Number.isInteger(h.handSize) && h.handSize > 0 ? h.handSize : GEO.HAND_SIZE;
-  let tempRow = Number.isInteger(h.tempRow) && h.tempRow > 0 ? h.tempRow : GEO.TEMP_ROW;
   let canPlace = typeof h.canPlace === 'function' ? h.canPlace : null;
-  const geo = () => geoOf(handSize, tempRow);
+  const geo = () => geoOf(handSize);
   /** @type {null | { mode: 'pressed'|'dragging'|'held', pointerId, pointerType, piece, from, sx, sy, timer, last? }} */
   let st = null;
   let hoverUid = null;
@@ -171,6 +176,20 @@ export function createDragController(hooks) {
   const emit = (name, payload) => { try { h.emit(name, payload); } catch (err) { console.error('[drag] listener failed', err); } };
   const draggable = (piece) => !!piece && piece.draggable !== false && piece.uid != null;
   const tileAt = (x, y) => { try { return h.pickTile(x, y); } catch { return null; } };
+  /**
+   * The tile a canvas point is on: the temp block first, then the grid.
+   *
+   * 炸惊's four temp cells hang off the grid on columns -2/-1 (shared/constants.js `tempSlotsOf`), where a grid pick
+   * answers null by rule (`projection.pickTile` keeps its own clamp); the UI judges those cells on their screen rect
+   * instead (`hitTemp`, render/app.js `tempSlotUnder`). Temp is asked FIRST on purpose: the block stands on the bench's
+   * own deck height, and around those cells the grid pick is not merely empty but WRONG — the raised deck plane makes the
+   * ray march land on the bench row behind the block, so a pointer over the bottom-left pad read as bench slot 10 (a
+   * legal drop!) instead of temp. Both answers are in board space, so `tileSlot` classifies either one, and a pointer
+   * over a temp cell then reports `{ area: 'temp' }` — a release turns that into `reason: 'temp'` (drag back into
+   * temp = cancel).
+   */
+  const tempAt = (x, y) => { try { return h.hitTemp ? h.hitTemp(x, y) : null; } catch { return null; } };
+  const tileUnder = (x, y) => tempAt(x, y) || tileAt(x, y);
   const pieceAt = (x, y) => { try { return h.hitPiece(x, y); } catch { return null; } };
   const overCanvas = (cx, cy) => { try { return h.isOverCanvas ? h.isOverCanvas(cx, cy) !== false : true; } catch { return true; } };
 
@@ -201,8 +220,8 @@ export function createDragController(hooks) {
 
   function moveDrag(e) {
     st.last = e;
-    const tile = tileAt(e.x, e.y);
     const over = overCanvas(e.clientX, e.clientY);
+    const tile = tileUnder(e.x, e.y);
     const slot = over && tile ? tileSlot(tile, geo()) : null;
     const legal = !!slot && slot.area !== 'temp' && (slot.area === 'board' || !sameSlot(slot, st.from)) && isLegal(canPlace, st.piece, slot, geo());
     setHoverTile(over ? tile : null);
@@ -215,7 +234,7 @@ export function createDragController(hooks) {
     if (!s) return;
     let dropped = false;
     if (!cancelled) {
-      const tile = tileAt(e.x, e.y);
+      const tile = tileUnder(e.x, e.y);
       const d = resolveDrop({ piece: s.piece, from: s.from, tile, overCanvas: overCanvas(e.clientX, e.clientY), clientX: e.clientX, clientY: e.clientY, canPlace, geo: geo() });
       if (d.kind === 'drop') {
         dropped = true;
@@ -238,8 +257,9 @@ export function createDragController(hooks) {
     setCanPlace(fn) { canPlace = typeof fn === 'function' ? fn : null; },
 
     /**
-     * The 整备区 width of the match now on screen (shared/constants.js `benchSizeOf(priv)`): 10 for every official mode
-     * (the default, a no-op), 20 in 炸惊. A change re-judges a drag in flight so its highlight follows the new geometry.
+     * The match's 整备区 width (shared/constants.js `benchSizeOf(priv)`): 10 for every official mode (the default, a
+     * no-op), 20 in 炸惊 — which also swaps the temp table for its 2x2 block (`tempSlotsOf`). A change
+     * re-judges a drag in flight so its highlight follows the new geometry.
      */
     setHandSize(n) {
       const v = Number.isInteger(n) && n > 0 ? n : GEO.HAND_SIZE;
@@ -250,24 +270,14 @@ export function createDragController(hooks) {
     },
     get handSize() { return handSize; },
 
-    /**
-     * The stage's 临时整备区 row (shared/constants.js `tempRowOf`: row 6, or row 9 on act2autochess_m01). A change
-     * re-judges a drag in flight, like `setHandSize`.
-     */
-    setTempRow(row) {
-      const v = Number.isInteger(row) && row > 0 ? row : GEO.TEMP_ROW;
-      if (v === tempRow) return false;
-      tempRow = v;
-      if (st && st.mode === 'dragging' && st.last) moveDrag(st.last);
-      return true;
-    },
-    get tempRow() { return tempRow; },
+    /** The temp table of the current bench width (`tempSlotsOf`), for callers that draw it. */
+    get tempSlots() { return tempSlotsOf(handSize); },
 
     /** e: { pointerId, pointerType, button, x, y (canvas CSS px), clientX, clientY } */
     pointerDown(e) {
       if (st) return false; // one pointer at a time
       const piece = pieceAt(e.x, e.y);
-      if (!piece) { setHoverTile(tileAt(e.x, e.y)); return false; }
+      if (!piece) { setHoverTile(tileUnder(e.x, e.y)); return false; }
       if (e.button === 2) {
         emit('pieceClick', { uid: piece.uid, piece, button: 2, detail: true, clientX: e.clientX, clientY: e.clientY });
         emit('pieceDetail', { uid: piece.uid, piece, clientX: e.clientX, clientY: e.clientY });
@@ -292,7 +302,7 @@ export function createDragController(hooks) {
       if (!st) {
         if (e.pointerType === 'touch') return;
         setHoverPiece(pieceAt(e.x, e.y), e);
-        setHoverTile(tileAt(e.x, e.y));
+        setHoverTile(tileUnder(e.x, e.y));
         return;
       }
       if (e.pointerId !== st.pointerId) return;

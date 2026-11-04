@@ -1,0 +1,27 @@
+{
+ "rest_vs_black": {
+  "n": 2482,
+  "pct": 0.9,
+  "meanD": 35.3,
+  "maxD": 255
+ },
+ "all": {
+  "n": 5833,
+  "pct": 2,
+  "meanD": 68.1,
+  "maxD": 255
+ },
+ "node3_only": {
+  "n": 1864,
+  "pct": 0.7,
+  "meanD": 80.1,
+  "maxD": 229
+ },
+ "no3": {
+  "n": 5576,
+  "pct": 2,
+  "meanD": 54.3,
+  "maxD": 255
+ },
+ "none_at_all": null
+}

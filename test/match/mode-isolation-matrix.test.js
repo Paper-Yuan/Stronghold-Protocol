@@ -132,7 +132,7 @@ for (const modeId of ['mode_single_annihilation', 'mode_multi_annihilation']) {
     // 战斗 flags 里的是**游戏秒**：× combatTimeScale（客户端与服务端同一份口径）
     assert.equal(g.combatTimeScale, 2, '湮灭的战斗时间倍率');
     assert.deepEqual(g.annihilationFlags('normal', 1), {
-      terrainLethal: 5, chaosTargeting: true,
+      annihilation: true, terrainLethal: 5, chaosTargeting: true,
       fog: { at: 60 * g.combatTimeScale, ramp: 20 * g.combatTimeScale, ratio: 0.2 },
     }, '战斗 flags（游戏秒）');
     // 终局攻势与其后的隐藏核心没有毒雾

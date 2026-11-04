@@ -5,7 +5,6 @@ import { weightedPick, gateOf } from './waves.js';
 import { bossPoolHp } from './finalAssault.js';
 import { enemyInfiniteScale, getInfiniteBossHp } from '../../shared/infiniteMode.js';
 import { createRng, deriveSeed } from '../sim/rng.js';
-import { applyBossAffix, drawBossAffix } from './bossAffixes.js';
 
 /**
  * 判断当前轮次是否为 Boss 关
@@ -74,6 +73,50 @@ function bossEnemyKeyOf(gd, bossId) {
   return (rec && typeof rec.enemyKey === 'string' && rec.enemyKey) || bossId;
 }
 
+/**
+ * 这名领袖在本局模式下的**官方波次模板**（data/bosses.json 的 `templates[modeId].template` → data/waves.json）。
+ *
+ * 业主 2026-11-03：「15 轮之后的铳还会进入蓝门，路径不正确」。超限 R20+ 以前自己拼波次，首领的 `routeIndex` 指向
+ * `_infiniteRoutes` 的第一条**地面路径** —— 那条折线的终点就是蓝门（[2,2]），也没有任何 `steps`，于是首领像普通怪
+ * 一样一路走到蓝门、触发 leak（`_bossLeak` 直接扣团队 LP），而不是像官方首领那样在各自的巡逻点之间绕圈。
+ *
+ * 官方把这件事写在模板的路线里：`h07_02_s` / `h08_02_s` 这类首领模板的 routes 带 `steps:[{t:'patrol'…}]`
+ * （server/sim/content/bosses.js 的 patrolLoop：「a leader / part walking patrol steps loops them (never reaches
+ * the goal: 卢西恩 lpr 30, 铳, 碎铳之簧)」），终点 [1,3] / [2,2] 只在冲破巡逻循环后才成立。所以超限里要复用同一份模板，
+ * 首领才会走回自己的巡逻路线。
+ *
+ * 取模板的规则与 server/match/waves.js 的 buildBossWave 同一套：`templates[modeId]` 优先，缺档时退回该领袖的
+ * 第一个模板，再按单人 / 同盟补 `_s` 后缀。找不到就返回 null（调用方退回地面路径，行为与之前一致）。
+ * @returns {{ id: string, tpl: object } | null}
+ */
+export function bossTemplateOf(gd, bossId) {
+  if (!gd || typeof gd.boss !== 'function' || !bossId) return null;
+  const rec = gd.boss(bossId);
+  const map = rec && rec.templates && typeof rec.templates === 'object' ? rec.templates : null;
+  const solo = String(gd.modeId || '').startsWith('mode_single');
+  const waveOf = (id) => (typeof gd.wave === 'function' ? gd.wave(id) : null);
+  let id = map && map[gd.modeId] && typeof map[gd.modeId].template === 'string' ? map[gd.modeId].template : null;
+  if (!id && map) {
+    const first = Object.values(map).find((v) => v && typeof v.template === 'string');
+    if (first) id = first.template;
+  }
+  if (id && solo && !/_s$/.test(id) && waveOf(`${id}_s`)) id = `${id}_s`;
+  if (id && !solo && /_s$/.test(id) && waveOf(id.replace(/_s$/, ''))) id = id.replace(/_s$/, '');
+  let tpl = id ? waveOf(id) : null;
+  if (tpl) return { id, tpl };
+  // 兜底：这名领袖的 templates 缺档时，在全部波次模板里找「带这只领袖的那些」，单人 / 同盟各取自己的形态。
+  const ek = (rec && typeof rec.enemyKey === 'string' && rec.enemyKey) || null;
+  const ids = Object.keys((gd.raw && gd.raw.waves) || {});
+  for (const key of ids) {
+    if (/_s$/.test(key) !== solo) continue;
+    const cand = waveOf(key);
+    const list = cand && Array.isArray(cand.spawns) ? cand.spawns : [];
+    if (!list.some((s) => s && s.tag === 'boss' && ek && (s.key ?? s.enemyKey) === ek)) continue;
+    return { id: key, tpl: cand };
+  }
+  return null;
+}
+
 export function buildInfiniteNormalWave(gd, rng, round, routes = null, { withBoss = false } = {}) {
   const r = Number(round) || 16;
   // 传入 enemyScale 函数而不是固定值，实现分段式曲线
@@ -115,7 +158,7 @@ export function buildInfiniteNormalWave(gd, rng, round, routes = null, { withBos
   for (const [key, e] of Object.entries(enemies)) {
     if (e.rank === 'BOSS') continue;              // BOSS 走 Boss 轮
     if (bossParts.has(key)) continue;             // Boss 组件只随领袖出场
-    if (bountyKeys.has(key)) continue;            // 悬赏怪走悬赏 / 词条抉择
+    if (bountyKeys.has(key)) continue;            // 悬赏怪只走悬赏（不进无限波次）
     if (e.tokenOnly) continue;                    // 召唤物 / 弹体不是独立敌人
     if (summonChildren.has(key)) continue;        // 召唤子怪只由召唤者带出
     if (/_msf|_vts/.test(key)) continue;          // 次数怪（Boss 的分身 / 计数靶）同理
@@ -209,7 +252,7 @@ export function buildInfiniteNormalWave(gd, rng, round, routes = null, { withBos
   const spawns = [];
   let curTime = 2.0;
   // Boss 轮（业主 2026-10-19）：这不是「最终攻势」，而是「有 Boss 的特殊普通轮次」——
-  // 普通波次照旧，额外在中间放一只领袖，打完它就开词条抉择。用普通战场的路径与矩形，
+  // 普通波次照旧，额外在中间放一只领袖，打完它就开词条三选一（match/relicDraft.js）。用普通战场的路径与矩形，
   // 不建共享血池、没有加时、不分场，所以不需要 FINAL_ASSAULT 那一套。
   let bossSpawn = null;
   if (withBoss) {
@@ -347,15 +390,65 @@ export function buildInfiniteBossWave(gd, rng, round, routes = null, opts = {}) 
     const rec = gd.boss(bossId);
     return (rec && typeof rec.enemyKey === 'string' && rec.enemyKey) || bossId;
   };
-  const spawns = phase === 2 ? [] : [
+
+  /**
+   * 本阶段真正在场的那名领袖（业主 2026-11-03「先打一个，先打完第一个出切屏再打第二个」）：
+   * 双 Boss 轮第一阶段 = 主档、第二阶段 = 副档。**第二个首领在第二阶段开始之前一只都不刷** ——
+   * 它的随从 / 部件 / 召唤物同样只在第二阶段出场，否则「先打一个」的第一阶段场上会先冒出另一只首领的部件。
+   */
+  const phaseBoss = phase === 2 && isDouble && secondaryBoss ? secondaryBoss : primaryBoss;
+
+  /**
+   * 路径表（业主 2026-11-03「15 轮之后的铳还会进入蓝门，路径不正确」）：**官方模板的 routes 在前、索引原样保留**，
+   * 本图的地面路径（`_infiniteRoutes` 的结果）接在后面。
+   *
+   * 以前整张波次只有一份地面路径表，领袖的 routeIndex 固定是 0 —— 那是普通怪走的那条折线，终点就是蓝门 [2,2]，
+   * 也没有任何 `steps`。于是首领沿普通路线一路走进蓝门触发 leak（`_bossLeak` 直接扣团队 LP），而不是像官方首领那样
+   * 在巡逻点之间绕圈（roster：卢西恩 / 铳 / 碎铳之簧，server/sim/content/bosses.js 的 patrolLoop）。现在首领与模板
+   * 自带的随从都按模板里的 routeIndex 取路线，模板里没有的召唤物才退回地面路径。
+   */
+  const tpls = [];
+  const addTpl = (t) => {
+    if (!t || !t.tpl) return null;
+    // 同一份模板只进表一次（双 Boss 轮的两个档位可能是同一个领袖）：复用它已有的 base 偏移
+    const dup = tpls.find((x) => x.id === t.id);
+    if (dup) return dup;
+    const base = tpls.reduce((n, x) => n + (Array.isArray(x.tpl.routes) ? x.tpl.routes.length : 0), 0);
+    const entry = { ...t, base };
+    tpls.push(entry);
+    return entry;
+  };
+  // 只把**本阶段**领袖的模板放进路线表：上一阶段 / 下一阶段的模板与路线都不参与这一阶段（两阶段之间由预警切屏隔开）
+  const phaseTpl = addTpl(bossTemplateOf(gd, phaseBoss));
+  const routeTable = [];
+  for (const t of tpls) for (const rt of (Array.isArray(t.tpl.routes) ? t.tpl.routes : [])) routeTable.push(rt);
+  const groundBase = routeTable.length;
+  const ground = (Array.isArray(routes) ? routes : []).filter(Boolean);
+  for (const rt of ground) routeTable.push(rt);
+  /** 模板内的一条路线 → 这张波次里的绝对索引（模板没有这条时用 `fallback`）。 */
+  const tplRouteIndex = (t, idx, fallback) => (
+    t && Number.isInteger(idx) && Array.isArray(t.tpl.routes) && idx >= 0 && idx < t.tpl.routes.length
+      ? t.base + idx
+      : fallback);
+  /** 地面路径表里的第 i 条（一张图都没有地面路径时是 0）。 */
+  const groundIndex = (i) => (ground.length ? groundBase + (i % ground.length) : 0);
+  /** 模板里这名领袖自己的出生路线（`tag:'boss'` 那条 spawn 的 routeIndex）。 */
+  const bossRouteOf = (t, enemyKey) => {
+    const list = t && Array.isArray(t.tpl.spawns) ? t.tpl.spawns : [];
+    const sp = list.find((s) => s && s.tag === 'boss' && (s.key ?? s.enemyKey) === enemyKey)
+      || list.find((s) => s && s.tag === 'boss');
+    return tplRouteIndex(t, sp ? sp.routeIndex : null, groundIndex(0));
+  };
+  const spawns = [
     {
       time: 3.0,
-      enemyKey: enemyKeyOf(primaryBoss),
+      enemyKey: enemyKeyOf(phaseBoss),
       // **必须有 tag:'boss'**：sim 的 spawns.js 只有看到它才把 e.bossPool 绑到共享血池上。
       // 丢了 tag → Boss 不绑血池 → 伤害不进池 → lifecycle 的 sharedBoss.hp<=0 永远不成立 →
       // 战斗挂到 timeLimit 才结束，玩家看到的就是「R20 打完卡死」（业主 2026-10-19）。
       tag: 'boss',
-      routeIndex: routes && routes.length ? 0 : 0,
+      // 官方模板里这名领袖自己的那条路线（巡逻循环），见上面的「路径表」
+      routeIndex: bossRouteOf(phaseTpl, enemyKeyOf(phaseBoss)),
       count: 1,
       interval: 0,
       mods: {
@@ -369,35 +462,36 @@ export function buildInfiniteBossWave(gd, rng, round, routes = null, opts = {}) 
     },
   ];
 
-  // Boss 的随从（data/enemies.json 的 summons）：原版 Boss 轮的模板里会带上它们，
+  // Boss 的随从（data/enemies.json 的 summons + 官方模板自己的 spawns）：原版 Boss 轮的模板里会带上它们，
   // 超限是自己组波次，以前只放了 Boss 本体 —— 于是「假想敌：铳」没有碎铳之簧、
   // 「假想敌：胄」没有刺胄之弹（业主 2026-10-19：「boss 生成时也得可以使用他们的能力来招出对应子怪」）。
-  const escorts = [];
-  for (const bossKey of [primaryBoss, secondaryBoss]) {
-    if (!bossKey) continue;
-    const ek = enemyKeyOf(bossKey);
-    // ① 数据里的 summons（胄 → 刺胄之弹、管 → 侍从…）
+  // 只带**本阶段**那只首领的随从（业主 2026-11-03）：第一阶段的场上不该出现第二只首领的剑 / 锤 / 余音。
+  const escorts = [];   // { key, tag, countInTotal, routeIndex|null } —— routeIndex 是这张波次里的绝对索引
+  const addEscort = (key, extra = {}) => {
+    if (typeof key !== 'string' || !key) return;
+    const hit = escorts.find((e2) => e2.key === key);
+    if (hit) {
+      if (hit.routeIndex == null && extra.routeIndex != null) hit.routeIndex = extra.routeIndex;
+      return;
+    }
+    escorts.push({ key, tag: extra.tag ?? null, countInTotal: extra.countInTotal, routeIndex: extra.routeIndex ?? null });
+  };
+  {
+    const ek = enemyKeyOf(phaseBoss);
+    // ① 数据里的 summons（胄 → 刺胄之弹、管 → 侍从…）：模板里没有它们的路线，走地面路径
     const rec = gd.enemy(ek);
     for (const sm of (rec && Array.isArray(rec.summons)) ? rec.summons : []) {
-      const key = typeof sm === 'string' ? sm : (sm && (sm.enemyKey || sm.key));
-      if (typeof key === 'string' && !escorts.includes(key)) escorts.push(key);
+      addEscort(typeof sm === 'string' ? sm : (sm && (sm.enemyKey || sm.key)));
     }
-    // ② 原版 Boss 模板里的随从（铳的「碎铳之簧」只在这里 —— 它的 summons 是空的）
-    for (const tpl of Object.values(gd.raw?.waves || {})) {
-      const list = Array.isArray(tpl && tpl.spawns) ? tpl.spawns : [];
-      const hasBoss = list.some((sp) => sp && (sp.key || sp.enemyKey) === ek);
-      if (!hasBoss) continue;
-      for (const sp of list) {
-        const key = sp && (sp.key || sp.enemyKey);
-        if (typeof key !== 'string' || key === ek) continue;
-        // 只收「随从」：和 Boss 同一模板、且不是普通杂兵（模板里 Boss 同批出现的都算它的从属）。
-        // **tag 必须一起带过来**：碎铳之簧这类是 tag:'part' 的部件，丢了 tag 会让客户端算出
-        // counted=false、服务端算出 counted=true，上报的漏怪被判 'uncounted leak' 并触发重模拟（卡死）。
-        if (!escorts.some((e2) => e2.key === key)) {
-          escorts.push({ key, tag: sp.tag ?? null, countInTotal: sp.countInTotal });
-        }
-      }
-      break;   // 一个 Boss 只取第一个模板
+    // ② 官方模板里的随从（铳的「碎铳之簧」只在这里 —— 它的 summons 是空的）：路线按模板里的 routeIndex 取，
+    // 碎铳之簧因此也走自己的巡逻循环，而不是沿地面路径走到蓝门、把首领的【盲信之誓】连结走散。
+    // **tag 必须一起带过来**：碎铳之簧这类是 tag:'part' 的部件，丢了 tag 会让客户端算出 counted=false、
+    // 服务端算出 counted=true，上报的漏怪被判 'uncounted leak' 并触发重模拟（卡死）。
+    const list = phaseTpl && Array.isArray(phaseTpl.tpl.spawns) ? phaseTpl.tpl.spawns : [];
+    for (const sp of list) {
+      const key = sp && (sp.key || sp.enemyKey);
+      if (typeof key !== 'string' || key === ek) continue;
+      addEscort(key, { tag: sp.tag ?? null, countInTotal: sp.countInTotal, routeIndex: tplRouteIndex(phaseTpl, sp.routeIndex, null) });
     }
   }
   escorts.forEach((esc, i) => {
@@ -407,7 +501,7 @@ export function buildInfiniteBossWave(gd, rng, round, routes = null, opts = {}) 
       // 原模板的 tag（part = 部件，不计入总数、漏了不扣 LP）与 countInTotal 原样保留
       ...(esc.tag ? { tag: esc.tag } : {}),
       ...(esc.countInTotal === false ? { countInTotal: false } : {}),
-      routeIndex: (i + 1) % 3,
+      routeIndex: esc.routeIndex != null ? esc.routeIndex : groundIndex(i),
       count: 1,
       interval: 0,
       mods: { hpMul: 1, atkMul: scale.atkMul, speedMul: scale.speedMul },
@@ -415,27 +509,12 @@ export function buildInfiniteBossWave(gd, rng, round, routes = null, opts = {}) 
     });
   });
 
-  if (isDouble && secondaryBoss && phase === 2) {
-    spawns.push({
-      time: 3.0,
-      enemyKey: enemyKeyOf(secondaryBoss),
-      tag: 'boss',
-      routeIndex: routes && routes.length > 1 ? 1 : 0,
-      count: 1,
-      interval: 0,
-      mods: {
-        // Boss 的血量由 bossPoolHp 单独算，但 mods.hpMul 必须给一个有限值，
-        // 否则预览 / sim 读到 undefined → NaN（业主 2026-10-19 看到的「R20 血量 NaN」）。
-        hpMul: 1,
-        atkMul: scale.atkMul,
-        speedMul: scale.speedMul,
-      },
-      preview: { fly: false, elite: false, boss: true },
-    });
-  }
-
   // Boss 场同样要给足时限（Boss + 随从 + 收尾），否则 60 秒兜底会把还活着的 Boss 判成漏怪
   const lastBossSpawn = spawns.length ? Math.max(...spawns.map((x) => Number(x.time) || 0)) : 0;
+  // 本阶段真正在场的那名领袖的官方模板：sim 靠 `opts.waveId` 找到它（server/sim/content/bosses.js 的 templateOf），
+  // 再按模板路线上的 `steps:[{t:'patrol'…}]` 给首领 / 部件挂上巡逻循环 —— **没有这个 id，巡逻循环不会生效**，
+  // 首领仍然会一路走到 [2,2] 的蓝门。`overrides` 也沿用模板那一份（与 waves.js 的 buildBossWave 同口径）。
+  const leadTpl = phaseTpl;
   const wave = {
     round: r,
     primaryBoss,
@@ -445,14 +524,18 @@ export function buildInfiniteBossWave(gd, rng, round, routes = null, opts = {}) 
     bossPhase: phase,
     timeLimit: Math.ceil(lastBossSpawn + 180),
     spawns,
-    // 同上：Boss 的路径也必须来自这一张地图（以前硬编码 [16,9] / [16,11]，同样在图外且缺 start/end，
-    // 导致 R20 之后的超限 Boss 轮一只 Boss 都刷不出来 —— 业主 2026-10-18「20 轮后没法玩」）。
-    routes: Array.isArray(routes) && routes.length ? routes : [],
+    // 官方模板的路线在前、本图的地面路径在后（索引表见上面的「路径表」）。以前这里只有地面路径：
+    // Boss 于是沿普通怪那条折线走进蓝门（业主 2026-11-03），而且模板里的 patrol 步骤无从生效。
+    routes: routeTable,
+    // 本阶段领袖的官方模板 id（sim 的 patrol / branches / extraRoutes 都靠它解析；找不到模板时是 null）
+    templateId: leadTpl ? leadTpl.id : null,
+    overrides: leadTpl && leadTpl.tpl.overrides && typeof leadTpl.tpl.overrides === 'object' ? leadTpl.tpl.overrides : {},
     scale,
   };
-  // Boss 词缀（业主 2026-10-26）：用本场的 rngWaves 抽，同种子同结果；只影响这一张 Boss 波。
-  // 双 Boss 第二阶段重开时传 opts.affix，保证同一轮两个阶段是同一个词缀。
-  applyBossAffix(wave, opts.affix || drawBossAffix(rng));
+  // 词缀（狂暴 / 召唤）已于 2026-11-03 按业主要求删除：只有「首领攻击 +20%」真生效，生命 +10% 被共享血池吸收、
+  // 「及其随从」从未实现，而它和词条（relicsOverlimit / relicDraft）是两套互不相干的机制。
+  // rng 仍留在签名里（调用点与既有测试都按这个位置传），波次本身不再抽随机。
+  void rng;
   return wave;
 }
 

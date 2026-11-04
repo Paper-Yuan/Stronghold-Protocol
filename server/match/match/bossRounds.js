@@ -12,25 +12,14 @@ import { buildBossWave, bountySpawns } from '../waves.js';
 import { bossPoolHp, SharedBossPool, CreditPool, hiddenEligible, BOSS_HIT_STEPS } from '../finalAssault.js';
 import { FieldRunner, HeadlessPacer, syntheticResult, BOSS_SILENCE_MS, CATCHUP_TICKS_PER_INTERVAL , GAME_SPEED } from '../fields.js';
 import { FLOW_TICKER_PRIORITY, BOSS_CLOCK_MS, DELAYS } from './common.js';
-import { OK, fail } from './common.js';
-import { ERR } from '../../../shared/constants.js';
-import { wantsTraitDraft } from './traitDraft.js';
 import { wantsRelicDraft } from './relicDraft.js';
 import { buildInfiniteBossWave, isInfiniteBossRound } from '../infiniteWaves.js';
 import { partyBossHpMul } from '../../../shared/infiniteMode.js';
+import { negativeBattleList } from '../relicsOverlimit.js';
+import { enemyHpMulOf } from '../../sim/content/overlimitNegative.js';
 
 /** 双 Boss 第二阶段的预警时长（业主 2026-10-21）：2.6 秒全屏红色过场。 */
 export const BOSS_PHASE2_WARN_MS = 2600;
-
-/**
- * 超限风险契约（业主 2026-10-26）：Boss 轮前的 PREP 三选一，加码换资源。
- * 只影响**本轮** Boss 波；不选就是常规开战。
- */
-export const BOSS_CONTRACTS = Object.freeze([
-  Object.freeze({ id: 'elite', name: '加一只精英', text: 'Boss 轮额外出现 1 只随机精英敌人。', reward: '资金 +2' }),
-  Object.freeze({ id: 'time', name: '限时 90 秒', text: 'Boss 轮时限缩短到 90 秒，超时按漏怪处理。', reward: '资金 +2' }),
-  Object.freeze({ id: 'aspd', name: '敌方攻速 +20%', text: 'Boss 与随从攻击力 +20%，持续整轮。', reward: '重抽 +1' }),
-]);
 
 /** b.pool broadcasts at most this often (ms). */
 const POOL_MIN_GAP_MS = 250;
@@ -79,13 +68,13 @@ export class MatchBoss {
     // 而 this.bossId 是开局时定的那一个（普通模式的 R14 领袖）。两者不一致会让
     // 「场上刷出来的 Boss」和「血池/血条对应的 Boss」是两个不同的东西 —— 业主 2026-10-19
     // 「进入第 20 轮次，boss 没有正确加载」就是这个。超限时以波次里的那个 Boss 为准。
-    const waveBoss = this.isInfinite && !hidden && this.bossWaves && this.bossWaves[0] && this.bossWaves[0].wave
-      ? (this.bossWaves[0].wave.primaryBoss || null) : null;
+    // 双 Boss 轮（R45+）分两阶段打，第二阶段换的是**副首领**：血池必须跟着这一阶段真正在场的那一个走。
+    // 以前两阶段都取 primaryBoss —— 第二阶段场上刷的是 secondaryBoss，血条却是主首领的血量（业主 2026-11-03 复查）。
+    const wave = this.isInfinite && !hidden && this.bossWaves && this.bossWaves[0] ? this.bossWaves[0].wave : null;
+    const waveBoss = wave
+      ? ((wave.bossPhase === 2 && wave.secondaryBoss ? wave.secondaryBoss : wave.primaryBoss) || null)
+      : null;
     const bossId = hidden ? this.hiddenBossId : (waveBoss || this.bossId);
-    // 超限 Boss 词缀（业主 2026-10-26）：固化本轮的那一个，第二阶段重开时复用
-    const roundAffix = !hidden && this.isInfinite && this.bossWaves && this.bossWaves[0] && this.bossWaves[0].wave
-      ? (this.bossWaves[0].wave.affix || null) : null;
-    if (roundAffix) this.roundBossAffix = roundAffix;
     // BOSS_HIT tickers ("对敌方领袖造成的伤害超过20% / 50% / 80%"): the player's damage to THIS leader over its pool —
     // the pool's own per-player tally, one pool per boss round. stats.bossDamage (the result's 领袖伤害) adds up both
     // rounds, so it would credit the Final Assault's damage to the hidden leader ("隐藏boss还没打就出了50%播报").
@@ -93,7 +82,12 @@ export class MatchBoss {
     // 只有超限局把 round 传下去（→ bossPoolHp 才乘 Boss 血量成长）；普通模式 round 为 undefined，行为不变。
     // 超限·同盟（业主 2026-10-26）：Boss 血池按在场人数放大（2 人 1.6×、3 人 2.2×、4 人 2.8×）；单人恒为 1
     const partyHp = this.isInfinite && this.mode === 'coop' ? partyBossHpMul(alive.length) : 1;
-    const pool = new SharedBossPool(bossPoolHp(this.gd, bossId, alive.length, this.isInfinite ? this.round : undefined) * partyHp, {
+    // 词条（负面）的「敌方生命值 +X%」要作用在首领的**共享血池**上（业主 2026-11-03「首领血池要受我词条影响」）：
+    // 血池由这里建、不经过 sim 的敌方入场属性，所以按全队负面词条的并集乘一次（口径见 enemyHpMulOf；
+    // 同一 id 取第一个持有它的人，与 sim 的 negativeOf 一致）。普通模式没有负面词条 ⇒ 恒为 1，血池逐字节不变。
+    const relicHpMul = this.isInfinite ? enemyHpMulOf(alive.flatMap((p) => negativeBattleList(p))) : 1;
+    const pool = new SharedBossPool(
+      bossPoolHp(this.gd, bossId, alive.length, this.isInfinite ? this.round : undefined) * partyHp * relicHpMul, {
       onHit: (pid, dmg) => {
         const ps = this.players.get(pid);
         if (!ps) return;
@@ -153,7 +147,7 @@ export class MatchBoss {
         // 湮灭模拟: the mode's own flags — a boss/hidden field carries the 致命级 terrain and the chaotic targeting, no fog
         // 炸惊模拟: layer gains stay ON during a boss / hidden field (`!!gd.zhajing` — the reference build's rule); every
         // other mode keeps the official `false`. flags.layerGainsEnabled gates Battle.addLayers and the settle bound.
-        flags: { layerGainsEnabled: !!this.gd.zhajing, ...this.gd.dp, enemyScale: this.gd.enemyScale(this.round), ...(this.isInfinite ? { overlimit: true } : {}), ...(this.traitFlagBundle ? this.traitFlagBundle() : {}), ...(this.gd.annihilation ? this.gd.annihilationFlags(hidden ? 'hidden' : 'boss', this.round) : null), ...(this.gd.zhajingFlags ? this.gd.zhajingFlags() : null), ...(this.enemyJibianCards && this.enemyJibianCards.length ? { enemyJibian: this.enemyJibianCards.slice() } : null), ...(forgeByPlayer ? { forgeByPlayer } : null) },
+        flags: { layerGainsEnabled: !!this.gd.zhajing, ...this.gd.dp, enemyScale: this.gd.enemyScale(this.round), ...(this.isInfinite ? { overlimit: true, ...(this.gd.bondLayerCap ? { bondLayerCap: this.gd.bondLayerCap } : {}) } : {}), ...(this.gd.annihilation ? this.gd.annihilationFlags(hidden ? 'hidden' : 'boss', this.round) : null), ...(this.gd.zhajingFlags ? this.gd.zhajingFlags() : null), ...(this.enemyJibianCards && this.enemyJibianCards.length ? { enemyJibian: this.enemyJibianCards.slice() } : null), ...(forgeByPlayer ? { forgeByPlayer } : null) },
         fieldId,
         enemyOverrides: wave.overrides,
         waveId: wave.templateId,
@@ -655,20 +649,18 @@ export class MatchBoss {
         // 现在打完 Boss 直接进下一回合，并把 ROUND_START 的等待压到最短 —— 词条卡几乎是立刻弹出的。
         this.later(this.scaled(800), () => {
           this.bossPool = null;
-          // 超限「词条」（业主 2026-10-31）：Boss 轮之后先开一次**词条三选一**（SP/EX/FGO + 未被选走的 LC 的全池），
-          // 选完 finishRelicDraft 再回来走下面既有的词条抉择（TRAIT_DRAFT），这样两套三选一不会挤在同一个时点。
+          // 超限同样会经过 R15 隐秘核心（docs/proposals/OVERLIMIT.md §1.2）：R14 胜利后像普通模式那样记下「已进入」，
+          // 结局牌 / 结算页才会认这份战绩（业主 2026-11-02「隐秘boss看不见」）。R20/25… 的下一回合不是隐秘核心，不进这里。
+          if (this.round === this.gd.bossRound && this.round + 1 === this.gd.hiddenRound) {
+            this.hiddenReached = true;
+            this.tickerText('隐秘核心已解锁', FLOW_TICKER_PRIORITY);
+          }
+          // 超限「词条」（业主 2026-10-31）：Boss 轮之后先开一次**词条三选一**（SP/EX/FGO + 未被选走的 LC 的全池）。
+          // 选完 finishRelicDraft 直接 startRound(下一回合) —— 旧版「词条抉择」（TRAIT_DRAFT）已按业主 2026-11-02 删除。
           if (wantsRelicDraft(this, this.round + 1)) {
             this._relicPendingRound = this.round + 1;
             if (this.enterRelicDraft(this.round + 1)) return;
             this._relicPendingRound = null;
-          }
-          // 业主 2026-10-20：词条抉择在「Boss 轮结束、下一轮还没进」的时点切入 ——
-          // 以前是先 startRound(21) 再弹，界面上的回合计已经跳到 21 了。
-          // 现在先开词条，选完由 finishTraitDraft 调 startRound(21)，选中的怪正好进下一轮。
-          if (wantsTraitDraft(this, this.round + 1)) {
-            this._traitPendingRound = this.round + 1;
-            this._traitDoneRound = this.round;
-            if (this.enterTraitDraft(this.round + 1)) return;
           }
           this.startRound(this.round + 1);
         });
@@ -693,6 +685,8 @@ export class MatchBoss {
       });
     } else {
       if (this.isInfinite && victory) {
+        // 超限的隐秘核心打穿之后本局继续（R16…）：记在 Match 上，结束时的结果页 / 结算页才会画出隐秘 boss 徽章。
+        this.hiddenCleared = true;
         this.later(this.scaled(DELAYS.SETTLE), () => {
           this.bossPool = null;
           this.startRound(this.round + 1);
@@ -715,63 +709,6 @@ export class MatchBoss {
       }
       this.later(this.scaled(DELAYS.SETTLE), () => this.finish({ victory: true, hiddenCleared: victory, reason: 'victory' }));
     }
-  }
-
-  /**
-   * 超限风险契约：Boss 轮 PREP 时给出三选一（每轮一次）。由 prep.js 的 enterPrep 调用。
-   */
-  offerBossContract() {
-    if (!this.isInfinite || !isInfiniteBossRound(this.round)) return null;
-    if (this.contractOffer && this.contractOffer.round === this.round) return this.contractOffer;
-    if (this.contract && this.contract.round === this.round) return null; // 本轮已经选过
-    this.contractOffer = {
-      round: this.round,
-      cards: BOSS_CONTRACTS.map((c) => ({ id: c.id, name: c.name, text: c.text, reward: c.reward })),
-    };
-    return this.contractOffer;
-  }
-
-  /**
-   * g.contract { id }：选择/放弃本轮契约。'none' = 不签。
-   * 只改本轮 Boss 波（bossWaves[0].wave），奖励直接发到玩家。
-   */
-  chooseContract(ps, id) {
-    if (!this.isInfinite) return fail(ERR.WRONG_PHASE);
-    if (this.phase !== PHASE.PREP) return fail(ERR.WRONG_PHASE);
-    const offer = this.contractOffer;
-    if (!offer || offer.round !== this.round) return fail(ERR.WRONG_PHASE);
-    if (!ps || !ps.alive) return fail(ERR.ELIMINATED);
-    if (id !== 'none') {
-      const card = BOSS_CONTRACTS.find((c) => c.id === id);
-      if (!card) return fail(ERR.BAD_TARGET);
-      const wave = this.bossWaves && this.bossWaves[0] && this.bossWaves[0].wave;
-      if (!wave || !Array.isArray(wave.spawns)) return fail(ERR.WRONG_PHASE);
-      if (id === 'elite') {
-        const base = wave.spawns.find((s) => s && s.tag !== 'boss' && !(s.preview && s.preview.boss))
-          || { enemyKey: 'enemy_1007_slime', routeIndex: 0, mods: { hpMul: 1, atkMul: 1, speedMul: 1 } };
-        wave.spawns.push({
-          time: 8, enemyKey: base.enemyKey, routeIndex: Number.isInteger(base.routeIndex) ? base.routeIndex : 1,
-          count: 1, interval: 0, mods: { ...(base.mods || {}) }, preview: { fly: false, elite: true, boss: false },
-        });
-        ps.funds = (Number(ps.funds) || 0) + 2;
-      } else if (id === 'time') {
-        wave.timeLimit = Math.min(Number(wave.timeLimit) || 180, 90);
-        ps.funds = (Number(ps.funds) || 0) + 2;
-      } else if (id === 'aspd') {
-        for (const s of wave.spawns) {
-          if (!s || (s.tag !== 'boss' && !(s.preview && s.preview.boss))) continue;
-          s.mods = { ...(s.mods || {}), atkMul: (Number(s.mods && s.mods.atkMul) || 1) * 1.2 };
-        }
-        this.traitBonusReroll = (this.traitBonusReroll || 0) + 1;
-      }
-      if (typeof ps.dirty === 'function') ps.dirty();
-      this.contract = { id, round: this.round };
-    } else {
-      this.contract = { id: 'none', round: this.round };
-    }
-    this.contractOffer = null;
-    this.markPublic();
-    return OK;
   }
 
   /**
@@ -831,7 +768,7 @@ export class MatchBoss {
     this.bossWaves = groups.map((g) => ({
       players: g.slice(),
       wave: buildInfiniteBossWave(this.gd, this.rngWaves, this.round,
-        this._infiniteRoutes(this.round, GEO.BOSS_RECT), { phase: 2, affix: this.roundBossAffix || null }),
+        this._infiniteRoutes(this.round, GEO.BOSS_RECT), { phase: 2 }),
     }));
     this.lastResults = new Map();
     this._finalEnding = null;

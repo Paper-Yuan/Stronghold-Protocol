@@ -145,12 +145,16 @@ test('F2 R25 的倒计时 = 130 s；切 2× 按游戏秒折算，不会把倒计
   assert.equal(m.gameSpeed, 4);
   assert.equal(m.deadline - m.sched.now(), 60000);
   assert.equal(m.overtimeAt - m.sched.now(), 75000);
-  // 回到 1×，把 R20 打完并在词条界面选一张（不撤退），继续到 R25
+  // 回到 1×，把 R20 打完、选掉词条三选一（不撤退），继续到 R25
   m.handle('p_0', { t: 'g.combatSpeed', speed: 1 });
-  h.drive(() => h.ended != null || m.phase === 'TRAIT_DRAFT');
-  assert.equal(m.phase, 'TRAIT_DRAFT');
-  assert.equal(m.handle('p_0', { t: 'g.traitChoice', idx: 0 }).ok, true);
-  h.drive(() => h.ended != null || (m.phase === 'FINAL_ASSAULT' && m.round === 25));
+  const seen = new Set();
+  const ok = h.drive(() => {
+    seen.add(m.phase);
+    return h.ended != null || (m.phase === 'FINAL_ASSAULT' && m.round === 25);
+  });
+  assert.equal(ok, true, 'R20 之后应推进到 R25 的 Boss 关');
+  assert.equal(seen.has('SP_DRAFT'), true, 'R20 清掉后开词条三选一（h.drive 替玩家选掉自己那一手）');
+  assert.equal(seen.has('TRAIT_DRAFT'), false, '旧版词条抉择（TRAIT_DRAFT）已删除');
   assert.equal(m.phase, 'FINAL_ASSAULT');
   assert.equal(m.round, 25);
   assert.equal(m.deadline - m._combatStartAt, 130000);
@@ -195,9 +199,12 @@ test('F3 超限 R20 Boss 后撤退：roundsPassed = 20（修前 14）', () => {
   const h = makeMatch({ mode: 'solo_infinite', difficulty: 'ABYSS', seed: 11, fake: true, script: () => ({ duration: 1, leaks: {}, bossDps: 1e9 }) }).start();
   h.autoHumans();
   const m = h.m;
-  assert.equal(h.drive(() => h.ended != null || m.phase === 'TRAIT_DRAFT'), true);
-  assert.equal(m.phase, 'TRAIT_DRAFT');
-  assert.equal(m.round, 20, '词条抉择开在 R20 的 Boss 清掉之后');
+  // 战术撤退现在挂在**新版词条三选一**（SP_DRAFT / family 'overlimit'）上，不再有旧版词条抉择（业主 2026-11-02）；
+  // 正常段 R3/R5/R8/R11 的那几次不给撤退，所以停到 R20 Boss 清掉后的那一次（sp.round = 21）。
+  assert.equal(h.drive(() => h.ended != null
+    || (m.phase === 'SP_DRAFT' && m.sp && m.sp.family === 'overlimit' && m.sp.round === 21)), true);
+  assert.equal(m.phase, 'SP_DRAFT');
+  assert.equal(m.round, 20, '词条三选一开在 R20 的 Boss 清掉之后、R21 还没进');
   assert.equal(m.handle('p_0', { t: 'g.retreat' }).ok, true);
   assert.equal(h.ended.reason, 'retreat');
   assert.equal(h.ended.roundsPassed, 20);

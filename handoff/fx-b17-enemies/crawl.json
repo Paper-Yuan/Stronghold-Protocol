@@ -1,0 +1,3131 @@
+{
+ "ids": [
+  "enemy_1201_sfzhi",
+  "enemy_1249_lysdb",
+  "enemy_1254_lypa",
+  "enemy_1275_dwlock",
+  "enemy_1373_ltnhor_2",
+  "enemy_1376_ltndru"
+ ],
+ "units": {
+  "enemy_1201_sfzhi": {
+   "kind": "enemy",
+   "prefab": "battle/enm_pfb_9.ab",
+   "rootClass": "Enemy",
+   "modes": [
+    {
+     "name": "Default",
+     "overrideStartEffect": null,
+     "overrideDeadEffect": null,
+     "attack": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 1,
+      "projectileKey": "projectile_enemy_sfzhi",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Default/Body/Attack"
+     }
+    }
+   ],
+   "startEffect": null,
+   "deadEffect": "enemy_sfzhi_die_01",
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.24,
+     0.24,
+     0.24
+    ]
+   },
+   "skills": {},
+   "projectiles": [
+    "projectile_enemy_sfzhi"
+   ],
+   "refs": [
+    "enemy_sfzhi_attack_hit_01",
+    "enemy_sfzhi_die_01",
+    "enemy_sfzhi_trail_01"
+   ],
+   "skin": "enemy_1201_sfzhi"
+  },
+  "enemy_1249_lysdb": {
+   "kind": "enemy",
+   "prefab": "battle/enm_pfb_11.ab",
+   "rootClass": "Enemy",
+   "modes": [
+    {
+     "name": "Default",
+     "overrideStartEffect": null,
+     "overrideDeadEffect": null,
+     "attack": null,
+     "combat": {
+      "class": "MeleeAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 1,
+      "node": "Default/Body/Combat",
+      "hit": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_lysdb_attack_hit"
+        ],
+        "oneshot": 1,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "useOwnerToTargetDirection": 0,
+        "playIfNotInputTarget": 0,
+        "playOnlyIfInputTarget": 0
+       }
+      ],
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_lysdb_attack_start"
+        ],
+        "oneshot": 0,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     }
+    }
+   ],
+   "startEffect": null,
+   "deadEffect": null,
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.26,
+     0.26,
+     0.26
+    ]
+   },
+   "skills": {},
+   "talents": {
+    "Shield": {
+     "nodes": [
+      {
+       "node": "Default/Body/Talent/Shield",
+       "class": "Talent",
+       "ability": "PassiveBuffAbility",
+       "mode": "Default",
+       "when": "passive"
+      }
+     ],
+     "bb": "Shield",
+     "effects": [
+      "enemy_lysdb_attack_buff"
+     ],
+     "projectiles": [],
+     "uses": [
+      {
+       "role": "loop",
+       "keys": [
+        "enemy_lysdb_attack_buff"
+       ],
+       "from": "PassiveBuffAbility._buffs",
+       "node": "Default/Body/Talent/Shield",
+       "on": "owner",
+       "buff": "lysdb[damage_block_once]",
+       "template": "enemy_lysdb[damage_block_fixed]",
+       "life": {
+        "type": "INFINITY"
+       },
+       "mode": "Default"
+      }
+     ],
+     "roles": {
+      "loop": [
+       "enemy_lysdb_attack_buff"
+      ]
+     },
+     "unclassified": [],
+     "abilities": []
+    }
+   },
+   "projectiles": [],
+   "refs": [
+    "enemy_lysdb_attack_buff",
+    "enemy_lysdb_attack_hit",
+    "enemy_lysdb_attack_start"
+   ],
+   "skin": "enemy_1249_lysdb"
+  },
+  "enemy_1254_lypa": {
+   "kind": "enemy",
+   "prefab": "battle/enm_pfb_11.ab",
+   "rootClass": "Enemy",
+   "modes": [
+    {
+     "name": "Normal",
+     "overrideStartEffect": null,
+     "overrideDeadEffect": null,
+     "attack": null,
+     "combat": {
+      "class": "AbilityRandomGroup",
+      "node": "Mode/Normal/Body/RandomAnimatedCombat",
+      "abilities": [
+       {
+        "class": "MeleeAttack",
+        "animKey": "Attack_A",
+        "attackType": 1,
+        "damageType": 1,
+        "node": "Mode/Normal/Body/RandomAnimatedCombat/Combat",
+        "hit": [
+         {
+          "directionType": 0,
+          "effects": [
+           "enemy_lypa_attack_hit"
+          ],
+          "oneshot": 1,
+          "endEvent": 3,
+          "onlyOnce": 0,
+          "useFourDirectionalFace": 0,
+          "useOwnerToTargetDirection": 0,
+          "playIfNotInputTarget": 0,
+          "playOnlyIfInputTarget": 0
+         }
+        ],
+        "cast": [
+         {
+          "directionType": 0,
+          "effects": [
+           "enemy_lypa_attack_start"
+          ],
+          "oneshot": 0,
+          "startEvent": 2,
+          "endEvent": 3,
+          "onlyOnce": 0,
+          "useFourDirectionalFace": 0,
+          "delayIfFirstAttack": 0.0,
+          "hookEffectAfterFirstAttack": ""
+         }
+        ]
+       },
+       {
+        "class": "MeleeAttack",
+        "animKey": "Attack_B",
+        "attackType": 1,
+        "damageType": 1,
+        "node": "Mode/Normal/Body/RandomAnimatedCombat/Combat_2",
+        "hit": [
+         {
+          "directionType": 0,
+          "effects": [
+           "enemy_lypa_attack_hit"
+          ],
+          "oneshot": 1,
+          "endEvent": 3,
+          "onlyOnce": 0,
+          "useFourDirectionalFace": 0,
+          "useOwnerToTargetDirection": 0,
+          "playIfNotInputTarget": 0,
+          "playOnlyIfInputTarget": 0
+         }
+        ],
+        "cast": [
+         {
+          "directionType": 0,
+          "effects": [
+           "enemy_lypa_attack_start"
+          ],
+          "oneshot": 0,
+          "startEvent": 2,
+          "endEvent": 3,
+          "onlyOnce": 0,
+          "useFourDirectionalFace": 0,
+          "delayIfFirstAttack": 0.0,
+          "hookEffectAfterFirstAttack": ""
+         }
+        ]
+       }
+      ],
+      "select": {
+       "method": "random"
+      }
+     }
+    }
+   ],
+   "startEffect": null,
+   "deadEffect": null,
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.26,
+     0.26,
+     0.26
+    ]
+   },
+   "skills": {},
+   "projectiles": [],
+   "refs": [
+    "enemy_lypa_attack_hit",
+    "enemy_lypa_attack_start"
+   ],
+   "skin": "enemy_1254_lypa"
+  },
+  "enemy_1275_dwlock": {
+   "kind": "enemy",
+   "prefab": "battle/enm_pfb_11.ab",
+   "rootClass": "Enemy",
+   "modes": [
+    {
+     "name": "Default",
+     "overrideStartEffect": null,
+     "overrideDeadEffect": null,
+     "attack": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 2,
+      "projectileKey": "projectile_enemy_dwlock",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Default/Body/Attack",
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_dwlock_attack_start_01"
+        ],
+        "oneshot": 1,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     }
+    }
+   ],
+   "startEffect": null,
+   "deadEffect": null,
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.24,
+     0.24,
+     0.24
+    ]
+   },
+   "skills": {
+    "deatheye": {
+     "rootClass": "EnemySkill",
+     "rootAbility": "AbilitySequenceGroup",
+     "effects": [
+      "enemy_dwlock_skill_hit_01",
+      "enemy_dwlock_skill_start_01"
+     ],
+     "projectiles": [
+      "projectile_enemy_dwlock_charge",
+      "projectile_enemy_dwlock_line"
+     ],
+     "mode": null,
+     "uses": [
+      {
+       "role": "hit",
+       "keys": [
+        "enemy_dwlock_skill_hit_01"
+       ],
+       "from": "UberEffectEmitter._hitEffects",
+       "node": "LineAttack",
+       "ability": "RangedAttack",
+       "endEvent": "ON_CAST_END",
+       "oneshot": false,
+       "list": "hit",
+       "projectileKey": "projectile_enemy_dwlock_line"
+      },
+      {
+       "role": "loop",
+       "keys": [
+        "enemy_dwlock_skill_start_01"
+       ],
+       "from": "UberEffectEmitter._castEffects",
+       "node": "LineAttack",
+       "ability": "RangedAttack",
+       "startEvent": "ON_CAST_START",
+       "endEvent": "ON_CAST_END",
+       "oneshot": false,
+       "list": "cast",
+       "projectileKey": "projectile_enemy_dwlock_line"
+      }
+     ],
+     "roles": {
+      "loop": [
+       "enemy_dwlock_skill_start_01"
+      ],
+      "hit": [
+       "enemy_dwlock_skill_hit_01"
+      ]
+     },
+     "unclassified": [],
+     "abilities": [
+      {
+       "node": "DeathEye",
+       "class": "AbilitySequenceGroup",
+       "select": {
+        "method": "sequence"
+       }
+      },
+      {
+       "node": "ChargeAttack",
+       "class": "RangedAttack",
+       "animKey": "",
+       "attackType": 1,
+       "damageType": 2,
+       "projectileKey": "projectile_enemy_dwlock_charge",
+       "extraProjectileKeys": [],
+       "projectileDestination": 0,
+       "mount": "MUZZLE"
+      },
+      {
+       "node": "LineAttack",
+       "class": "RangedAttack",
+       "animKey": "",
+       "attackType": 4,
+       "damageType": 2,
+       "projectileKey": "projectile_enemy_dwlock_line",
+       "extraProjectileKeys": [],
+       "projectileDestination": 0,
+       "mount": "MUZZLE"
+      }
+     ],
+     "nodes": [
+      "Skills/DeathEye"
+     ]
+    }
+   },
+   "projectiles": [
+    "projectile_enemy_dwlock",
+    "projectile_enemy_dwlock_charge",
+    "projectile_enemy_dwlock_line"
+   ],
+   "refs": [
+    "enemy_dwlock_attack_hit_01",
+    "enemy_dwlock_attack_start_01",
+    "enemy_dwlock_attack_trail_01",
+    "enemy_dwlock_skill_hit_01",
+    "enemy_dwlock_skill_hit_02",
+    "enemy_dwlock_skill_line_01",
+    "enemy_dwlock_skill_start_01"
+   ],
+   "skin": "enemy_1275_dwlock"
+  },
+  "enemy_1373_ltnhor_2": {
+   "kind": "enemy",
+   "prefab": "battle/enm_pfb_15.ab",
+   "rootClass": "Enemy",
+   "modes": [
+    {
+     "name": "Default",
+     "overrideStartEffect": null,
+     "overrideDeadEffect": null,
+     "attack": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 1,
+      "projectileKey": "projectile_enemy_ltnhor",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Modes/Default/Body/Attack",
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_ltnhor_attack_start_01"
+        ],
+        "oneshot": 1,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     },
+     "combat": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 1,
+      "projectileKey": "projectile_enemy_ltnhor",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Modes/Default/Body/Combat",
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_ltnhor_attack_start_01"
+        ],
+        "oneshot": 1,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     }
+    },
+    {
+     "name": "Enthu",
+     "overrideStartEffect": null,
+     "overrideDeadEffect": null,
+     "attack": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 2,
+      "projectileKey": "projectile_enemy_ltnhor_enthu",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Modes/Enthu/Body/Attack",
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_ltnhor_attack_ap_start_01"
+        ],
+        "oneshot": 1,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     },
+     "combat": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 2,
+      "projectileKey": "projectile_enemy_ltnhor_enthu",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Modes/Enthu/Body/Combat",
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_ltnhor_attack_ap_start_01"
+        ],
+        "oneshot": 1,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     }
+    }
+   ],
+   "startEffect": null,
+   "deadEffect": null,
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.27,
+     0.27,
+     0.27
+    ]
+   },
+   "skills": {
+    "attacktwotarget": {
+     "rootClass": "EnemySkill",
+     "rootAbility": "RangedAttack",
+     "effects": [
+      "enemy_ltnhor_attack_start_01"
+     ],
+     "projectiles": [
+      "projectile_enemy_ltnhor"
+     ],
+     "mode": null,
+     "uses": [
+      {
+       "role": "start",
+       "keys": [
+        "enemy_ltnhor_attack_start_01"
+       ],
+       "from": "UberEffectEmitter._castEffects",
+       "node": "attackTwoTarget",
+       "ability": "RangedAttack",
+       "startEvent": "ON_CAST_START",
+       "endEvent": "ON_CAST_END",
+       "oneshot": true,
+       "list": "cast",
+       "projectileKey": "projectile_enemy_ltnhor"
+      }
+     ],
+     "roles": {
+      "start": [
+       "enemy_ltnhor_attack_start_01"
+      ]
+     },
+     "unclassified": [],
+     "abilities": [
+      {
+       "node": "attackTwoTarget",
+       "class": "RangedAttack",
+       "animKey": "Attack",
+       "attackType": 1,
+       "damageType": 1,
+       "projectileKey": "projectile_enemy_ltnhor",
+       "extraProjectileKeys": [],
+       "projectileDestination": 0,
+       "mount": "MUZZLE"
+      }
+     ],
+     "nodes": [
+      "Modes/Default/Body/Skills/attackTwoTarget"
+     ],
+     "inModes": [
+      "Default"
+     ]
+    },
+    "attacktwotarget_enthu": {
+     "rootClass": "EnemySkill",
+     "rootAbility": "RangedAttack",
+     "effects": [
+      "enemy_ltnhor_attack_ap_start_01"
+     ],
+     "projectiles": [
+      "projectile_enemy_ltnhor_enthu"
+     ],
+     "mode": null,
+     "uses": [
+      {
+       "role": "start",
+       "keys": [
+        "enemy_ltnhor_attack_ap_start_01"
+       ],
+       "from": "UberEffectEmitter._castEffects",
+       "node": "attackTwoTarget_enthu",
+       "ability": "RangedAttack",
+       "startEvent": "ON_CAST_START",
+       "endEvent": "ON_CAST_END",
+       "oneshot": true,
+       "list": "cast",
+       "projectileKey": "projectile_enemy_ltnhor_enthu"
+      }
+     ],
+     "roles": {
+      "start": [
+       "enemy_ltnhor_attack_ap_start_01"
+      ]
+     },
+     "unclassified": [],
+     "abilities": [
+      {
+       "node": "attackTwoTarget_enthu",
+       "class": "RangedAttack",
+       "animKey": "Attack",
+       "attackType": 1,
+       "damageType": 2,
+       "projectileKey": "projectile_enemy_ltnhor_enthu",
+       "extraProjectileKeys": [],
+       "projectileDestination": 0,
+       "mount": "MUZZLE"
+      }
+     ],
+     "nodes": [
+      "Modes/Enthu/Body/Skills/attackTwoTarget_enthu"
+     ],
+     "inModes": [
+      "Enthu"
+     ]
+    }
+   },
+   "talents": {
+    "switchMode": {
+     "nodes": [
+      {
+       "node": "Talents/switchMode",
+       "class": "Talent",
+       "ability": "PassiveBuffAbility",
+       "when": "passive",
+       "switchMode": [
+        {
+         "mode": "Enthu",
+         "restore": false,
+         "event": "ON_BUFF_TRIGGER",
+         "buff": "enemy_act29side[siwtch_mode_enthu]"
+        },
+        {
+         "mode": "Enthu",
+         "restore": false,
+         "event": "ON_BUFF_TRIGGER",
+         "buff": "enemy_act29side[siwtch_mode_enthu]"
+        }
+       ]
+      }
+     ],
+     "bb": "switchMode",
+     "effects": [
+      "common_radical_01",
+      "common_radical_02"
+     ],
+     "projectiles": [],
+     "uses": [
+      {
+       "role": "loop",
+       "keys": [
+        "common_radical_02"
+       ],
+       "from": "PassiveBuffAbility._buffs → template enemy_act29side[siwtch_mode_enthu]",
+       "event": "ON_BUFF_TRIGGER",
+       "action": "CreateBuff",
+       "on": "owner",
+       "buff": "enemy_act29side[siwtch_mode_enthu]",
+       "node": "Talents/switchMode",
+       "life": {
+        "type": "INFINITY",
+        "tick": 0.2
+       }
+      },
+      {
+       "role": "loop",
+       "keys": [
+        "common_radical_01"
+       ],
+       "from": "PassiveBuffAbility._buffs → template enemy_act29side[siwtch_mode_enthu]",
+       "event": "ON_BUFF_START",
+       "action": "CreateBuff",
+       "on": "owner",
+       "buff": "enemy_act29side[siwtch_mode_enthu]",
+       "node": "Talents/switchMode",
+       "life": {
+        "type": "INFINITY",
+        "tick": 0.2
+       }
+      },
+      {
+       "role": "loop",
+       "keys": [
+        "common_radical_01"
+       ],
+       "from": "PassiveBuffAbility._buffs → template enemy_act29side[siwtch_mode_enthu]",
+       "event": "ON_BUFF_START",
+       "action": "CreateBuff",
+       "on": "owner",
+       "buff": "enemy_act29side[siwtch_mode_enthu]",
+       "node": "Talents/switchMode",
+       "life": {
+        "type": "INFINITY",
+        "tick": 0.2
+       }
+      }
+     ],
+     "roles": {
+      "loop": [
+       "common_radical_02",
+       "common_radical_01"
+      ]
+     },
+     "unclassified": [],
+     "abilities": []
+    }
+   },
+   "projectiles": [
+    "projectile_enemy_ltnhor",
+    "projectile_enemy_ltnhor_enthu"
+   ],
+   "refs": [
+    "common_radical_01",
+    "common_radical_02",
+    "enemy_ltnhor_attack_ap_start_01",
+    "enemy_ltnhor_attack_ap_trail_01",
+    "enemy_ltnhor_attack_start_01",
+    "enemy_ltnhor_attack_trail_01",
+    "enemy_ltnhor_attact_ap_hit_01",
+    "enemy_ltnhor_attact_hit_01"
+   ],
+   "skin": "enemy_1373_ltnhor_2"
+  },
+  "enemy_1376_ltndru": {
+   "kind": "enemy",
+   "prefab": "battle/enm_pfb_15.ab",
+   "rootClass": "Enemy",
+   "modes": [
+    {
+     "name": "Default",
+     "overrideStartEffect": null,
+     "overrideDeadEffect": null,
+     "attack": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 2,
+      "projectileKey": "projectile_enemy_ltndru",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Modes/Default/Body/Attack",
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_ltndru_attack_ap_start_01"
+        ],
+        "oneshot": 1,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     },
+     "combat": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 2,
+      "projectileKey": "projectile_enemy_ltndru",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Modes/Default/Body/Combat",
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_ltndru_attack_ap_start_01"
+        ],
+        "oneshot": 1,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     }
+    },
+    {
+     "name": "Enthu",
+     "overrideStartEffect": null,
+     "overrideDeadEffect": null,
+     "attack": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 2,
+      "projectileKey": "projectile_enemy_ltndru",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Modes/Enthu/Body/Attack",
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_ltndru_attack_ap_start_01"
+        ],
+        "oneshot": 1,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     },
+     "combat": {
+      "class": "RangedAttack",
+      "animKey": "Attack",
+      "attackType": 1,
+      "damageType": 2,
+      "projectileKey": "projectile_enemy_ltndru",
+      "extraProjectileKeys": [],
+      "projectileDestination": 0,
+      "mount": "MUZZLE",
+      "node": "Modes/Enthu/Body/Combat",
+      "cast": [
+       {
+        "directionType": 0,
+        "effects": [
+         "enemy_ltndru_attack_ap_start_01"
+        ],
+        "oneshot": 1,
+        "startEvent": 2,
+        "endEvent": 3,
+        "onlyOnce": 0,
+        "useFourDirectionalFace": 0,
+        "delayIfFirstAttack": 0.0,
+        "hookEffectAfterFirstAttack": ""
+       }
+      ]
+     }
+    }
+   ],
+   "startEffect": null,
+   "deadEffect": null,
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.27,
+     0.27,
+     0.27
+    ]
+   },
+   "skills": {
+    "aoeattack": {
+     "rootClass": "EnemySkill",
+     "rootAbility": "AnimatedActionToOwnerAbility",
+     "effects": [
+      "enemy_ltndru_attack_ap_start_01",
+      "enemy_ltndru_attack_ap_start_02"
+     ],
+     "projectiles": [],
+     "mode": null,
+     "uses": [
+      {
+       "role": "start",
+       "keys": [
+        "enemy_ltndru_attack_ap_start_01"
+       ],
+       "from": "UberEffectEmitter._castEffects",
+       "node": "aoeAttack",
+       "ability": "AnimatedActionToOwnerAbility",
+       "startEvent": "ON_CAST_START",
+       "endEvent": "ON_CAST_END",
+       "oneshot": true,
+       "list": "cast"
+      },
+      {
+       "role": "loop",
+       "keys": [
+        "enemy_ltndru_attack_ap_start_02"
+       ],
+       "from": "UberEffectEmitter._castEffects",
+       "node": "aoeAttack",
+       "ability": "AnimatedActionToOwnerAbility",
+       "startEvent": "ON_CAST_START",
+       "endEvent": "ON_CAST_END",
+       "oneshot": false,
+       "list": "cast"
+      }
+     ],
+     "roles": {
+      "start": [
+       "enemy_ltndru_attack_ap_start_01"
+      ],
+      "loop": [
+       "enemy_ltndru_attack_ap_start_02"
+      ]
+     },
+     "unclassified": [],
+     "abilities": [
+      {
+       "node": "aoeAttack",
+       "class": "AnimatedActionToOwnerAbility",
+       "animKey": "Attack"
+      }
+     ],
+     "nodes": [
+      "Modes/Default/Body/Skills/aoeAttack"
+     ],
+     "inModes": [
+      "Default"
+     ]
+    },
+    "aoeattack_enthu": {
+     "rootClass": "EnemySkill",
+     "rootAbility": "AnimatedActionToOwnerAbility",
+     "effects": [
+      "enemy_ltndru_attack_ap_start_01",
+      "enemy_ltndru_attack_ap_start_03"
+     ],
+     "projectiles": [],
+     "mode": null,
+     "uses": [
+      {
+       "role": "start",
+       "keys": [
+        "enemy_ltndru_attack_ap_start_01"
+       ],
+       "from": "UberEffectEmitter._castEffects",
+       "node": "aoeAttack_enthu",
+       "ability": "AnimatedActionToOwnerAbility",
+       "startEvent": "ON_CAST_START",
+       "endEvent": "ON_CAST_END",
+       "oneshot": true,
+       "list": "cast"
+      },
+      {
+       "role": "loop",
+       "keys": [
+        "enemy_ltndru_attack_ap_start_03"
+       ],
+       "from": "UberEffectEmitter._castEffects",
+       "node": "aoeAttack_enthu",
+       "ability": "AnimatedActionToOwnerAbility",
+       "startEvent": "ON_CAST_START",
+       "endEvent": "ON_CAST_END",
+       "oneshot": false,
+       "list": "cast"
+      }
+     ],
+     "roles": {
+      "start": [
+       "enemy_ltndru_attack_ap_start_01"
+      ],
+      "loop": [
+       "enemy_ltndru_attack_ap_start_03"
+      ]
+     },
+     "unclassified": [],
+     "abilities": [
+      {
+       "node": "aoeAttack_enthu",
+       "class": "AnimatedActionToOwnerAbility",
+       "animKey": "Attack"
+      }
+     ],
+     "nodes": [
+      "Modes/Enthu/Body/Skills/aoeAttack_enthu"
+     ],
+     "inModes": [
+      "Enthu"
+     ]
+    }
+   },
+   "talents": {
+    "switchMode": {
+     "nodes": [
+      {
+       "node": "Talents/switchMode",
+       "class": "Talent",
+       "ability": "PassiveBuffAbility",
+       "when": "passive",
+       "switchMode": [
+        {
+         "mode": "Enthu",
+         "restore": false,
+         "event": "ON_BUFF_TRIGGER",
+         "buff": "enemy_act29side[siwtch_mode_enthu]"
+        },
+        {
+         "mode": "Enthu",
+         "restore": false,
+         "event": "ON_BUFF_TRIGGER",
+         "buff": "enemy_act29side[siwtch_mode_enthu]"
+        }
+       ]
+      }
+     ],
+     "bb": "switchMode",
+     "effects": [
+      "common_radical_01",
+      "common_radical_02"
+     ],
+     "projectiles": [],
+     "uses": [
+      {
+       "role": "loop",
+       "keys": [
+        "common_radical_02"
+       ],
+       "from": "PassiveBuffAbility._buffs → template enemy_act29side[siwtch_mode_enthu]",
+       "event": "ON_BUFF_TRIGGER",
+       "action": "CreateBuff",
+       "on": "owner",
+       "buff": "enemy_act29side[siwtch_mode_enthu]",
+       "node": "Talents/switchMode",
+       "life": {
+        "type": "INFINITY",
+        "tick": 0.2
+       }
+      },
+      {
+       "role": "loop",
+       "keys": [
+        "common_radical_01"
+       ],
+       "from": "PassiveBuffAbility._buffs → template enemy_act29side[siwtch_mode_enthu]",
+       "event": "ON_BUFF_START",
+       "action": "CreateBuff",
+       "on": "owner",
+       "buff": "enemy_act29side[siwtch_mode_enthu]",
+       "node": "Talents/switchMode",
+       "life": {
+        "type": "INFINITY",
+        "tick": 0.2
+       }
+      },
+      {
+       "role": "loop",
+       "keys": [
+        "common_radical_01"
+       ],
+       "from": "PassiveBuffAbility._buffs → template enemy_act29side[siwtch_mode_enthu]",
+       "event": "ON_BUFF_START",
+       "action": "CreateBuff",
+       "on": "owner",
+       "buff": "enemy_act29side[siwtch_mode_enthu]",
+       "node": "Talents/switchMode",
+       "life": {
+        "type": "INFINITY",
+        "tick": 0.2
+       }
+      }
+     ],
+     "roles": {
+      "loop": [
+       "common_radical_02",
+       "common_radical_01"
+      ]
+     },
+     "unclassified": [],
+     "abilities": []
+    }
+   },
+   "projectiles": [
+    "projectile_enemy_ltndru"
+   ],
+   "refs": [
+    "common_radical_01",
+    "common_radical_02",
+    "enemy_ltndru_attack_ap_start_01",
+    "enemy_ltndru_attack_ap_start_02",
+    "enemy_ltndru_attack_ap_start_03",
+    "enemy_ltndru_attack_ap_trail_01",
+    "enemy_ltndru_attact_ap_hit_01"
+   ],
+   "skin": "enemy_1376_ltndru"
+  }
+ },
+ "projectiles": {
+  "projectile_enemy_sfzhi": {
+   "rolesVersion": 1,
+   "main": "enemy_sfzhi_trail_01",
+   "lifeTime": 10,
+   "movement": {
+    "class": "AdvancedMovement",
+    "rotateToTarget": 1,
+    "forceReachedWhenTimeup": 1,
+    "useSourceDirection": 0,
+    "useTargetDirection": 0,
+    "useStartToTarget": 0,
+    "awayFromSourceAsDirection": 0,
+    "flyToTargetLocationOnly": 0,
+    "useSourceDirectionRandomArcAngleStart": 0,
+    "useSourceToTargetRandomArcAngleStart": 0,
+    "useSourceDirectionArcAngleWithRatio": 0,
+    "useSourceToTargetArcAngleWithRatio": 0,
+    "sourceDirectionArcAngleRatio": 0,
+    "sourceToTargetArcAngle": 0,
+    "adjustSourceToTargetArcAngleBySourceFace": 0,
+    "flyToPredefinedLocation": 0,
+    "predefinedLocation": 0,
+    "freezeRotationZ": 0,
+    "freezeRotationXY": 0,
+    "exactMatchCameraForward": 0,
+    "resetToTargetPosWhenReached": 0,
+    "resetToTracetargetMapPosV3": 0,
+    "handleWithIBuildableTarget": 0,
+    "forceResetToTargetPosWhenReached": 0,
+    "fixProjectileZWhenReached": 0,
+    "fixOnProjectileReached": 0,
+    "onlyReachedInTime": 0,
+    "moveType": 1,
+    "moveTypeData": {
+     "data": []
+    },
+    "speed": 10,
+    "speedKey": "",
+    "distance": 0,
+    "comeBack": 0,
+    "comeBackSpeedScale": 0.25,
+    "delayToStart": 0,
+    "delayAfterReached": 0,
+    "delayToReachAfterHit": 0,
+    "clearTraceTargetWhenReached": 1,
+    "updateDelayTimeOnlyOnce": 0,
+    "skipSmoothLerpDirection": 0,
+    "addInertia": 0,
+    "turnSpeed": 0,
+    "useDynamicSpeed": 0,
+    "deltaSpeedPerSec": 0,
+    "finalSpeed": 0,
+    "randomOffset": [
+     0,
+     0,
+     0
+    ],
+    "forceUseTargetMountPoint": 0,
+    "rotateToTargetOnDelayToStart": 0,
+    "drawFuncTurnAndWaveDebugLine": 0,
+    "fixProjectileHasReached": 0
+   },
+   "behaviours": [
+    {
+     "class": "SimpleProjectile",
+     "node": "projectile_enemy_sfzhi",
+     "fields": {
+      "_randomDelayToBorn": 0,
+      "_randomDelayToBornKey": "",
+      "_keepAlreadyHitTime": -1,
+      "_mainEffect": "enemy_sfzhi_trail_01",
+      "_clearMainEffectWhenReached": 1,
+      "_actionController": {
+       "_detachBuffsWhenTargetLeave": 0,
+       "_detachAllBuffsWhenStopped": 0,
+       "_onlyAddBuffsToTraceTarget": 0,
+       "_onlyAddBuffsToTargetOnce": 0,
+       "_dontAddBuffs": 0,
+       "_excludeAttachments": 0,
+       "_useSelfBlackboard": 0,
+       "_extraBuffsInTheEnd": [],
+       "_useExtraBuffsWhenStopHit": 0,
+       "_addExtraBuffsWhenReached": 0,
+       "_detachAllExtraBuffsWhenStopped": 0
+      },
+      "_fixDealHitTargetLeft": 0,
+      "_stopGraphicProjectileWhenClearMainEffect": 0,
+      "_overrideAudioSignal": "",
+      "_fireProjectileReachedEvent": 0,
+      "_eliminatableStatus": 0,
+      "_movementAdjustableStatus": 0,
+      "_managedBySource": 0,
+      "_projectileType": 0,
+      "_containsChildrenBehaviours": 0,
+      "_canHitSameTargetMultipleTimes": 0,
+      "_lifeTimeType": 1,
+      "_lifeTime": 10,
+      "_getLifeTimeFromBB": 0,
+      "_hitNumType": 1,
+      "_maxHitNum": 1,
+      "_getMaxHitNumFromBB": 0,
+      "_maxHitNumBBKey": "",
+      "_stopAfterMaxHit": 1,
+      "_stopAfterFirstHit": 0,
+      "_stopWhenSourceInvalid": 0,
+      "_alwaysHitTraceTargetInTheEnd": 1,
+      "_alwaysHitTraceTargetWhenReached": 0,
+      "_alwaysReachInTheEnd": 0,
+      "_limitedMaxHitNumToSourceBlockedCnt": 0,
+      "_allowZeroBlockCntLimit": 0
+     }
+    },
+    {
+     "class": "AdvancedMovement",
+     "node": "projectile_enemy_sfzhi",
+     "fields": {
+      "_rotateToTarget": 1,
+      "_forceReachedWhenTimeup": 1,
+      "_useSourceDirection": 0,
+      "_useTargetDirection": 0,
+      "_useStartToTarget": 0,
+      "_awayFromSourceAsDirection": 0,
+      "_flyToTargetLocationOnly": 0,
+      "_useSourceDirectionRandomArcAngleStart": 0,
+      "_useSourceToTargetRandomArcAngleStart": 0,
+      "_useSourceDirectionArcAngleWithRatio": 0,
+      "_useSourceToTargetArcAngleWithRatio": 0,
+      "_sourceDirectionArcAngleRatio": 0,
+      "_sourceToTargetArcAngle": 0,
+      "_adjustSourceToTargetArcAngleBySourceFace": 0,
+      "_flyToPredefinedLocation": 0,
+      "_predefinedLocation": 0,
+      "_freezeRotationZ": 0,
+      "_freezeRotationXY": 0,
+      "_exactMatchCameraForward": 0,
+      "_resetToTargetPosWhenReached": 0,
+      "_resetToTracetargetMapPosV3": 0,
+      "_handleWithIBuildableTarget": 0,
+      "_forceResetToTargetPosWhenReached": 0,
+      "_fixProjectileZWhenReached": 0,
+      "_fixOnProjectileReached": 0,
+      "_onlyReachedInTime": 0,
+      "_moveType": 1,
+      "_moveTypeData": {
+       "data": []
+      },
+      "_speed": 10,
+      "_speedKey": "",
+      "_distance": 0,
+      "_comeBack": 0,
+      "_comeBackSpeedScale": 0.25,
+      "_delayToStart": 0,
+      "_delayAfterReached": 0,
+      "_delayToReachAfterHit": 0,
+      "_clearTraceTargetWhenReached": 1,
+      "_updateDelayTimeOnlyOnce": 0,
+      "_skipSmoothLerpDirection": 0,
+      "_addInertia": 0,
+      "_turnSpeed": 0,
+      "_useDynamicSpeed": 0,
+      "_deltaSpeedPerSec": 0,
+      "_finalSpeed": 0,
+      "_randomOffset": [
+       0,
+       0,
+       0
+      ],
+      "_forceUseTargetMountPoint": 0,
+      "_rotateToTargetOnDelayToStart": 0,
+      "_drawFuncTurnAndWaveDebugLine": 0,
+      "_fixProjectileHasReached": 0
+     }
+    },
+    {
+     "class": "EffectBehaviour",
+     "node": "projectile_enemy_sfzhi",
+     "fields": {
+      "_effectsWhenStart": [],
+      "_effectsWhenReached": [],
+      "_effectsWhenHit": [
+       "enemy_sfzhi_attack_hit_01"
+      ],
+      "_effectsToTargetWhenStart": [],
+      "_effectsToTileWhenStart": [],
+      "_effectsWhenStop": [],
+      "_effectOnTrigger": [],
+      "_replaceHitEffectAfterFirstHit": 0,
+      "_repalceEffectsWhenHit": [],
+      "_onlyPlayHitEffectOnTraceTarget": 0,
+      "_onlyPlayHitEffectOnNotTraceTarget": 0,
+      "_onlyPlayHitEffectOnce": 0,
+      "_clearHitEffectOnStop": 0,
+      "_clearPlayEffectOnStop": 0,
+      "_clearEffectsOnTileOnStop": 0,
+      "_clearReachedEffectWhenStop": 0,
+      "_alwaysPlayStartEffects": 0,
+      "_playStartEffectOnlyOnProjectile": 0,
+      "_useSourceFaceVector": 0,
+      "_useSourceFaceVectorOnHit": 0,
+      "_useSourceFaceVectorOnStart": 0,
+      "_forceReachTargetGround": 0,
+      "_followTargetGround": 0,
+      "_replaceMainEffectWhenReach": 0,
+      "_mainEffectToReplace": "",
+      "_useTraceTargetWhenReach": 0,
+      "_setReachEffectOnProjectile": 0,
+      "_syncEffectScaleViaProjectile": 0
+     }
+    }
+   ],
+   "onHit": [
+    "enemy_sfzhi_attack_hit_01"
+   ],
+   "effects": [
+    "enemy_sfzhi_attack_hit_01",
+    "enemy_sfzhi_trail_01"
+   ],
+   "projectiles": []
+  },
+  "projectile_enemy_dwlock": {
+   "rolesVersion": 1,
+   "main": "enemy_dwlock_attack_trail_01",
+   "lifeTime": 10,
+   "movement": {
+    "class": "AdvancedMovement",
+    "rotateToTarget": 0,
+    "forceReachedWhenTimeup": 1,
+    "useSourceDirection": 0,
+    "useTargetDirection": 0,
+    "useStartToTarget": 0,
+    "awayFromSourceAsDirection": 0,
+    "flyToTargetLocationOnly": 0,
+    "useSourceDirectionRandomArcAngleStart": 0,
+    "useSourceToTargetRandomArcAngleStart": 0,
+    "useSourceDirectionArcAngleWithRatio": 0,
+    "useSourceToTargetArcAngleWithRatio": 0,
+    "sourceDirectionArcAngleRatio": 0,
+    "sourceToTargetArcAngle": 0,
+    "adjustSourceToTargetArcAngleBySourceFace": 0,
+    "flyToPredefinedLocation": 0,
+    "predefinedLocation": 0,
+    "freezeRotationZ": 0,
+    "freezeRotationXY": 0,
+    "exactMatchCameraForward": 0,
+    "resetToTargetPosWhenReached": 0,
+    "resetToTracetargetMapPosV3": 0,
+    "handleWithIBuildableTarget": 0,
+    "forceResetToTargetPosWhenReached": 0,
+    "fixProjectileZWhenReached": 0,
+    "fixOnProjectileReached": 0,
+    "onlyReachedInTime": 0,
+    "moveType": 1,
+    "moveTypeData": {
+     "data": []
+    },
+    "speed": 10,
+    "speedKey": "",
+    "distance": 0,
+    "comeBack": 0,
+    "comeBackSpeedScale": 0.25,
+    "delayToStart": 0,
+    "delayAfterReached": 0,
+    "delayToReachAfterHit": 0,
+    "clearTraceTargetWhenReached": 1,
+    "updateDelayTimeOnlyOnce": 0,
+    "skipSmoothLerpDirection": 0,
+    "addInertia": 0,
+    "turnSpeed": 0,
+    "useDynamicSpeed": 0,
+    "deltaSpeedPerSec": 0,
+    "finalSpeed": 0,
+    "randomOffset": [
+     0,
+     0,
+     0
+    ],
+    "forceUseTargetMountPoint": 0,
+    "rotateToTargetOnDelayToStart": 0,
+    "drawFuncTurnAndWaveDebugLine": 0,
+    "fixProjectileHasReached": 0
+   },
+   "behaviours": [
+    {
+     "class": "SimpleProjectile",
+     "node": "projectile_enemy_dwlock",
+     "fields": {
+      "_randomDelayToBorn": 0,
+      "_randomDelayToBornKey": "",
+      "_keepAlreadyHitTime": -1,
+      "_mainEffect": "enemy_dwlock_attack_trail_01",
+      "_clearMainEffectWhenReached": 0,
+      "_actionController": {
+       "_detachBuffsWhenTargetLeave": 0,
+       "_detachAllBuffsWhenStopped": 0,
+       "_onlyAddBuffsToTraceTarget": 0,
+       "_onlyAddBuffsToTargetOnce": 0,
+       "_dontAddBuffs": 0,
+       "_excludeAttachments": 0,
+       "_useSelfBlackboard": 0,
+       "_extraBuffsInTheEnd": [],
+       "_useExtraBuffsWhenStopHit": 0,
+       "_addExtraBuffsWhenReached": 0,
+       "_detachAllExtraBuffsWhenStopped": 0
+      },
+      "_fixDealHitTargetLeft": 0,
+      "_stopGraphicProjectileWhenClearMainEffect": 0,
+      "_overrideAudioSignal": "",
+      "_fireProjectileReachedEvent": 0,
+      "_eliminatableStatus": 0,
+      "_movementAdjustableStatus": 0,
+      "_managedBySource": 0,
+      "_projectileType": 0,
+      "_containsChildrenBehaviours": 0,
+      "_canHitSameTargetMultipleTimes": 0,
+      "_lifeTimeType": 1,
+      "_lifeTime": 10,
+      "_getLifeTimeFromBB": 0,
+      "_hitNumType": 1,
+      "_maxHitNum": 1,
+      "_getMaxHitNumFromBB": 0,
+      "_maxHitNumBBKey": "",
+      "_stopAfterMaxHit": 1,
+      "_stopAfterFirstHit": 0,
+      "_stopWhenSourceInvalid": 0,
+      "_alwaysHitTraceTargetInTheEnd": 1,
+      "_alwaysHitTraceTargetWhenReached": 0,
+      "_alwaysReachInTheEnd": 0,
+      "_limitedMaxHitNumToSourceBlockedCnt": 0,
+      "_allowZeroBlockCntLimit": 0
+     }
+    },
+    {
+     "class": "AdvancedMovement",
+     "node": "projectile_enemy_dwlock",
+     "fields": {
+      "_rotateToTarget": 0,
+      "_forceReachedWhenTimeup": 1,
+      "_useSourceDirection": 0,
+      "_useTargetDirection": 0,
+      "_useStartToTarget": 0,
+      "_awayFromSourceAsDirection": 0,
+      "_flyToTargetLocationOnly": 0,
+      "_useSourceDirectionRandomArcAngleStart": 0,
+      "_useSourceToTargetRandomArcAngleStart": 0,
+      "_useSourceDirectionArcAngleWithRatio": 0,
+      "_useSourceToTargetArcAngleWithRatio": 0,
+      "_sourceDirectionArcAngleRatio": 0,
+      "_sourceToTargetArcAngle": 0,
+      "_adjustSourceToTargetArcAngleBySourceFace": 0,
+      "_flyToPredefinedLocation": 0,
+      "_predefinedLocation": 0,
+      "_freezeRotationZ": 0,
+      "_freezeRotationXY": 0,
+      "_exactMatchCameraForward": 0,
+      "_resetToTargetPosWhenReached": 0,
+      "_resetToTracetargetMapPosV3": 0,
+      "_handleWithIBuildableTarget": 0,
+      "_forceResetToTargetPosWhenReached": 0,
+      "_fixProjectileZWhenReached": 0,
+      "_fixOnProjectileReached": 0,
+      "_onlyReachedInTime": 0,
+      "_moveType": 1,
+      "_moveTypeData": {
+       "data": []
+      },
+      "_speed": 10,
+      "_speedKey": "",
+      "_distance": 0,
+      "_comeBack": 0,
+      "_comeBackSpeedScale": 0.25,
+      "_delayToStart": 0,
+      "_delayAfterReached": 0,
+      "_delayToReachAfterHit": 0,
+      "_clearTraceTargetWhenReached": 1,
+      "_updateDelayTimeOnlyOnce": 0,
+      "_skipSmoothLerpDirection": 0,
+      "_addInertia": 0,
+      "_turnSpeed": 0,
+      "_useDynamicSpeed": 0,
+      "_deltaSpeedPerSec": 0,
+      "_finalSpeed": 0,
+      "_randomOffset": [
+       0,
+       0,
+       0
+      ],
+      "_forceUseTargetMountPoint": 0,
+      "_rotateToTargetOnDelayToStart": 0,
+      "_drawFuncTurnAndWaveDebugLine": 0,
+      "_fixProjectileHasReached": 0
+     }
+    },
+    {
+     "class": "EffectBehaviour",
+     "node": "projectile_enemy_dwlock",
+     "fields": {
+      "_effectsWhenStart": [],
+      "_effectsWhenReached": [],
+      "_effectsWhenHit": [
+       "enemy_dwlock_attack_hit_01"
+      ],
+      "_effectsToTargetWhenStart": [],
+      "_effectsToTileWhenStart": [],
+      "_effectsWhenStop": [],
+      "_effectOnTrigger": [],
+      "_replaceHitEffectAfterFirstHit": 0,
+      "_repalceEffectsWhenHit": [],
+      "_onlyPlayHitEffectOnTraceTarget": 0,
+      "_onlyPlayHitEffectOnNotTraceTarget": 0,
+      "_onlyPlayHitEffectOnce": 0,
+      "_clearHitEffectOnStop": 0,
+      "_clearPlayEffectOnStop": 0,
+      "_clearEffectsOnTileOnStop": 0,
+      "_clearReachedEffectWhenStop": 0,
+      "_alwaysPlayStartEffects": 0,
+      "_playStartEffectOnlyOnProjectile": 0,
+      "_useSourceFaceVector": 0,
+      "_useSourceFaceVectorOnHit": 0,
+      "_useSourceFaceVectorOnStart": 0,
+      "_forceReachTargetGround": 0,
+      "_followTargetGround": 0,
+      "_replaceMainEffectWhenReach": 0,
+      "_mainEffectToReplace": "",
+      "_useTraceTargetWhenReach": 0,
+      "_setReachEffectOnProjectile": 0,
+      "_syncEffectScaleViaProjectile": 0
+     }
+    }
+   ],
+   "onHit": [
+    "enemy_dwlock_attack_hit_01"
+   ],
+   "effects": [
+    "enemy_dwlock_attack_hit_01",
+    "enemy_dwlock_attack_trail_01"
+   ],
+   "projectiles": []
+  },
+  "projectile_enemy_dwlock_charge": {
+   "rolesVersion": 1,
+   "main": null,
+   "lifeTime": 10,
+   "movement": null,
+   "behaviours": [
+    {
+     "class": "SimpleProjectile",
+     "node": "projectile_enemy_dwlock_charge",
+     "fields": {
+      "_randomDelayToBorn": 0,
+      "_randomDelayToBornKey": "",
+      "_keepAlreadyHitTime": -1,
+      "_mainEffect": "",
+      "_clearMainEffectWhenReached": 0,
+      "_actionController": {
+       "_detachBuffsWhenTargetLeave": 0,
+       "_detachAllBuffsWhenStopped": 0,
+       "_onlyAddBuffsToTraceTarget": 0,
+       "_onlyAddBuffsToTargetOnce": 0,
+       "_dontAddBuffs": 0,
+       "_excludeAttachments": 0,
+       "_useSelfBlackboard": 0,
+       "_extraBuffsInTheEnd": [],
+       "_useExtraBuffsWhenStopHit": 0,
+       "_addExtraBuffsWhenReached": 0,
+       "_detachAllExtraBuffsWhenStopped": 0
+      },
+      "_fixDealHitTargetLeft": 0,
+      "_stopGraphicProjectileWhenClearMainEffect": 0,
+      "_overrideAudioSignal": "",
+      "_fireProjectileReachedEvent": 0,
+      "_eliminatableStatus": 0,
+      "_movementAdjustableStatus": 0,
+      "_managedBySource": 0,
+      "_projectileType": 0,
+      "_containsChildrenBehaviours": 0,
+      "_canHitSameTargetMultipleTimes": 0,
+      "_lifeTimeType": 1,
+      "_lifeTime": 10,
+      "_getLifeTimeFromBB": 0,
+      "_hitNumType": 2,
+      "_maxHitNum": -1,
+      "_getMaxHitNumFromBB": 0,
+      "_maxHitNumBBKey": "",
+      "_stopAfterMaxHit": 1,
+      "_stopAfterFirstHit": 0,
+      "_stopWhenSourceInvalid": 0,
+      "_alwaysHitTraceTargetInTheEnd": 1,
+      "_alwaysHitTraceTargetWhenReached": 0,
+      "_alwaysReachInTheEnd": 0,
+      "_limitedMaxHitNumToSourceBlockedCnt": 0,
+      "_allowZeroBlockCntLimit": 0
+     }
+    },
+    {
+     "class": "EffectBehaviour",
+     "node": "projectile_enemy_dwlock_charge",
+     "fields": {
+      "_effectsWhenStart": [],
+      "_effectsWhenReached": [
+       "enemy_dwlock_skill_hit_02"
+      ],
+      "_effectsWhenHit": [],
+      "_effectsToTargetWhenStart": [],
+      "_effectsToTileWhenStart": [],
+      "_effectsWhenStop": [],
+      "_effectOnTrigger": [],
+      "_replaceHitEffectAfterFirstHit": 0,
+      "_repalceEffectsWhenHit": [],
+      "_onlyPlayHitEffectOnTraceTarget": 1,
+      "_onlyPlayHitEffectOnNotTraceTarget": 0,
+      "_onlyPlayHitEffectOnce": 0,
+      "_clearHitEffectOnStop": 0,
+      "_clearPlayEffectOnStop": 0,
+      "_clearEffectsOnTileOnStop": 0,
+      "_clearReachedEffectWhenStop": 0,
+      "_alwaysPlayStartEffects": 0,
+      "_playStartEffectOnlyOnProjectile": 0,
+      "_useSourceFaceVector": 0,
+      "_useSourceFaceVectorOnHit": 0,
+      "_useSourceFaceVectorOnStart": 0,
+      "_forceReachTargetGround": 1,
+      "_followTargetGround": 0,
+      "_replaceMainEffectWhenReach": 0,
+      "_mainEffectToReplace": "",
+      "_useTraceTargetWhenReach": 0,
+      "_setReachEffectOnProjectile": 0,
+      "_syncEffectScaleViaProjectile": 0
+     }
+    },
+    {
+     "class": "SelectorHitBehaviour",
+     "node": "projectile_enemy_dwlock_charge",
+     "fields": {
+      "_resetRangeSelectorByBB": 0,
+      "_ignoreRangeScale": 1,
+      "_interval": 0,
+      "_waitFirstPeriod": 0,
+      "_firstPeriod": -1,
+      "_onlyCheckHitWhenReachTarget": 1,
+      "_onlyCheckHitWhenStop": 0,
+      "_exceptTraceTarget": 0,
+      "_hitPasserby": 0,
+      "_ignoreSmallEps": 0,
+      "_effectsWhenSelectPredict": 0,
+      "_selectEffectOnGround": 0,
+      "_effectsWhenSelect": [],
+      "_playAudioWhenSelect": 0,
+      "_intervalBbKey": "interval",
+      "_limitedHitTimesBbKey": "",
+      "_limitedHitTimes": 0,
+      "_stopWhenLimitedHitTimesUsedUp": 0,
+      "_exceptSource": 0
+     }
+    },
+    {
+     "class": "AttachToTarget",
+     "node": "projectile_enemy_dwlock_charge",
+     "fields": {
+      "_rotateToTarget": 0,
+      "_forceReachedWhenTimeup": 1,
+      "_useSourceDirection": 0,
+      "_useTargetDirection": 0,
+      "_useStartToTarget": 0,
+      "_awayFromSourceAsDirection": 0,
+      "_flyToTargetLocationOnly": 0,
+      "_useSourceDirectionRandomArcAngleStart": 0,
+      "_useSourceToTargetRandomArcAngleStart": 0,
+      "_useSourceDirectionArcAngleWithRatio": 0,
+      "_useSourceToTargetArcAngleWithRatio": 0,
+      "_sourceDirectionArcAngleRatio": 0,
+      "_sourceToTargetArcAngle": 0,
+      "_adjustSourceToTargetArcAngleBySourceFace": 0,
+      "_flyToPredefinedLocation": 0,
+      "_predefinedLocation": 0,
+      "_freezeRotationZ": 0,
+      "_freezeRotationXY": 0,
+      "_exactMatchCameraForward": 0,
+      "_resetToTargetPosWhenReached": 0,
+      "_resetToTracetargetMapPosV3": 0,
+      "_handleWithIBuildableTarget": 0,
+      "_forceResetToTargetPosWhenReached": 0,
+      "_fixProjectileZWhenReached": 0,
+      "_fixOnProjectileReached": 0,
+      "_onlyReachedInTime": 0,
+      "_keepUpdate": 0,
+      "_attachToMountPoint": 0,
+      "_ignoreMountPointHeight": 0,
+      "_mountPointType": 1,
+      "_checkReached": 1,
+      "_delayAfterReached": 0,
+      "_updateDelayTimeOnlyOnce": 0,
+      "_delayTime": 0,
+      "_extraDelayTime": 0,
+      "_delayToStart": 0,
+      "_immediatelyReach": 1,
+      "_stopIfTargetDead": 0,
+      "_stopIfTargetDisappeared": 0,
+      "_followTarget": 0,
+      "_rotBySourceToTarget": 0
+     }
+    },
+    {
+     "class": "AdvancedSelector",
+     "node": "Selector",
+     "fields": {
+      "_targetSide": 2,
+      "_targetMotion": 3,
+      "_targetCategory": 1,
+      "_postFilter": 0,
+      "_ignoreTargetFree": 0,
+      "_onlyIgnoreSomeOfTargetFreeCase": 0,
+      "_abnormalFlag": 9,
+      "_abnormalCombo": 1,
+      "_ignoreAllyTargetFree": 0,
+      "_ignoreHealFree": 0,
+      "_ignoreMotionMode": 0,
+      "_forceIgnoreCamouflage": 0,
+      "_needProfessionMask": 0,
+      "_professionMask": 0,
+      "_excludeSomeAbnormalFlags": 0,
+      "_excludeAbnormalFlag": 46,
+      "_limitTargetNum": 1,
+      "_maxTargetKey": "max_target",
+      "_maxTargetExtraKey": "",
+      "_maxNum": 1,
+      "_excludeOwner": 0,
+      "_sortByTauntAtLast": 0,
+      "_ignoreHitRange": 0,
+      "_checkUnitType": 0,
+      "_unitTypeMask": 0,
+      "_abilityInputTargetAsSortSource": 0,
+      "_targetOptionHookedKeys": []
+     }
+    },
+    {
+     "class": "NeverTrigger",
+     "node": "Selector",
+     "fields": {}
+    },
+    {
+     "class": "ConstBoxRange",
+     "node": "Selector",
+     "fields": {
+      "_useBlackboardRangeId": 0,
+      "_extendable": 0,
+      "_rangeId": "x-5"
+     }
+    }
+   ],
+   "onReached": [
+    "enemy_dwlock_skill_hit_02"
+   ],
+   "effects": [
+    "enemy_dwlock_skill_hit_02"
+   ],
+   "projectiles": []
+  },
+  "projectile_enemy_dwlock_line": {
+   "rolesVersion": 1,
+   "main": null,
+   "lifeTime": 8,
+   "movement": {
+    "class": "HarpoonMovement",
+    "rotateToTarget": 1,
+    "forceReachedWhenTimeup": 1,
+    "useSourceDirection": 0,
+    "useTargetDirection": 0,
+    "useStartToTarget": 0,
+    "awayFromSourceAsDirection": 0,
+    "flyToTargetLocationOnly": 0,
+    "useSourceDirectionRandomArcAngleStart": 0,
+    "useSourceToTargetRandomArcAngleStart": 0,
+    "useSourceDirectionArcAngleWithRatio": 0,
+    "useSourceToTargetArcAngleWithRatio": 0,
+    "sourceDirectionArcAngleRatio": 0,
+    "sourceToTargetArcAngle": 0,
+    "adjustSourceToTargetArcAngleBySourceFace": 0,
+    "flyToPredefinedLocation": 0,
+    "predefinedLocation": 0,
+    "freezeRotationZ": 0,
+    "freezeRotationXY": 0,
+    "exactMatchCameraForward": 0,
+    "resetToTargetPosWhenReached": 0,
+    "resetToTracetargetMapPosV3": 0,
+    "handleWithIBuildableTarget": 0,
+    "forceResetToTargetPosWhenReached": 0,
+    "fixProjectileZWhenReached": 0,
+    "fixOnProjectileReached": 0,
+    "onlyReachedInTime": 0,
+    "speed": 8,
+    "acceleration": 0,
+    "stayWhenReached": 0,
+    "keepUpdateDirection": 0,
+    "keepUpdateTargetpos": 0,
+    "independentUpdateAfterReached": 0,
+    "extendToLenth": 0,
+    "extendLenth": 15
+   },
+   "behaviours": [
+    {
+     "class": "LassoProjectile",
+     "node": "projectile_enemy_dwlock_line",
+     "fields": {
+      "_randomDelayToBorn": 0,
+      "_randomDelayToBornKey": "",
+      "_keepAlreadyHitTime": 1,
+      "_mainEffect": "",
+      "_clearMainEffectWhenReached": 0,
+      "_actionController": {
+       "_detachBuffsWhenTargetLeave": 0,
+       "_detachAllBuffsWhenStopped": 1,
+       "_onlyAddBuffsToTraceTarget": 0,
+       "_onlyAddBuffsToTargetOnce": 0,
+       "_dontAddBuffs": 0,
+       "_excludeAttachments": 0,
+       "_useSelfBlackboard": 0,
+       "_extraBuffsInTheEnd": [],
+       "_useExtraBuffsWhenStopHit": 0,
+       "_addExtraBuffsWhenReached": 0,
+       "_detachAllExtraBuffsWhenStopped": 0
+      },
+      "_fixDealHitTargetLeft": 0,
+      "_stopGraphicProjectileWhenClearMainEffect": 0,
+      "_overrideAudioSignal": "",
+      "_fireProjectileReachedEvent": 0,
+      "_eliminatableStatus": 0,
+      "_movementAdjustableStatus": 0,
+      "_managedBySource": 0,
+      "_projectileType": 0,
+      "_containsChildrenBehaviours": 0,
+      "_canHitSameTargetMultipleTimes": 0,
+      "_lifeTimeType": 1,
+      "_lifeTime": 8,
+      "_getLifeTimeFromBB": 0,
+      "_linkDuration": 8,
+      "_isSilenceable": 1,
+      "_keepHitTarget": 1,
+      "_splitDamage": 1,
+      "_dontHitInvincibleTarget": 0,
+      "_maxHitTimes": -1,
+      "_keepWhenRallyPointLikeSwitch": 0
+     }
+    },
+    {
+     "class": "HarpoonRenderer",
+     "node": "projectile_enemy_dwlock_line",
+     "fields": {
+      "_mainEffect": "enemy_dwlock_skill_line_01",
+      "_throwEffect": 0,
+      "_includeInactive": 0,
+      "_useEndPointAsStartPos": 0,
+      "_hookStartPoint": 0,
+      "_hookedStartPointType": 0,
+      "_finishOnMountPointInvalid": 0,
+      "_spawnOnSource": 0,
+      "_independentUpdateAfterReached": 0,
+      "_useHitAsEndPoint": 0,
+      "_followProjectile": 0,
+      "_onlyUpdateEnd": 0,
+      "_useOffsetByProjectileDirection": 0
+     }
+    },
+    {
+     "class": "HarpoonMovement",
+     "node": "projectile_enemy_dwlock_line",
+     "fields": {
+      "_rotateToTarget": 1,
+      "_forceReachedWhenTimeup": 1,
+      "_useSourceDirection": 0,
+      "_useTargetDirection": 0,
+      "_useStartToTarget": 0,
+      "_awayFromSourceAsDirection": 0,
+      "_flyToTargetLocationOnly": 0,
+      "_useSourceDirectionRandomArcAngleStart": 0,
+      "_useSourceToTargetRandomArcAngleStart": 0,
+      "_useSourceDirectionArcAngleWithRatio": 0,
+      "_useSourceToTargetArcAngleWithRatio": 0,
+      "_sourceDirectionArcAngleRatio": 0,
+      "_sourceToTargetArcAngle": 0,
+      "_adjustSourceToTargetArcAngleBySourceFace": 0,
+      "_flyToPredefinedLocation": 0,
+      "_predefinedLocation": 0,
+      "_freezeRotationZ": 0,
+      "_freezeRotationXY": 0,
+      "_exactMatchCameraForward": 0,
+      "_resetToTargetPosWhenReached": 0,
+      "_resetToTracetargetMapPosV3": 0,
+      "_handleWithIBuildableTarget": 0,
+      "_forceResetToTargetPosWhenReached": 0,
+      "_fixProjectileZWhenReached": 0,
+      "_fixOnProjectileReached": 0,
+      "_onlyReachedInTime": 0,
+      "_speed": 8,
+      "_acceleration": 0,
+      "_stayWhenReached": 0,
+      "_keepUpdateDirection": 0,
+      "_keepUpdateTargetpos": 0,
+      "_independentUpdateAfterReached": 0,
+      "_extendToLenth": 0,
+      "_extendLenth": 15
+     }
+    }
+   ],
+   "link": "enemy_dwlock_skill_line_01",
+   "effects": [
+    "enemy_dwlock_skill_line_01"
+   ],
+   "projectiles": []
+  },
+  "projectile_enemy_ltnhor": {
+   "rolesVersion": 1,
+   "main": "enemy_ltnhor_attack_trail_01",
+   "lifeTime": 10,
+   "movement": {
+    "class": "AdvancedMovement",
+    "rotateToTarget": 1,
+    "forceReachedWhenTimeup": 1,
+    "useSourceDirection": 0,
+    "useTargetDirection": 0,
+    "useStartToTarget": 0,
+    "awayFromSourceAsDirection": 0,
+    "flyToTargetLocationOnly": 0,
+    "useSourceDirectionRandomArcAngleStart": 0,
+    "useSourceToTargetRandomArcAngleStart": 0,
+    "useSourceDirectionArcAngleWithRatio": 0,
+    "useSourceToTargetArcAngleWithRatio": 0,
+    "sourceDirectionArcAngleRatio": 0,
+    "sourceToTargetArcAngle": 0,
+    "adjustSourceToTargetArcAngleBySourceFace": 0,
+    "flyToPredefinedLocation": 0,
+    "predefinedLocation": 0,
+    "freezeRotationZ": 0,
+    "freezeRotationXY": 0,
+    "exactMatchCameraForward": 0,
+    "resetToTargetPosWhenReached": 0,
+    "resetToTracetargetMapPosV3": 0,
+    "handleWithIBuildableTarget": 0,
+    "forceResetToTargetPosWhenReached": 0,
+    "fixProjectileZWhenReached": 0,
+    "fixOnProjectileReached": 0,
+    "onlyReachedInTime": 0,
+    "moveType": 1,
+    "moveTypeData": {
+     "data": []
+    },
+    "speed": 10,
+    "speedKey": "",
+    "distance": 0,
+    "comeBack": 0,
+    "comeBackSpeedScale": 0.25,
+    "delayToStart": 0,
+    "delayAfterReached": 0,
+    "delayToReachAfterHit": 0,
+    "clearTraceTargetWhenReached": 1,
+    "updateDelayTimeOnlyOnce": 0,
+    "skipSmoothLerpDirection": 0,
+    "addInertia": 0,
+    "turnSpeed": 0,
+    "useDynamicSpeed": 0,
+    "deltaSpeedPerSec": 0,
+    "finalSpeed": 0,
+    "randomOffset": [
+     0,
+     0,
+     0
+    ],
+    "forceUseTargetMountPoint": 0,
+    "rotateToTargetOnDelayToStart": 0,
+    "drawFuncTurnAndWaveDebugLine": 0,
+    "fixProjectileHasReached": 0
+   },
+   "behaviours": [
+    {
+     "class": "SimpleProjectile",
+     "node": "projectile_enemy_ltnhor",
+     "fields": {
+      "_randomDelayToBorn": 0,
+      "_randomDelayToBornKey": "",
+      "_keepAlreadyHitTime": -1,
+      "_mainEffect": "enemy_ltnhor_attack_trail_01",
+      "_clearMainEffectWhenReached": 1,
+      "_actionController": {
+       "_detachBuffsWhenTargetLeave": 0,
+       "_detachAllBuffsWhenStopped": 0,
+       "_onlyAddBuffsToTraceTarget": 0,
+       "_onlyAddBuffsToTargetOnce": 0,
+       "_dontAddBuffs": 0,
+       "_excludeAttachments": 0,
+       "_useSelfBlackboard": 0,
+       "_extraBuffsInTheEnd": [],
+       "_useExtraBuffsWhenStopHit": 0,
+       "_addExtraBuffsWhenReached": 0,
+       "_detachAllExtraBuffsWhenStopped": 0
+      },
+      "_fixDealHitTargetLeft": 1,
+      "_stopGraphicProjectileWhenClearMainEffect": 0,
+      "_overrideAudioSignal": "",
+      "_fireProjectileReachedEvent": 0,
+      "_eliminatableStatus": 0,
+      "_movementAdjustableStatus": 0,
+      "_managedBySource": 0,
+      "_projectileType": 0,
+      "_containsChildrenBehaviours": 0,
+      "_canHitSameTargetMultipleTimes": 0,
+      "_lifeTimeType": 1,
+      "_lifeTime": 10,
+      "_getLifeTimeFromBB": 0,
+      "_hitNumType": 1,
+      "_maxHitNum": 1,
+      "_getMaxHitNumFromBB": 0,
+      "_maxHitNumBBKey": "",
+      "_stopAfterMaxHit": 1,
+      "_stopAfterFirstHit": 0,
+      "_stopWhenSourceInvalid": 0,
+      "_alwaysHitTraceTargetInTheEnd": 1,
+      "_alwaysHitTraceTargetWhenReached": 0,
+      "_alwaysReachInTheEnd": 0,
+      "_limitedMaxHitNumToSourceBlockedCnt": 0,
+      "_allowZeroBlockCntLimit": 0
+     }
+    },
+    {
+     "class": "AdvancedMovement",
+     "node": "projectile_enemy_ltnhor",
+     "fields": {
+      "_rotateToTarget": 1,
+      "_forceReachedWhenTimeup": 1,
+      "_useSourceDirection": 0,
+      "_useTargetDirection": 0,
+      "_useStartToTarget": 0,
+      "_awayFromSourceAsDirection": 0,
+      "_flyToTargetLocationOnly": 0,
+      "_useSourceDirectionRandomArcAngleStart": 0,
+      "_useSourceToTargetRandomArcAngleStart": 0,
+      "_useSourceDirectionArcAngleWithRatio": 0,
+      "_useSourceToTargetArcAngleWithRatio": 0,
+      "_sourceDirectionArcAngleRatio": 0,
+      "_sourceToTargetArcAngle": 0,
+      "_adjustSourceToTargetArcAngleBySourceFace": 0,
+      "_flyToPredefinedLocation": 0,
+      "_predefinedLocation": 0,
+      "_freezeRotationZ": 0,
+      "_freezeRotationXY": 0,
+      "_exactMatchCameraForward": 0,
+      "_resetToTargetPosWhenReached": 0,
+      "_resetToTracetargetMapPosV3": 0,
+      "_handleWithIBuildableTarget": 0,
+      "_forceResetToTargetPosWhenReached": 0,
+      "_fixProjectileZWhenReached": 0,
+      "_fixOnProjectileReached": 0,
+      "_onlyReachedInTime": 0,
+      "_moveType": 1,
+      "_moveTypeData": {
+       "data": []
+      },
+      "_speed": 10,
+      "_speedKey": "",
+      "_distance": 0,
+      "_comeBack": 0,
+      "_comeBackSpeedScale": 0.25,
+      "_delayToStart": 0,
+      "_delayAfterReached": 0,
+      "_delayToReachAfterHit": 0,
+      "_clearTraceTargetWhenReached": 1,
+      "_updateDelayTimeOnlyOnce": 0,
+      "_skipSmoothLerpDirection": 0,
+      "_addInertia": 0,
+      "_turnSpeed": 0,
+      "_useDynamicSpeed": 0,
+      "_deltaSpeedPerSec": 0,
+      "_finalSpeed": 0,
+      "_randomOffset": [
+       0,
+       0,
+       0
+      ],
+      "_forceUseTargetMountPoint": 0,
+      "_rotateToTargetOnDelayToStart": 0,
+      "_drawFuncTurnAndWaveDebugLine": 0,
+      "_fixProjectileHasReached": 0
+     }
+    },
+    {
+     "class": "EffectBehaviour",
+     "node": "projectile_enemy_ltnhor",
+     "fields": {
+      "_effectsWhenStart": [],
+      "_effectsWhenReached": [],
+      "_effectsWhenHit": [
+       "enemy_ltnhor_attact_hit_01"
+      ],
+      "_effectsToTargetWhenStart": [],
+      "_effectsToTileWhenStart": [],
+      "_effectsWhenStop": [],
+      "_effectOnTrigger": [],
+      "_replaceHitEffectAfterFirstHit": 0,
+      "_repalceEffectsWhenHit": [],
+      "_onlyPlayHitEffectOnTraceTarget": 0,
+      "_onlyPlayHitEffectOnNotTraceTarget": 0,
+      "_onlyPlayHitEffectOnce": 0,
+      "_clearHitEffectOnStop": 0,
+      "_clearPlayEffectOnStop": 0,
+      "_clearEffectsOnTileOnStop": 0,
+      "_clearReachedEffectWhenStop": 0,
+      "_alwaysPlayStartEffects": 0,
+      "_playStartEffectOnlyOnProjectile": 0,
+      "_useSourceFaceVector": 0,
+      "_useSourceFaceVectorOnHit": 0,
+      "_useSourceFaceVectorOnStart": 0,
+      "_forceReachTargetGround": 0,
+      "_followTargetGround": 0,
+      "_replaceMainEffectWhenReach": 0,
+      "_mainEffectToReplace": "",
+      "_useTraceTargetWhenReach": 0,
+      "_setReachEffectOnProjectile": 0,
+      "_syncEffectScaleViaProjectile": 0
+     }
+    }
+   ],
+   "onHit": [
+    "enemy_ltnhor_attact_hit_01"
+   ],
+   "effects": [
+    "enemy_ltnhor_attack_trail_01",
+    "enemy_ltnhor_attact_hit_01"
+   ],
+   "projectiles": []
+  },
+  "projectile_enemy_ltnhor_enthu": {
+   "rolesVersion": 1,
+   "main": "enemy_ltnhor_attack_ap_trail_01",
+   "lifeTime": 10,
+   "movement": {
+    "class": "AdvancedMovement",
+    "rotateToTarget": 1,
+    "forceReachedWhenTimeup": 1,
+    "useSourceDirection": 0,
+    "useTargetDirection": 0,
+    "useStartToTarget": 0,
+    "awayFromSourceAsDirection": 0,
+    "flyToTargetLocationOnly": 0,
+    "useSourceDirectionRandomArcAngleStart": 0,
+    "useSourceToTargetRandomArcAngleStart": 0,
+    "useSourceDirectionArcAngleWithRatio": 0,
+    "useSourceToTargetArcAngleWithRatio": 0,
+    "sourceDirectionArcAngleRatio": 0,
+    "sourceToTargetArcAngle": 0,
+    "adjustSourceToTargetArcAngleBySourceFace": 0,
+    "flyToPredefinedLocation": 0,
+    "predefinedLocation": 0,
+    "freezeRotationZ": 0,
+    "freezeRotationXY": 0,
+    "exactMatchCameraForward": 0,
+    "resetToTargetPosWhenReached": 0,
+    "resetToTracetargetMapPosV3": 0,
+    "handleWithIBuildableTarget": 0,
+    "forceResetToTargetPosWhenReached": 0,
+    "fixProjectileZWhenReached": 0,
+    "fixOnProjectileReached": 0,
+    "onlyReachedInTime": 0,
+    "moveType": 1,
+    "moveTypeData": {
+     "data": []
+    },
+    "speed": 10,
+    "speedKey": "",
+    "distance": 0,
+    "comeBack": 0,
+    "comeBackSpeedScale": 0.25,
+    "delayToStart": 0,
+    "delayAfterReached": 0,
+    "delayToReachAfterHit": 0,
+    "clearTraceTargetWhenReached": 1,
+    "updateDelayTimeOnlyOnce": 0,
+    "skipSmoothLerpDirection": 0,
+    "addInertia": 0,
+    "turnSpeed": 0,
+    "useDynamicSpeed": 0,
+    "deltaSpeedPerSec": 0,
+    "finalSpeed": 0,
+    "randomOffset": [
+     0,
+     0,
+     0
+    ],
+    "forceUseTargetMountPoint": 0,
+    "rotateToTargetOnDelayToStart": 0,
+    "drawFuncTurnAndWaveDebugLine": 0,
+    "fixProjectileHasReached": 0
+   },
+   "behaviours": [
+    {
+     "class": "SimpleProjectile",
+     "node": "projectile_enemy_ltnhor_enthu",
+     "fields": {
+      "_randomDelayToBorn": 0,
+      "_randomDelayToBornKey": "",
+      "_keepAlreadyHitTime": -1,
+      "_mainEffect": "enemy_ltnhor_attack_ap_trail_01",
+      "_clearMainEffectWhenReached": 1,
+      "_actionController": {
+       "_detachBuffsWhenTargetLeave": 0,
+       "_detachAllBuffsWhenStopped": 0,
+       "_onlyAddBuffsToTraceTarget": 0,
+       "_onlyAddBuffsToTargetOnce": 0,
+       "_dontAddBuffs": 0,
+       "_excludeAttachments": 0,
+       "_useSelfBlackboard": 0,
+       "_extraBuffsInTheEnd": [],
+       "_useExtraBuffsWhenStopHit": 0,
+       "_addExtraBuffsWhenReached": 0,
+       "_detachAllExtraBuffsWhenStopped": 0
+      },
+      "_fixDealHitTargetLeft": 1,
+      "_stopGraphicProjectileWhenClearMainEffect": 0,
+      "_overrideAudioSignal": "",
+      "_fireProjectileReachedEvent": 0,
+      "_eliminatableStatus": 0,
+      "_movementAdjustableStatus": 0,
+      "_managedBySource": 0,
+      "_projectileType": 0,
+      "_containsChildrenBehaviours": 0,
+      "_canHitSameTargetMultipleTimes": 0,
+      "_lifeTimeType": 1,
+      "_lifeTime": 10,
+      "_getLifeTimeFromBB": 0,
+      "_hitNumType": 1,
+      "_maxHitNum": 1,
+      "_getMaxHitNumFromBB": 0,
+      "_maxHitNumBBKey": "",
+      "_stopAfterMaxHit": 1,
+      "_stopAfterFirstHit": 0,
+      "_stopWhenSourceInvalid": 0,
+      "_alwaysHitTraceTargetInTheEnd": 1,
+      "_alwaysHitTraceTargetWhenReached": 0,
+      "_alwaysReachInTheEnd": 0,
+      "_limitedMaxHitNumToSourceBlockedCnt": 0,
+      "_allowZeroBlockCntLimit": 0
+     }
+    },
+    {
+     "class": "AdvancedMovement",
+     "node": "projectile_enemy_ltnhor_enthu",
+     "fields": {
+      "_rotateToTarget": 1,
+      "_forceReachedWhenTimeup": 1,
+      "_useSourceDirection": 0,
+      "_useTargetDirection": 0,
+      "_useStartToTarget": 0,
+      "_awayFromSourceAsDirection": 0,
+      "_flyToTargetLocationOnly": 0,
+      "_useSourceDirectionRandomArcAngleStart": 0,
+      "_useSourceToTargetRandomArcAngleStart": 0,
+      "_useSourceDirectionArcAngleWithRatio": 0,
+      "_useSourceToTargetArcAngleWithRatio": 0,
+      "_sourceDirectionArcAngleRatio": 0,
+      "_sourceToTargetArcAngle": 0,
+      "_adjustSourceToTargetArcAngleBySourceFace": 0,
+      "_flyToPredefinedLocation": 0,
+      "_predefinedLocation": 0,
+      "_freezeRotationZ": 0,
+      "_freezeRotationXY": 0,
+      "_exactMatchCameraForward": 0,
+      "_resetToTargetPosWhenReached": 0,
+      "_resetToTracetargetMapPosV3": 0,
+      "_handleWithIBuildableTarget": 0,
+      "_forceResetToTargetPosWhenReached": 0,
+      "_fixProjectileZWhenReached": 0,
+      "_fixOnProjectileReached": 0,
+      "_onlyReachedInTime": 0,
+      "_moveType": 1,
+      "_moveTypeData": {
+       "data": []
+      },
+      "_speed": 10,
+      "_speedKey": "",
+      "_distance": 0,
+      "_comeBack": 0,
+      "_comeBackSpeedScale": 0.25,
+      "_delayToStart": 0,
+      "_delayAfterReached": 0,
+      "_delayToReachAfterHit": 0,
+      "_clearTraceTargetWhenReached": 1,
+      "_updateDelayTimeOnlyOnce": 0,
+      "_skipSmoothLerpDirection": 0,
+      "_addInertia": 0,
+      "_turnSpeed": 0,
+      "_useDynamicSpeed": 0,
+      "_deltaSpeedPerSec": 0,
+      "_finalSpeed": 0,
+      "_randomOffset": [
+       0,
+       0,
+       0
+      ],
+      "_forceUseTargetMountPoint": 0,
+      "_rotateToTargetOnDelayToStart": 0,
+      "_drawFuncTurnAndWaveDebugLine": 0,
+      "_fixProjectileHasReached": 0
+     }
+    },
+    {
+     "class": "EffectBehaviour",
+     "node": "projectile_enemy_ltnhor_enthu",
+     "fields": {
+      "_effectsWhenStart": [],
+      "_effectsWhenReached": [],
+      "_effectsWhenHit": [
+       "enemy_ltnhor_attact_ap_hit_01"
+      ],
+      "_effectsToTargetWhenStart": [],
+      "_effectsToTileWhenStart": [],
+      "_effectsWhenStop": [],
+      "_effectOnTrigger": [],
+      "_replaceHitEffectAfterFirstHit": 0,
+      "_repalceEffectsWhenHit": [],
+      "_onlyPlayHitEffectOnTraceTarget": 0,
+      "_onlyPlayHitEffectOnNotTraceTarget": 0,
+      "_onlyPlayHitEffectOnce": 0,
+      "_clearHitEffectOnStop": 0,
+      "_clearPlayEffectOnStop": 0,
+      "_clearEffectsOnTileOnStop": 0,
+      "_clearReachedEffectWhenStop": 0,
+      "_alwaysPlayStartEffects": 0,
+      "_playStartEffectOnlyOnProjectile": 0,
+      "_useSourceFaceVector": 0,
+      "_useSourceFaceVectorOnHit": 0,
+      "_useSourceFaceVectorOnStart": 0,
+      "_forceReachTargetGround": 0,
+      "_followTargetGround": 0,
+      "_replaceMainEffectWhenReach": 0,
+      "_mainEffectToReplace": "",
+      "_useTraceTargetWhenReach": 0,
+      "_setReachEffectOnProjectile": 0,
+      "_syncEffectScaleViaProjectile": 0
+     }
+    }
+   ],
+   "onHit": [
+    "enemy_ltnhor_attact_ap_hit_01"
+   ],
+   "effects": [
+    "enemy_ltnhor_attack_ap_trail_01",
+    "enemy_ltnhor_attact_ap_hit_01"
+   ],
+   "projectiles": []
+  },
+  "projectile_enemy_ltndru": {
+   "rolesVersion": 1,
+   "main": "enemy_ltndru_attack_ap_trail_01",
+   "lifeTime": 10,
+   "movement": {
+    "class": "AdvancedMovement",
+    "rotateToTarget": 1,
+    "forceReachedWhenTimeup": 1,
+    "useSourceDirection": 0,
+    "useTargetDirection": 0,
+    "useStartToTarget": 0,
+    "awayFromSourceAsDirection": 0,
+    "flyToTargetLocationOnly": 0,
+    "useSourceDirectionRandomArcAngleStart": 0,
+    "useSourceToTargetRandomArcAngleStart": 0,
+    "useSourceDirectionArcAngleWithRatio": 0,
+    "useSourceToTargetArcAngleWithRatio": 0,
+    "sourceDirectionArcAngleRatio": 0,
+    "sourceToTargetArcAngle": 0,
+    "adjustSourceToTargetArcAngleBySourceFace": 0,
+    "flyToPredefinedLocation": 0,
+    "predefinedLocation": 0,
+    "freezeRotationZ": 0,
+    "freezeRotationXY": 0,
+    "exactMatchCameraForward": 0,
+    "resetToTargetPosWhenReached": 0,
+    "resetToTracetargetMapPosV3": 0,
+    "handleWithIBuildableTarget": 0,
+    "forceResetToTargetPosWhenReached": 0,
+    "fixProjectileZWhenReached": 0,
+    "fixOnProjectileReached": 0,
+    "onlyReachedInTime": 0,
+    "moveType": 1,
+    "moveTypeData": {
+     "data": []
+    },
+    "speed": 10,
+    "speedKey": "",
+    "distance": 0,
+    "comeBack": 0,
+    "comeBackSpeedScale": 0.25,
+    "delayToStart": 0,
+    "delayAfterReached": 0,
+    "delayToReachAfterHit": 0,
+    "clearTraceTargetWhenReached": 1,
+    "updateDelayTimeOnlyOnce": 0,
+    "skipSmoothLerpDirection": 0,
+    "addInertia": 0,
+    "turnSpeed": 0,
+    "useDynamicSpeed": 0,
+    "deltaSpeedPerSec": 0,
+    "finalSpeed": 0,
+    "randomOffset": [
+     0,
+     0,
+     0
+    ],
+    "forceUseTargetMountPoint": 0,
+    "rotateToTargetOnDelayToStart": 0,
+    "drawFuncTurnAndWaveDebugLine": 0,
+    "fixProjectileHasReached": 0
+   },
+   "behaviours": [
+    {
+     "class": "SimpleProjectile",
+     "node": "projectile_enemy_ltndru",
+     "fields": {
+      "_randomDelayToBorn": 0,
+      "_randomDelayToBornKey": "",
+      "_keepAlreadyHitTime": -1,
+      "_mainEffect": "enemy_ltndru_attack_ap_trail_01",
+      "_clearMainEffectWhenReached": 1,
+      "_actionController": {
+       "_detachBuffsWhenTargetLeave": 0,
+       "_detachAllBuffsWhenStopped": 0,
+       "_onlyAddBuffsToTraceTarget": 0,
+       "_onlyAddBuffsToTargetOnce": 0,
+       "_dontAddBuffs": 0,
+       "_excludeAttachments": 0,
+       "_useSelfBlackboard": 0,
+       "_extraBuffsInTheEnd": [],
+       "_useExtraBuffsWhenStopHit": 0,
+       "_addExtraBuffsWhenReached": 0,
+       "_detachAllExtraBuffsWhenStopped": 0
+      },
+      "_fixDealHitTargetLeft": 1,
+      "_stopGraphicProjectileWhenClearMainEffect": 0,
+      "_overrideAudioSignal": "",
+      "_fireProjectileReachedEvent": 0,
+      "_eliminatableStatus": 0,
+      "_movementAdjustableStatus": 0,
+      "_managedBySource": 0,
+      "_projectileType": 0,
+      "_containsChildrenBehaviours": 0,
+      "_canHitSameTargetMultipleTimes": 0,
+      "_lifeTimeType": 1,
+      "_lifeTime": 10,
+      "_getLifeTimeFromBB": 0,
+      "_hitNumType": 1,
+      "_maxHitNum": 1,
+      "_getMaxHitNumFromBB": 0,
+      "_maxHitNumBBKey": "",
+      "_stopAfterMaxHit": 1,
+      "_stopAfterFirstHit": 0,
+      "_stopWhenSourceInvalid": 0,
+      "_alwaysHitTraceTargetInTheEnd": 1,
+      "_alwaysHitTraceTargetWhenReached": 0,
+      "_alwaysReachInTheEnd": 0,
+      "_limitedMaxHitNumToSourceBlockedCnt": 0,
+      "_allowZeroBlockCntLimit": 0
+     }
+    },
+    {
+     "class": "AdvancedMovement",
+     "node": "projectile_enemy_ltndru",
+     "fields": {
+      "_rotateToTarget": 1,
+      "_forceReachedWhenTimeup": 1,
+      "_useSourceDirection": 0,
+      "_useTargetDirection": 0,
+      "_useStartToTarget": 0,
+      "_awayFromSourceAsDirection": 0,
+      "_flyToTargetLocationOnly": 0,
+      "_useSourceDirectionRandomArcAngleStart": 0,
+      "_useSourceToTargetRandomArcAngleStart": 0,
+      "_useSourceDirectionArcAngleWithRatio": 0,
+      "_useSourceToTargetArcAngleWithRatio": 0,
+      "_sourceDirectionArcAngleRatio": 0,
+      "_sourceToTargetArcAngle": 0,
+      "_adjustSourceToTargetArcAngleBySourceFace": 0,
+      "_flyToPredefinedLocation": 0,
+      "_predefinedLocation": 0,
+      "_freezeRotationZ": 0,
+      "_freezeRotationXY": 0,
+      "_exactMatchCameraForward": 0,
+      "_resetToTargetPosWhenReached": 0,
+      "_resetToTracetargetMapPosV3": 0,
+      "_handleWithIBuildableTarget": 0,
+      "_forceResetToTargetPosWhenReached": 0,
+      "_fixProjectileZWhenReached": 0,
+      "_fixOnProjectileReached": 0,
+      "_onlyReachedInTime": 0,
+      "_moveType": 1,
+      "_moveTypeData": {
+       "data": []
+      },
+      "_speed": 10,
+      "_speedKey": "",
+      "_distance": 0,
+      "_comeBack": 0,
+      "_comeBackSpeedScale": 0.25,
+      "_delayToStart": 0,
+      "_delayAfterReached": 0,
+      "_delayToReachAfterHit": 0,
+      "_clearTraceTargetWhenReached": 1,
+      "_updateDelayTimeOnlyOnce": 0,
+      "_skipSmoothLerpDirection": 0,
+      "_addInertia": 0,
+      "_turnSpeed": 0,
+      "_useDynamicSpeed": 0,
+      "_deltaSpeedPerSec": 0,
+      "_finalSpeed": 0,
+      "_randomOffset": [
+       0,
+       0,
+       0
+      ],
+      "_forceUseTargetMountPoint": 0,
+      "_rotateToTargetOnDelayToStart": 0,
+      "_drawFuncTurnAndWaveDebugLine": 0,
+      "_fixProjectileHasReached": 0
+     }
+    },
+    {
+     "class": "EffectBehaviour",
+     "node": "projectile_enemy_ltndru",
+     "fields": {
+      "_effectsWhenStart": [],
+      "_effectsWhenReached": [],
+      "_effectsWhenHit": [
+       "enemy_ltndru_attact_ap_hit_01"
+      ],
+      "_effectsToTargetWhenStart": [],
+      "_effectsToTileWhenStart": [],
+      "_effectsWhenStop": [],
+      "_effectOnTrigger": [],
+      "_replaceHitEffectAfterFirstHit": 0,
+      "_repalceEffectsWhenHit": [],
+      "_onlyPlayHitEffectOnTraceTarget": 0,
+      "_onlyPlayHitEffectOnNotTraceTarget": 0,
+      "_onlyPlayHitEffectOnce": 0,
+      "_clearHitEffectOnStop": 0,
+      "_clearPlayEffectOnStop": 0,
+      "_clearEffectsOnTileOnStop": 0,
+      "_clearReachedEffectWhenStop": 0,
+      "_alwaysPlayStartEffects": 0,
+      "_playStartEffectOnlyOnProjectile": 0,
+      "_useSourceFaceVector": 0,
+      "_useSourceFaceVectorOnHit": 0,
+      "_useSourceFaceVectorOnStart": 0,
+      "_forceReachTargetGround": 0,
+      "_followTargetGround": 0,
+      "_replaceMainEffectWhenReach": 0,
+      "_mainEffectToReplace": "",
+      "_useTraceTargetWhenReach": 0,
+      "_setReachEffectOnProjectile": 0,
+      "_syncEffectScaleViaProjectile": 0
+     }
+    }
+   ],
+   "onHit": [
+    "enemy_ltndru_attact_ap_hit_01"
+   ],
+   "effects": [
+    "enemy_ltndru_attack_ap_trail_01",
+    "enemy_ltndru_attact_ap_hit_01"
+   ],
+   "projectiles": []
+  }
+ },
+ "skills": {},
+ "skins": {
+  "enemy_1201_sfzhi": {
+   "source": "battle/enm_pfb_9.ab enemy_1201_sfzhi",
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.24,
+     0.24,
+     0.24
+    ]
+   },
+   "points": {
+    "HitPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.423538,
+       -0.42
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HitPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    },
+    "HeadPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.81523,
+       -0.701569
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HeadPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    },
+    "MuzzlePoint": {
+     "all": {
+      "pos": [
+       0.839599,
+       0.125207,
+       -0.247758
+      ],
+      "bone": "Muzzle",
+      "path": "Graphic/FaceSwitcher/Spine/MuzzlePoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "followRot": true
+     }
+    }
+   }
+  },
+  "enemy_1249_lysdb": {
+   "source": "battle/enm_pfb_11.ab enemy_1249_lysdb",
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.26,
+     0.26,
+     0.26
+    ]
+   },
+   "points": {
+    "HitPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.160267,
+       -0.268
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HitPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    },
+    "HeadPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.622666,
+       -0.7151
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HeadPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    }
+   }
+  },
+  "enemy_1254_lypa": {
+   "source": "battle/enm_pfb_11.ab enemy_1254_lypa",
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.26,
+     0.26,
+     0.26
+    ]
+   },
+   "points": {
+    "HitPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.160267,
+       -0.268
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HitPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    },
+    "HeadPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.858283,
+       -0.671
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HeadPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    }
+   }
+  },
+  "enemy_1275_dwlock": {
+   "source": "battle/enm_pfb_11.ab enemy_1275_dwlock",
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.24,
+     0.24,
+     0.24
+    ]
+   },
+   "points": {
+    "HitPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.132554,
+       -0.252
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HitPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    },
+    "HeadPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.794854,
+       -0.664863
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HeadPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    },
+    "MuzzlePoint": {
+     "all": {
+      "pos": [
+       0.48,
+       0.631384,
+       -0.54
+      ],
+      "bone": "Muzzle",
+      "path": "Graphic/FaceSwitcher/Spine/MuzzlePoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "followRot": true
+     }
+    },
+    "SpecialPoint0": {
+     "all": {
+      "pos": [
+       0.290249,
+       0.202691,
+       -0.292494
+      ],
+      "bone": "F_Weapon",
+      "path": "Graphic/FaceSwitcher/Spine/SpecialPoint0",
+      "rot": [
+       0,
+       0,
+       0.627068,
+       0.778965
+      ],
+      "followRot": true
+     }
+    }
+   }
+  },
+  "enemy_1373_ltnhor_2": {
+   "source": "battle/enm_pfb_15.ab enemy_1373_ltnhor_2",
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.27,
+     0.27,
+     0.27
+    ]
+   },
+   "points": {
+    "HeadPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.791426,
+       -0.6324
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HeadPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    },
+    "HitPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.220888,
+       -0.303
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HitPoint",
+      "rot": [
+       0,
+       0,
+       3.10235e-08,
+       1
+      ]
+     }
+    },
+    "Muzzle": {
+     "all": {
+      "pos": [
+       0.271648,
+       0.0873156,
+       -0.225882
+      ],
+      "bone": "Muzzle",
+      "path": "Graphic/FaceSwitcher/Spine/Muzzle",
+      "rot": [
+       0,
+       0,
+       -0.00234715,
+       0.999997
+      ],
+      "followRot": true
+     }
+    }
+   }
+  },
+  "enemy_1376_ltndru": {
+   "source": "battle/enm_pfb_15.ab enemy_1376_ltndru",
+   "graphic": {
+    "path": "Graphic",
+    "pos": [
+     0,
+     -0.2,
+     -0.06
+    ],
+    "rot": [
+     -0.258819,
+     0,
+     0,
+     0.965926
+    ],
+    "scale": [
+     0.27,
+     0.27,
+     0.27
+    ]
+   },
+   "points": {
+    "HeadPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.782073,
+       -0.627
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HeadPoint",
+      "rot": [
+       0,
+       0,
+       0,
+       1
+      ]
+     }
+    },
+    "HitPoint": {
+     "all": {
+      "pos": [
+       0,
+       0.220888,
+       -0.303
+      ],
+      "bone": null,
+      "path": "Graphic/FaceSwitcher/Spine/HitPoint",
+      "rot": [
+       0,
+       0,
+       3.10235e-08,
+       1
+      ]
+     }
+    },
+    "Muzzle": {
+     "all": {
+      "pos": [
+       0.202159,
+       0.128698,
+       -0.249774
+      ],
+      "bone": "Muzzle",
+      "path": "Graphic/FaceSwitcher/Spine/Muzzle",
+      "rot": [
+       0,
+       0,
+       0.707107,
+       0.707107
+      ],
+      "followRot": true
+     }
+    }
+   }
+  }
+ },
+ "referenced": [
+  "common_radical_01",
+  "common_radical_02",
+  "enemy_dwlock_attack_hit_01",
+  "enemy_dwlock_attack_start_01",
+  "enemy_dwlock_attack_trail_01",
+  "enemy_dwlock_skill_hit_01",
+  "enemy_dwlock_skill_hit_02",
+  "enemy_dwlock_skill_line_01",
+  "enemy_dwlock_skill_start_01",
+  "enemy_ltndru_attack_ap_start_01",
+  "enemy_ltndru_attack_ap_start_02",
+  "enemy_ltndru_attack_ap_start_03",
+  "enemy_ltndru_attack_ap_trail_01",
+  "enemy_ltndru_attact_ap_hit_01",
+  "enemy_ltnhor_attack_ap_start_01",
+  "enemy_ltnhor_attack_ap_trail_01",
+  "enemy_ltnhor_attack_start_01",
+  "enemy_ltnhor_attack_trail_01",
+  "enemy_ltnhor_attact_ap_hit_01",
+  "enemy_ltnhor_attact_hit_01",
+  "enemy_lypa_attack_hit",
+  "enemy_lypa_attack_start",
+  "enemy_lysdb_attack_buff",
+  "enemy_lysdb_attack_hit",
+  "enemy_lysdb_attack_start",
+  "enemy_sfzhi_attack_hit_01",
+  "enemy_sfzhi_die_01",
+  "enemy_sfzhi_trail_01"
+ ]
+}

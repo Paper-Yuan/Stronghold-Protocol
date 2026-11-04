@@ -169,6 +169,9 @@ function normStats(st) {
   };
 }
 
+/** A 炸惊模拟 chess id (`chess_zj_*`: the mode's own roster, data/chess.json `zhajing`). */
+const isZhajingChessId = (id) => /^chess_zj_/.test(String(id ?? ''));
+
 /** Normalise a chess record (research 03 shape or data/chess.json shape) into an OpDef. */
 export function normalizeChess(rec) {
   const id = rec.chessId ?? rec.id;
@@ -210,6 +213,9 @@ export function normalizeChess(rec) {
     skill,
     talents,
     tokens: rec.tokens ?? [],
+    // 炸惊模拟: the base id of the sibling record in the `chess_char_*` namespace that carries the operator's kit
+    // (DataSource.kitSiblingIdOf → content/index.js officialKitKey's 别名档). Absent for every other record.
+    ...(rec.kitSiblingId ? { kitSiblingId: rec.kitSiblingId } : null),
     spine: rec.assets?.spine ?? rec.spine ?? rec.charId ?? null,
     ...(rec.assets?.voice ? { voice: rec.assets.voice } : {}),
     avatar: rec.assets?.avatar ?? rec.avatar ?? rec.charId ?? null,
@@ -567,9 +573,52 @@ export class DataSource {
     this._enemy = new Map();
     this._token = new Map();
     this._stage = new Map();
+    /** Memo of kitSiblingIdOf: `charId → { first, byTier }` (built on first use). */
+    this._kitSibling = null;
   }
 
   rawChess(id) { return this.raw.chess[id] ?? this.fallback?.rawChess(id) ?? null; }
+  /**
+   * The `chess_char_*` sibling a chess record shares its character with — the record that carries the operator's
+   * hand-authored kit (`chess_char_3_01` for 能天使, whose 炸惊 records are `chess_zj_01_a` / `chess_zj_01_b`).
+   *
+   * 炸惊模拟 (拓展玩法模式 ZHAJING) fields its pieces as plain `chess_zj_*` records (`visible: false`, `isDiy: false`, no
+   * `diyFor`), so for most of them neither the record's own id nor its `charId` is a key of the kit registry
+   * (server/sim/content/kits/index.js keys are `chess_char_*` / 补位 charIds / 自选 charIds): without this alias they
+   * silently ran the generic kit (content/index.js officialKitKey's last tier). The mapping is derived from the data
+   * (charId equality), never hard-coded, so a regenerated data/chess.json keeps working. One character can own two
+   * record families (录武官: the hidden tier-4 `chess_char_4_15` and the visible tier-5 `chess_char_5_23`; 白面鸮, 妮芙,
+   * 耶拉, 百炼嘉维尔, 锡人, 锏, 隐德来希 too), so the record of the SAME tier wins — the 炸惊 record was generated from that
+   * one — and the first otherwise. Memoised per source: `charId → { first, byTier }`.
+   * @param {string|null} charId character id of the record
+   * @param {string} [selfId] the record's own chess id (never returned)
+   * @param {number|null} [selfTier] the record's tier (preferred sibling)
+   * @returns {string|null} base id of the sibling record (`chess_char_3_01`), or null
+   */
+  kitSiblingIdOf(charId, selfId = '', selfTier = null) {
+    if (!charId) return null;
+    if (!this._kitSibling) {
+      this._kitSibling = new Map();
+      for (const rec of Object.values(this.raw.chess)) {
+        const c = rec && rec.charId;
+        const id = rec && (rec.chessId ?? rec.id);
+        // only the `chess_char_*` namespace: a record of another namespace (炸惊 chess_zj_*, PRESET, hidden) is not a kit key
+        if (!c || typeof id !== 'string' || !id.startsWith('chess_char_')) continue;
+        const bare = id.replace(/_[ab]$/, '');
+        let e = this._kitSibling.get(c);
+        if (!e) this._kitSibling.set(c, (e = { first: bare, byTier: new Map() }));
+        const tier = Number.isFinite(rec.tier) ? rec.tier : null;
+        if (tier != null && !e.byTier.has(tier)) e.byTier.set(tier, bare);
+      }
+    }
+    const e = this._kitSibling.get(charId);
+    // a source that only overrides a few records (a test's `defs`, a plugin's data view) owns no `chess_char_*` record:
+    // the sibling comes from its fallback, exactly as rawChess does
+    if (!e && this.fallback && typeof this.fallback.kitSiblingIdOf === 'function') return this.fallback.kitSiblingIdOf(charId, selfId, selfTier);
+    if (!e) return null;
+    const hit = (Number.isFinite(selfTier) ? e.byTier.get(selfTier) : null) ?? e.first;
+    return hit && String(selfId).replace(/_[ab]$/, '') !== hit ? hit : null;
+  }
   rawEnemy(key) {
     return this.raw.enemies[key] ?? this.raw.enemies['enemy_' + key] ?? this.raw.enemies[String(key).replace(/^enemy_/, '')] ?? this.fallback?.rawEnemy(key) ?? null;
   }
@@ -617,7 +666,11 @@ export class DataSource {
     if (this._chess.has(key)) return this._chess.get(key);
     let d = null;
     if (r) {
-      d = normalizeChess({ chessId: id, ...loadoutRecord(r, lo) });
+      // kitSiblingId (炸惊模拟 only): the `chess_char_*` record of the same character (content/index.js
+      // officialKitKey's 别名档) — a `chess_zj_*` record shares its charId with it but is a key of neither the kit
+      // registry nor the charId tier. Every other record keeps its def byte for byte (no field added).
+      const sib = isZhajingChessId(id) ? this.kitSiblingIdOf(r.charId, id, Number.isFinite(r.tier) ? r.tier : null) : null;
+      d = normalizeChess({ chessId: id, ...loadoutRecord(r, lo), ...(sib ? { kitSiblingId: sib } : null) });
       d.loadout = lo;
       freezeDef(d);
     }

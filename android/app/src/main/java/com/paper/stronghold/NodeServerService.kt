@@ -194,6 +194,12 @@ class NodeServerService : Service() {
             PosixLib.INSTANCE.setenv("PORT", "3000", 1)
             PosixLib.INSTANCE.setenv("HOST", "0.0.0.0", 1)
             PosixLib.INSTANCE.setenv("NODE_ENV", "production", 1)
+            // 版本 / 插件对局跑在「match host」里，服务器默认用 child_process.fork 起子进程（server/index.js:155）。
+            // Android SELinux 禁止在 filesDir 这类应用私有目录里 exec 二进制（docs/ANDROID.md §2.1：ENOEXEC / EACCES），
+            // 子进程宿主永远起不来 → 除服务器默认版本（第二期下半，跑在服务器进程里）以外，每个官方版本开模拟都报
+            // 「该版本的模拟无法启动」，插件房的模拟同样起不来。桌面版为此早已强制 worker（desktop/main.mjs:38），
+            // 这里保持同一策略：worker 线程不 exec、就在本进程里跑。
+            PosixLib.INSTANCE.setenv("SP_MATCH_HOST", "worker", 1)
             val prefs = getSharedPreferences("stronghold_prefs", Context.MODE_PRIVATE)
             if (prefs.getBoolean("compat_mode", false)) {
                 PosixLib.INSTANCE.setenv("SP_COMBAT", "server", 1)

@@ -21,7 +21,7 @@
 
 import { render } from '../../vendor/preact.module.js';
 import { html, TierChip } from './components.js';
-import { GEO, BENCH_PER_ROW, benchRows, benchSizeOf, benchTileOf, benchIndexAt, tempRowOf } from '../../../shared/constants.js';
+import { GEO, BENCH_PER_ROW, benchRows, benchSizeOf, benchTileOf, benchIndexAt, tempSlotsOf, tempIndexAt } from '../../../shared/constants.js';
 import { chessAvatarUrl, itemIconUrl, tokenAvatarUrl, enemyIconUrl } from './assetUrls.js';
 import { tileKey, hasFlag, UF, penPlacement, PEN, fieldTile, ownStandIn, ownDiyRecord } from './gameLogic.js';
 import { t } from '../../../shared/i18n.js';
@@ -155,7 +155,14 @@ export function createFallbackView(host, opts = {}) {
     const t = benchTileOf(idx, n);
     return { x: t.col * L.tile, y: (L.rows + 0.6 + Math.abs(t.row - GEO.HAND_ROW)) * L.tile };
   };
-  const tempPos = (L, idx, n = GEO.HAND_SIZE) => ({ x: (GEO.TEMP_C0 + idx) * L.tile, y: (L.rows + 0.6 + (benchRows(n) - 1) + 1.12) * L.tile });
+  // the temp strip below the bench strip: one cell per slot of the match's temp table (`tempSlotsOf`), laid out by the
+  // slot's own row offset so 炸惊's 2x2 block reads as two rows (its off-grid columns are drawn at the strip's left)
+  const tempPos = (L, idx, n = GEO.HAND_SIZE) => {
+    const slots = tempSlotsOf(n);
+    const s = slots[idx] || slots[0];
+    const col0 = Math.min(...slots.map((x) => x.col));
+    return { x: (s.col - Math.min(0, col0)) * L.tile, y: (L.rows + 0.6 + (benchRows(n) - 1) + 1.12 + Math.max(0, GEO.TEMP_ROW - s.row)) * L.tile };
+  };
 
   // ---- pieces (prep) ---------------------------------------------------------------------------------------
   function pieceArt(p) {
@@ -398,8 +405,11 @@ export function createFallbackView(host, opts = {}) {
         if (p) { const hp = heldPos(p) || pos; pieces.push(html`<${Piece} key=${p.uid} p=${p} x=${hp.x} y=${hp.y} L=${L} area="hand" />`); }
       }
       const temp = Array.isArray(st.priv.temp) ? st.priv.temp : [];
+      // one cell per slot of THIS match's table (shared/constants.js tempSlotsOf): five on a 10-slot bench, four in
+      // 炸惊's 2x2 block — a fixed five would draw an extra cell on top of slot 0 (tempPos falls back to slots[0])
+      const tempSlots = tempSlotsOf(benchN);
       if (temp.some(Boolean)) {
-        for (let i = 0; i < GEO.TEMP_SIZE; i++) {
+        for (let i = 0; i < tempSlots.length; i++) {
           const pos = tempPos(L, i, benchN);
           hand.push(html`<div key=${`t${i}`} class="ff-slot ff-slot--temp" style=${`transform:translate(${pos.x}px,${pos.y}px);width:${L.tile}px;height:${L.tile}px`}></div>`);
           const p = temp[i];
@@ -559,7 +569,7 @@ export function createFallbackView(host, opts = {}) {
       const benchN = benchSizeOf(st.priv);
       const benchIdx = benchIndexAt(row, col, benchN);
       if (benchIdx != null && st.mode === 'prep') p = handPos(L, benchIdx, benchN);
-      else if (row === tempRowOf(st.stage?.id) && col >= GEO.TEMP_C0 && col < GEO.TEMP_C0 + GEO.TEMP_SIZE && st.mode === 'prep') p = tempPos(L, col - GEO.TEMP_C0, benchN);
+      else if (tempIndexAt(row, col, benchN) != null && st.mode === 'prep') p = tempPos(L, tempIndexAt(row, col, benchN), benchN);
       else if (row >= st.rect.r0 && row <= st.rect.r1 && col >= st.rect.c0 && col <= st.rect.c1) p = tilePos(L, row, col);
       if (!p) return null;
       const x0 = br.left + p.x, y0 = br.top + p.y, s = L.tile;

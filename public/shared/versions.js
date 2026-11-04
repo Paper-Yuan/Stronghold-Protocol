@@ -65,8 +65,9 @@ export function versionSlug(entry) {
  * （solo / coop）。**整个仓库只有这一处映射**，服务端（server/lobby.js `offered`）与页面
  * （public/js/ui/versionPicker.js）都走它。
  *
- * 为什么需要：版本数据只有普通模式，超限是叠在同一套版本内容上的外层规则，
- * data/versions/<slug>/config.json 里也只有 mode_single_* / mode_multi_*。不归一的话，
+ * 为什么需要：版本数据只有普通模式的**模式行**，超限是叠在同一套版本内容上的外层规则，
+ * data/versions/<slug>/config.json 里也只有 mode_single_* / mode_multi_*（超限自己的词条表 / 装备 / 盟约 `inf`
+ * 自 2026-11-02 起四份官方数据都带，见 docs/DATA.md §19）。不归一的话，
  * 超限房（room.mode = solo_infinite / coop_infinite）会被判成「该版本不支持当前的模拟方式」，
  * 而 match 层明明能用（test/match/infinite-versions.test.js 四个版本 × 超限全绿）。
  * 注册表的 roomModes 仍然只写 solo / coop：那是版本提供的能力，房间模式只是它的用法。

@@ -48,8 +48,10 @@
 //   (air too) is hit once per straight run for the larger of hp_ratio × its current HP (the unit's own HP, PRTS) and
 //   projectile_min_atk_scale × her ATK at the hit, arts (RES applies — PRTS "非伤害保底或无视法术抗性"; 普通伤害).
 //   The wave is a kit-managed probe, not a snapshot projectile, so it is shown with `fx('chen3Wave')` events every
-//   WAVE_FX_EVERY s (its position, the previous point and its direction — render/fx 'qi': a procedural blade trail with
-//   a crescent head, not the official particle prefab); before that the 龙剑气 had no visual at all (PR #382). Her
+//   WAVE_FX_EVERY s (its position, the previous point and its direction). The client plays the official flying effect of
+//   projectile_chr_chen3_s3 for them — chen3_skill_03_trail_01, the red dragon (render/vfx/wiring.js SIM_FX_OFFICIAL,
+//   which moves the prefab along these events while the skill's flag is on); render/fx 'qi' (a procedural blade trail)
+//   only stands in when the official effects are off. Before that the 龙剑气 had no visual at all (PR #382). Her
 //   begin clips (S1 0.2 s, S3 0.433 s) are not modelled [ASSUMED: the engine starts skills at once].
 
 import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, up } from '../shared/tier1.js';

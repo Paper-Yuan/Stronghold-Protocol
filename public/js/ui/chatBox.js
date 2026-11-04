@@ -10,6 +10,9 @@
 //   controlled  (`active` given) — the parent owns the open state; the caller draws its own trigger (the game HUD's
 //               corner 对话唤出 key, data-testid="hud-chat"), so no trigger button is rendered here;
 //   uncontrolled (`active` undefined) — the panel carries its own trigger and its own state (the room screen).
+// Two visible states (业主 2026-11-04): 收起 (`is-collapsed`) = 只留约三条日志的窄框，常显、点穿到棋盘；展开 (`is-active`) =
+// 标题栏 + 最多五条日志 + 发言框，底边不动、**向上展开**。角落的「对话唤出」键就是这两态之间的开关。
+// `hidden` 是第三个、临时的态：**打开表情盘挑表情时整块让开**（否则表情盘会压在聊天框上），表情盘一关就回到原来的态。
 // Esc closes the input. Enter does NOT open the panel any more (业主 2026-10-29: the corner key is the one trigger — a bare
 // Enter used to race the facing wheel's confirm); inside the input Enter submits. A line that cannot reach the server
 // (offline / a single-player dev page) is echoed locally instead of vanishing, so the log still works without a room.
@@ -26,21 +29,11 @@ import { t } from '../../../shared/i18n.js';
 const SEAT_CLASS = Object.freeze(['seat-0', 'seat-1', 'seat-2', 'seat-3']);
 
 /**
- * @param {{ active?: boolean, onToggle?: (v: boolean) => void, showTrigger?: boolean }} props
+ * @param {{ active?: boolean, onToggle?: (v: boolean) => void, showTrigger?: boolean, hidden?: boolean }} props
  */
-export function ChatBox({ active: controlledActive, onToggle, showTrigger = controlledActive === undefined }) {
+export function ChatBox({ active: controlledActive, onToggle, showTrigger = controlledActive === undefined, hidden = false }) {
   const messages = useStore((s) => s.chatMessages) || [];
   const [internalActive, setInternalActive] = useState(false);
-  const [halfCollapsed, setHalfCollapsed] = useState(() => {
-    try { return localStorage.getItem('sp.chat.collapsed') === 'true'; } catch { return false; }
-  });
-  const toggleCollapse = () => {
-    setHalfCollapsed((v) => {
-      const next = !v;
-      try { localStorage.setItem('sp.chat.collapsed', String(next)); } catch {}
-      return next;
-    });
-  };
   const active = controlledActive !== undefined ? controlledActive : internalActive;
   const setActive = onToggle || setInternalActive;
   const [draft, setDraft] = useState('');
@@ -48,7 +41,32 @@ export function ChatBox({ active: controlledActive, onToggle, showTrigger = cont
   const [unread, setUnread] = useState(0);
   const inputRef = useRef(null);
   const logRef = useRef(null);
+  const panelRef = useRef(null);
   const seenRef = useRef(0);
+
+  // 手机键盘：面板是 position:fixed，软键盘只会缩 visualViewport，不会动 fixed 元素的原点 —— 发言框会被键盘挡住。
+  // 这里把「键盘高度」写成 --chat-kb（css/room-chat.css 的 bottom 加上它），键盘弹出时整块向上让开，收起时回 0。
+  // 桌面 / 无软键盘时这个值恒为 0；room-chat.css 只在 .gm 那一份里消费它。
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return undefined;
+    const vv = window.visualViewport;
+    const apply = () => {
+      const covered = vv ? Math.max(0, window.innerHeight - (vv.height + vv.offsetTop)) : 0;
+      el.style.setProperty('--chat-kb', `${Math.round(covered)}px`);
+    };
+    apply();
+    window.addEventListener('resize', apply);
+    window.addEventListener('orientationchange', apply);
+    vv?.addEventListener('resize', apply);
+    vv?.addEventListener('scroll', apply);
+    return () => {
+      window.removeEventListener('resize', apply);
+      window.removeEventListener('orientationchange', apply);
+      vv?.removeEventListener('resize', apply);
+      vv?.removeEventListener('scroll', apply);
+    };
+  }, []);
 
   // Keep the newest line in view.
   useEffect(() => {
@@ -147,10 +165,15 @@ export function ChatBox({ active: controlledActive, onToggle, showTrigger = cont
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
 
+  // 收起 / 展开 / 选表情时让开 —— 三个都是视觉态，用类名切换（样式在 css/room-chat.css 的 `.gm .chat-panel` 段）：
+  //   is-collapsed 只留约三条日志（点穿到棋盘）；is-active 是带发言框的完整面板；is-hid 是打开表情盘时的临时让开；
+  //   is-empty 是「还没有任何消息」—— 空的一条窄框没有意义，不画。
+  const empty = !active && messages.length === 0;
   return html`
-    <div id="match-chat-panel" class=${`chat-panel ${active ? 'is-active' : ''} ${halfCollapsed ? 'is-collapsed' : ''}`}>
+    <div id="match-chat-panel" ref=${panelRef}
+      class=${`chat-panel ${active ? 'is-active' : 'is-collapsed'} ${empty ? 'is-empty' : ''} ${hidden ? 'is-hid' : ''}`}>
       <div class="chat-header-bar">
-        ${/* 标题文字「同盟通讯」已删（业主 2026-10-29）；保留这一格只放未读角标，标题栏右端仍是弹幕 / 半收起。 */ null}
+        ${/* 标题文字「同盟通讯」已删（业主 2026-10-29）；展开态保留这一格放未读角标与弹幕 / 收起两颗小键。 */ null}
         <span class="chat-title">
           ${unread > 0 ? html`<b class="chat-unread">${unread > 9 ? '9+' : unread}</b>` : null}
         </span>
@@ -163,14 +186,15 @@ export function ChatBox({ active: controlledActive, onToggle, showTrigger = cont
             onClick=${toggleDanmaku}
             title=${danmakuOn ? t('弹幕已开启 (点击关闭)') : t('弹幕已关闭 (点击开启)')}
           >${danmakuOn ? t('弹幕开') : t('弹幕关')}</button>
+          ${/* 收起 = 回到三条日志的窄框（与角落「对话唤出」键同一个动作）；不再有「展开 ▲ / 收起 ▼」两态箭头。 */ null}
           <button
             type="button"
             class="chat-collapse-btn"
-            onClick=${toggleCollapse}
-            title=${halfCollapsed ? t('展开对话框') : t('收起一半对话框')}
-            aria-label=${halfCollapsed ? t('展开') : t('收起')}
+            onClick=${() => setActive(false)}
+            title=${t('收起')}
+            aria-label=${t('收起')}
           >
-            <span class="chat-collapse-icon" aria-hidden="true">${halfCollapsed ? '▴' : '▾'}</span>
+            <span class="chat-collapse-icon" aria-hidden="true">▾</span>
           </button>
         </span>
       </div>

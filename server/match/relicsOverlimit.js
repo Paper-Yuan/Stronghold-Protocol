@@ -187,15 +187,17 @@ export const RELIC_GROUPS = Object.freeze(['lc', 'sp', 'ex', 'fgo', 'fgoX', 'fgo
 //
 // 业主口径（2026-10-31 第三单，权威；三条规则各自对应本节的一段实现）：
 //
-//   A. 档位**按回合过滤**，不是「抽到该条时随机取一档」（D01…D08 把 Ⅰ/Ⅱ/Ⅲ 写在同一行）：
+//   A. 档位**按回合过滤**，不是「抽到该条时随机取一档」（D01…D08 把 Ⅰ…Ⅴ 写在同一行）：
 //        · R5 / R11                      → 只出 **Ⅰ 档**的条目（无挡位条目**不在**这两个池子里）；
-//        · 无限段 **R50 之前**           → **Ⅱ 档** + 无挡位条目；
-//        · 无限段 **R50 之后（含 R50）** → **Ⅲ 档** + 无挡位条目。
-//      落点：`negativeTierIndexForRound(round)`（回合 → 0/1/2）与 `negativeTierOf(entry, round)`（该条在这一档的数值）。
-//      所以 R5 抽到 D01 就是 Ⅰ 档 −2，R45 抽到 D01 是 Ⅱ 档 −4，R55 抽到的是 Ⅲ 档 −6。
+//        · 无限段 **R21 起**             → **Ⅱ 档** + 无挡位条目；
+//        · 无限段 **R50 起**             → **Ⅲ 档** + 无挡位条目；
+//        · 无限段 **R80 起**             → **Ⅳ 档** + 无挡位条目；
+//        · 无限段 **R110 起**            → **Ⅴ 档** + 无挡位条目（业主 2026-11-03 扩档：每 30 回合一档）。
+//      落点：`negativeTierIndexForRound(round)`（回合 → 0/1/2/3/4）与 `negativeTierOf(entry, round)`（该条在这一档的数值）。
+//      所以 R5 抽到 D01 就是 Ⅰ 档 −2，R45 抽到 D01 是 Ⅱ 档 −4，R55 抽到的是 Ⅲ 档 −6，R85 是 Ⅳ 档 −8，R115 是 Ⅴ 档 −10。
 //
 //   B. 权重与放回（负面池专用，复用 `rng.weighted` 那套抽取器）：
-//        · 有挡位（Ⅰ/Ⅱ/Ⅲ）：权重 **1.0**，抽中后**留在池里**，可以再次抽中；
+//        · 有挡位（Ⅰ…Ⅴ）：权重 **1.0**，抽中后**留在池里**，可以再次抽中；
 //        · 无挡位：权重 **0.5**（有挡位的一半），抽中后**移出池子**，本局不再出现。
 //      落点：`negativeWeightOf` / `negativePool(table, picked, round)` / `drawNegativeCards`。
 //      同一次三选一的三张仍然互不相同（无放回那一层只作用于这一次抽卡），不加刷新。
@@ -203,7 +205,7 @@ export const RELIC_GROUPS = Object.freeze(['lc', 'sp', 'ex', 'fgo', 'fgoX', 'fgo
 //   B′. **空选修复**（业主 2026-10-31 第四单）：有挡位条目「留在池里」不等于「同一条同一档还能再抽到」——
 //       R5 选走 D01(Ⅰ) 之后，R11 的池子还是 Ⅰ 档，若 D01 又出现，玩家点了 `takeNegativeRelic` 只会回 false
 //       （「已拥有」），等于**空选**。所以候选池按**档位**剔除：`picked` 里记了档位的条目，只要「已拥有的档位 ≥
-//       本次档位」就不再进候选；**更高档仍会出现**（Ⅰ 已拥有 → Ⅱ/Ⅲ 还能抽到，用于升档覆盖，业主的升档口径）。
+//       本次档位」就不再进候选；**更高档仍会出现**（Ⅰ 已拥有 → Ⅱ/Ⅲ/Ⅳ/Ⅴ 还能抽到，用于升档覆盖，业主的升档口径）。
 //       落点：`negativePool` 的 tiered 分支。`picked` 里的纯 id（没档位）无从判断，保持原样留在池里 —— 兼容
 //       「全量剩余池」预览与旧调用方。
 //
@@ -216,7 +218,7 @@ export const RELIC_GROUPS = Object.freeze(['lc', 'sp', 'ex', 'fgo', 'fgoX', 'fgo
 //
 // `[ASSUMED]`（业主没写死、这里按最自然的读法实现的几处；改判据只动本节）：
 //   · 「留在池里、可反复抽」的**落账**：同一条有挡位词条再次抽中时不叠加两份，而是把它的档位**升到更高的那一档**
-//     （Ⅱ 期抽过 D01 = −4，Ⅲ 期又抽到 = −6 覆盖前值，记录仍只有一条）；档位相同或更低时这一张按「已拥有」处理，
+//     （Ⅱ 期抽过 D01 = −4，Ⅲ 期又抽到 = −6 覆盖前值，记录仍只有一条；Ⅳ/Ⅴ 同理）；档位相同或更低时这一张按「已拥有」处理，
 //     不改任何数值。见 `match/relicDraft.js takeNegativeRelic`。
 //   · 池子是全队共享的（与饰品词条同一口径），所以「无挡位抽出即移出」= 移出全队后续的候选。
 //   · R5 / R11 的候选里**不含**无挡位条目：业主三行表里只有无限段那两行写了「+ 无挡位条目」。
@@ -235,8 +237,13 @@ export const RELIC_NEGATIVE_KIND = 'negative';
  * 一眼看出改的是哪个常量。
  */
 export const NEGATIVE_EVEN_MODE = 'boss';
-/** 无限段从这一回合起换成 Ⅲ 档（含本回合；业主：「R50 之后（含 R50）」）。 */
-export const NEGATIVE_LATE_FROM = 50;
+/**
+ * 负面词条档位的起始回合（业主 2026-11-03：扩到 Ⅰ–Ⅴ，每 30 回合一档）。
+ *   下标 i 对应档位 i+1：Ⅱ 从 R21、Ⅲ 从 R50、Ⅳ 从 R80、Ⅴ 从 R110 起（含本回合）。
+ */
+export const NEGATIVE_TIER_FROM = Object.freeze([21, 50, 80, 110]);
+/** Ⅲ 档的起始回合（旧名，仍被测试与外部读取；值必须与 NEGATIVE_TIER_FROM[1] 一致）。 */
+export const NEGATIVE_LATE_FROM = NEGATIVE_TIER_FROM[1];
 /** 有挡位负面词条的抽取权重（业主：1.0）。 */
 export const NEGATIVE_TIER_WEIGHT = 1;
 /** 无挡位负面词条的抽取权重（业主：有挡位的一半）。 */
@@ -262,14 +269,14 @@ export function negativeEntry(gd, id) {
   return null;
 }
 
-/** 一条负面词条写了几个档位（D01…D08 = 3；D09…D16B = 0）。不是数组 / 空数组一律算 0 档。 */
+/** 一条负面词条写了几个档位（D01…D08 = 5；D09…D16B = 0）。不是数组 / 空数组一律算 0 档。 */
 function negativeTiersOf(entry) {
   return entry && Array.isArray(entry.tiers)
     ? entry.tiers.filter((x) => x && typeof x.label === 'string' && x.v && typeof x.v === 'object')
     : [];
 }
 
-/** 一条负面词条有没有档位（业主 A 表：「有挡位」= Ⅰ/Ⅱ/Ⅲ 写在同一条里）。 */
+/** 一条负面词条有没有档位（业主 A 表：「有挡位」= Ⅰ…Ⅴ 写在同一条里）。 */
 export function negativeHasTiers(entry) {
   return negativeTiersOf(entry).length > 0;
 }
@@ -278,16 +285,22 @@ export function negativeHasTiers(entry) {
  * 回合 → 档位序号（A 表，唯一的判据入口）：
  *   · R5 / R11（正常段）                  → 0（Ⅰ）；
  *   · 无限段 R21…R49                      → 1（Ⅱ）；
- *   · 无限段 R50 起（含 R50）             → 2（Ⅲ）。
+ *   · 无限段 R50…R79                      → 2（Ⅲ）；
+ *   · 无限段 R80…R109                     → 3（Ⅳ）；
+ *   · 无限段 R110 起（含 R110）           → 4（Ⅴ）。
  * 早于 R21 的其它回合与非法回合一律按 0 读（正常段只有 R5 / R11 会开负面三选一）。
+ * 表里只有 3 档的旧数据（版本目录里的历史副本）：`negativeTierOf` 夹到最后一档、不会越界；`negativePool` 则把
+ * 「这一阶段不存在的档」按没有候选处理（有挡位条目会暂时退出候选，只剩无挡位条目）—— 仓内数据已全部是 5 档，
+ * 这条只对第三方 / 手工塞进来的旧表生效。
  * @param {number} round
- * @returns {0|1|2}
+ * @returns {0|1|2|3|4}
  */
 export function negativeTierIndexForRound(round) {
   const r = Number(round);
   if (!Number.isInteger(r) || r < 1) return 0;
-  if (r >= NEGATIVE_LATE_FROM) return 2;      // 无限段 R50 起：Ⅲ
-  if (r >= RELIC_INFINITE_FROM) return 1;     // 无限段 R50 前：Ⅱ
+  for (let i = NEGATIVE_TIER_FROM.length - 1; i >= 0; i--) {
+    if (r >= NEGATIVE_TIER_FROM[i]) return i + 1;
+  }
   return 0;                                   // 正常段 R5 / R11：Ⅰ
 }
 
@@ -453,10 +466,66 @@ export function negativeCardView(entry, idx, tier = null) {
   };
 }
 
-/** 本局已选走的负面 id（`m.relicsOverlimit.negPicked` 里的 id；非超限局永远空）。 */
-export function negativePickedIds(m) {
-  if (!m || !m.gd || m.gd.overlimit !== true) return [];
-  const st = m.relicsOverlimit;
+/**
+ * 玩家自己的词条状态（**唯一真源，每人一份**，业主 2026-11-02）：`ps.relicsOverlimit`。
+ *   · `picked`    这名玩家自己选走的**饰品** id（按选取顺序，无放回只作用于**他自己的**池子）
+ *   · `negPicked` 他自己选走的**负面**词条 `{ id, tier }`
+ *   · `log`       他自己的选取日志（`{ id, group, round, impl, neg?, tier? }`，战斗侧的 `at` 从这里取）
+ * 以前这三份是 match 级的单一对象 `m.relicsOverlimit`，于是全房共用一手候选、一份已选、一份效果。
+ * 非超限局一个字段都不会建（`ps.relicsOverlimit` 保持 `undefined`）。
+ * @param {any} ps PlayerState（或任何带可写字段的对象；null / 不可写时给一份空状态）
+ * @returns {{ picked: string[], negPicked: { id: string, tier: number|null }[], log: any[] }}
+ */
+export function relicStateOf(ps) {
+  if (!ps || typeof ps !== 'object') return { picked: [], negPicked: [], log: [] };
+  let st = ps.relicsOverlimit;
+  if (!st || typeof st !== 'object') st = ps.relicsOverlimit = { picked: [], negPicked: [], log: [] };
+  if (!Array.isArray(st.picked)) st.picked = [];
+  if (!Array.isArray(st.negPicked)) st.negPicked = [];
+  if (!Array.isArray(st.log)) st.log = [];
+  return st;
+}
+
+/** 词条表 / 负面表要按玩家自己的数据视图读（`ps.gd`，回落到 `ps.m.gd`）。 */
+function gdOf(ps) {
+  return ps && (ps.gd || (ps.m && ps.m.gd)) || null;
+}
+
+/**
+ * 抽一手候选（`RELIC_CARD_COUNT` 张，互不相同）—— **每名玩家各抽各的**，池子是这个玩家自己的剩余池。
+ *
+ * RNG salt：本回合的**第一位庄家**沿用未按玩家分开之前的形状（`<kind>:<round>:<已选数>`），所以单人局
+ * （只有一名存活玩家）抽到的牌与改动前逐字节相同；其余玩家在 salt 后面追 `:<playerId>`，各自一条独立随机流。
+ * @param {any} ps PlayerState
+ * @param {'lc'|'infinite'|'negative'} kind
+ * @param {number} round 开三选一的回合
+ * @param {{ first?: boolean }} [opts] first = 本回合第一位庄家（沿用旧 salt）
+ * @returns {any[]} 卡（`relicCardView` / `negativeCardView` 的形状），池子空时是 []
+ */
+export function drawRelicHand(ps, kind, round, { first = false } = {}) {
+  const gd = gdOf(ps);
+  if (!gd) return [];
+  const negative = kind === RELIC_NEGATIVE_KIND;
+  const table = negative ? negativeTable(gd) : relicTable(gd);
+  if (!table) return [];
+  const st = relicStateOf(ps);
+  const owned = negative ? st.negPicked : st.picked;
+  const pool = negative
+    ? negativePool(table, st.negPicked, round)
+    : relicPool(table, kind, new Set(st.picked));
+  const base = `${kind}:${round}:${owned.length}`;
+  const salt = first ? base : `${base}:${ps.playerId}`;
+  const rng = negative ? negativeRng(ps.m, salt) : relicRng(ps.m, salt);
+  return negative
+    ? drawNegativeCards(rng, pool, RELIC_CARD_COUNT).map((e, i) => negativeCardView(e, i, negativeTierOf(e, round)))
+    : drawRelicCards(rng, pool, RELIC_CARD_COUNT).map((c, i) => relicCardView(c, i));
+}
+
+/** 这名玩家已选走的负面 id（`ps.relicsOverlimit.negPicked`；非超限局永远空）。 */
+export function negativePickedIds(ps) {
+  const gd = gdOf(ps);
+  if (!gd || gd.overlimit !== true) return [];
+  const st = ps && ps.relicsOverlimit;
   const list = st && Array.isArray(st.negPicked) ? st.negPicked : [];
   return list.map((x) => (typeof x === 'string' ? x : x && x.id)).filter((id) => typeof id === 'string' && id);
 }
@@ -464,15 +533,16 @@ export function negativePickedIds(m) {
 /**
  * 战斗侧要的负面词条列表：`[{ id, at, tier }]`（`tier` = 档位序号，没档位是 null）。
  * 与饰品的那份**分开一个键**（`relicsOverlimitNegative`），因为「我拥有几件饰品」这类条文（LC-EX1 等）
- * 只该数饰品，不该把负面词条也算进去。`m.relicPickedLog` 里负面条目带 `neg: true`。
- * @param {any} m Match
+ * 只该数饰品，不该把负面词条也算进去。`ps.relicsOverlimit.log` 里负面条目带 `neg: true`。
+ * @param {any} ps PlayerState（**只读这名玩家自己的**，业主 2026-11-02：效果各自独立）
  * @returns {{ id: string, at: number, tier: number|null }[]}
  */
-export function negativeBattleList(m) {
-  const st = m && m.relicsOverlimit;
+export function negativeBattleList(ps) {
+  const gd = gdOf(ps);
+  const st = ps && ps.relicsOverlimit;
   const list = st && Array.isArray(st.negPicked) ? st.negPicked : [];
-  if (!m || !m.gd || m.gd.overlimit !== true || !list.length) return [];
-  const log = Array.isArray(m.relicPickedLog) ? m.relicPickedLog : [];
+  if (!gd || gd.overlimit !== true || !list.length) return [];
+  const log = Array.isArray(st.log) ? st.log : [];
   const at = new Map();
   for (const row of log) if (row && row.neg === true && typeof row.id === 'string' && !at.has(row.id)) at.set(row.id, row.round);
   return list.map((x) => {
@@ -486,8 +556,9 @@ export function negativeBattleList(m) {
 // =====================================================================================================================
 // 实装（业主 2026-10-31 第二批）：已选词条的「生效集合」与互斥/失效
 //
-// 词条在**一局之内全队共享**：`m.relicsOverlimit.picked` 是唯一真源（无放回），coop 里也由全队一起选。所以
-// 「我方单位」的加成对每一名存活玩家的干员都成立 —— battleInput 把同一份 id 列表发给每名玩家，sim 侧按 ownerId 分派。
+// 词条**每人一份、互不影响**（业主 2026-11-02：抽取独立、效果也各自独立）：`ps.relicsOverlimit.picked` 是这名玩家
+// 自己的唯一真源（无放回只在**他自己的**池子里成立，两个人可以选到同一条）。所以「我方单位」的加成只写进
+// **他本人的** battleInput / 整备期钩子，sim 侧按 ownerId 分派；队友选了什么不影响我的棋子、经济与战斗输入。
 //
 // 失效条款（表里明写的两句）：
 //   · FGO-11 虚妄は闇の娘 …「（选择玛修 FGO-X 饰品后效果失效）」→ 选走 FGO-Ⅹ 后 FGO-11 整条不生效；
@@ -525,40 +596,44 @@ export function invalidatedRelicIds(picked) {
 }
 
 /**
- * 一局里已选走的词条 id（`m.relicsOverlimit.picked`；没有就是空数组）。非超限局永远空。
- * @param {any} m Match
+ * 这名玩家已选走的词条 id（`ps.relicsOverlimit.picked`；没有就是空数组）。非超限局永远空。
+ * @param {any} ps PlayerState
  * @returns {string[]}
  */
-export function overlimitPickedIds(m) {
-  if (!m || !m.gd || m.gd.overlimit !== true) return [];
-  const st = m.relicsOverlimit;
+export function overlimitPickedIds(ps) {
+  const gd = gdOf(ps);
+  if (!gd || gd.overlimit !== true) return [];
+  const st = ps && ps.relicsOverlimit;
   return st && Array.isArray(st.picked) ? st.picked.slice() : [];
 }
 
 /**
- * 本局生效的词条 id（已过失效条款）。非超限局永远空数组 —— 所有实装都从这里取，所以普通 / 湮灭 / 炸惊一帧不变。
- * @param {any} m Match
+ * 这名玩家生效的词条 id（已过失效条款）。非超限局永远空数组 —— 所有实装都从这里取，所以普通 / 湮灭 / 炸惊一帧不变。
+ * 「失效」也只在**他自己的**清单里判：队友拿走 FGO-Ⅹ 不会顶掉我的 FGO-11。
+ * @param {any} ps PlayerState
  * @returns {string[]}
  */
-export function overlimitActiveIds(m) {
-  return activeRelicIds(overlimitPickedIds(m));
+export function overlimitActiveIds(ps) {
+  return activeRelicIds(overlimitPickedIds(ps));
 }
 
-/** 某个词条这一局是否生效。 */
-export function overlimitActive(m, id) {
-  return overlimitActiveIds(m).includes(id);
+/** 某个词条对这名玩家是否生效。 */
+export function overlimitActive(ps, id) {
+  return overlimitActiveIds(ps).includes(id);
 }
 
 /**
  * 战斗侧要的词条列表：`[{ id, at }]`，`at` = 选走它的回合（LC-SP4 / LC-SP5 这类「每回合成长」按它算）。
- * `m.relicPickedLog` 是选取日志（match/match/relicDraft.js takeOverlimitRelic 写的）；缺日志时按 R1 兜底。
- * @param {any} m Match
+ * `ps.relicsOverlimit.log` 是这名玩家的选取日志（match/match/relicDraft.js takeOverlimitRelic 写的）；
+ * 缺日志时按 R1 兜底。
+ * @param {any} ps PlayerState（只读他自己的，业主 2026-11-02）
  * @returns {{ id: string, at: number }[]}
  */
-export function overlimitBattleList(m) {
-  const ids = overlimitActiveIds(m);
+export function overlimitBattleList(ps) {
+  const ids = overlimitActiveIds(ps);
   if (!ids.length) return [];
-  const log = Array.isArray(m && m.relicPickedLog) ? m.relicPickedLog : [];
+  const st = ps && ps.relicsOverlimit;
+  const log = st && Array.isArray(st.log) ? st.log : [];
   const at = new Map();
   for (const row of log) if (row && typeof row.id === 'string' && !at.has(row.id)) at.set(row.id, row.round);
   return ids.map((id) => {
@@ -577,13 +652,14 @@ export function overlimitBattleList(m) {
 export const OVERLIMIT_CARRY_RATE = 1.5;
 
 /**
- * 这一局是否「经费跨回合保留」= 生效的 LC-EX1。`endPrep` 原本会把剩余资金清零（`gd.leftoverKeptBands` 的坎诺特
- * 除外），LC-EX1 在这条规则上加一层：不清零，而是按 150% 保留。
- * @param {any} m Match
+ * 这名玩家是否「经费跨回合保留」= 他自己生效的 LC-EX1。`endPrep` 原本会把剩余资金清零
+ * （`gd.leftoverKeptBands` 的坎诺特除外），LC-EX1 在这条规则上加一层：不清零，而是按 150% 保留。
+ * 队友选了 LC-EX1 不等于我也保留（业主 2026-11-02：效果各自独立）。
+ * @param {any} ps PlayerState
  * @returns {boolean}
  */
-export function overlimitKeepsFunds(m) {
-  return overlimitActive(m, 'LC-EX1');
+export function overlimitKeepsFunds(ps) {
+  return overlimitActive(ps, 'LC-EX1');
 }
 
 /**

@@ -13,6 +13,8 @@
 //                                               reset): items reviveNow, a `death` hook after M3茧甲's and before 阿戈尔
 //                                               5 / 不屈 (in place until 0.2.0, community report 「…砾和瑕光这种死亡和部
 //                                               署的叠层效果，如果有艾芒加德的3次复活似乎是无法触发」)
+//   zj_fuuka_sees_deploy     山岸风花 神通法 a 【S.E.E.S】 operator deployed in battle ⇒ the player's 【S.E.E.S】 layers
+//                                               +mult × 调度中心等级 (only 炸惊: `zjOnly`, the level from the battle input)
 //   act1autochess_band13_buff 克莱门莎 崇高牺牲 a <bond_id> operator knocked down ⇒ +its tier (等阶) <bond_id> layers
 //                                               (bond_add_type by_charlevel; no "已激活" in the text ⇒ requireActive false)
 //   act1autochess_band16_buff 大帝 加急调派     "每次部署后再部署时间减少50%": every deployment of an operator stacks one
@@ -41,7 +43,7 @@
 
 import {
   num, buffsOf, bandRecord, isOp, onField, isElite, tierOf, unitBonds, activeBondIds, playerOps, passiveBuff, fxOn,
-  matchBands, gainLayers, alliesAround, N4, baseChessId, isGroundOp, directMods, isVersionData, isFirstPeriod,
+  matchBands, gainLayers, alliesAround, N4, baseChessId, isGroundOp, directMods, isVersionData, isFirstPeriod, contentInfo,
 } from '../support/index.js';
 import { weaknessRetype, addShieldLayer, PRIO_RESPAWN, reviveNow } from '../items/battle.js';
 import { spawnMapChar } from '../tokens.js';
@@ -60,6 +62,31 @@ const deployedOps = (battle, pid) => playerOps(battle, pid, { fieldOnly: true })
 // band buff behaviours: (battle, ps, params, bandId)
 
 const BY_KEY = {
+  // 山岸风花 神通法（仅炸惊）："战斗中【S.E.E.S】干员部署时，获得相当于 2 倍调度中心等级的【S.E.E.S】层数"
+  // （data/bands.json `band_zj_fuuka` buffs `zj_fuuka_sees_deploy`，`bb.mult` = 2；数值只读黑码，不写死）。
+  // 「调度中心等级」的两个来源：原包把它放在战斗输入的**顶层**（modref/v2.1 player/round.js:311 `shopLevel`）；本仓的
+  // 战斗输入由 support/meta.js 的 `global:contentb_info` 写成 `input.contentInfo.shopLevel`（support.contentInfo）。
+  // 两者都读，缺一不可 —— 只照抄原包的 `ps.input.shopLevel` 在这份数据上恒为 undefined，策略会再次「静默零效果」。
+  zj_fuuka_sees_deploy(battle, ps, p, bandId) {
+    const mult = num(p.mult);
+    if (!(mult > 0)) return;
+    const shopLevel = () => Math.max(0, Math.floor(Number(
+      ps.shopLevel ?? ps.input?.shopLevel ?? contentInfo(battle, ps.playerId).shopLevel,
+    ) || 0));
+    const key = keyOf(bandId);
+    battle.on('deploy', (c) => {
+      const u = c && c.unit;
+      if (!isOp(u) || u.ownerId !== ps.playerId) return;
+      if (!unitBonds(u).includes('seesShip')) return;
+      const lv = shopLevel();
+      const n = Math.floor(lv * mult);
+      if (!(n > 0)) return;
+      // 【S.E.E.S】按文案是「已激活」才加（原包同）：gainLayers 的 requireActive 默认即如此，这里写明
+      const added = gainLayers(battle, { playerId: ps.playerId, bonds: 'seesShip', n, requireActive: true, source: u, reason: 'band' });
+      if (added > 0) fxOn(battle, 'layer', u, key, bandId, { bond: 'seesShip', n: added });
+    });
+  },
+
   // 阿米娅 众志合一
   act1autochess_band2_buff(battle, ps, p, bandId) {
     const n = activeBondIds(battle, ps.playerId).length;

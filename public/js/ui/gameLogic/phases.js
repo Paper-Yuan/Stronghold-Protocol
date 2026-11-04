@@ -2,6 +2,7 @@
 // start's deploy replay. Re-exported from ../gameLogic.js.
 
 import { PHASE } from '../../../../shared/constants.js';
+import { OVERLIMIT_TIME_BONUS_SEC } from '../../../../shared/infiniteMode.js';
 import { bossLevelSeconds } from '../matchStatus.js';
 import { clamp, int, isObj, roundCfgRow, sortedPlayers } from './shared.js';
 import { normalizeSp } from './draft.js';
@@ -11,8 +12,8 @@ import { t } from '../../../../shared/i18n.js';
 // ---- phases ----------------------------------------------------------------------------------------
 
 const COMBAT_PHASES = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
-// TRAIT_DRAFT（超限词条抉择）沿用 prep 的画面：战场照常显示，抉择层叠在上面
-const PREP_PHASES = new Set([PHASE.PREP, PHASE.SP_DRAFT, PHASE.ROUND_START, PHASE.TRAIT_DRAFT]);
+// 超限词条三选一（SP_DRAFT）沿用 prep 的画面：战场照常显示，浮层叠在上面
+const PREP_PHASES = new Set([PHASE.PREP, PHASE.SP_DRAFT, PHASE.ROUND_START]);
 
 /**
  * Which screen family a phase belongs to.
@@ -44,6 +45,19 @@ export const isBossPhase = (phase) => phase === PHASE.FINAL_ASSAULT || phase ===
   // 业主 2026-10-21：双 Boss 的 2.6 秒预警里血条继续挂在顶部（数字停在 0），
   // 阶段切换后服务端换血池，它自己从 100% 重开 —— 这里不额外画任何东西。
   || phase === PHASE.BOSS_PHASE2_WARN;
+
+/**
+ * 顶栏「回合 N」框的读数（ui/hud.js TopBar）：官方在隐秘核心与越过本模式最后一回合时读成 `??`（unknown round）。
+ * 超限模拟没有「最后一回合」——R15 隐秘核心与 R16+ 都是真实回合，一律显示数字（业主 2026-11-02：
+ * 「超限模式的隐秘回合不该显示？？」）。普通模式（含湮灭的无尽档：lastRound 为 null）逐字节不变。
+ * @param {any} pub m.public
+ * @returns {string} '??' | 'N' | '--'
+ */
+export function roundTextOf(pub) {
+  const hidden = !pub?.isInfinite
+    && (pub?.phase === PHASE.HIDDEN_CORE || (Number.isFinite(pub?.lastRound) && pub.round > pub.lastRound));
+  return hidden ? '??' : pub?.round > 0 ? String(pub.round) : '--';
+}
 
 /**
  * Banner shown when a phase starts: { title, sub?, tone } or null.
@@ -80,6 +94,18 @@ export const isJibianDraft = (pub) => draftFamilyOf(pub) === 'jibian';
  */
 export const isOverlimitRelicDraft = (pub) => draftFamilyOf(pub) === 'overlimit';
 
+/** Whether the round is 超限模拟 (solo_infinite / coop_infinite)'s own Boss 轮 — R20/25/30… (R16 起每 5 回合一次).
+ *  The round number says it on its own: `m.public.bossRound` is the ordinary mode's single value (14 / 15) and never
+ *  marks the infinite segment, so every "is this a boss round" client decision (banners, prep camera, boss field)
+ *  must ask this as well (业主 2026-11-03: 无限轮次的 Boss 轮在准备期也要切到 Boss 场地).
+ * @param {any} pub m.public @param {number} [r] round (default: pub.round)
+ * @returns {boolean}
+ */
+export function isInfiniteBossRound(pub, r = pub?.round) {
+  const n = Number(r);
+  return !!pub?.isInfinite && Number.isInteger(n) && n >= 20 && n % 5 === 0;
+}
+
 export function phaseBanner(phase, pub, { alive = true, spectator = false } = {}) {
   const r = int(pub?.round, 0);
   switch (phase) {
@@ -88,7 +114,7 @@ export function phaseBanner(phase, pub, { alive = true, spectator = false } = {}
     // and pendingFunds): an eliminated player or a spectator seat reads 观战中, never 资金已到账 (GitHub #236, PR #237)
     case PHASE.ROUND_START: {
       // 超限的 Boss 轮（R20/25/30…）：横幅要说清这是领袖轮，不是普通回合（业主 2026-10-19）
-      const infBoss = !!pub?.isInfinite && r >= 20 && r % 5 === 0;
+      const infBoss = isInfiniteBossRound(pub, r);
       if (infBoss) return { 
         title: t('第 {r} 回合', { r }), micro: `ROUND ${String(r).padStart(2, '0')} // BOSS`, tone: 'red',
         sub: spectator || alive === false ? t('观战中') : t('敌方领袖即将来袭') 
@@ -110,7 +136,7 @@ export function phaseBanner(phase, pub, { alive = true, spectator = false } = {}
         : { title: t('机变阶段'), micro: 'CONTINGENCY', tone: 'gold', sub: t('依次选择机变') };
     case PHASE.PREP: {
       // 业主 2026-10-20：超限的 Boss 轮在**休整期**就要提示，让玩家提前调整阵容。
-      const infBoss = !!pub?.isInfinite && r >= 20 && r % 5 === 0;
+      const infBoss = isInfiniteBossRound(pub, r);
       if (infBoss) return { 
         title: t('休整期'), micro: `ROUND ${String(r).padStart(2, '0')} // BOSS NEXT`, tone: 'red',
         sub: spectator || alive === false ? t('观战中') : t('本回合为领袖轮：打完它开启词条抉择') 
@@ -321,8 +347,14 @@ export function phaseTotalSeconds(pub, config, myId = null) {
       return first ? (num(timers.spFirst) ?? 30) : (num(timers.spTurn) ?? 16);
     }
     case PHASE.PREP: return num(row?.prepTime);
+    // 超限模拟：服务端的作战时限多了 OVERLIMIT_TIME_BONUS_SEC 秒（shared/infiniteMode.js，叠加点 match/phases.js），
+    // 这里的「本阶段总秒数」是倒计时那五格量表的**分母**，不跟着加会让量表在头 15 秒一直满格。常量同一处，别写第二份 15。
     case PHASE.COMBAT:
-    case PHASE.UNITE: return num(row?.combatTimeLimit);
+    case PHASE.UNITE: {
+      const limit = num(row?.combatTimeLimit);
+      if (limit == null) return limit;
+      return pub.isInfinite ? limit + OVERLIMIT_TIME_BONUS_SEC : limit;
+    }
     // 最终攻势 / 隐秘核心: m.public.deadline is the level's 120 s countdown (maxPlayTime; the battle goes on past it)
     case PHASE.FINAL_ASSAULT:
     case PHASE.HIDDEN_CORE: return bossLevelSeconds(pub, config);

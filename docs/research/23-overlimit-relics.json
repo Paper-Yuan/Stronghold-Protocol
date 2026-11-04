@@ -1,6 +1,6 @@
 {
   "version": "2026-10-31",
-  "note": "超限模式「词条」（饰品）的唯一源头：业主手写表 饰品效果表.xlsx 的 Sheet1（C:/Users/J1825/Desktop/饰品效果表.xlsx）。build-data 由它生成 data/relicsOverlimit.json，不手改 data/**。AN-001…014 是空占位，本文件不收。effectColor 在表里只有「何时用这种颜色」的文字描述、没有色值，所以留 null，原文进 spec.colorNote；图标在表里是 WPS 的 DISPIMG(…) 嵌入式图片，已从 xlsx 包内解出：xl/cellimages.xml 的 cNvPr name（ID_xxx）→ a:blip r:embed，xl/_rels/cellimages.xml.rels 再指到 xl/media/imageN.png（36 条一条不缺，全部 PNG/RGBA）；导出成 public/assets/relics/overlimit/<relicId>.png（128×128 PNG、保留 alpha；public/assets/ 不入库），icon 写站点绝对路径，解析不到的条目才写 null。spec 是业主的效果建议 / 触发逻辑 / 文本建议 / 结论，留给后续逐条实装；生成时只取上面那几个展示字段 + group/weight。",
+  "note": "超限模式「词条」（饰品）的唯一源头：业主手写表 饰品效果表.xlsx 的 Sheet1（饰品效果表.xlsx）。build-data 由它生成 data/relicsOverlimit.json，不手改 data/**。AN-001…014 是空占位，本文件不收。effectColor 在表里只有「何时用这种颜色」的文字描述、没有色值，所以留 null，原文进 spec.colorNote；图标在表里是 WPS 的 DISPIMG(…) 嵌入式图片，已从 xlsx 包内解出：xl/cellimages.xml 的 cNvPr name（ID_xxx）→ a:blip r:embed，xl/_rels/cellimages.xml.rels 再指到 xl/media/imageN.png（36 条一条不缺，全部 PNG/RGBA）；导出成 public/assets/relics/overlimit/<relicId>.png（128×128 PNG、保留 alpha；public/assets/ 不入库），icon 写站点绝对路径，解析不到的条目才写 null。spec 是业主的效果建议 / 触发逻辑 / 文本建议 / 结论，留给后续逐条实装；生成时只取上面那几个展示字段 + group/weight。",
   "weightNote": "权重是「每条」的百分比；普通 FGO 写 'rest' = 100 减去池里其它条目显式权重之和后、在池里当前剩下的 FGO 条目中均分（rest/N）。不要写死 4.753：池里的 FGO 条目数会随「已选走」变化。",
   "weights": {
     "lc": 1,
@@ -28,7 +28,7 @@
       "group": "lc",
       "name": "红绵花不是白棉花",
       "flavor": "来点流血笑话，兄弟们",
-      "desc": "我方单位每次造成伤害后，为目标附加 1 层持续 20 秒的[流血]并使其防御力 −20%；每层[流血]在 20 秒内持续造成该次伤害 15% 的伤害，同目标最多叠加 5 层。",
+      "desc": "我方单位每次造成伤害后，为目标附加 1 层持续 10 秒的[流血]并使其防御力 −20%；每层[流血]在 10 秒内持续造成该次伤害 30% 的伤害，同目标最多叠加 5 层。",
       "icon": "/assets/relics/overlimit/LC-002.png",
       "impl": "bleed",
       "spec": {
@@ -88,7 +88,7 @@
       "group": "lc",
       "name": "可还记得曾经的他",
       "flavor": "速刷之神在卫里是否会有第二次荣光",
-      "desc": "敌方入场时获得 15 层[破裂]；我方单位对其造成伤害后消耗 1 层，按消耗前层数追加一次本次实际伤害 2% *层数的无来源真实伤害。",
+      "desc": "敌方入场时获得 20 层[破裂]；我方单位对其造成伤害后消耗 1 层，按消耗前层数追加一次本次实际伤害 2.5% *层数的无来源真实伤害。",
       "icon": "/assets/relics/overlimit/LC-007.png",
       "impl": "rupture",
       "spec": {

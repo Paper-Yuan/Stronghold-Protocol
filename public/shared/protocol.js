@@ -716,17 +716,12 @@ export const C2S = {
   // CURRENT roll, spends one forge, records the pick and pays 资金 on the spot; only a ZHAJING room accepts it.
   'g.forgeTake': { optId: (v) => isStr(v, 24), rarity: (v) => ['normal', 'epic', 'legend'].includes(v) },
   'g.relic': { idx: (v) => v === null || v === undefined || isInt(v, 0, 5), start: (v) => v === undefined || typeof v === 'boolean', $optional: ['idx', 'start'] },
-  // 超限模拟 (solo_infinite) — 业主 2026-10-18/20：词条抉择阶段当前玩家选一张；右下角「战术撤退」以当前回合结算；
-  // 顶栏 1×/2× 战斗倍速开关（1 = 基准速，2 = 双倍）。服务端只对超限局接受（否则 WRONG_PHASE）。
-  'g.traitChoice': { idx: (v) => isInt(v, 0, 5) },
+  // 超限模拟 (solo_infinite) — 业主 2026-10-18/20：「战术撤退」以当前回合结算（2026-11-02 起只在新版词条三选一浮层
+  // 的无限段出现，服务端 MatchRelicDraft.retreatNow）；顶栏 1×/2× 战斗倍速开关（1 = 基准速，2 = 双倍）。
+  // 服务端只对超限局接受（否则 WRONG_PHASE）。旧版词条抉择的 g.traitChoice / g.traitReroll / g.traitSkip /
+  // g.traitLock 与风险契约的 g.contract 已按业主 2026-11-02 删除。
   'g.retreat': {},
   'g.combatSpeed': { speed: (v) => v === 1 || v === 2 },
-  // 词条抉择 2.0（业主 2026-10-26）：每次 1 次重抽；锁定一张到下次；跳过换 1 资金
-  'g.traitReroll': {},
-  'g.traitSkip': {},
-  'g.traitLock': { idx: (v) => isInt(v, 0, 5) },
-  // 风险契约（业主 2026-10-26）：Boss 轮 PREP 的三选一；'none' = 不签
-  'g.contract': { id: isId },
   // a plugin interaction window (PLUGIN API v2, docs/PLUGINS.md §10b): offerId is the window's declared id, idx the
   // slot picked; g.offerRefresh redraws one slot (the window's own `refresh.perSlot` bounds how often). The host
   // applies the window's declared effect primitive — a plugin never receives these messages itself.

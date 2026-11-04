@@ -381,13 +381,20 @@ test('zj kits: the same seed gives the same battle', () => {
 // ---------------------------------------------------------------------------------------------------------------
 // registry + 炸惊外不可见
 // ---------------------------------------------------------------------------------------------------------------
-test('the registry holds the 炸惊 kits by chess id, and no 自选 slot can field them', () => {
+test('the registry holds the 炸惊 kits by chess id, and no 自选 slot can field them — except the owner\'s two (2026-11-01)', () => {
   assert.deepEqual([...ZHAJING_KIT_FILES].sort(), ZJ_IDS.map((id) => `${id.replace(/_a$/, '')}-${CHESS[id].charId.replace(/^char_\d+_/, '')}.js`).sort());
+  // 业主 2026-11-01：结城理 / 丰川祥子 同时是普通模式的自选 pick（ops/op-makoto.js / ops/op-oblvns.js 直接 import 这两个
+  // 炸惊 builder）。除这两人以外，炸惊 chess 的 charId 仍然绝不进 KITTED_CHARS。
+  const BACK_IN = new Set(['char_4217_makoto', 'char_4182_oblvns']);
   for (const id of ZJ_IDS) {
     assert.ok(ZHAJING_KITS[id], `${id}: in ZHAJING_KITS`);
     assert.equal(KITS[id], ZHAJING_KITS[id], `${id}: in the merged registry`);
     assert.ok(!Object.hasOwn(OPERATOR_KITS, id), `${id}: not a 自选 operator key`);
-    assert.ok(!KITTED_CHARS.includes(CHESS[id].charId), `${id}: its charId is not a 自选 pick`);
+    assert.equal(KITTED_CHARS.includes(CHESS[id].charId), BACK_IN.has(CHESS[id].charId),
+      `${id}: its charId is ${BACK_IN.has(CHESS[id].charId) ? 'a 自选 pick as well (the owner\'s decision of 2026-11-01)' : 'not a 自选 pick'}`);
+    if (BACK_IN.has(CHESS[id].charId)) {
+      assert.equal(typeof OPERATOR_KITS[CHESS[id].charId], 'function', `${id}: its 自选 kit is registered by charId`);
+    }
   }
 });
 

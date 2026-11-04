@@ -435,7 +435,7 @@
 /* official versions (DESIGN Â§35.23): the version's tag under the headline */
 .result__vertag { align-self: flex-start; margin-top: .06rem; }
 
-/* ---- ³¬ÏŞµµ°¸£¨ÒµÖ÷ 2026-10-26£©£º½áËã¸öÈËÕ½±¨ÉÏµÄ ¡Ş °´Å¥Óë¸¡²ã ------------------------ */
+/* ---- è¶…é™æ¡£æ¡ˆï¼ˆä¸šä¸» 2026-10-26ï¼‰ï¼šç»“ç®—ä¸ªäººæˆ˜æŠ¥ä¸Šçš„ âˆ æŒ‰é’®ä¸æµ®å±‚ ------------------------ */
 .sself__olbtn{
   display:inline-flex;align-items:center;gap:.04rem;height:max(.28rem,22px);padding:0 .1rem;margin-left:.08rem;
   border:1px solid var(--inf-a35);background:var(--inf-a20);color:var(--inf-300);
@@ -469,7 +469,7 @@
 .olarch__new{margin-left:.1rem;padding:.03rem .08rem;border:1px solid rgba(255,198,0,.45);
   background:linear-gradient(135deg,rgba(255,198,0,.18),rgba(255,120,40,.12));color:#ffd75e;
   font:700 calc(.1 * var(--t))/1 var(--font-num);letter-spacing:.14em;font-style:normal}
-.olarch__stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.08rem;margin-top:.14rem}
+.olarch__stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.08rem;margin-top:.14rem}
 .olarch__stats span{display:flex;flex-direction:column;gap:.03rem;padding:.08rem .1rem;border:1px solid rgba(255,255,255,.1);
   background:rgba(8,12,11,.6)}
 .olarch__stats i{font-style:normal;font-size:calc(.1 * var(--t));letter-spacing:.12em;color:var(--text-lo)}
@@ -480,11 +480,6 @@
 .olarch__kills .r{font:700 calc(.11 * var(--t))/1 var(--font-num);color:var(--inf-300);min-width:.5rem;letter-spacing:.06em}
 .olarch__kills .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(.13 * var(--t));color:var(--text-hi)}
 .olarch__kills .tag{font:700 calc(.08 * var(--t))/1 var(--font-num);letter-spacing:.1em;color:#ff8b7a;border:1px solid rgba(231,49,24,.45);padding:.02rem .05rem}
-.olarch__chips{display:flex;flex-wrap:wrap;gap:.05rem;margin-top:.12rem}
-.olarch__chip{padding:.03rem .07rem;border:1px solid rgba(78,216,175,.3);background:rgba(78,216,175,.08);
-  color:var(--mint-400);font-size:calc(.11 * var(--t))}
-.olarch__chip.is-neg{border-color:rgba(231,49,24,.35);background:rgba(231,49,24,.08);color:#ff9a86}
-.olarch__note{margin:.12rem 0 0;font-size:calc(.1 * var(--t));line-height:1.5;color:var(--text-lo)}
 @media (max-width: 767px){
   .olarch__card{width:min(9.2rem,94vw);max-height:86vh;padding:.3rem}
   .sself__olbtn{height:max(.36rem,30px);font-size:calc(.15 * var(--t))}

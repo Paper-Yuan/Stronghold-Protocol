@@ -681,7 +681,10 @@ function LoadoutScreen({ st }) {
   // 卡池由玩法包自带，官方房或另一个玩法包的档在这里没有意义（服务端也会 BAD_TARGET）。判定与 room.js 同一套 extensionRoomOf。
   // （2026-10-30 提到 roster 前面：盟约列表也要按这一档过滤，见下面 tierBonds。）
   const roomTierOf = extensionRoomOf(useStore((s) => s.room?.difficulty ?? s.room?.modeId ?? null, Object.is));
-  const setTier = st.mode !== 'normal' ? st.mode : (st.from === 'room' ? roomTierOf : 'official');
+  // 玩法包房（炸惊 / 湮灭）里这一屏永远跟着房间走：简报（`from:'briefing'`）、局内休整期（`from:'prep'`）与房内
+  // （`from:'room'`）三条入口此前只有房内那条读了房间档，另两条落回官方档 —— 于是同一个房间里「房内是 99 名炸惊
+  // 干员、进入选择后变成官方名册」，还发 room.loadout{mode:'normal'}。现在缺省档也按房间判，只有官方房才是 official。
+  const setTier = st.mode !== 'normal' ? st.mode : (roomTierOf !== 'official' ? roomTierOf : 'official');
   // 这一档能看见的盟约（官方档没有 zjOnly / annOnly；炸惊档带 5 条 zjOnly，湮灭档带 2 条 annOnly）。
   // 湮灭那两条只把成员写在 `bonds[].members` 上（棋子上没有），下面一律用 bondIdsOf 补出来。
   const tierMode = setTier === 'zhajing' || setTier === 'annihilation' ? setTier : null;
@@ -1207,6 +1210,9 @@ export function LoadoutButton({ from, size = 'md', variant = 'secondary', class:
   const ops = useStore((s) => s.ops, Object.is, loadoutStore);
   const notOwned = useStore((s) => s.notOwned, Object.is, loadoutStore);
   const diy = useStore((s) => s.diy, Object.is, loadoutStore);
+  // 这一屏开哪一档：玩法包房里跟着房间（房内 / 简报 / 局内休整期三条入口都同一档）。房间 / 简报两条原来只传 from，
+  // openLoadout 于是把档位复位成官方档 —— 炸惊房里点「干员调配」是 99 名炸惊干员，进入选择后却成了官方名册。
+  const roomTier = extensionRoomOf(useStore((s) => s.room?.difficulty ?? s.room?.modeId ?? null, Object.is));
   const chessReady = data.status('chess') === 'ready';
   const n = badgeCount(entries, chessReady ? (id) => data.lookup('chess', id) : null, ops, chessReady ? rosterOf(data.list('chess')) : null);
   // 0.2.0 补位: how many operators the player marked as not owned (the 干员持有 tab) — easy to forget between sessions
@@ -1214,7 +1220,7 @@ export function LoadoutButton({ from, size = 'md', variant = 'secondary', class:
   // 0.2.0 自选编队: how many DIY slots the player filled
   const nDiy = diyCount(diy);
   return html`<button type="button" class=${cx('btn', `btn--${variant}`, `btn--${size}`, 'lo-entry', cls)} data-testid="loadout-open"
-      onClick=${() => openLoadout(from)} title=${t('调整干员携带的技能与模组 · 干员持有')}>
+      onClick=${() => openLoadout(from, null, null, roomTier === 'official' ? 'normal' : roomTier)} title=${t('调整干员携带的技能与模组 · 干员持有')}>
     <${Img} src=${localAsset('ui/outer', 'operator_preset')} class="lo-entry__icon" fallback=${html`<${Icon} name="edit" class="btn__icon" />`} />
     <span class="btn__label">${label}</span>
     ${n ? html`<span class="lo-entry__n num" aria-label=${t('{n} 名干员已调整', { n })}>${n}</span>` : null}

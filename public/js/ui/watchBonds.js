@@ -14,19 +14,40 @@
 //     the official non-helper pill reads "‹ 👁 helper# ›"). 前往查看 of a player on a two-half field also moves the
 //     camera to their half (playerLayer), so the pill and the strip name the same player.
 // In battle the layers are live: the local simulation of the battle on screen (the own one, a teammate's display
-// replica — battle/runner.js state().bondLayers, absolute counts ≤ BOND_LAYER_CAP) is laid over the view's start-of-
-// round counts; the server's views add the finished normal battle's gains from the end of COMBAT until the settlement
-// (server/match/bondsMeta.js bondsWithGains), so the counts never fall back during 联防.
+// replica — battle/runner.js state().bondLayers, absolute counts ≤ the MODE's cap: 炸惊 9999, 官方 999) is laid over the
+// view's start-of-round counts; the server's views add the finished normal battle's gains from the end of COMBAT until
+// the settlement (server/match/bondsMeta.js bondsWithGains), so the counts never fall back during 联防. The display
+// clamp is the mode's own cap (shared/constants.js bondLayerCapOf): the live counts come from the battle itself, which
+// already stopped at that cap, so the strip must not clamp them a second time at the shared 999 (user report 2026-10-13:
+// 炸惊里层数过了 999 界面就停住). A mode record the page cannot read falls back to the official 999 — never a crash.
 // A detail card's bond chips follow the UNIT's owner instead (detailBondOwner: a shared field shows both halves' units
 // whoever the strip follows), and a bond popup carries the player it was opened for (toggleBond / popupView): the
 // strip's owner, or the chip's — its entry, member list and "👁 name" label always belong to that one player.
 
-import { BOND_LAYER_CAP } from '../../../shared/constants.js';
+import { BOND_LAYER_CAP, bondLayerCapOf } from '../../../shared/constants.js';
+import { INFINITE_BOND_LAYER_CAP } from '../../../shared/infiniteMode.js';
+import { getMode } from '../data.js';
 import { sidesOf, nameOf, cameraLayers } from '../battle/observe.js';
 
 const isObj = (v) => !!v && typeof v === 'object';
 const playersOf = (pub) => (Array.isArray(pub?.players) ? pub.players.filter(isObj) : []);
 const fieldsOf = (pub) => (Array.isArray(pub?.fields) ? pub.fields.filter(isObj) : []);
+
+/**
+ * 当前这局（m.public）的盟约层数上限，给层数显示用：炸惊 9999、官方 999、显式 0 = 无上限。
+ * 取不到模式记录（还没进对局 / config 没加载）就退回官方 999 —— 显示层不因为拿不到配置而崩。
+ * 超限模拟读 `m.public.isInfinite`（它的 9999 是 mode 类里给的，mode 记录本身没有 bondLayerCap）。
+ * @param {any} pub m.public（`modeId` / `isInfinite`）
+ * @returns {number}
+ */
+function capOf(pub) {
+  try {
+    if (pub && pub.isInfinite === true) return INFINITE_BOND_LAYER_CAP > 0 ? INFINITE_BOND_LAYER_CAP : Infinity;
+    return bondLayerCapOf(getMode(pub && pub.modeId));
+  } catch {
+    return BOND_LAYER_CAP > 0 ? BOND_LAYER_CAP : Infinity;
+  }
+}
 
 /**
  * The field on screen whose player the strip follows; null = the own prep board.
@@ -102,8 +123,8 @@ export function playerLayer(field, pub, myId, playerId) {
 
 /**
  * A player's bond list as the views carry it: your own m.private bonds (thresholds / countsHand included), a teammate's
- * m.public players[].bonds ({ bondId, count, active, tier, layers, harmony? } — `harmony`: 调和's +1 is in `count`, the
- * popup's 调和 row; DESIGN §21.26).
+ * m.public players[].bonds ({ bondId, count, active, tier, layers, harmony? } — `harmony`: 调和's bonus is in `count`,
+ * the popup's 调和 row; DESIGN §21.26).
  * @returns {any[]}
  */
 export function ownerBonds({ pub, priv = null, myId, ownerId }) {
@@ -120,21 +141,25 @@ export function ownerBonds({ pub, priv = null, myId, ownerId }) {
 /**
  * Lay the live layers of the battle on screen over a bond list: `live` = { [bondId]: n } absolute counts (the runner's
  * bondLayers of that player). A count only ever grows in a battle — the higher of the two wins (the view may already
- * carry the settled gains) — and never shows above BOND_LAYER_CAP; a bond that gained without being listed joins the
- * list (no members, not active). Returns the list itself when there is nothing to lay over.
- * @param {any[]} bonds @param {Record<string, number>|null|undefined} live
+ * carry the settled gains) — and never shows above the MODE's cap (`cap`: 炸惊 9999, 官方 999, Infinity = 无上限); a bond
+ * that gained without being listed joins the list (no members, not active). Returns the list itself when there is
+ * nothing to lay over. The live counts come from the battle itself, which already stopped at that same cap
+ * (server/sim/battle/economy.js addLayers, or the worker's setBondLayerCap), so this clamp only keeps a stale view /
+ * a mock honest — it must not re-clamp 炸惊 at the shared 999.
+ * @param {any[]} bonds @param {Record<string, number>|null|undefined} live @param {number} [cap] the mode's own cap
+ *   (ui/watchBonds.js capOf of m.public); omitted ⇒ the official BOND_LAYER_CAP, so the pure helper never needs the store
  */
-export function withLiveLayers(bonds, live) {
+export function withLiveLayers(bonds, live, cap = BOND_LAYER_CAP > 0 ? BOND_LAYER_CAP : Infinity) {
   const list = Array.isArray(bonds) ? bonds : [];
   if (!isObj(live)) return list;
-  const cap = BOND_LAYER_CAP > 0 ? BOND_LAYER_CAP : Infinity;
+  const limit = Number.isFinite(cap) && cap > 0 ? cap : Infinity;
   const ids = Object.keys(live).filter((id) => Number.isFinite(live[id]) && live[id] > 0);
   if (!ids.length) return list;
   let changed = false;
   const out = list.map((b) => {
     const n = isObj(b) && typeof b.bondId === 'string' ? live[b.bondId] : undefined;
     if (!Number.isFinite(n)) return b;
-    const v = Math.min(cap, n);
+    const v = Math.min(limit, n);
     if (!(v > (Number(b.layers) || 0))) return b;
     changed = true;
     return { ...b, layers: v };
@@ -142,7 +167,7 @@ export function withLiveLayers(bonds, live) {
   for (const id of ids) {
     if (out.some((b) => isObj(b) && b.bondId === id)) continue;
     changed = true;
-    out.push({ bondId: id, count: 0, active: false, tier: 0, layers: Math.min(cap, live[id]) });
+    out.push({ bondId: id, count: 0, active: false, tier: 0, layers: Math.min(limit, live[id]) });
   }
   return changed ? out : list;
 }
@@ -187,7 +212,7 @@ export function ownerBoard(field, ownerId, extra = null) {
 export function stripView({ pub, priv = null, myId, fieldId = null, field = null, layer = 'ALL', halves = false, watched = null, live = null }) {
   const ownerId = bondOwnerId({ pub, myId, fieldId, field, layer, halves, watched });
   const self = ownerId === myId;
-  const bonds = withLiveLayers(ownerBonds({ pub, priv, myId, ownerId }), isObj(live) ? live[ownerId] : null);
+  const bonds = withLiveLayers(ownerBonds({ pub, priv, myId, ownerId }), isObj(live) ? live[ownerId] : null, capOf(pub));
   return { ownerId, self, name: self ? null : nameOf(pub, ownerId), bonds };
 }
 
@@ -215,7 +240,7 @@ export function screenStrip({ pub, priv = null, myId, combat = false, settle = f
  * @param {{ pub: any, priv?: any, myId: string, ownerId: string, live?: Record<string, Record<string, number>>|null }} o
  */
 export function playerBonds({ pub, priv = null, myId, ownerId, live = null }) {
-  return withLiveLayers(ownerBonds({ pub, priv, myId, ownerId }), isObj(live) ? live[ownerId] : null);
+  return withLiveLayers(ownerBonds({ pub, priv, myId, ownerId }), isObj(live) ? live[ownerId] : null, capOf(pub));
 }
 
 /**

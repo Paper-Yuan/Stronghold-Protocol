@@ -21,7 +21,10 @@ const DATA = { chess, backups };
 const { ownedPool, prototypes } = backups.diy;
 const ELITES = ['char_608_acpion', 'char_609_acguad', 'char_610_acfend', 'char_611_acnipe', 'char_612_accast', 'char_613_acmedc', 'char_614_acsupo', 'char_615_acspec', 'char_617_sharp2'];
 const RESERVES5 = ['char_601_cguard', 'char_602_cdfend', 'char_603_csnipe', 'char_604_ccast', 'char_605_cmedic', 'char_606_csuppo'];
-const COLLAB = ['char_456_ash', 'char_1029_yato2', 'char_4123_ela', 'char_4141_marcil', 'char_4182_oblvns', 'char_4217_makoto'];
+const COLLAB = ['char_456_ash', 'char_1029_yato2', 'char_4123_ela', 'char_4141_marcil'];
+// …and the two 联动 operators the owner's decision of 2026-11-01 brings back into the pool (tools/build-data.mjs
+// DIY_POOL_EXTRA): 丰川祥子 and 结城理 are 自选 picks now, with the bonds DIY_BOND_OVERRIDES names.
+const BACK_IN = { char_4182_oblvns: ['emptyShip'], char_4217_makoto: ['indomShip'] };
 const SIEGE = 'char_112_siege';
 const T5 = 'chess_char_5_diy1_a', T5B = 'chess_char_5_diy2_a', T6 = 'chess_char_6_diy1_a', T6B = 'chess_char_6_diy2_a';
 
@@ -35,13 +38,31 @@ test('slots: two per tier (5, 6), each with its elite twin', () => {
   assert.equal(diyTokenOwner(SIEGE, chess.chess_char_6_diy1_b.status), 'char_112_siege@2/60/7/3');
 });
 
-test('diyPool: tier 5 = 15 prototypes + 72 owned 6★, tier 6 = 9 + 72; no preset, no collab; with the kit registry only kitted operators', () => {
+test('diyPool: tier 5 = 15 prototypes + 77 owned 6★, tier 6 = 9 + 77; no preset, no collab; with the kit registry only kitted operators', () => {
   const p5 = diyPool(5, { data: DATA }), p6 = diyPool(6, { data: DATA });
   assert.deepEqual(p5, [...RESERVES5, ...ELITES, ...ownedPool]);
   assert.deepEqual(p6, [...ELITES, ...ownedPool]);
-  assert.deepEqual([p5.length, p6.length], [87, 81]);
-  const roster = new Set(Object.values(chess).map((c) => c.charId).filter(Boolean));
+  // 77 = the 72 owned picks of the v78 tables + 塔露拉 / 冻河 / 国度, the three v79 operators
+  // docs/research/26-v79-diy-operators.json adds to `diy.ownedPool`, + 结城理 / 丰川祥子 (the owner's decision of
+  // 2026-11-01: they leave `diy.excluded` and join the pool, tools/build-data.mjs DIY_POOL_EXTRA).
+  assert.deepEqual([p5.length, p6.length], [92, 86]);
+  // `chess` is every record in data/chess.json, and two of its three sources are imported play sets — 炸惊模拟 (the 205
+  // chess_zj_* of docs/research/18-zhaijing-content.json + 赤刃明霄陈's grant slot chess_chen3_a) and 湮灭专属 mod (26
+  // chess_char_9_* records with `annihilation: true`, docs/research/20). They *reuse official charIds* (chess_zj_18_a →
+  // char_003_kalts, chess_char_9_18_a → the same), and a 自选 pick of the owned pool may well be one of those operators —
+  // so a roster built from every record is polluted and says nothing about this season's own chess. `roster` is this
+  // season's own records only: the imports are recognised exactly as test/data.test.js does (`isImported`: a `zhajing`
+  // key, a `chess_zj_` / `chess_chen3_` id, `annihilation: true`). Narrowed, not weakened: a 本季 NORMAL chess — the
+  // hidden ones included — still may not appear in the pool ("不可甄选加入已在名单中的固定干员").
+  const isImported = (c) => !!c && ('zhajing' in c || /^chess_(zj_|chen3_)/.test(c.chessId || '') || c.annihilation === true);
+  const roster = new Set(Object.values(chess).filter((c) => !isImported(c)).map((c) => c.charId).filter(Boolean));
   for (const id of p5) assert.ok(!roster.has(id) && !COLLAB.includes(id), id);
+  // …and the two the owner brought back are picks of both tiers, with exactly the bonds DIY_BOND_OVERRIDES names
+  assert.deepEqual(Object.keys(BACK_IN).filter((id) => !p5.includes(id) || !p6.includes(id)), [], 'in both tiers');
+  for (const [id, want] of Object.entries(BACK_IN)) {
+    assert.deepEqual(backups.diy.operators[id].bonds, want, `${id}: the owner's bonds`);
+    assert.deepEqual(diyRecord(T6, { charId: id, skillIndex: 0 }, { elite: true, data: DATA }).bonds, want, `${id}: the composed record carries them`);
+  }
   assert.deepEqual(diyPool(4, { data: DATA }), [], 'no 自选 slot at tier 4');
   // the kit registry: the 预备干员 run the generic kit (exact for their skills), the nine elites their stand-in kits, the
   // owned 6★ only with an operator kit file (kits/index.js OPERATOR_KIT_FILES), in pool order

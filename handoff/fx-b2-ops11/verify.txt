@@ -1,0 +1,14 @@
+char_4183_mortis [charpack/char_4183_mortis.ab] 4 modes, 2 skills, 0 projectiles, 10 effect keys -> 10 prefabs / 31 texture refs / 4 mesh refs, 2 mount points (chararts/char_4183_mortis.ab defaultskin) - all resolve
+char_4184_dolris [charpack/char_4184_dolris.ab] 3 modes, 2 skills, 0 projectiles, 9 effect keys -> 9 prefabs / 45 texture refs / 8 mesh refs, 2 mount points (chararts/char_4184_dolris.ab defaultskin) - all resolve
+char_4185_amoris [charpack/char_4185_amoris.ab] 3 modes, 2 skills, 5 projectiles, 19 effect keys -> 19 prefabs / 26 texture refs / 4 mesh refs, 2 mount points (chararts/char_4185_amoris.ab defaultskin) - all resolve
+char_4186_tmoris [charpack/char_4186_tmoris.ab] 2 modes, 2 skills, 0 projectiles, 9 effect keys -> 9 prefabs / 30 texture refs / 7 mesh refs, 2 mount points (chararts/char_4186_tmoris.ab defaultskin) - all resolve
+char_4218_aigis [charpack/char_4218_aigis.ab] 4 modes, 2 skills, 1 projectiles, 32 effect keys -> 32 prefabs / 171 texture refs / 20 mesh refs, 20 mount points (chararts/char_4218_aigis.ab defaultskin) - all resolve
+char_4219_yukari [charpack/char_4219_yukari.ab] 1 modes, 2 skills, 1 projectiles, 18 effect keys -> 18 prefabs / 73 texture refs / 18 mesh refs, 4 mount points (chararts/char_4219_yukari.ab defaultskin) - all resolve
+char_4220_kormr [charpack/char_4220_kormr.ab] 2 modes, 0 skills, 0 projectiles, 9 effect keys -> 9 prefabs / 40 texture refs / 8 mesh refs, 2 mount points (chararts/char_4220_kormr.ab defaultskin) - all resolve
+char_422_aurora [charpack/char_422_aurora.ab] 3 modes, 2 skills, 0 projectiles, 9 effect keys -> 9 prefabs / 21 texture refs / 10 mesh refs, 3 mount points (chararts/char_422_aurora.ab defaultskin) - all resolve
+char_4231_clemnt [charpack/char_4231_clemnt.ab] 5 modes, 3 skills, 0 projectiles, 20 effect keys -> 20 prefabs / 148 texture refs / 23 mesh refs, 3 mount points (chararts/char_4231_clemnt.ab defaultskin) - all resolve
+char_449_glider [charpack/char_449_glider.ab] 2 modes, 2 skills, 2 projectiles, 10 effect keys -> 10 prefabs / 14 texture refs / 2 mesh refs, 4 mount points (chararts/char_449_glider.ab defaultskin) - all resolve
+char_473_mberry [charpack/char_473_mberry.ab] 2 modes, 2 skills, 1 projectiles, 6 effect keys -> 6 prefabs / 20 texture refs / 4 mesh refs, 4 mount points (chararts/char_473_mberry.ab defaultskin) - all resolve
+
+all 11 units: 151 unit refs, 151 distinct keys
+all fx references of the 11 entries resolve to files on disk

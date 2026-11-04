@@ -391,12 +391,13 @@ function CardPicker({ current, list, m, localSkins = {}, onPick, onClose }) {
  * larger 文字大小 wraps and pushes them apart rather than drawing one over another (§35.18 review). One's own card offers 更换立绘
  * (`onPickCard`); the host gets 移出 / 移除 AI 队友 at the top right. An empty seat: 邀请 (copies the key) and, for the
  * host of a co-op room, 添加 AI 队友. `portrait` is the worn appearance's picture (the outfit's, else the operator's),
- * `portraitDefault` the operator's own default one (given when an outfit is worn), `illust` its 立绘 (the outfit's own,
- * else the operator's): a picture that fails to load gives way to the next, the last to the avatar frame. `illustFirst`
+ * `portraitDefault` the operator's own default one (given when an outfit is worn), `sources` the three 立绘 the card can
+ * draw (精一 / 精二 / the worn outfit's own — ui/assets.js illustSources, ui/cardArt.js artPlan picks one): a picture that
+ * fails to load gives way to the next, the last to the avatar frame. `illustFirst`
  * says which one the card opens with (room.js decides): an outfit that ships only a 180×360 portrait puts that picture
  * first (docs/SKINS.md's decision 4), while no outfit at all — or one with a 立绘 of its own — opens with the 立绘.
  */
-function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot, onKick, onInvite, portrait = null, portraitDefault = null, illust = null, illustFirst = false, charId = null, nameCard = null, operator = null, onPickCard = null, onTuneCard = null, fresh = false }) {
+function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot, onKick, onInvite, portrait = null, portraitDefault = null, sources = null, illustFirst = false, charId = null, nameCard = null, operator = null, onPickCard = null, onTuneCard = null, fresh = false }) {
   const [badArt, setBadArt] = useState([]);
   const coop = !isSoloRoomMode(room.mode);
   // the 转场 flash: a seat that turns ready (or becomes the host's), and an AI teammate added while the room is open
@@ -430,15 +431,16 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
   // (the outfit's own picture alone: the operator's default portrait behind it waits until the 立绘 has had its try)
   const outfitArt = art === portrait ? art : null;
   const canPick = isMe && !seat.isBot && !!onPickCard;
-  // 立绘（精二 `char/illust/<id>.png`）优先；打不开才退回既有 portrait 链（精一 `_1` 缺失由 CardArtImage 自己退精二）
-  const illustOk = !!illust && !seat.isBot && !badArt.includes(illust);
+  // 立绘（精一/精二/皮肤三选一，清单里有哪套画哪套）优先；打不开才退回既有 portrait 链
+  const illustOk = !!sources && !!(sources.e2 || sources.e1 || sources.skin) && !seat.isBot
+    && !badArt.includes(charId);
   const canTune = isMe && illustOk && !!onTuneCard;
-  // The two pictures of the card, each null once it has failed: `illust` (drawn by CardArtImage, 精一/精二 by the pref)
-  // opens the card unless an outfit's own 180×360 picture goes first (`illustFirst`); `art` is the portrait chain —
-  // the outfit's picture, then the operator's default one — and `outfitArt` is its first link only.
+  // The two pictures of the card, each null once it has failed: the 立绘 (drawn by CardArtImage — 精一/精二/皮肤 by the
+  // pref) opens the card unless an outfit's own 180×360 picture goes first (`illustFirst`); `art` is the portrait
+  // chain — the outfit's picture, then the operator's default one — and `outfitArt` is its first link only.
   const illustNode = illustOk
-    ? html`<${CardArtImage} key=${`${illust}|${charId}`} charId=${charId} illust=${illust} class="seat__portrait"
-        onError=${() => setBadArt((b) => (b.includes(illust) ? b : [...b, illust]))} />`
+    ? html`<${CardArtImage} key=${`${sources.e2}|${sources.skin}|${charId}`} charId=${charId} sources=${sources} class="seat__portrait"
+        onError=${() => setBadArt((b) => (b.includes(charId) ? b : [...b, charId]))} />`
     : null;
   const artNode = art
     ? html`<img key=${art} class="seat__portrait" src=${art} alt="" draggable=${false} onError=${() => setBadArt((b) => (b.includes(art) ? b : [...b, art]))} />`
@@ -687,7 +689,9 @@ function AiTakeoverToggle({ option, busy, onToggle }) {
  * `locked` (炸惊房): the play set locks the difficulty — the row stays visible (it says what the room is) but is disabled.
  */
 function RoomOptions({ option, takeoverOption, onAiTakeover, soloOption = null, seatsOption = null, onSeats = null, room, isHost, busy, onAiLast, onSoloUnlimited, onDifficulty, onClose, version = null, locked = null }) {
-  const info = difficultyInfo(room.mode, room.difficulty);
+  // 超限房：这一行也读「超限模拟」+ INF-∞（与页脚那颗难度胶囊同一个判据，业主 2026-11-02）
+  const infinite = isInfiniteMode(room.mode);
+  const info = difficultyInfo(room.mode, infinite ? INFINITE_OPTION : room.difficulty);
   const title = soloOption ? t('模拟设置') : t('同盟设置');
   const panelRef = useRef(null);
   useEffect(() => {
@@ -724,7 +728,7 @@ function RoomOptions({ option, takeoverOption, onAiTakeover, soloOption = null, 
       <span class="rs-opts__k">${t('模拟难度')}</span>
       <button type="button" class="rs-opts__diff" disabled=${locked ? true : (isHost && !!busy)} onClick=${onDifficulty}
           title=${locked || (isHost ? t('更改模拟难度') : t('由创建者选择'))}>
-        <${DifficultyIcon} difficulty=${room.difficulty} />${DIFFICULTY_NAMES[room.difficulty] ? t(DIFFICULTY_NAMES[room.difficulty]) : ''}<span class="num rs-pill__code">${info.code}</span>
+        ${infinite ? html`<span class="rs-pill__inf" aria-hidden="true">∞</span>` : html`<${DifficultyIcon} difficulty=${room.difficulty} />`}${infinite ? t('超限模拟') : DIFFICULTY_NAMES[room.difficulty] ? t(DIFFICULTY_NAMES[room.difficulty]) : ''}<span class="num rs-pill__code">${info.code}</span>
         ${isHost && !locked ? html`<em>${t('更改')}</em>` : null}
       </button>
       ${isHost ? null : html`<span class="t-dim">${locked || t('由创建者选择')}</span>`}
@@ -786,9 +790,9 @@ function GoButton({ label, onClick, disabled, loading = false, ready = null, ico
 const PROPOSE_RETRY_MS = 1200;
 
 // ---- 名片立绘：public/js/assets.js 按需加载 -------------------------------------------------------------------------
-// illustUrl 只有两处用到（座位卡的立绘、立绘调整的预览），而 assets.js 是那份大 manifest 的模块（manifest / Spine 缓存）：
+// illustSources 只有两处用到（座位卡的立绘、立绘调整的预览），而 assets.js 是那份大 manifest 的模块（manifest / Spine 缓存）：
 // 静态 import 会把它拖进 main.js 的静态图（test/ui/plugins-client.test.js 的「assets.js 只在需要时加载」），所以这里改成
-// 按需 import，并把这个 Promise 缓存在模块级。拿到之前 illustUrl 返回 null —— 座位卡照旧走 portrait → 头像框，立绘调整
+// 按需 import，并把这个 Promise 缓存在模块级。拿到之前 illustSources 返回空 —— 座位卡照旧走 portrait → 头像框，立绘调整
 // 的入口也不出现；拿到之后重画一次，美术照常显示。import 失败就留着占位（刷新页面再试），不抛错。
 let illustModule = null;
 let illustLoading = null;
@@ -802,14 +806,14 @@ function loadIllustModule() {
 }
 
 /** What a caller gets until public/js/assets.js has loaded: no illustration, so the portrait chain stands in. */
-const noIllustUrl = () => null;
+const noIllustSources = () => ({ e1: null, e2: null, skin: null });
 
 /**
- * assets.js' illustUrl once it has arrived (a redraw follows), `noIllustUrl` before — the same signature either way, so
- * both call sites keep their expression.
- * @returns {(m: any, id: string, opts?: { skin?: string | null }) => string | null}
+ * assets.js' illustSources once it has arrived (a redraw follows), the no-op before — the same signature either way,
+ * so both call sites keep their expression.
+ * @returns {(m: any, id: string, opts?: { skin?: string | null }) => { e1: string|null, e2: string|null, skin: string|null }}
  */
-function useIllustUrl() {
+function useIllustSources() {
   const [mod, setMod] = useState(illustModule);
   useEffect(() => {
     if (mod) return undefined;
@@ -817,7 +821,34 @@ function useIllustUrl() {
     loadIllustModule().then((m) => { if (alive && m) setMod(m); });
     return () => { alive = false; };
   }, [mod]);
-  return mod ? mod.illustUrl : noIllustUrl;
+  return mod ? mod.illustSources : noIllustSources;
+}
+
+/**
+ * 立绘调整面板要画的**真卡比例**：整卡宽高比 + 顶条 / 名字条 / 缝隙各占卡宽多少（ui/cardArt.js cardParts 用它
+ * 把立绘框摆到正确的位置）。业主 2026-11-03：「调整的位置和实际显示完全不对等」—— 面板以前按 232:560 一整块画，
+ * 而卡上的立绘只占顶条与名字条之间那一块，画面自然对不上。每次开面板、以及开着时窗口改尺寸，都从自己那张卡现量。
+ * @param {Document} [doc]
+ * @returns {{ aspect:number, strip:number, plate:number, gap:number }|null} 量不到（卡还没画出来）= null
+ */
+export function measureCardArtMetrics(doc = globalThis.document) {
+  const card = doc?.querySelector?.('.seat.is-me');
+  if (!card || typeof card.getBoundingClientRect !== 'function') return null;
+  const r = card.getBoundingClientRect();
+  const rectOf = (sel) => {
+    const el = card.querySelector(sel);
+    return el && typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+  };
+  const art = rectOf('.rseat__art');
+  const strip = rectOf('.rseat__strip');
+  const plate = rectOf('.rseat__plate');
+  if (!(r.width > 0) || !(r.height > 0) || !art || !strip || !plate) return null;
+  return {
+    aspect: r.width / r.height,
+    strip: strip.height / r.width,
+    plate: plate.height / r.width,
+    gap: Math.max(0, plate.top - art.bottom) / r.width,
+  };
 }
 
 /** Room screen component. */
@@ -843,8 +874,18 @@ export function RoomScreen() {
   const localSkins = useStore((s) => s[SKINS_KEY], Object.is, skinsStore);
   const otherSkins = useStore((s) => s.otherSkins !== false, Object.is, settingsStore);
   const [picking, setPicking] = useState(false);
-  // 名片立绘微调（A 项）：座位卡上的「立绘调整」开一层只读预览 + 缩放/平移
+  // 名片立绘微调（A 项）：座位卡上的「立绘调整」开一层预览 + 缩放/平移。
+  // 预览按**真卡**画（整卡比例 + 顶条/立绘/名字条），比例在开面板时从自己那张卡现量，开着时窗口改尺寸也重量。
   const [artOpen, setArtOpen] = useState(false);
+  const [artMetrics, setArtMetrics] = useState(null);
+  const openArt = () => { setArtMetrics(measureCardArtMetrics()); setArtOpen(true); };
+  useEffect(() => {
+    if (!artOpen || typeof window === 'undefined') return undefined;
+    const remeasure = () => setArtMetrics(measureCardArtMetrics());
+    remeasure();
+    window.addEventListener('resize', remeasure);
+    return () => window.removeEventListener('resize', remeasure);
+  }, [artOpen]);
   // 本机账号（名片底图）：只给自己那一张座位牌回显（名片是本地偏好，服务端没有这个字段）
   const { me: acct } = useCurrentAccount();
   // the room whose seats are on screen: a seat card that mounts after its first render is new (an AI teammate added)
@@ -897,8 +938,8 @@ export function RoomScreen() {
   // the room sees one's pick once the server has it (seats[].card): ui/loadoutSync.js installCardSync sends it after
   // every pick, welcome and content change and retries a RATE / TIMEOUT / OFFLINE refusal (review of PR #813)
   const pickCard = (charId) => { setCard(charId); setPicking(false); };
-  // 立绘的 URL 解析器（public/js/assets.js 按需加载：先占位，到了重画一次 — 见 useIllustUrl）
-  const illustUrl = useIllustUrl();
+  // 立绘的 URL / 房源解析器（public/js/assets.js 按需加载：先占位，到了重画一次 — 见 useIllusts）
+  const illustSources = useIllustSources();
 
   if (!room) return null;
   const online = conn.status === 'online';
@@ -913,15 +954,20 @@ export function RoomScreen() {
   const myReady = !!facts.mine?.ready;
   // 蚀流档位（只有湮灭房有 room.erosion 这个键；普通房的 room.state 逐字节不变）—— 先算它，简报要用
   const erosionLv = Number.isInteger(room.erosion) ? room.erosion : 1;
-  const info = difficultyInfo(room.mode, room.difficulty, erosionLv);
+  // 超限房（业主 2026-11-02）：房间里也读「超限模拟」+ INF-∞，不再是红色那档的「终极模拟」。房间的难度字段仍
+  // 是 ABYSS（大厅建房时传的），只有 mode 是 solo_infinite / coop_infinite —— 判据与大厅特殊难度卡同一个。
+  const infiniteRoom = isInfiniteMode(room.mode);
+  const info = difficultyInfo(room.mode, infiniteRoom ? INFINITE_OPTION : room.difficulty, erosionLv);
   // 自己座位上的名片干员 = 立绘调整的对象（与座位卡同一套解析：ui/seatArt.js，picks 优先于服务端回显）
   const mySeatRec = facts.seats.find((s) => s && s.playerId === me.playerId) || null;
+  const mySeatNo = facts.seats.findIndex((s) => s && s.playerId === me.playerId) + 1 || 1;
   const myOp = mySeatRec ? seatOperator(mySeatRec, cards, { myId: me.playerId, myCard }) : null;
-  const myIllust = myOp
-    ? illustUrl(data.get('assets'), myOp.chess.charId, {
+  const mySources = myOp
+    ? illustSources(data.get('assets'), myOp.chess.charId, {
       skin: seatCardSkin(mySeatRec, myOp.chess.charId, { myId: me.playerId, localSkins, players: facts.occupied, otherSkins }),
     })
     : null;
+  const myHasArt = !!mySources && !!(mySources.e1 || mySources.e2 || mySources.skin);
 
   /** Runs one request at a time; resolves true once the server took it (false: not sent, or refused — toasted). */
   const run = async (kind, fn) => {
@@ -1104,7 +1150,7 @@ export function RoomScreen() {
     if (sent && alive.current) setVersionOpen(false);
   };
 
-  return html`<div class=${`screen room-screen rs${coop ? '' : ' rs--solo'}`} style=${`--d-color:${DIFFICULTY_COLORS[room.difficulty] || 'var(--amber)'}; --n:${facts.seats.length}`}>
+  return html`<div class=${`screen room-screen rs${coop ? '' : ' rs--solo'}`} style=${`--d-color:${infiniteRoom ? 'var(--inf-400)' : DIFFICULTY_COLORS[room.difficulty] || 'var(--amber)'}; --n:${facts.seats.length}`}>
     <div class="rs__bg" aria-hidden="true"></div>
     <header class="topbar rs-top">
       <div class="topbar__left rs-top__left">
@@ -1146,14 +1192,14 @@ export function RoomScreen() {
         // the player's outfit for that operator (header "Outfits"); null = the default art
         const skin = op ? seatCardSkin(s, op.chess.charId, { myId: me.playerId, localSkins, players: facts.occupied, otherSkins }) : null;
         const m = data.get('assets');
-        // 立绘（`char/illust/<id>.png`）：名片立绘微调的画布；没有这条素材的干员照旧走 portrait → 头像框
-        const illust = op ? illustUrl(m, op.chess.charId, { skin }) : null;
+        // 三套立绘（精一 `illustE1` / 精二 `illust` / 所穿外观自己的 `skins[skin].illust`）：立绘调整面板在这里三选一
+        const sources = op ? illustSources(m, op.chess.charId, { skin }) : null;
         // 这张卡先画哪张图（决定 4 × 2026-10-28 的 A 项）：穿外观、且本页**真有这套外观的图**时，外观自己的
         // 180×360 小图排在干员自己的立绘前面（外观自带的立绘除外，立绘本来就更全）；没穿外观、或本页没有这套外观
         // （插件外观缺失 / 没有美术包）时照旧是干员自己的立绘在前。illustUrl / chessPortraitUrl 对「本页没有的
         // skinId」都回落到干员自己的图，所以这里用「跟默认那张是否相同」来判断外观在本页有没有画得出来。
-        const ownIllust = op ? illustUrl(m, op.chess.charId) : null;
-        const wornIllust = op && skin ? illustUrl(m, op.chess.charId, { skin }) : null;
+        const ownIllust = sources ? sources.e2 : null;
+        const wornIllust = sources ? (sources.skin || sources.e2) : null;
         const ownPortrait = op ? chessPortraitUrl(m, op.chess) : null;
         const wornPortrait = op ? chessPortraitUrl(m, op.chess, { skin }) : null;
         const outfitArt = !!skin && (wornIllust !== ownIllust || wornPortrait !== ownPortrait);
@@ -1161,15 +1207,15 @@ export function RoomScreen() {
         return html`<${SeatCard} key=${s ? `p${s.playerId}` : `e${i}`} seat=${s} index=${i} room=${room} facts=${facts}
           myId=${me.playerId} busy=${busy} onAddBot=${addBot} onRemoveBot=${removeBot} onKick=${kick} onInvite=${() => copy('code')}
           portrait=${wornPortrait}
-          portraitDefault=${op && skin ? chessPortraitUrl(data.get('assets'), op.chess) : null} illust=${illust} illustFirst=${illustFirst}
+          portraitDefault=${op && skin ? chessPortraitUrl(data.get('assets'), op.chess) : null} sources=${sources} illustFirst=${illustFirst}
           charId=${op?.chess.charId || null}
           nameCard=${acct?.card || null}
-          operator=${op?.chess} onPickCard=${() => setPicking(true)} onTuneCard=${() => setArtOpen(true)}
+          operator=${op?.chess} onPickCard=${() => setPicking(true)} onTuneCard=${openArt}
           fresh=${shownRoom.current === room.code} />`;
       })}
       ${coop ? null : html`<aside class="solo-brief rs-brief brackets">
         <${MicroLabel} tone="mint">BRIEFING<//>
-        <h2>${DIFFICULTY_NAMES[room.difficulty] ? t(DIFFICULTY_NAMES[room.difficulty]) : ''} <span class="num t-dim">${info.code}</span></h2>
+        <h2>${infiniteRoom ? t('超限模拟') : DIFFICULTY_NAMES[room.difficulty] ? t(DIFFICULTY_NAMES[room.difficulty]) : ''} <span class="num t-dim">${info.code}</span></h2>
         <p>${info.desc}</p>
         <ul>
           ${info.effects.map((e) => html`<li key=${e}>${e}</li>`)}
@@ -1190,9 +1236,9 @@ export function RoomScreen() {
           <button type="button" class=${`rs-pill__diff${facts.isHost || isPlaySetRoom ? '' : ' is-ro'}${isInfiniteMode(room.mode) ? ' is-infinite' : ''}${isPlaySetRoom ? ' is-locked' : ''}`}
             disabled=${!isPlaySetRoom && facts.isHost && !!busy} data-locked=${isPlaySetRoom ? 'play-set' : null}
             onClick=${isPlaySetRoom ? () => toast(playSetLock, 'info') : openProto}
-            title=${isPlaySetRoom ? playSetLock : (facts.isHost ? t('更改模拟难度') : t('由创建者选择'))}>${isInfiniteMode(room.mode)
+            title=${isPlaySetRoom ? playSetLock : (facts.isHost ? t('更改模拟难度') : t('由创建者选择'))}>${infiniteRoom
             ? html`<span class="rs-pill__inf" aria-hidden="true">∞</span>`
-            : html`<${DifficultyIcon} difficulty=${room.difficulty} />`}${DIFFICULTY_NAMES[room.difficulty] ? t(DIFFICULTY_NAMES[room.difficulty]) : ''}<span class="num rs-pill__code">${info.code}</span></button>
+            : html`<${DifficultyIcon} difficulty=${room.difficulty} />`}${infiniteRoom ? t('超限模拟') : DIFFICULTY_NAMES[room.difficulty] ? t(DIFFICULTY_NAMES[room.difficulty]) : ''}<span class="num rs-pill__code">${info.code}</span></button>
           ${room.difficulty === ANNIHILATION_DIFFICULTY ? html`<span class="rs-erosion-chips" role="group" aria-label=${t('蚀流')} data-testid="room-erosion">
             ${Array.from({ length: EROSION_MAX }, (_, i) => i + 1).map((n) => html`<button type="button" key=${n}
               class=${`rs-erosion__chip num${n === erosionLv ? ' is-on' : ''}`} data-tier=${n}
@@ -1224,9 +1270,11 @@ export function RoomScreen() {
       </div>
     </footer>
     ${picking ? html`<${CardPicker} current=${myCard} list=${cardList} m=${data.get('assets')} localSkins=${localSkins} onPick=${pickCard} onClose=${() => setPicking(false)} />` : null}
-    ${artOpen && myOp && myIllust ? html`<${Modal} open=${true} title=${t('立绘调整')} micro="CARD ART" width="min(9.6rem, 96vw)"
+    ${artOpen && myOp && myHasArt ? html`<${Modal} open=${true} title=${t('立绘调整')} micro="CARD ART" width="min(max(5.2rem, 320px), 96vw)"
       onClose=${() => setArtOpen(false)} actions=${html`<${Button} variant="ghost" onClick=${() => setArtOpen(false)}>${t('关闭')}<//>`}>
-      <${CardArt} charId=${myOp.chess.charId} illust=${myIllust} />
+      <${CardArt} charId=${myOp.chess.charId} sources=${mySources} operator=${myOp.chess.name || null}
+        metrics=${artMetrics} nameCard=${acct?.card || null} playerName=${acct?.name || me.name || null} seatNo=${mySeatNo}
+        onPickOperator=${() => { setArtOpen(false); setPicking(true); }} />
     <//>` : null}
     ${protoOpen ? facts.isHost
       ? html`<${ProtocolSelect} roomMode=${room.mode} difficulty=${protoInf ? INFINITE_OPTION : protoPick || room.difficulty} onDifficulty=${(d) => { if (d === INFINITE_OPTION) setProtoInf(true); else { setProtoInf(false); setProtoPick(d); } }} onClose=${closeProto}

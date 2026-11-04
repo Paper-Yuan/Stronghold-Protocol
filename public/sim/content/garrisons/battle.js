@@ -14,6 +14,8 @@ export const GRANTED_CAP_OVERRIDE = Object.freeze({ garrison_95_a: 12, garrison_
 //                       dollkeeper flag unit.trait.doll) · _consume_ammo (ammoUsed; range_id 0-1 self, 1-1 front tile,
 //                       x-5 self + 4 adjacent, pooled counter) · _enemy_abflag_inrange (an enemy in range ENTERS
 //                       'freeze', × prob) · act2autochess_gar_event_onstart (every deploy) ·
+//                       act1autochess_gar_event_enemy_status_consumed (an enemy really SPENDS one 麻痹 stack to interrupt
+//                       its normal attack — the engine `palsyTrigger` hook with `keep` false; 炸惊 酒神) ·
 //                       act2autochess_gar_event_allyenemy_sleepstun_inrange (an enemy or operator in range ENTERS
 //                       sleep / stun). "进入…时": re-applying a running status (a refresh) is not a new entry
 //                       (engine statusApplied ctx.entered) — except a pulse that re-applies its own short status as a
@@ -49,6 +51,13 @@ const ids = (s) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolea
 const EMPTY = Object.freeze([]);
 /** Status keys for check_ab_flag values used by the data (16 = 冻结). */
 const AB_FLAG_STATUS = Object.freeze({ 16: 'freeze' });
+/**
+ * Priority of the handlers reading the FINAL `keep` decision of a `palsyTrigger` event: the content that keeps a 麻痹 stack
+ * (真言 噤声限域, kits/ops/op-mantra.js) writes `ctx.keep` at the default priority 0 and the kits install after the garrisons
+ * domain, so a 卫戍 listener registered at 0 would read "not kept" for a stack another handler is about to keep. Below every
+ * default (and below the −10 / −50 … priorities used elsewhere), above the −1000 diagnostic capture.
+ */
+const PALSY_AFTER_PRIORITY = -100;
 
 function garrisonIdsOf(u) {
   const list = u?.def?.raw?.garrisonIds ?? u?.def?.garrisonIds;
@@ -423,6 +432,40 @@ const INSTALLERS = {
         fireGain(battle, it);
       }
     });
+  },
+
+  /**
+   * 炸惊模拟 · 酒神 (garrison_zj_53_a/_b): 「<战斗中>每当一名敌人消耗麻痹次数时，使已激活的【维多利亚】层数
+   * +bb.bond_add_count / 只需2个相同的本干员即可合成精锐」. The second clause is a prep rule (chess.upgradeNum 2 →
+   * gd.mergeCount), nothing in battle.
+   *
+   * The moment one 麻痹 stack is really spent to interrupt an enemy's normal attack is the engine hook `palsyTrigger`
+   * (server/sim/ai.js: `{ enemy, buff, keep }`; `keep === true` = the stack was NOT consumed — 真言 噤声限域
+   * "触发麻痹时有N%概率不消耗麻痹层数"). A kept stack is not a consumed one, so it earns nothing; that is also why this
+   * listener registers below the default priority (PALSY_AFTER_PRIORITY) — the keep decision is written by a kit handler
+   * at 0, and reading `ctx.keep` before it runs would grant a layer on every interrupt.
+   * `bbStr.status` names the status (palsy), so the key can serve other statuses later. `bb.prob` (a chance per stack) and
+   * `bbStr.range_id` (a distance condition) are optional in the reference build and absent for this trait; both are still
+   * honoured should the data grow them. Gated on `battle.zj`: the 特质 belongs to the 炸惊 roster (an official field can
+   * never hold the chess), so an official four-difficulty battle stays exactly as it was.
+   * One gain per spent stack and per holder on the field (S.onField — a retreated / knocked-out 酒神 earns nothing), to the
+   * holder's own active 维多利亚 (fireGain: bond_by_id + requireActive + the trait's per-battle cap + fx).
+   */
+  act1autochess_gar_event_enemy_status_consumed(battle, list) {
+    if (!battle.zj) return;
+    battle.on('palsyTrigger', (ctx) => {
+      if (!ctx || ctx.keep) return;
+      const enemy = ctx.enemy;
+      if (!enemy || enemy.side !== 'enemy') return;
+      for (const it of list) {
+        if (it.bbStr.status && it.bbStr.status !== 'palsy') continue;
+        if (!S.onField(it.unit)) continue;
+        if (it.bbStr.range_id && !S.inRange(it.unit, enemy)) continue;
+        const p = S.num(it.bb.prob, 1);
+        if (p < 1 && !(battle.rng() < p)) continue;
+        fireGain(battle, it);
+      }
+    }, { priority: PALSY_AFTER_PRIORITY });
   },
 
   act2autochess_gar_event_allyenemy_sleepstun_inrange(battle, list) {

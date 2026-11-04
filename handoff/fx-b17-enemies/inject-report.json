@@ -1,0 +1,64 @@
+{
+ "added": {
+  "units": [
+   "enemy_1201_sfzhi",
+   "enemy_1249_lysdb",
+   "enemy_1254_lypa",
+   "enemy_1275_dwlock",
+   "enemy_1373_ltnhor_2",
+   "enemy_1376_ltndru"
+  ],
+  "skins": [
+   "enemy_1201_sfzhi",
+   "enemy_1249_lysdb",
+   "enemy_1254_lypa",
+   "enemy_1275_dwlock",
+   "enemy_1373_ltnhor_2",
+   "enemy_1376_ltndru"
+  ],
+  "projectiles": [
+   "projectile_enemy_ltndru",
+   "projectile_enemy_ltnhor",
+   "projectile_enemy_ltnhor_enthu",
+   "projectile_enemy_sfzhi"
+  ],
+  "skills": []
+ },
+ "conflicts": [
+  {
+   "table": "projectiles",
+   "key": "projectile_enemy_dwlock",
+   "identical": false
+  },
+  {
+   "table": "projectiles",
+   "key": "projectile_enemy_dwlock_charge",
+   "identical": false
+  },
+  {
+   "table": "projectiles",
+   "key": "projectile_enemy_dwlock_line",
+   "identical": false
+  }
+ ],
+ "missingFiles": [],
+ "missingTextures": [],
+ "missingMeshes": [],
+ "missingPrefabs": [],
+ "counts": {
+  "before": {
+   "units": 785,
+   "skins": 779,
+   "projectiles": 849,
+   "skills": 665,
+   "prefabs": 10323
+  },
+  "after": {
+   "units": 791,
+   "skins": 785,
+   "projectiles": 853,
+   "skills": 665,
+   "prefabs": 10323
+  }
+ }
+}

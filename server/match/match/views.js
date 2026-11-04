@@ -4,7 +4,7 @@
 // coming enemies; in a boss round's prep on the player's half of the boss field).
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
-import { PHASE, GEO, benchTileOf, tempRowOf, teamIndexOf, teamCountOf } from '../../../shared/constants.js';
+import { PHASE, GEO, benchTileOf, tempSlotsOf, teamIndexOf, teamCountOf } from '../../../shared/constants.js';
 import { TEST_PUBLIC_LOG } from '../../../shared/testMode.js';
 import { boardOrder, pieceDir } from '../board.js';
 import { hpDisplay, hpMaxDisplay } from '../teams.js';
@@ -51,11 +51,11 @@ export class MatchViews {
       case PHASE.BAND_DRAFT:
         if (this.draft && this.draft.picks[ps.playerId]) return 'ready';
         return this.draft && this.draftTurn() === ps.playerId ? 'deciding' : 'acting';
-      case PHASE.TRAIT_DRAFT:
-        return this.trait && this.trait.picks[ps.playerId] != null ? 'ready'
-          : (this.trait && this.traitTurn() === ps.playerId ? 'deciding' : 'acting');
       case PHASE.SP_DRAFT:
         if (this.sp && this.sp.picks[ps.playerId] != null) return 'ready';
+        // 超限「词条」三选一（server/match/match/relicDraft.js）没有轮次：每人一手、各自独立，手牌还在手上就一直是
+        // 抉择中；没拿到手牌（池子空了 / 已被淘汰）按 acting 读。别的 family 仍按轮次判。
+        if (this.sp && this.sp.family === 'overlimit') return ps.relicDraft ? 'deciding' : 'acting';
         return this.sp && this.spTurn() === ps.playerId ? 'deciding' : 'acting';
       case PHASE.PREP: return ps.ready ? 'ready' : 'acting';
       case PHASE.COMBAT: case PHASE.FINAL_ASSAULT: case PHASE.HIDDEN_CORE: {
@@ -78,6 +78,13 @@ export class MatchViews {
   }
 
   publicView() {
+    // 超限：Boss 轮的领袖是这一轮（双 Boss 轮则是这一阶段）按档位挑出来的那一个，而不是开局定下的 this.bossId ——
+    // 敌方情报、领袖牌与本地战绩都应显示真正在场的那一个（业主 2026-11-03 双 Boss 复查）。其它模式、非 Boss 轮
+    // 没有 bossWaves ⇒ `infLeader` 为 null，`bossId` 逐字节不变。
+    const infWave = this.isInfinite && this.bossWaves && this.bossWaves[0] ? this.bossWaves[0].wave : null;
+    const infLeader = infWave
+      ? ((infWave.bossPhase === 2 && infWave.secondaryBoss ? infWave.secondaryBoss : infWave.primaryBoss) || null)
+      : null;
     const v = {
       t: 'm.public',
       phase: this.phase,
@@ -93,32 +100,10 @@ export class MatchViews {
       isInfinite: !!this.isInfinite,
       // 业主 2026-10-21：双 Boss 轮当前打到第几阶段（1 / 2），客户端据此播全屏预警
       bossPhase: this.isInfinite ? (this.bossPhaseNo || 1) : 1,
-      // Boss 词缀（业主 2026-10-26）：只在超限的 Boss 轮出现；第二阶段的波次也带同一个 affix
-      ...(this.isInfinite && (() => {
-        const a = this.roundBossAffix
-          || (this.wave && this.wave.affix)
-          || (this.bossWaves && this.bossWaves[0] && this.bossWaves[0].wave && this.bossWaves[0].wave.affix)
-          || null;
-        return a ? { bossAffix: { id: a.id, name: a.name, text: a.text } } : {};
-      })()),
-      // 风险契约（业主 2026-10-26）：Boss 轮 PREP 的 offer 与已签的契约
-      ...(this.isInfinite && this.contractOffer
-        ? { contractOffer: { round: this.contractOffer.round, cards: this.contractOffer.cards.map((c) => ({ ...c })) } }
-        : {}),
-      ...(this.isInfinite && this.contract ? { contract: { id: this.contract.id, round: this.contract.round } } : {}),
       // 战斗推进倍速（超限 R16+ 是 2）；倒计时与它无关，仍是 1 倍
       gameSpeed: this.gameSpeed,
       // 超限倍速开关的位置：1 = 基准速（GAME_SPEED），2 = 双倍
       speedPref: this.isInfinite ? (this.infiniteSpeedPref || 1) : 1,
-      // 超限：已选词条（HUD 上要能看到本局拿了什么）
-      ...(this.isInfinite && Array.isArray(this.traitMods) && this.traitMods.length
-        ? {
-          traitMods: this.traitMods.map((t) => ({
-            id: t.id, name: t.name, polarity: t.polarity, round: t.round,
-            ...(typeof t.text === 'string' ? { text: t.text } : {}),
-          })),
-        }
-        : {}),
       difficulty: this.difficulty,
       // 湮灭模拟: the run's 蚀流 tier (1..6) and 无尽湮灭's 「无尽」 flag (the client shows no round total /N then). Gated on
       // the mode block, as every other optional key here, so an official mode's public view stays byte-identical.
@@ -139,7 +124,7 @@ export class MatchViews {
       disabledBonds: [...new Set([...this.disabledBonds, ...this.staticInactiveBonds])].sort(),
       drawnDisabledBonds: this.disabledBonds.slice(),
       bannedChess: this.bannedChess.slice(),
-      bossId: this.bossId,
+      bossId: infLeader || this.bossId,
       hiddenBossId: this.hiddenBossId,
       // 无尽湮灭: the round's own boss/hidden pair (a later pair is a new Final Assault, not the run's last one)
       bossRound: this.gd.endless ? (this.gd.bossRoundFor?.(this.round) ?? this.gd.bossRound) : this.gd.bossRound,
@@ -209,13 +194,6 @@ export class MatchViews {
       v.draft = {
         order: d.order.slice(), turn: this.draftTurn(), picks: { ...d.picks }, skipsLeft: { ...d.skipsLeft }, turnDeadline: d.turnDeadline || 0,
         turnSeconds: d.untimed ? 0 : this.bandTurnMs() / 1000, untimed: !!d.untimed,
-      };
-    }
-    if (this.phase === PHASE.TRAIT_DRAFT && this.trait) {
-      const t = this.trait;
-      v.trait = {
-        round: t.round, polarity: t.polarity, cards: t.cards.slice(), turn: this.traitTurn(), picks: { ...t.picks },
-        rerollsLeft: t.rerollsLeft | 0, skips: t.skips | 0, lockedIdx: Number.isInteger(t.lockedIdx) ? t.lockedIdx : null,
       };
     }
     if (this.phase === PHASE.SP_DRAFT && this.sp) {
@@ -509,10 +487,10 @@ export class MatchViews {
     const gd = ps.gd || this.gd;
     // the hand (整备区) and the 临时整备区 scout exactly like the own prep bench renders them: pieces as units on
     // their rows (hand row 7, col = hand slot; a 炸惊 20-slot bench puts slots 10..19 on row 8; temp slots on the
-    // stage's temp row — row 6 cols 0..4, row 9 on act2autochess_m01 (`tempRowOf`); no dir — bench pieces face right),
-    // items included (the client draws their floating plates). PRTS 帮助 counts the temp area with the hand (review of
-    // PR #129). Part of the meta for every watcher alike — the spectator seat's copy equals a teammate's
-    // (test/match/spectator.test.js). User playtest #2 item 1 (GitHub #44).
+    // match's temp band — row 8 cols 4..8 on a 10-slot bench, the 2x2 block at rows 8/7 x cols -2/-1 in 炸惊, `tempSlotsOf`; no dir
+    // — bench pieces face right), items included (the client draws their floating plates). PRTS 帮助 counts the temp area
+    // with the hand (review of PR #129). Part of the meta for every watcher alike — the spectator seat's copy equals a
+    // teammate's (test/match/spectator.test.js). User playtest #2 item 1 (GitHub #44).
     // (a held chess the player fields as its stand-in is the stand-in there too — name, art, max HP — and carries
     // `standInFor`, like a board piece: the owner's recall of the official mode, 2026-10-06, the hand shows the stand-in)
     // Each unit says where it waits (`area` 'hand' | 'temp'; a board unit 'board'): the bond popup of a watched player
@@ -550,8 +528,11 @@ export class MatchViews {
         benchUnit(ps.hand[i], bt.col, bt.row, 'hand');
       }
     }
-    for (let i = 0; i < Math.min(ps.temp.length, GEO.TEMP_SIZE); i++) {
-      if (ps.temp[i]) benchUnit(ps.temp[i], GEO.TEMP_C0 + i, tempRowOf(this.stageId), 'temp');
+    // the temp slots of this player's bench width (shared/constants.js tempSlotsOf: row 8 cols 4..8 on a 10-slot
+    // bench, 炸惊's 2x2 block at rows 8/7 x cols -2/-1), so the scout puts the pieces where the own prep draws them
+    const tempSlots = tempSlotsOf(ps.hand.length);
+    for (let i = 0; i < tempSlots.length; i++) {
+      if (ps.temp[i]) benchUnit(ps.temp[i], tempSlots[i].col, tempSlots[i].row, 'temp');
     }
     // `nextEnemies`: the scouted player's coming enemies — their preview pen shows on the scouting board too (research 09
     // §2.2 "Teammates"; render/app.js enterBattle({ prep: true, nextEnemies }))
@@ -581,7 +562,15 @@ export class MatchViews {
 
   /** A prep UnitInfo (board, bench or temp row) placed on side 'L' | 'R' of the boss field (bossFieldPlacement). */
   _onBossHalf(u, side) {
-    const p = bossFieldPlacement(side, u.y, u.x, u.dir || 'RIGHT');
+    // 炸惊's 临时整备区 block hangs off the stage grid on columns -2/-1 (shared/constants.js `tempSlotsOf`): those cells
+    // have no column on the boss field at all, and the right half's mirror (c → 20 − c) would turn -2 / -1 into 22 / 21 —
+    // a WHOLE NUMBER inside the mirrored half's own numbering, i.e. a bench piece reported standing two tiles right of
+    // the field's right edge, where the battle places nothing. The mirror is a map of the 21-column field, so a negative
+    // column is not mirrored (owner, 2026-11-02): it keeps its own column and stays off the field, exactly like the
+    // projected pad it sits on (the client's prep field drops the same cells: render/prepfield.js tilesToDisp).
+    const offGrid = Number.isInteger(u.x) && u.x < 0;
+    // 'L' is the unmirrored placement: the same row shift the battle uses (row − 7), the column left alone
+    const p = bossFieldPlacement(offGrid ? 'L' : side, u.y, u.x, u.dir || 'RIGHT');
     const v = { ...u, x: p.col, y: p.row };
     // a board piece keeps facing the same way relative to the leader (mirrored on the right half); a bench piece has no
     // stored facing (it faces right, as the own prep bench draws it)

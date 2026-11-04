@@ -11,10 +11,19 @@ describe('slots & targets', () => {
     assert.deepEqual(tileSlot({ row: 7, col: 0 }), { area: 'hand', idx: 0 });
     assert.deepEqual(tileSlot({ row: 7, col: 9 }), { area: 'hand', idx: 9 });
     assert.equal(tileSlot({ row: 7, col: 10 }), null);
-    assert.deepEqual(tileSlot({ row: 6, col: 0 }), { area: 'temp', idx: 0 });
-    assert.deepEqual(tileSlot({ row: 6, col: 4 }), { area: 'temp', idx: 4 });
-    assert.equal(tileSlot({ row: 6, col: 5 }), null);
+    assert.deepEqual(tileSlot({ row: 8, col: 4 }), { area: 'temp', idx: 0 });
+    assert.deepEqual(tileSlot({ row: 8, col: 8 }), { area: 'temp', idx: 4 });
+    assert.equal(tileSlot({ row: 8, col: 9 }), null);
+    assert.equal(tileSlot({ row: 8, col: 3 }), null, 'temp 只在 cols 4..8');
     assert.equal(tileSlot({ row: 8, col: 0 }), null, 'row 8 只在 20 格长椅下才是格位（官方 10 格不是）');
+    // B4: 20 格长椅（炸惊）的 temp 4 格在网格外左侧 rows 8/7 × cols -2/-1 —— geo 只要带上 HAND_SIZE，表由
+    // tempSlotsOf 从宽度求出来，调用点不会各自带一份（row 8 cols 4..8 在 20 格下归长椅 idx 14..18）
+    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW_WIDE, col: GEO.TEMP_C0_WIDE }, { ...GEO, HAND_SIZE: 20 }), { area: 'temp', idx: 0 });
+    assert.deepEqual(tileSlot({ row: GEO.TEMP_ROW_WIDE - 1, col: GEO.TEMP_C0_WIDE + 1 }, { ...GEO, HAND_SIZE: 20 }), { area: 'temp', idx: 3 });
+    assert.equal(tileSlot({ row: GEO.TEMP_ROW - 2, col: GEO.TEMP_C0_WIDE }, { ...GEO, HAND_SIZE: 20 }), null, 'row 6 不是 temp 格位');
+    assert.equal(tileSlot({ row: 8, col: 2 }), null, '10 格时 row 6 不是任何格位');
+    assert.deepEqual(tileSlot({ row: 8, col: 4 }, { ...GEO, HAND_SIZE: 20 }), { area: 'hand', idx: 14 });
+    assert.deepEqual(tileSlot({ row: 8, col: 4 }, GEO), { area: 'temp', idx: 0 });
     assert.deepEqual(tileSlot({ row: 9, col: 2 }), { area: 'board', row: 9, col: 2 });
     assert.deepEqual(tileSlot({ row: 12, col: 10 }), { area: 'board', row: 12, col: 10 });
     assert.equal(tileSlot({ row: 12, col: 11 }), null, 'partner half is not ours');
@@ -30,6 +39,7 @@ describe('slots & targets', () => {
     assert.deepEqual(pieceTile({ uid: 1, area: 'hand', idx: 3 }), { row: GEO.HAND_ROW, col: 3 });
     assert.deepEqual(pieceSlot({ uid: 1, area: 'temp', idx: 2 }), { area: 'temp', idx: 2 });
     assert.deepEqual(pieceTile({ uid: 1, area: 'temp', idx: 2 }), { row: GEO.TEMP_ROW, col: GEO.TEMP_C0 + 2 });
+    assert.deepEqual(pieceTile({ uid: 1, area: 'temp', idx: 2 }, 20), { row: GEO.TEMP_ROW_WIDE - 1, col: GEO.TEMP_C0_WIDE }, '炸惊的 temp 画在 rows 8/7 × cols -2/-1');
     assert.deepEqual(pieceSlot({ uid: 1, area: 'board', row: 10, col: 4 }), { area: 'board', row: 10, col: 4 });
     assert.deepEqual(pieceTile({ uid: 1, row: 10, col: 4 }), { row: 10, col: 4 });
     assert.equal(pieceSlot(null), null);
@@ -45,7 +55,7 @@ describe('slots & targets', () => {
     assert.deepEqual(resolveDrop({ ...base, tile: { row: 10, col: 5 } }), { kind: 'drop', target: { area: 'board', row: 10, col: 5 } });
     assert.deepEqual(resolveDrop({ ...base, tile: { row: 7, col: 6 } }), { kind: 'drop', target: { area: 'hand', idx: 6 } });
     assert.equal(resolveDrop({ ...base, tile: { row: 7, col: 2 } }).reason, 'same');
-    assert.equal(resolveDrop({ ...base, tile: { row: 6, col: 2 } }).reason, 'temp');
+    assert.equal(resolveDrop({ ...base, tile: { row: 8, col: 6 } }).reason, 'temp');
     assert.equal(resolveDrop({ ...base, tile: { row: 8, col: 2 } }).reason, 'notTarget');
     assert.equal(resolveDrop({ ...base, tile: { row: 15, col: 9 } }).reason, 'notTarget');
     assert.deepEqual(resolveDrop({ ...base, tile: null }), { kind: 'drop', target: { area: 'outside', clientX: 10, clientY: 20 } });
@@ -79,7 +89,9 @@ function harness(opts = {}) {
   ];
   const c = createDragController({
     hitPiece: (x, y) => pieces.find((p) => Math.abs(p.x - x) < 40 && Math.abs(p.y - y) < 40) || null,
-    pickTile: (x, y) => (x < 0 || y < 0 || x >= 2100 ? null : { row: 12 - Math.floor(y / 100), col: Math.floor(x / 100) }),
+    pickTile: opts.pickTile || ((x, y) => (x < 0 || y < 0 || x >= 2100 ? null : { row: 12 - Math.floor(y / 100), col: Math.floor(x / 100) })),
+    hitTemp: opts.hitTemp,
+    handSize: opts.handSize,
     isOverCanvas: (cx, cy) => !(opts.domCover && cy > 900),
     canPlace: opts.canPlace,
     emit: (name, p) => events.push([name, p]),
@@ -378,5 +390,66 @@ describe('the tile a dragged unit stands on (dragStandTile)', () => {
       h.ev('pointerUp', 470, 230, { pointerType });
       assert.deepEqual(h.events.find((e) => e[0] === 'pieceDrop')[1].target, { area: 'board', row: 10, col: 4 });
     }
+  });
+});
+
+// 2026-11-02: 炸惊's 临时整备区 is a 2x2 block on columns -2/-1 (shared/constants.js `tempSlotsOf`), i.e. OUTSIDE the stage
+// grid, where `projection.pickTile` answers null by rule. The pointer layer therefore asks the view for the block's cell
+// by its own screen rect (`hitTemp`, render/app.js `tempSlotUnder`), and the drag controller must classify that cell as
+// temp — a release there is a cancel (`reason: 'temp'`), never an `{ area: 'outside' }` drop, and temp is asked FIRST
+// because the block stands on the bench deck and the grid pick around it returns the bench row behind (a legal drop).
+describe('the temp block\'s own hit test (hitTemp)', () => {
+  /** The block's screen rect (harness space): x 20..160, y 400..480 — cell (8,-2) of a 20-slot bench. */
+  const inBlock = (x, y) => (x >= 20 && x <= 160 && y >= 400 && y <= 480 ? { row: 8, col: -2 } : null);
+
+  test('a pointer over an off-grid temp cell classifies as temp and cancels the drag', () => {
+    const h = harness({ hitTemp: inBlock, handSize: 20 });
+    h.c.setEditable(true);
+    h.ev('pointerDown', 50, 550);
+    h.ev('pointerMove', 80, 430);
+    const move = h.events.filter((e) => e[0] === 'pieceDragMove').pop()[1];
+    assert.deepEqual(move.target, { area: 'temp', idx: 0 }, 'the block\'s cell is a temp slot, not "off the grid"');
+    assert.equal(move.legal, false, 'and never a legal drop target');
+    h.ev('pointerUp', 80, 430);
+    assert.equal(h.events.filter((e) => e[0] === 'pieceDrop').length, 0, 'a release in temp drops nothing');
+    const end = h.events.filter((e) => e[0] === 'pieceDragEnd').pop()[1];
+    assert.equal(end.cancelled, true);
+    // drag back into temp = cancel: the same verdict for a piece that already waits in temp
+    h.events.length = 0;
+    h.ev('pointerDown', 80, 430, { pieces: null });
+    h.ev('pointerUp', 80, 430);
+    assert.equal(h.events.filter((e) => e[0] === 'pieceDrop').length, 0);
+  });
+
+  test('temp wins over the grid pick (the bench row behind the block), and off the block the grid still answers', () => {
+    // pickTile answers the bench slot behind the block for every point (the deck plane does exactly that in the app)
+    const benchBehind = () => ({ row: 8, col: 0 });
+    const h = harness({ hitTemp: inBlock, pickTile: benchBehind, handSize: 20 });
+    h.c.setEditable(true);
+    h.ev('pointerDown', 50, 550);
+    h.ev('pointerMove', 80, 430);
+    let move = h.events.filter((e) => e[0] === 'pieceDragMove').pop()[1];
+    assert.deepEqual(move.target, { area: 'temp', idx: 0 }, 'inside the block: temp, not the bench slot the grid returned');
+    h.ev('pointerMove', 500, 430);
+    move = h.events.filter((e) => e[0] === 'pieceDragMove').pop()[1];
+    assert.deepEqual(move.target, { area: 'hand', idx: 10 }, 'outside the block: the grid answer stands');
+    h.ev('pointerUp', 500, 430);
+    assert.deepEqual(h.events.find((e) => e[0] === 'pieceDrop')[1].target, { area: 'hand', idx: 10 }, 'the bench slot it was over: a real move');
+    // without the hook (every official mode: the temp strip IS on the grid) nothing changes — row 8 cols 4..8 is temp
+    const plain = harness();
+    plain.c.setEditable(true);
+    plain.ev('pointerDown', 50, 550);
+    plain.ev('pointerMove', 550, 450);
+    assert.deepEqual(plain.events.filter((e) => e[0] === 'pieceDragMove').pop()[1].target, { area: 'temp', idx: 1 }, 'tileSlot alone still finds row 8 cols 4..8');
+  });
+
+  test('a release off the grid and off the block is still an outside drop (the fallback does not swallow it)', () => {
+    const h = harness({ hitTemp: inBlock, handSize: 20 });
+    h.c.setEditable(true);
+    h.ev('pointerDown', 50, 550);
+    h.ev('pointerMove', -20, 300);
+    h.ev('pointerUp', -20, 300);
+    const drop = h.events.find((e) => e[0] === 'pieceDrop');
+    assert.equal(drop[1].target.area, 'outside');
   });
 });

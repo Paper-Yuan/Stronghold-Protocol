@@ -366,7 +366,8 @@
   column-gap: .1rem;
   align-items: center;
   min-height: max(.76rem, 32px, calc(46px * var(--sp-ui, 1)));
-  margin-top: .08rem;
+  /* 名字条贴住立绘框（业主 2026-11-04：「下侧和框之间出现黑条」）；名片底图见 profile.css 的 .rseat__plate .nc-layer */
+  margin-top: 0;
   padding: .06rem .1rem;
   background: linear-gradient(90deg, #232626, #161818);
   border: 1px solid rgba(255, 255, 255, .1);
@@ -697,7 +698,7 @@
 @media (max-height: 520px) {
   .rs .rs-top { padding-top: 6px; }
   .rs-seats { padding-top: 14px; gap: 12px; }
-  .rseat__plate { min-height: 36px; margin-top: 4px; }
+  .rseat__plate { min-height: 36px; margin-top: 0; }
   /* 独立模拟's card no wider than a co-op one here (3.4rem, 136 px; §35.18 review: the 2.7 × --t of a 64 / 76 / 88 px --t
      made it 173–238 px at 中 / 大 / 特大, as wide as it is tall, while its text stays capped — the portrait a strip. The
      briefing beside it scrolled at 特大 for another reason, see .rs-brief below) */

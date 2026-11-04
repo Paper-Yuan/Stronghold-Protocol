@@ -5,8 +5,9 @@
 // (the ‹ › half the camera shows; 全景 = yourself when you fight there, else the teammate picked with 前往查看 / the
 // field's first player — never the viewer's own bonds on a field they do not fight on), the game screen's state →
 // strip (screenStrip, incl. a shared field watched with 前往查看), the camera half of a picked player, the live layers
-// laid over (capped at 999), the teammate's member list, the strip / popup labelling and the ‹ › pill with 返回战场,
-// and the popup of a card's bond chip (the UNIT owner's bond, not the strip's: detailBondOwner / toggleBond / popupView).
+// laid over (capped at the MODE's cap: 炸惊 9999, 官方 999), the teammate's member list, the strip / popup labelling and
+// the ‹ › pill with 返回战场, and the popup of a card's bond chip (the UNIT owner's bond, not the strip's: detailBondOwner /
+// toggleBond / popupView).
 // Server side: test/match/watch-bonds.test.js; on screen: test/ui/watch-bonds.e2e.test.js.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,7 +36,7 @@ const { CombatHud } = await import('../../public/js/ui/combatHud.js');
 const { cameraLayers } = await import('../../public/js/battle/observe.js');
 const { BOND_LAYER_CAP } = await import('../../shared/constants.js');
 const { data } = await import('../../public/js/data.js');
-await data.loadAll('bonds', 'chess', 'assets');
+await data.loadAll('bonds', 'chess', 'assets', 'config');
 
 /** Every vnode of a preact tree (htm output), depth first; function components are expanded. */
 function* walk(v) {
@@ -258,7 +259,7 @@ describe('§20.15 the bonds: views + live layers', () => {
     assert.deepEqual(ownerBonds({ pub: PUB(), priv: PRIV, myId: ME, ownerId: 'p2' }).map((b) => b.bondId), ['sargonShip', 'kjeragShip']);
     assert.deepEqual(ownerBonds({ pub: PUB(), priv: PRIV, myId: ME, ownerId: 'nobody' }), []);
   });
-  test('withLiveLayers: the battle\'s absolute counts lift the view\'s, never lower them, never past 999; a new bond joins', () => {
+  test('withLiveLayers: the battle\'s absolute counts lift the view\'s, never lower them; the cap is the MODE\'s own', () => {
     const list = [bond('sargonShip', 2, 40, 1), bond('kjeragShip', 0, 7, 0)];
     assert.equal(withLiveLayers(list, null), list, 'nothing to lay over: the same list');
     assert.equal(withLiveLayers(list, {}), list);
@@ -266,8 +267,25 @@ describe('§20.15 the bonds: views + live layers', () => {
     assert.deepEqual(out.map((b) => [b.bondId, b.layers]), [['sargonShip', 46], ['kjeragShip', 7], ['victoriaShip', 2]]);
     assert.deepEqual(out[2], { bondId: 'victoriaShip', count: 0, active: false, tier: 0, layers: 2 });
     assert.equal(list[0].layers, 40, 'the view is not mutated');
-    assert.equal(withLiveLayers(list, { sargonShip: 5000 })[0].layers, BOND_LAYER_CAP, 'capped at 999');
+    // 没有 cap 参数 = 官方 999（纯函数不读 store；调用处传当前模式的上限）
+    assert.equal(withLiveLayers(list, { sargonShip: 5000 })[0].layers, BOND_LAYER_CAP, 'official: 999');
+    // 炸惊 9999：活层数来自战斗本身（战斗已按模式上限封顶），显示层不再二次夹 999（用户 2026-10-13 报告）
+    assert.equal(withLiveLayers(list, { sargonShip: 1049 }, 9999)[0].layers, 1049, '炸惊: 1049 stays 1049');
+    assert.equal(withLiveLayers(list, { sargonShip: 12000 }, 9999)[0].layers, 9999, '炸惊 own cap still bounds it');
+    assert.equal(withLiveLayers(list, { victoryShip: 1049 }, Infinity)[2].layers, 1049, '无上限 (显式 0) 的模式不夹');
     assert.equal(withLiveLayers(list, { sargonShip: 40 }), list, 'equal counts: the same list');
+  });
+  test('stripView / playerBonds / popupView: the display cap follows the match\'s mode record (炸惊 9999, official 999)', () => {
+    const zj = { ...PUB({ modeId: 'mode_multi_zhajing' }), players: PUB().players.map((p) => (p.playerId === 'p2' ? { ...p, bonds: [bond('sargonShip', 2, 40, 1)] } : p)) };
+    const live = { p2: { sargonShip: 1049 } };
+    assert.equal(stripView({ pub: zj, priv: PRIV, myId: ME, fieldId: 'n:p2', live }).bonds[0].layers, 1049, '炸惊局：队友的 1049 层原样显示');
+    assert.equal(playerBonds({ pub: zj, priv: PRIV, myId: ME, ownerId: 'p2', live })[0].layers, 1049);
+    assert.equal(popupView({ open: { id: 'sargonShip', ownerId: 'p2' }, pub: zj, priv: PRIV, myId: ME, live }).entry.layers, 1049);
+    // 官方四档 / 拿不到 modeId：仍是 999（显示层不崩、也不放宽）
+    assert.equal(stripView({ pub: PUB(), priv: PRIV, myId: ME, fieldId: 'n:p2', live }).bonds[0].layers, BOND_LAYER_CAP, 'official / unknown mode: 999');
+    assert.equal(stripView({ pub: PUB({ modeId: 'mode_multi_hard' }), priv: PRIV, myId: ME, fieldId: 'n:p2', live }).bonds[0].layers, BOND_LAYER_CAP);
+    // 超限模拟：m.public.isInfinite（9999 是 mode 类给的，mode 记录本身没有 bondLayerCap）
+    assert.equal(stripView({ pub: PUB({ modeId: 'mode_single_abyss', isInfinite: true }), priv: PRIV, myId: ME, fieldId: 'n:p2', live }).bonds[0].layers, 1049, '超限: 1049');
   });
   test('stripView / playerBonds: the owner, the name (null for yourself) and the list with the owner\'s live layers', () => {
     const pub = PUB({ phase: 'COMBAT', fields: [{ fieldId: 'n:p1', kind: 'normal', players: ['p1'], live: false }, { fieldId: 'n:p2', kind: 'normal', players: ['p2'], live: true }] });
@@ -444,7 +462,9 @@ describe('§20.15 the popup of a card\'s bond chip: the UNIT owner\'s bond (a sh
     assert.equal(popupView({ open: null, pub, priv: PRIV, myId: ME }), null);
     assert.equal(popupView({ open: { id: 'yanShip' }, pub, priv: PRIV, myId: ME }).ownerId, ME, 'no owner: yours');
     const capped = popupView({ open: { id: 'sargonShip', ownerId: 'p2' }, pub, priv: PRIV, myId: ME, field: b1, live: { p2: { sargonShip: 5000 } } });
-    assert.equal(capped.entry.layers, BOND_LAYER_CAP, 'never above the 999 cap');
+    // 这个 pub 没有 modeId（测试里手搭的 m.public）：拿不到模式记录 ⇒ 官方 999。炸惊局的 9999 见
+    // 「the display cap follows the match's mode record」那条（1049 原样显示）。
+    assert.equal(capped.entry.layers, BOND_LAYER_CAP, 'never above the mode cap (no mode record here: the official 999)');
     assert.equal(popupView({ open: { id: 'sargonShip', ownerId: 'p2' }, pub, priv: PRIV, myId: ME, field: null }).priv, null, 'no field on screen: no members');
   });
   test('the reported case end to end: on 全景 the strip is yours, the partner\'s unit chip opens the PARTNER\'s popup — and back', () => {

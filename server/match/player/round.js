@@ -11,6 +11,7 @@ import { computeBonds, bondSnapshot, activatedLayers, bondsWithGains } from '../
 import { relicModsFor, relicRoundStart } from '../relics.js';
 import { negativeBattleList, overlimitBattleList, overlimitCarriedFunds, overlimitKeepsFunds } from '../relicsOverlimit.js';
 import { msg } from '../../../shared/i18n.js';
+import { OVERLIMIT_FUNDS_BONUS } from '../../../shared/infiniteMode.js';
 
 export class PlayerRound {
   startRound(r) {
@@ -19,8 +20,12 @@ export class PlayerRound {
     this.round = { refreshes: 0, buys: 0, sells: 0, spent: 0, gainedChess: 0, arts: 0 };
     this.pendingLayerGains = null; // settled (or lapsed) at the last SETTLE
     if (r > 1) this.shop.upgradePrice = Math.max(0, this.shop.upgradePrice - 1);
-    // onIncome handlers may rewrite ev.income / ev.pending (e.g. 老鲤 withholds R1–R2 income until R3)
-    const ev = { round: r, income: this.gd.income(r), pending: this.pendingFunds };
+    // onIncome handlers may rewrite ev.income / ev.pending (e.g. 老鲤 withholds R1–R2 income until R3).
+    // 超限模拟（业主 2026-11-02）：每一回合的**基础资金 +2**，加在派发之前 —— 它是基础收入的一部分，所以 onIncome
+    // 的改写 / 倍率都作用在含加成的那一笔上；门是 Match.isInfinite，普通 / 湮灭 / 炸惊 / 同盟的 ev.income 逐字节不变。
+    // 常量与口径见 shared/infiniteMode.js 的 OVERLIMIT_FUNDS_BONUS。
+    const overlimitFunds = this.m && this.m.isInfinite && OVERLIMIT_FUNDS_BONUS > 0 ? OVERLIMIT_FUNDS_BONUS : 0;
+    const ev = { round: r, income: this.gd.income(r) + overlimitFunds, pending: this.pendingFunds };
     // 炸惊模拟 惊变「惊天魔盗团」(ejibian_jingtianmodaotuan): 「本回合的收入不再计算利息」— the leftover funds of the last
     // round are cleared BEFORE the income is granted, so this round pays the base income only. Gated on the drawn enemy
     // cards (`m.enemyJibianCards`, empty in every mode without 敌方惊变), so no other mode ever zeroes funds.
@@ -30,18 +35,8 @@ export class PlayerRound {
     this.m.dispatch(this, 'onIncome', ev);
     const nonNeg = (v) => (Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0);
     this.addFunds(nonNeg(ev.income) + nonNeg(ev.pending), { reason: 'income' });
-    // 超限词条（业主 2026-10-18）：富足 / 贫乏 的每回合资金，以及集群给的装备。
-    // 普通模式 this.m.traitSettleBundle 不存在 → 整段跳过，行为完全不变。
-    const ts = this.m && typeof this.m.traitSettleBundle === 'function' ? this.m.traitSettleBundle() : null;
-    // 全 0 / 空数组 = 没有词条（普通模式永远如此），整段跳过
-    const tsActive = ts && (ts.funds || (ts.giveItems && ts.giveItems.length));
-    if (tsActive) {
-      if (ts.funds) this.addFunds(ts.funds > 0 ? ts.funds : 0, { reason: 'trait' });
-      if (ts.funds < 0) this.funds = Math.max(0, this.funds + ts.funds);
-      for (const itemId of ts.giveItems || []) {
-        try { this.acquireItem(itemId, { source: 'trait' }); } catch { /* the pool refused: nothing to do */ }
-      }
-    }
+    // 旧版超限词条（富足 / 贫乏 / 集群）的每回合结算已随「词条抉择」一起删除（业主 2026-11-02）；
+    // 现在的词条是饰品 / 负面词条，整备期效果由 server/match/relicsOverlimit.js 与 sim/content/overlimitRelics.js 负责。
     // temp is NOT wiped here: the last prep's deadline resolved what the player could act on (endPrep); what overflowed
     // after it (battle-result grants, SETTLE merges, returned equipment) is shown and usable in this prep (tempDue).
     // Queued reward offers (a promotion's pick, a strategy's special refresh, an item offer) are kept until picked —
@@ -162,9 +157,10 @@ export class PlayerRound {
     // (queued reward offers stay: they last until picked, startRound)
     this.clearUnfrozenShop();
     // 超限词条 LC-EX1「凤·皇」（业主 2026-10-31）：经费跨回合保留，且保留量 = 上回合留下的 150%。只在超限局、
-    // 且这条生效时走这条分支；其它模式 / 没选它时逐字节等于改动前（清零，`leftoverKeptBands` 的坎诺特除外）。
+    // 且**这名玩家自己**选了这条时走这条分支（2026-11-02：效果各自独立，队友选了他自己不清零这件事不再成立）；
+    // 其它模式 / 没选它时逐字节等于改动前（清零，`leftoverKeptBands` 的坎诺特除外）。
     if (!this.gd.leftoverKeptBands.includes(this.bandId)) {
-      if (overlimitKeepsFunds(this.m)) this.funds = overlimitCarriedFunds(this.funds);
+      if (overlimitKeepsFunds(this)) this.funds = overlimitCarriedFunds(this.funds);
       else this.funds = 0;
     }
     this.ready = true;
@@ -296,12 +292,13 @@ export class PlayerRound {
     }
     // 湮灭模拟 · 藏品: the mode's battle modifiers (null for every other mode, so their battle input is unchanged)
     const relicMods = this.gd.annihilation ? relicModsFor(this) : null;
-    // 超限模拟 · 词条（业主 2026-10-31）：本局生效的词条 id + 选走它的回合。**只在超限局**下发；其它模式连这个键都没有
-    // （`overlimitBattleList` 自己也按 `gd.overlimit` 收口）。词条是全队共享的，所以每名玩家拿到同一份。
-    const overlimitRelics = overlimitBattleList(this.m);
+    // 超限模拟 · 词条（业主 2026-10-31；2026-11-02 改为**每人一份**）：**这名玩家自己**生效的词条 id + 选走它的回合。
+    // 只在超限局下发；其它模式连这个键都没有（`overlimitBattleList` 自己也按 `gd.overlimit` 收口）。
+    // 队友选了什么不影响这里的列表 —— 效果各自独立（业主 2026-11-02）。
+    const overlimitRelics = overlimitBattleList(this);
     // 超限模拟 · 负面词条（业主 2026-10-31 第二批）：另开一个键 `relicsOverlimitNegative: [{ id, at, tier }]`，
     // 与饰品那一份**互不混**（「每拥有一件饰品」这类条文只数饰品，见 relicsOverlimit.js negativeBattleList）。
-    const overlimitNegatives = negativeBattleList(this.m);
+    const overlimitNegatives = negativeBattleList(this);
     return {
       playerId: this.playerId,
       seat: this.seat,

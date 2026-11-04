@@ -267,8 +267,12 @@ for (const [id, rec] of Object.entries(pick(pkg.chess, chessIds))) {
  *   2. `modules[]` the same: one `isDefault`, the entry equal to `module.id` (§2.2).
  *   3. `module` is `{id, name, type, level, active}`; a few records carry the modules[] entry shape instead (no `id`,
  *      a `uniEquipId`) — give it `id` so the loadout lookup resolves.
- *   4. a chess `tokens` entry the package's own tokens.json does not have either (chess_zj_12's token_10068_kalts2_mtship)
- *      is dropped from the list; a dangling id is not a record this repository can serve.
+ *   4. a chess `tokens` entry no token map can serve is dropped from the list; a dangling id is not a record this
+ *      repository can serve. The maps are `tokens.json` of the package and of this repository **and this repository's
+ *      `backups.json` `tokens`** — `simdata.rawToken` falls back to the last of them, so a summon defined only there is
+ *      servable (凯尔希·思衡托 S3's 战术锚点 `token_10068_kalts2_mtship`: the package's own tokens.json lacks it too, and
+ *      dropping it left `chess_zj_12_{a,b}.tokens` empty ⇒ `GameData.placeableTokens` never handed the anchor out, so S3's
+ *      「立刻获得战术锚点」did nothing — owner's ruling 2026-11-01: fix the generation, never hand-edit data/).
  * @returns {{[k: string]: any[]}} what was repaired, for the emitted `_doc` / `_extract`
  */
 function normalizeChess(map, tokenMaps) {
@@ -322,7 +326,7 @@ function normalizeChess(map, tokenMaps) {
   }
   return out;
 }
-const chessRepairs = normalizeChess(chess, [pkg.tokens, ours.tokens]);
+const chessRepairs = normalizeChess(chess, [pkg.tokens, ours.tokens, ours.backups?.tokens ?? {}]);
 /**
  * 普通/精英配对的收尾 —— 2026-10-28 起 `shared/plugins/validate.js`（`PLUGIN_DATA_PAIR`）对整份默认数据收紧成一条
  * 全量规则：每条记录的 `baseId`/`goldenId` 必须指向**同一对**，`a.upgradeChessId === b.chessId` 且 **`b.upgradeChessId`
@@ -409,6 +413,42 @@ for (const id of sortedIds(pkg.bonds)) {
   const zj = pkg.bonds[id]?.zj;
   if (zj && typeof zj === 'object') bondZjOverrides[id] = zj;
 }
+/**
+ * 包内把「计数键」写在**基础记录**的 bb 上，而官方表没有 —— 远见（visiShip）的「（已触发 {0:0} 次）」正是这种：
+ * 包内 `visiShip.bb = { …, visi_hits: 0, visi_hits_per: 1 }`，可 `.cache/gamedata/excel/activity_table.json` 的
+ * `bondInfoDict.visiShip` 没有 bb，`effectInfoDataDict.bondeffect_visi` 的 effectDesc 里连「已触发」这句都没有
+ * （全表 grep「已触发」0 命中、`visi_hits` 0 命中）。于是 build-data 由官方表算出的 `bond.bb` 永远缺这两个键，
+ * 炸惊视图的占位符 `floor((bb[base] + bb[perStack]×L) / divisor)`（DATA.md §3）分子恒 0：250 层印 0，应为 25。
+ *
+ * 修在提取这一步而不是手改快照（research 17～19 是**生成物**，手改会在下次抽取时静默丢掉）：zj 覆盖块里
+ * `effectDescParams` 引用的键，凡是「zj.bb 与**本仓**基础 bb 都没有、包内基础 bb 有」的，按包内取值并进该块的 bb。
+ * 值一律取自包内记录（不猜、不补默认）；官方视图读不到 zj 块，一个键都不会多。
+ * @returns {{[bondId: string]: {[k: string]: number}}} 并进了哪些键（进 `_extract` / `_doc`）
+ */
+function carryZjPlaceholderKeys() {
+  const out = {};
+  for (const [id, zj] of Object.entries(bondZjOverrides)) {
+    const params = Array.isArray(zj.effectDescParams) ? zj.effectDescParams : [];
+    const wanted = new Set();
+    for (const p of params) {
+      if (p && typeof p.base === 'string') wanted.add(p.base);
+      if (p && typeof p.perStack === 'string') wanted.add(p.perStack);
+    }
+    const zjBb = zj.bb && typeof zj.bb === 'object' ? zj.bb : {};
+    const ourBb = ours.bonds?.[id]?.bb || {};
+    const packBb = pkg.bonds[id]?.bb || {};
+    const carried = {};
+    for (const k of wanted) {
+      if (Object.hasOwn(zjBb, k) || Object.hasOwn(ourBb, k) || !Object.hasOwn(packBb, k)) continue;
+      carried[k] = packBb[k];
+    }
+    if (!Object.keys(carried).length) continue;
+    zj.bb = { ...zjBb, ...carried };
+    out[id] = carried;
+  }
+  return out;
+}
+const bondBbCarried = carryZjPlaceholderKeys();
 const items = {};
 for (const [id, rec] of Object.entries(pick(pkg.items, itemIds))) {
   const out = omit(rec, ITEM_DROP);
@@ -664,6 +704,11 @@ const doc18 = [
   '  · garrisons：键集与 0.3.3 完全一致；10 条 garrison_mujica_* 缺 battleRuneKey，补 null（库内同样无 rune 的 130 条的取值）。',
   '  · bonds：包内 4 条新盟约用死字段 _zjMembershipOnly、第 5 条用 zjOnly —— 统一为 zjOnly:true，',
   '    否则那 4 条会漏进主玩法的盟约列表（shared/zjBonds.js zjBondView 只在 zjOnly 上做剥离）。mujicaShip 缺 spec，补 null。',
+  '  · bonds 的 zj 覆盖块：包内把「计数键」写在**基础记录**的 bb 上（远见 visi_hits / visi_hits_per），官方 activity_table',
+  '    没有它们（全表 grep「已触发」与 `visi_hits` 都 0 命中），于是 build-data 由官方表算出的 bond.bb 永远缺这两个键、',
+  '    炸惊文案「（已触发 {0:0} 次）」的分子恒 0（250 层印 0，应为 floor(1×250/10)=25）。提取时把「zj.effectDescParams',
+  '    引用、zj.bb 与本仓基础 bb 都没有、包内基础 bb 有」的键并进该 zj 块的 bb —— 值一律取自包内记录（不猜默认值）：',
+  `    ${JSON.stringify(bondBbCarried)}。`,
   '  · items：键集一致；剥掉 stackMax/stackGroup（0.3.1 的堆叠字段，0.3.3 全库没有这个键）；shopExcludedBy 缺省 null。',
   '  · tokens → **backupTokens**：14 条召唤物不进 `data/tokens.json`，进 `data/backups.json` 的 `tokens`（理由见下）；',
   '    剥掉 charId/isGolden（0.3.1 构建遗留，0.3.3 的 token 记录没有）；3 条 makoto Persona 召唤物缺 variants，补 {} [ASSUMED]；',
@@ -786,6 +831,11 @@ const files = {
         bands: Object.entries(bands).map(([id, b]) => [id, b.effectId]).filter(([, e]) => e).map(([id, e]) => `${id}→${e}`),
       },
       bondZjRecoveredFileUnused: 'modref/v2.1/data/bonds.json.zj-block-recovered.json',
+      bondBbCarried: {
+        note: 'zj 覆盖块的 effectDescParams 引用了、但官方 activity_table 的 bb 里没有的计数键 —— 按包内基础记录的 bb 取值并进 zj.bb'
+          + '（否则占位符分子恒 0：远见 250 层印 0，应为 floor(1×250/10)=25）',
+        carried: bondBbCarried,
+      },
     },
     // 排序输出：合成的普通半身（chess_zj_pure_a）插在了 map 尾部，重新按 id 排一次以保证确定性
     chess: Object.fromEntries(Object.keys(chess).sort().map((id) => [id, chess[id]])),

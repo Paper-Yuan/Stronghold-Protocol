@@ -631,6 +631,38 @@ test('lobby.css: an even ladder — fixed row heights and fixed gaps at all thre
   for (const block of [narrow, short]) assert.match(block, /\.ext-party__chip \{[^}]*min-height: max\(\.26rem, 24px\)/);
 });
 
+test('lobby.css: 二级页的文字位置两边一致，手机端也画底图与正文，左下白板不压红线（业主 2026-11-04）', () => {
+  // 判据读「无注释的 CSS」：本文件与样式里都写着那条已删规则的原文，注释不该被当成声明。
+  const CODE = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  // 1) 正文不再按玩法包分叉：炸惊曾经有 `[data-theme="zhajing"] .ext-theme__body { flex: 1; justify-content: center }`，
+  //    1280×720 实测简介首行湮灭 y=123、炸惊 y=286（同一屏两种版式）。现在两屏都从抬头正下方开始。
+  assert.doesNotMatch(CODE, /\.ext-theme\[data-theme="zhajing"\] \.ext-theme__body/, 'no per-play-set body offset left');
+  const bodies = rulesFor(CSS, '.ext-theme__body');
+  assert.ok(bodies.length >= 1, 'the body is declared');
+  for (const [, body] of bodies) assert.doesNotMatch(body, /justify-content: center/, 'the body is never vertically centred');
+
+  // 2) 手机横屏（≤520 px 高）：简介与要点不再被藏掉，字号有读字下限（手机 --t = 40px 时 `.19 * --t` 只有 7.6px）
+  const short = mediaBlock(CSS, '(max-height: 520px)', '.ext-theme__desc');
+  assert.doesNotMatch(short, /\.ext-theme__desc[^{]*\{[^}]*display: none/, 'the description stays on a phone');
+  assert.doesNotMatch(short, /\.ext-theme__feats[^{]*\{[^}]*display: none/, 'the features stay on a phone');
+  assert.match(short, /\.ext-theme__desc \{[^}]*font-size: max\(11px, calc\(\.19 \* var\(--t\)\)\)/, 'readable floor for the description');
+  assert.match(short, /\.ext-theme__feats li \{[^}]*font-size: max\(10px/, 'readable floor for the features');
+  // …正文自己滚，并且给左下那摞白板留出位置（否则滚动内容会跑到白板底下）
+  const bodyShort = short.match(/\.ext-theme__body \{[^}]*\}/)[0];
+  assert.match(bodyShort, /overflow-y: auto/, 'the text scrolls instead of pushing the footer out');
+  assert.match(bodyShort, /margin-bottom: max\([^)]*\)/, 'the text column stops above the corner dock');
+
+  // 3) 底图在手机端要「看得出」：2026-10-30 的 `.5` 在真机上几乎是一片黑（遮罩左侧 95 %），抬到 `.8`
+  const artShort = mediaBlock(CSS, '(max-height: 520px)', '.ext-theme__art-img');
+  assert.match(artShort, /\.ext-theme\[data-theme\] \.ext-theme__art-img \{[^}]*opacity: \.8/, 'the art stays legible on a phone');
+
+  // 4) 左下两枚白板与页脚那条红线（border-top）之间要有像素下限：原本 `.06rem` 在真机只有 2px，白底下沿被红线吃掉
+  const cornerShort = mediaBlock(CSS, '(max-height: 520px)', '.ext-theme__corner');
+  const floor = cornerShort.match(/\.ext-theme__corner \{[^}]*bottom: calc\(100% \+ max\([^,]+?, (\d+)px\)\)/);
+  assert.ok(floor, 'the corner offset keeps a px floor (not just a rem)');
+  assert.ok(Number(floor[1]) >= 8, `the white plates clear the red line by ≥8px (found ${floor[1]}px)`);
+});
+
 test('lobby.css: the status chips, the placeholder, and the dossier frame', () => {
   for (const c of ['.chip--ready', '.chip--pending', '.chip--missing']) assert.ok(ruleOf(CSS, c));
   assert.match(ruleOf(CSS, '.ext-row.is-placeholder'), /border-style: dashed/);

@@ -123,7 +123,10 @@ const SHANG = Object.freeze({
 });
 const EXPECT = Object.freeze({
   data: {
-    kits: { own: 129, tier: 0, op: 0, pending: 0 }, diy: { kitted: 81, generic: 6, pending: 0 }, standIns: { kitted: 82, generic: 28 },
+    // 86 = 81 + 塔露拉 / 冻河 / 国度 (the three v79 operators, docs/research/26-v79-diy-operators.json) + 结城理 / 丰川祥子
+    // (the owner's decision of 2026-11-01: both are 炸惊 chess and 自选 picks now, kits/index.js OPERATOR_KIT_FILES
+    // `op-makoto.js` / `op-oblvns.js` import their 炸惊 builders).
+    kits: { own: 129, tier: 0, op: 0, pending: 0 }, diy: { kitted: 86, generic: 6, pending: 0 }, standIns: { kitted: 82, generic: 28 },
     items: 54, handlers: 27, battleEffect: 82,
     hammers: ['chess_item_4_09_e', 'chess_item_3_09_e', 'chess_item_3_10_e', 'chess_item_2_03_e'], meta: DEFAULT_META,
     cells: ['chess_item_5_08_e_a'],

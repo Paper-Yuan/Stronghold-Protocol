@@ -15,6 +15,7 @@
 import { vertexSource, fragmentSource, DEPTH_VS, DEPTH_FS, LOC } from './glsl.js';
 import { QUAD_STRIDE, MESH_STRIDE, STRIP_STRIDE } from './geom.js';
 import { BLEND, UNIFORM_DEFAULTS } from './materials.js';
+import { FxPost } from './post.js';
 
 const DEFAULT_TEX = { white: [255, 255, 255, 255], black: [0, 0, 0, 255], gray: [128, 128, 128, 255], grey: [128, 128, 128, 255], bump: [128, 128, 255, 255], clear: [0, 0, 0, 0] };
 
@@ -32,8 +33,13 @@ export class FxGL {
     this.defaults = {};
     this.stats = { draws: 0, programs: 0, textures: 0, texBytes: 0, quads: 0, meshes: 0, tris: 0 };
     this.hasDepth = !!(gl.getContextAttributes && gl.getContextAttributes()?.depth);
+    // the HDR target + bloom of the pass (render/vfx/post.js): level 0 = the effects draw straight onto the canvas
+    this.post = new FxPost(gl);
     this._init();
   }
+
+  /** Bloom level 0 | 1 | 2 (0 = off: the old direct path, no render target at all). */
+  setPost(level) { return this.post.setLevel(level); }
 
   _init() {
     const gl = this.gl;
@@ -438,6 +444,7 @@ export class FxGL {
 
   destroy() {
     const gl = this.gl;
+    this.post.destroy();
     this.dropTextures();
     for (const r of this.programs.values()) if (r) gl.deleteProgram(r.prog);
     this.programs.clear();

@@ -31,7 +31,11 @@ function EnemiesTab({ pub, priv, onEnemy }) {
   const types = factionTypes(pub?.factions);
   const f = data.get('factions')?.types || {};
   const total = rows.reduce((s, r) => s + r.count, 0);
-  const boss = pub?.bossId ? data.lookup('bosses', pub.bossId) : null;
+  // 隐秘核心（业主 2026-11-02「隐秘boss看不见」）：这一回合的领袖是藏在 R15 的那一只（pub.hiddenBossId），
+  // 不是最终攻势的 bossId —— 以前这里永远只画 bossId，隐秘回合的敌方情报里根本看不到隐秘 boss。
+  const hiddenRound = Number.isInteger(pub?.round) && Number.isInteger(pub?.hiddenRound) && pub.round === pub.hiddenRound;
+  const bossId = hiddenRound ? pub?.hiddenBossId : pub?.bossId;
+  const boss = bossId ? data.lookup('bosses', bossId) : null;
   // 无尽湮灭的最终攻势随章节推进（引擎逐回合给 m.public.bossRound）；数据里的 mode.bossRound 是定值 19，不能排在它前面，
   // 否则 R26（下一章 R29）、R33 之后的章节仍写「第 19 回合」。没有该键的旧帧才依次回落到数据 / lastRound / 14。
   const finalRound = pub?.bossRound ?? data.get('config')?.modes?.[pub?.modeId]?.bossRound ?? pub?.lastRound ?? 14;
@@ -59,7 +63,7 @@ function EnemiesTab({ pub, priv, onEnemy }) {
     ${boss ? html`<div class="eboss">
       <${UnitThumb} kind="enemy" id=${boss.enemyKey} size="md" />
       <div><${MicroLabel} tone="gold">${t('ENEMY LEADER // 敌方领袖')}</${MicroLabel}><b>${boss.name}</b>
-        <span class="t-lo">${t('第 {r} 回合 · 最终攻势', { r: finalRound })}</span></div>
+        <span class="t-lo">${hiddenRound ? t('隐秘核心') : t('第 {r} 回合 · 最终攻势', { r: finalRound })}</span></div>
     </div>` : null}
   </div>`;
 }

@@ -50,13 +50,9 @@ export class MatchIntents {
       // is MANDATORY here (the same 静默丢弃 trap as above). All the rules live in PlayerState.forgeTake: outside a
       // ZHAJING match → BAD_TARGET, nothing left in hand → RATE, a card that is not on the table → BAD_TARGET.
       case 'g.forgeTake': return this.forgeTake(ps, msg.optId, msg.rarity);
-      // 超限模拟 (solo_infinite): the 词条抉择 pick, its 战术撤退, and the 1×/2× battle speed switch. Each refuses
-      // outside its phase / mode inside the method (traitDraft.js / phases.js).
-      case 'g.traitChoice': return this.pickTrait(ps, msg.idx);
-      case 'g.traitReroll': return this.rerollTrait(ps);
-      case 'g.traitSkip': return this.skipTrait(ps);
-      case 'g.traitLock': return this.lockTrait(ps, msg.idx);
-      case 'g.contract': return this.chooseContract(ps, msg.id);
+      // 超限模拟 (solo_infinite): 战术撤退（词条三选一浮层右下角）与 1×/2× 战斗倍速开关。旧版词条抉择的
+      // g.traitChoice / g.traitReroll / g.traitSkip / g.traitLock 与风险契约的 g.contract 已按业主 2026-11-02 删除。
+      // 每个方法自己拒绝阶段 / 模式不对的调用（relicDraft.js / phases.js）。
       case 'g.retreat': return this.retreatNow(ps);
       case 'g.combatSpeed': return this.setCombatSpeed(ps, msg.speed);
       // a plugin interaction window (PLUGIN API v2, docs/PLUGINS.md §10b): the window's own id, not a draft card —
@@ -115,6 +111,8 @@ export class MatchIntents {
     this.offersChanged();
     if (this.phase === PHASE.INFO_CHECK && !ps.infoReady) { ps.infoReady = true; this.markPublic(); this.maybeEndInfo(); }
     else if (this.phase === PHASE.BAND_DRAFT && this.draftTurn() === ps.playerId) this.scheduleBandBot();
+    // 超限「词条」三选一没有轮次（server/match/match/relicDraft.js）：谁被托管就替他选掉自己那一手。
+    else if (this.phase === PHASE.SP_DRAFT && this.sp && this.sp.family === 'overlimit') this.scheduleRelicBotFor(ps);
     else if (this.phase === PHASE.SP_DRAFT && this.spTurn() === ps.playerId) this.scheduleSpBot();
     else if (this.phase === PHASE.PREP && ps.alive && !ps.ready) this.scheduleBotPrep(ps, 0);
   }

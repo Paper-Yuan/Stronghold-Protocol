@@ -146,6 +146,13 @@ chess silently fights with the generic kit. That is why the nine 炸惊 kits of 
 must not follow the pack's `op-*` layout: read the resolution order in `content/index.js` before moving a file between
 lists. `test/content/zj-ops.test.js` is their test file (one numeric assertion per kit, plus the 炸惊外不可见 check).
 
+**The owner's exception (2026-11-01)**: 结城理 `char_4217_makoto` and 丰川祥子 `char_4182_oblvns` are 炸惊 chess *and* 自选
+picks — the main modes' 自选 pool fields them with the same kit ("沿用同一套 kit，技能/天赋不变"). Their `op-*` file
+(`ops/op-makoto.js`, `ops/op-oblvns.js`) imports the 炸惊 builder instead of copying it, so one function serves both keys;
+the 炸惊 chess still resolves by chess id and reads exactly what it read before. `op-makoto.js` re-exposes the one spec the
+炸惊 kit keeps in `skill` (S2, the record's original default) under `skills`, because a 自选 piece picks any of the three
+and `selectSkillSpec` never falls back to `skill` for one.
+
 ## Stand-in kits (补位)
 
 A NORMAL chess whose operator the player does not own fights as its official stand-in (原型干员, data/backups.json,

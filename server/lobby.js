@@ -244,7 +244,7 @@
 
 import { aiTakeover, resetAiTakeover, reconcileAiTakeover } from './aiTakeover.js';
 import { randomBytes, randomInt } from 'node:crypto';
-import { isSoloRoomMode, isInfiniteMode, SOLO_INFINITE, COOP_INFINITE } from '../shared/infiniteMode.js';
+import { isSoloRoomMode, isInfiniteMode, SOLO_INFINITE, COOP_INFINITE, OVERLIMIT_DIFFICULTY } from '../shared/infiniteMode.js';
 import { DIFFICULTIES, ERR, MAX_SEATS, MAX_SPECTATORS, ROOM_CODE_LEN, ROOM_SEAT_CAPS, modeIdFor } from '../shared/constants.js';
 // 湮灭模拟 (the 湮灭模拟 play set): `ANNIHILATION` is that play set's own difficulty — never a DIFFICULTIES member (the
 // official four-card selector draws that list) — and EROSION_MAX bounds its 蚀流 tiers.
@@ -2475,13 +2475,20 @@ export class Lobby {
     let seed = 0;
     try { seed = this.seedFn() >>> 0; } catch { seed = randomInt(2 ** 32); }
     const modded = room.modded;
+    // 超限（solo_infinite / coop_infinite）恒按同队型的**终极**跑（业主 2026-11-03，shared/infiniteMode.js 的
+    // OVERLIMIT_DIFFICULTY）：房间的 difficulty 只是「关掉超限后回到哪一档」，超限对局不读它 —— 否则一间「标准」
+    // 同盟房开超限后进的是 mode_multi_funny：标准那 10 条静态本局禁用跟着进局、战场固定为战场#01，重刷本局既
+    // 换不了禁用名单也换不了地图。版本没有终极（第一期）时 fallbackDifficulty 按既有规则降到 HARD。
+    const matchDifficulty = isInfiniteMode(room.mode)
+      ? this.fallbackDifficulty(room.version, room.mode, OVERLIMIT_DIFFICULTY)
+      : room.difficulty;
     try {
       const opts = {
         roomCode: room.code,
         mode: room.mode,
-        difficulty: room.difficulty,
+        difficulty: matchDifficulty,
         // a plugin mode the host chose (header "Gameplay plugins"), else the official mode of the difficulty
-        modeId: room.content?.modeId || modeIdFor(room.mode, room.difficulty),
+        modeId: room.content?.modeId || modeIdFor(room.mode, matchDifficulty),
         // 「AI 队友最后选择」 (GitHub #338): fixed for the match
         aiPicksLast: !isSoloRoomMode(room.mode) && room.aiPicksLast === true,
         seats,
@@ -2537,7 +2544,7 @@ export class Lobby {
       room.matchKey = key;
       room.replay = null;
       room.matchCount++;
-      this.log.info(`[lobby] ${room.code} match #${room.matchCount} starting (${room.mode}/${room.difficulty}, ${seats.length} seats, seed ${seed}${room.test ? ', test' : ''}${modded ? `, content ${room.content.cs.slice(0, 8)}${match.hosted ? ' in its match host' : ''}` : ''}${versioned ? `, version ${room.version}${match.hosted ? ' in its match host' : ''}` : ''})`);
+      this.log.info(`[lobby] ${room.code} match #${room.matchCount} starting (${room.mode}/${matchDifficulty}, ${seats.length} seats, seed ${seed}${room.test ? ', test' : ''}${modded ? `, content ${room.content.cs.slice(0, 8)}${match.hosted ? ' in its match host' : ''}` : ''}${versioned ? `, version ${room.version}${match.hosted ? ' in its match host' : ''}` : ''})`);
       this.broadcastState(room);
       match.start();
     } catch (e) {

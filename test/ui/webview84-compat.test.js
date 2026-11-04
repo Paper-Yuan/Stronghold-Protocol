@@ -32,7 +32,7 @@ test('index.html：compat84.css 在 theme.css 之后、components.css 之前', (
 test('compat84.css：inset 回退覆盖关键全屏层', () => {
   const css = read('public/css/compat84.css');
   assert.match(css, /@supports not \(inset: 0\)/);
-  for (const cls of ['.gm', '.screen', '.traitov', '.ctrov', '.olarch', '.warn', '.chat-panel']) {
+  for (const cls of ['.gm', '.screen', '.olarch', '.warn', '.chat-panel']) {
     assert.ok(css.includes(cls), `缺少 ${cls}`);
   }
   assert.match(css, /top:\s*0/);

@@ -326,7 +326,9 @@ export function createBattleRunner(deps) {
 
   /**
    * Live bond layers of every battle simulated here (DESIGN §20.15): { [playerId]: { [bondId]: n } } — only the bonds
-   * whose layers grew in this round's battle, as absolute counts (the battle's live copy, ≤ BOND_LAYER_CAP).
+   * whose layers grew in this round's battle, as absolute counts (the battle's live copy, ≤ the MODE's cap:
+   * 炸惊 9999, 官方 999 — gd.bondLayerCap / the worker's setBondLayerCap; the display clamp in ui/watchBonds.js reads
+   * the same number, so a 炸惊 count above 999 shows as it is).
    */
   function layerMap() {
     const out = {};
@@ -394,8 +396,9 @@ export function createBattleRunner(deps) {
 
   /**
    * Re-read an entry's live bond layers (DESIGN §20.15): per player of its spec, the bonds whose layers in the battle's
-   * live copy (Battle.addLayers, clamped at BOND_LAYER_CAP like the client's AddBondCount) exceed the spec's start
-   * count. Nothing to do when the battle disables gains (联防, boss rounds).
+   * live copy (Battle.addLayers, clamped at the MODE's cap like the client's AddBondCount: BOND_LAYER_CAP 999, or the
+   * mode's own 9999 for 炸惊 / 超限) exceed the spec's start count. Nothing to do when the battle disables gains
+   * (联防, boss rounds).
    */
   function noteLayers(e) {
     const b = e.battle;
@@ -815,6 +818,10 @@ export function createBattleRunner(deps) {
       // built by prepare(); `seq` = its latest b.start, `elapsed` = the field clock to start from, `endReason` = the first
       // forced / timeout b.end (applied once the Battle exists), `ready` = the preparation (a promise)
       sim: null, battle: null, meter: null, seq, elapsed: Number(msg.elapsed) || 0, endReason: null, ready: null,
+      // 模式自己的盟约层数上限（b.start 的 bondLayerCap：炸惊 / 超限 9999，官方四档没有 ⇒ 0）：交给 Worker 的 start，
+      // 工人在自己那份 shared/constants.js 上设实时上限（simWorkerRuntime.js）。InPage 的 Battle 读 spec 的
+      // flags.bondLayerCap，不走这个值。
+      bondLayerCap: Number(msg.bondLayerCap) > 0 ? Math.floor(Number(msg.bondLayerCap)) : 0,
       // (a spec of another content than the page's: a display replica only — see the header)
       authoritative: !!msg.authoritative && csAccepted(msg.spec.cs, { loading: true }), watch: !!msg.watch, own: !msg.watch, speed,
       members: (msg.spec.players || []).map((p) => p && p.playerId).filter(Boolean),
@@ -874,7 +881,7 @@ export function createBattleRunner(deps) {
             await e.host.load(sim.cs, sim.content);
             if (!wanted()) return;
           }
-          await e.host.start(e.spec);
+          await e.host.start(e.spec, { bondLayerCap: e.bondLayerCap });
         } else { e.host.sim = sim; e.host.start(e.spec, { logger }); }
         battle = e.host.battle;
       } catch (err) {

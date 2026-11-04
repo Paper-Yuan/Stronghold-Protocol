@@ -318,7 +318,7 @@ full-rank build from the others; the build fails unless `atRank` rebuilds every 
 | `layerMilestones[]` | `[{"layer":25,"mode":"every","effect":"bond_layer_added_reward_equip"}]` | layer-based powers: `reach` (while L ≥ layer), `every` (each multiple), `first` (latched once) |
 | `desc`, `descRaw` | | bond panel text |
 | `effectId`, `effectName`, `effectDesc`, `effectDescRaw` | `"bondeffect_deput"`, …, `"所有干员防御力+{0:0%}（受层数影响）…"` | in-battle text with **positional** placeholders |
-| `effectDescParams[]` | `[{"index":0,"format":"0%","base":"base_def","perStack":"def_per_stack"}]` | `{i:fmt}` = `bb[base] + bb[perStack] × layers` — layers never exceed 999 (the official `MAX_GARRISON_STACK`, not in any table: shared/constants.js `BOND_LAYER_CAP`, research 11) |
+| `effectDescParams[]` | `[{"index":0,"format":"0%","base":"base_def","perStack":"def_per_stack"}]` | `{i:fmt}` = `bb[base] + bb[perStack] × layers` — or `floor(that / divisor)` when the param names a `divisor` (the placeholder then prints a **count**, not layers: seesShip `{3}` = 「已触发 n 次」 with `divisor` 100, visiShip `{0}` with `divisor` 10). Layers never exceed 999 (the official `MAX_GARRISON_STACK`, not in any table: shared/constants.js `BOND_LAYER_CAP`, research 11) |
 | `bb`, `bbStr` | `{"base_def":0.15,"def_per_stack":0.012,"respawn_time":-0.3,"layer":2,"count":3,"more_layer":4}` | all buffs merged (first wins) |
 | `buffs[]` | `[{"key":"env_gbuff_new","bb":{…},"bbStr":{"key":"act1autochess_bond_eff_deput"}}, …]` | exact official buffs (e.g. 萨尔贡 has a second buff valid only with `band_narant`) |
 | `baseParams`, `perStackParams` | `["base_def"]`, `["def_per_stack"]` | official descParamBaseList / descParamPerStackList |
@@ -639,7 +639,7 @@ Glyph legend (`rows`):
 
 `chess 266 (112 visible; 283 selectable skills over the visible chess, 185 module choices over 129 goldens; 74 PRESET / 55 NORMAL / 4 DIY base chess)`, `bonds 23`, `garrisons 249 (43 effect keys)`, `items 115`, `bands 40`, `effects 361`,
 `enemies 249`, `factions 67 entries`, `waves 38`, `stages 13 (11 battle fields + 2 escaped; 8 active)`, `bosses 10`, `tokens 22`, `choice events 109`,
-`bounty cards 129`, `tactic cards 43`, `backups: 89 units (17 stand-ins, 72 owned-6★ picks; 259 forms), 38 自选 summons, 4 DIY slots, 15 / 9 prototype picks (tier 5 / 6), 72 owned-6★ picks (7 collab operators excluded)`, potential (§2.3): `256 chess records, 219 forms / variants with potDown; 442 + 401 + 19 chained talent entries (chess, backups, tokens)`.
+`bounty cards 129`, `tactic cards 43`, `backups: 94 units (17 stand-ins, 77 owned-6★ picks; 274 forms), 40 自选 summons, 4 DIY slots, 15 / 9 prototype picks (tier 5 / 6), 77 owned-6★ picks (5 collab operators excluded)`, potential (§2.3): `256 chess records, 219 forms / variants with potDown; 442 + 401 + 19 chained talent entries (chess, backups, tokens)`.
 
 ## 17. Integrity guarantees (checked by the builder and `test/data.test.js`)
 
@@ -695,7 +695,7 @@ server/match/player/diy.js, docs/META.md §3). The rules in the data (activity_t
   even their elite form has none) and the row's potential (`potRank` 0 on all 55) — moot: the 17 原型干员 have no
   potential ranks, and a stand-in takes neither the player's potential nor the 自持有 练度 (0.2.2).
 
-`units[charId]` — first the 17 stand-ins, then the 72 owned-6★ 自选 picks (`diy.ownedPool`); no unit for a PRESET or DIY
+`units[charId]` — first the 17 stand-ins, then the 77 owned-6★ 自选 picks (`diy.ownedPool`); no unit for a PRESET or DIY
 chess:
 
 | Field | Example (`char_611_acnipe`) | Meaning |
@@ -760,9 +760,10 @@ operator (自选)").
 | `slots[slotId]` | `{"tier":5,"goldenId":"chess_char_5_diy1_b","shopLevel":5,"requirement":"TIER_6"}` | the four DIY chess `chess_char_5_diy1/2_a`, `chess_char_6_diy1/2_a` (chess.json: price 4, sell 1, `diyRequirement`, empty `bonds` / `garrisonIds`); `shopLevel` = the 调度中心 level whose `shopLevelDisplayDataDict.charChessDiySlotIdList` lists the slot |
 | `prototypes[tier]` | `{"5":[…15],"6":[…9]}` | the legal prototype picks: the nine 6★ at both tiers, at tier 5 also the six 4★ that are not 先锋 / 特种 ("第5阶可额外从6名四星原型干员（先锋、特种职业除外）中选取"; `DIY_EXTRA_PROTOTYPES`). A prototype may fill a tier-5 and a tier-6 slot ("原型干员可于5、6阶之间重复选取") |
 | `locked[tier][charId]` | `{"skillIndex":2,"uniEquipId":"uniequip_002_acguad","from":["chess_char_5_06_a","chess_char_5_13_a"]}` | the skill and module a prototype carries in a slot of that tier — "技能携带规则与系统补位时一致" (PRTS 卫戍协议), read as [ASSUMED] (the owner's decision of 2026-10-05) the selection of its 补位 rows at that tier (`from`): the eight 6★ elites S3 with their own module, 领主·Sharp S1, the reserves S3 without a module; 预备干员-医疗 has no tier-5 row: S3 by analogy (`from` `[]`, `DIY_PROTOTYPE_FALLBACK_SKILL`) |
-| `ownedPool[]` | 72 charIds | the owned 6★ a player may slot: obtainable, rarity = the requirement, and no chess names it — hidden chess included ("不可甄选加入已在名单中的固定干员"); each at most once per roster ("玩家已拥有干员不可重复选取"). Not the collab operators (`excluded`) |
-| `excluded[]` | `["char_456_ash","char_1029_yato2","char_1048_orchd2","char_4123_ela","char_4141_marcil","char_4182_oblvns","char_4217_makoto"]` | the 7 obtainable 6★ outside the pool that come from a 联动寻访 — a collab team in `mainPower` / `subPower` (`DIY_EXCLUDED_TEAMS`: rainbow, action4, mujica, sees, laios — 灰烬, 麒麟R夜刀, 艾拉, 玛露西尔, 丰川祥子, 结城理) or a collab series in `displayNumber` (`DIY_EXCLUDED_NUMBER_PREFIXES` MH / RS / AM / PS / DD — also 焰狐龙梓兰 MH05, whose team reserve6 names no collab): left out of the data and the pool by the owner's decision of 2026-10-05 (copyright); the excel does not exclude them |
-| `operators[charId]` | `{"name":"煌","rarity":6,"profession":"WARRIOR","subProfessionId":"centurion","obtainable":true,"powers":["rhodes","elite","yan","victoria"],"bonds":["yanShip","victoriaShip"]}` | every pick (owned pool + prototypes): `powers` = the `nationId` / `groupId` / `teamId` of `mainPower` and of every `subPower` (隐藏势力); `bonds` = the core bonds whose `powerIdList` meets them — one or several — else `economy.fallbackBondId` 协防干员 ("甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约"); every prototype gets `["emptyShip"]` |
+| `ownedPool[]` | 77 charIds | the owned 6★ a player may slot: obtainable, rarity = the requirement, and no chess names it — hidden chess included ("不可甄选加入已在名单中的固定干员"); each at most once per roster ("玩家已拥有干员不可重复选取"). Not the collab operators (`excluded`), except the two the owner's decision of 2026-11-01 brings back (`DIY_POOL_EXTRA`: 丰川祥子, 结城理) |
+| `excluded[]` | `["char_456_ash","char_1029_yato2","char_1048_orchd2","char_4123_ela","char_4141_marcil"]` | the 5 obtainable 6★ outside the pool that come from a 联动寻访 — a collab team in `mainPower` / `subPower` (`DIY_EXCLUDED_TEAMS`: rainbow, action4, mujica, sees, laios — 灰烬, 麒麟R夜刀, 艾拉, 玛露西尔) or a collab series in `displayNumber` (`DIY_EXCLUDED_NUMBER_PREFIXES` MH / RS / AM / PS / DD — 焰狐龙梓兰 MH05, whose team reserve6 names no collab): left out of the data and the pool by the owner's decision of 2026-10-05 (copyright); 丰川祥子 (mujica / AM) and 结城理 (sees / PS) leave this list by the owner's decision of 2026-11-01 (`DIY_POOL_EXTRA`) and become picks; the excel does not exclude any of them |
+| `excluded[]` | `["char_456_ash","char_1029_yato2","char_1048_orchd2","char_4123_ela","char_4141_marcil"]` | the 5 obtainable 6★ outside the pool that come from a 联动寻访 — a collab team in `mainPower` / `subPower` (`DIY_EXCLUDED_TEAMS`: rainbow, action4, mujica, sees, laios — 灰烬, 麒麟R夜刀, 艾拉, 玛露西尔) or a collab series in `displayNumber` (`DIY_EXCLUDED_NUMBER_PREFIXES` MH / RS / AM / PS / DD — also 焰狐龙梓兰 MH05, whose team reserve6 names no collab): left out of the data and the pool by the owner's decision of 2026-10-05 (copyright); 丰川祥子 (mujica / AM) and 结城理 (sees / PS) leave this list by the owner's decision of 2026-11-01 (`DIY_POOL_EXTRA`) and become picks; the excel does not exclude any of them |
+| `operators[charId]` | `{"name":"煌","rarity":6,"profession":"WARRIOR","subProfessionId":"centurion","obtainable":true,"powers":["rhodes","elite","yan","victoria"],"bonds":["yanShip","victoriaShip"]}` | every pick (owned pool + prototypes): `powers` = the `nationId` / `groupId` / `teamId` of `mainPower` and of every `subPower` (隐藏势力); `bonds` = the core bonds whose `powerIdList` meets them — one or several — else `economy.fallbackBondId` 协防干员 ("甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约"); a pick named in `DIY_BOND_OVERRIDES` (`tools/build-data.mjs`, the owner's decision of 2026-11-01 — a small bond's `powerIdList` is empty, so no faction can derive it; 塔露拉 `char_4247_oxi` = `["arcaneShip","emptyShip"]`, 冻河 `char_4244_tocka` = `["swiftShip","emptyShip"]`, 国度 `char_4246_dminon` = `["skillfulShip","emptyShip"]`, 结城理 `char_4217_makoto` = `["indomShip"]` 不屈, 丰川祥子 `char_4182_oblvns` = `["emptyShip"]`) takes that list verbatim; every prototype gets `["emptyShip"]`. This table is the MAIN modes' 自选 pick only: 炸惊模拟's copies of 结城理 / 丰川祥子 are the `chess_zj_60_5_a` / `chess_zj_oblvns_a` records and take THEIR `bonds` (`seesShip` / `mujicaShip` …), never this one |
 
 `tokens[tokenId]` — the summons of the owned picks (38 tokens of 27 operators): a tokens.json record (§14: name, text,
 `placeable`, `ownerRange`, `abnormal`, `assets`) whose `variants` are keyed by the owner FORM `<charId>@<statusKey>`
@@ -787,12 +788,15 @@ Ashlock 10, Fartooth 3. Rebuild `choices.json` offline; these weights do not exe
 The runtime derives unlimited fixed-gift families from `SERVER_GAIN_EQUIP`; this is a grant-source exemption,
 not a zero-occupancy flag or a manually maintained second list in generated data.
 
-## 19. `relicsOverlimit.json` — 超限模拟's 「词条」(relics) table (36 entries, default version only)
+## 19. `relicsOverlimit.json` — 超限模拟's 「词条」(relics) table (36 entries, every official version)
 
 Not official data: the table is the maintainer's own hand-written sheet (饰品效果表.xlsx, Sheet1), frozen into
 `docs/research/23-overlimit-relics.json` and generated by `tools/build-data.mjs` → `data/relicsOverlimit.json`
 (`buildOverlimitRelics`, which refuses to write when a rule below is broken). `AN-001…014` are empty placeholders in the
-sheet and are not in the file. It is written for the default version only, so no version directory's file set or hash moves.
+sheet and are not in the file. **Every official version carries it** (the owner's decision of 2026-11-02: 超限模拟 is an
+ordinary mode, so 第一期上下 and 第二期上半 are selectable too): the default version's `data/relicsOverlimit.json` and the
+three `data/versions/<slug>/` copies are generated from the same research and are byte-identical. The same holds for
+`relicsOverlimitNegative.json` (§19.2), the FGO-SP equipment (§19.1) and the bonds' `inf` overlays (§19.3).
 
 ```
 { version, note, weightNote,
@@ -835,6 +839,35 @@ and the carrier gets ATK +50% plus 调和 membership via `u.mem.extraBonds`), so
 **[ASSUMED]** icon: `trap_1073_acarm073` (变形同构体的 icon) — the maintainer's table only says the art is a recolour of
 变形同构体 and no recoloured asset exists.
 
+### 19.2 `relicsOverlimitNegative.json` — the negative relic table (17 entries, every official version)
+
+The second hand-written sheet (负面词条列表_16项.xlsx, Sheet1; 17 rows because 「攻击害虫」/「防御害虫」 are two records),
+frozen into `docs/research/24-overlimit-negative-relics.json` and generated by `tools/build-data.mjs` →
+`data/relicsOverlimitNegative.json` (`buildOverlimitNegativeRelics`). Same discipline as §19: `data/` is a build product,
+no hand edits, every record has an `impl` key, tiers are `[{ label, v }]` with finite numbers, and the table is written
+into **every** official version (the owner's decision of 2026-11-02). Fields: `id`, `group: 'neg'`, `name`, `desc`,
+`flavor`, `icon` (or null), `weight: 1` (equal weights; the sheet has no weight column), `impl`, `tiers`. The match draws
+it through `GameData.relicsOverlimitNegative`, which is null outside an overlimit match.
+
+`LC-D01`…`LC-D08` carry **five** tiers, `Ⅰ–Ⅴ` (the owner widened the sheet's Ⅰ/Ⅱ/Ⅲ on 2026-11-03; the tier is derived
+from the round, not rolled — `server/match/relicsOverlimit.js NEGATIVE_TIER_FROM = [21, 50, 80, 110]`), and `LC-D09`…
+`LC-D16B` carry `[]`. Ⅳ/Ⅴ are **[ASSUMED]** extrapolations of the Ⅰ→Ⅲ differences (the owner's sheet has three numbers
+per line); the numbers live in the research file's `tiers` / `desc` plus its `tierNote`, and in the battle side's
+hand-kept mirror (`server/sim/content/overlimitNegative.js TIERS`, checked against the table by
+`test/content/overlimit_negatives_effects.test.js`). A real table from the owner replaces them by editing both number
+copies and re-running `npm run build-data` — no logic change anywhere.
+
+### 19.3 The `inf` overlay of `bonds.json` (every official version)
+
+`docs/research/22-overlimit-bonds.json` → `applyOverlimitBonds` adds an `inf` block to the eight core bonds'
+`data/bonds.json` records (desc / descRaw / effectDesc / effectDescRaw: the original text plus the 「【超限模拟】…」 lines).
+It is read only in an overlimit match (`GameData`'s `overlayBondView(bonds, 'inf', { merge: gd.overlimit })`,
+`server/match/gamedata.js`), so every other mode strips the key and reads the original record. The default version copies
+the research text verbatim. The three season versions append **only** the overlimit lines to **their own** bond text
+(第一期 lacks the 9-person rows, for example) and recompute `desc = richTextPlain(descRaw)`; 第一期 has no 【卡西米尔】/
+【叙拉古】 bonds, so it carries six `inf` blocks instead of eight. `tools/backfill-overlimit-versions.mjs` applies the same
+rule to the committed version directories when the pinned official snapshots are not cached.
+
 ## Plugin compact metadata (0.3.1)
 
 Plugin records may carry optional `origin` (official charId/chessId provenance) and `assets.voice` (voice bank ID).
@@ -864,7 +897,7 @@ the three earlier versions, named by period as the maintainer named them (2026-1
 sub-versions V1_1 / V1_2 and V2_1 / V2_2. (PRTS's 「第一期」 is the 2024 卫戍协议, `act1vautochess`, which is not done.)
 A bare 上半 / 下半 here and in code comments keeps the official activity sense (上半 = 第一期 / `act1autochess`, 下半 =
 第二期 / `act2autochess`); a period's halves are always written with the period (第一期上半 …) or as V1_1 … V2_2.
-**M2 core and kits are in** (DESIGN §35.22.7–§35.22.9): golden and botbench load a selected version, and a version room plays that version's rules and kits. **M1 serves enabled versions** (DESIGN §35.23; "Serving the versions (M1)" below): `server/http/static.js` serves `data/versions/<slug>/` only when the server enables that version. Nothing set enables all four, so those files are served (§35.23.11); a version the server does not enable, and a server narrowed to 第二期下半 alone, still answer 404. `data/versions/` is tracked, so the release zips and Docker carry it (48 files, 15.0 MB on disk, about 1.3 MB zipped). The default version is unchanged — `data/*.json`, `data/i18n/`, the golden corpus, the `cs` formula and a default room's `room.state` are pinned: `test/data.test.js` and `test/golden.test.js` guard the data and the goldens, `test/versions-default-guard.test.js` (G2–G4) the `cs` inputs, the formula, the default room and the welcome's versions list. Its file hashes (G1) were the M0 merge check and were deleted when M1 started (DESIGN §35.22.2, §35.23).
+**M2 core and kits are in** (DESIGN §35.22.7–§35.22.9): golden and botbench load a selected version, and a version room plays that version's rules and kits. **M1 serves enabled versions** (DESIGN §35.23; "Serving the versions (M1)" below): `server/http/static.js` serves `data/versions/<slug>/` only when the server enables that version. Nothing set enables all four, so those files are served (§35.23.11); a version the server does not enable, and a server narrowed to 第二期下半 alone, still answer 404. `data/versions/` is tracked, so the release zips and Docker carry it (54 files, 14.4 MB on disk). The default version is unchanged — `data/*.json`, `data/i18n/`, the golden corpus, the `cs` formula and a default room's `room.state` are pinned: `test/data.test.js` and `test/golden.test.js` guard the data and the goldens, `test/versions-default-guard.test.js` (G2–G4) the `cs` inputs, the formula, the default room and the welcome's versions list. Its file hashes (G1) were the M0 merge check and were deleted when M1 started (DESIGN §35.22.2, §35.23).
 
 **M2 research and rules:** `docs/research/versions/<slug>/02-bonds.json` and `04-items.json` use each snapshot's own
 text. First-season `01-core-data.json` supplies the 11-18 blackboard multipliers and preserves 300-second solo prep;
@@ -1061,9 +1094,10 @@ have 3 checkpoints, not today's 19-checkpoint loops (04-14); 13 elite records la
 battle_equip has only its rank-0 candidate; today ×1.25 from 潜能 5, the base talent's value); the
 自选 operators' powers and bonds are the 03-14 character_table's, so 鸿雪 and 真言 are 盟约·辅助干员 (`emptyShip`), not 萨尔贡
 (`sargonShip`), and seven more 自选 operators have one power fewer; the 9 自选 operators released after 03-14 (予愿安洁莉娜,
-怒潮凛冬, 凯尔希·思衡托, 维伊, 可露希尔, 谬因, 机械师, 克莱门莎, 珊比) are absent, so `diy.ownedPool` holds 67 against 72 (its
-4 V2_1-only picks 银灰, 空弦, 卡涅利安 and 伺夜 are pending, and the kitted gate drops them) and `diy.excluded` 5 against 7
-(焰狐龙梓兰 and 结城理 came later); and a few texts differ (skills, talents, enemy abilities, one bounty card).
+怒潮凛冬, 凯尔希·思衡托, 维伊, 可露希尔, 谬因, 机械师, 克莱门莎, 珊比) are absent, so `diy.ownedPool` holds 67 against 77 (its
+4 V2_1-only picks 银灰, 空弦, 卡涅利安 and 伺夜 are pending, and the kitted gate drops them, while today also holds the three
+v79 operators of docs/research/26 and 结城理 / 丰川祥子, the owner's decision of 2026-11-01) and `diy.excluded` 5 in both — V2_1
+excludes 丰川祥子 where today excludes 焰狐龙梓兰; and a few texts differ (skills, talents, enemy abilities, one bounty card).
 
 V2_1's warnings: the research name annotation dropped from 战场#01 (as the default) and `DIY_EXCLUDED_TEAMS` team `sees` with no owned-6★ pick (as in 上半). The 上半 builds' remaining warnings: research falling back to
 下半 (6 files, [ASSUMED]); `DIY_EXCLUDED_TEAMS` team `sees` has no owned-6★ pick; two `STATIC_BODIES` enemies (`hummbd`,
@@ -1082,7 +1116,7 @@ node tools/build-data.mjs --version act1autochess --offline  # from .cache/gamed
 node --test test/data-versions.test.js test/versions-default-guard.test.js
 ```
 
-`test/data-versions.test.js` rebuilds each version offline and compares all 16 files; without the pinned caches it skips
+`test/data-versions.test.js` rebuilds each version offline and compares all 18 files; without the pinned caches it skips
 and names the missing `.cache/gamedata@<sha>/`. **Hidden inputs**: a version build also reads the committed
 `data/assets.json` (the enemies' attack clips: a manifest of 下半's models, so the 6 上半-only enemies above have no
 `attackAnim` and the sim keeps `ATTACK_PAUSE` for them — 墨浪, 萨卡兹王庭军术师 and 巫王乐团圆号手 are ranged, so their

@@ -94,8 +94,6 @@ export class MatchCombat {
     // units' times, and a per-player order would give each player a different draw. The bot rehearsal passes the same copy
     // (bot.js bossCandidateOpts), so the live field must too (GitHub #839, DESIGN §35.26).
     const waveSpawns = (Array.isArray(wave.spawns) ? wave.spawns : []).map((s) => ({ ...s, mods: s.mods ? { ...s.mods } : undefined }));
-    // 超限词条抉择选中的怪：本轮出场，且不带悬赏金（业主 2026-10-18）
-    for (const s of (this.traitSpawnFor ? this.traitSpawnFor(this.round) : [])) spawns.push(s);
     const ev = { input, kind: 'normal', round: this.round, spawns, waveSpawns, ...(preview ? { preview: true } : {}) };
     // Preview construction failures go to the rehearsal's discard path, never Match.dispatch's live error sink.
     if (preview) this.dispatcher.dispatch(ps, 'onBattleStart', ev);
@@ -112,14 +110,14 @@ export class MatchCombat {
       spawns: this._sanitizeSpawns(Array.isArray(ev.spawns) ? ev.spawns : spawns, ps.playerId),
       routes: wave.routes,
       sharedBoss: null,
-      // 超限词条：静态修正合并进 flags（普通模式 this.traitMods 为空，等价于原来的对象）
+      // 超限：词条的战斗侧由 sim 读 battleInput.relicsOverlimit（content/overlimitRelics.js），匹配层不再往 flags 里塞词条修正。
       // 湮灭模拟: the mode's own battle flags (fog / terrainLethal / chaosTargeting) ride on the normal field. Gated on
       // the mode block, not on the callee: an official mode's flags object stays exactly what it is today.
       // 炸惊模拟「锻造器」: this player's forged summary rides along as `flags.forge` (null when nothing was forged and in
       // every other mode), which is all sim/content/forge.js needs to apply it.
-      flags: this._rmSpecFlags({ layerGainsEnabled: true, ...this.gd.dp, ...(this.isInfinite ? { overlimit: true } : {}), ...(this.traitFlagBundle ? this.traitFlagBundle() : {}), ...(this.gd.annihilation ? this.gd.annihilationFlags('normal', this.round) : null), ...(this.gd.zhajingFlags ? this.gd.zhajingFlags() : null), ...(this.enemyJibianCards && this.enemyJibianCards.length ? { enemyJibian: this.enemyJibianCards.slice() } : null), ...(typeof ps.forgeBattleFlags === 'function' ? ps.forgeBattleFlags() : null) }),
+      flags: this._rmSpecFlags({ layerGainsEnabled: true, ...this.gd.dp, ...(this.isInfinite ? { overlimit: true, ...(this.gd.bondLayerCap ? { bondLayerCap: this.gd.bondLayerCap } : {}) } : {}), ...(this.gd.annihilation ? this.gd.annihilationFlags('normal', this.round) : null), ...(this.gd.zhajingFlags ? this.gd.zhajingFlags() : null), ...(this.enemyJibianCards && this.enemyJibianCards.length ? { enemyJibian: this.enemyJibianCards.slice() } : null), ...(typeof ps.forgeBattleFlags === 'function' ? ps.forgeBattleFlags() : null) }),
       fieldId: `n:${ps.playerId}`,
-      enemyOverrides: { ...(wave.overrides || {}), ...(this.specialOverrides ? this.specialOverrides() : {}) },
+      enemyOverrides: { ...(wave.overrides || {}) },
       waveId: wave.templateId,
     };
   }

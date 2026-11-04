@@ -103,12 +103,9 @@ export const actions = {
   // shape are what shared/protocol.js will carry; if that lands under another name, this one line changes.**
   // Refusals (BAD_TARGET / RATE / SOLD_OUT) come back as codes and are toasted by act() from ERR_TEXT — no new string here.
   cardRefresh: (idx) => act('g.cardRefresh', { idx }, { sfx: 'refresh' }),
-  // 超限模拟 (solo_infinite): 词条抉择 / 战术撤退 / 战斗倍速（服务端只在超限局接受）
-  traitChoice: (idx) => act('g.traitChoice', { idx }),
-  traitReroll: () => act('g.traitReroll', {}, { quiet: true }),
-  traitSkip: () => act('g.traitSkip', {}, { quiet: true }),
-  traitLock: (idx) => act('g.traitLock', { idx }, { quiet: true }),
-  contract: (id) => act('g.contract', { id }, { sfx: 'tab' }),
+  // 超限模拟 (solo_infinite): 战术撤退 / 战斗倍速（服务端只在超限局接受）。
+  // 战术撤退的按钮在新版「词条三选一」浮层右下角（ui/overlimitRelics.js，只在无限段 R21 起出现）；
+  // 旧版词条抉择（选卡 / 重抽 / 跳过 / 锁定）与风险契约的指令已按业主 2026-11-02 的决定随服务端一起删除。
   retreat: () => act('g.retreat', {}, { sfx: 'back' }),
   combatSpeed: (speed) => act('g.combatSpeed', { speed: speed === 2 ? 2 : 1 }, { quiet: true }),
   ready: (ready) => act('g.ready', { ready }, { sfx: ready ? 'ready' : 'back' }),

@@ -1,0 +1,845 @@
+{
+ "draws": [
+  [
+   {
+    "kind": "mesh",
+    "node": 11,
+    "name": "snow_flow_03",
+    "mat": "oxi_09",
+    "order": -110,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "Plane012-71083909"
+   },
+   {
+    "kind": "mesh",
+    "node": 3,
+    "name": "ground01",
+    "mat": "oxi_01",
+    "order": -102,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "builtin:Quad"
+   },
+   {
+    "kind": "mesh",
+    "node": 12,
+    "name": "snow_flow_04",
+    "mat": "oxi_10",
+    "order": -101,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "Plane012-71083909"
+   },
+   {
+    "kind": "mesh",
+    "node": 13,
+    "name": "snow_flow_05",
+    "mat": "oxi_13",
+    "order": -100,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "builtin:Quad"
+   },
+   {
+    "kind": "mesh",
+    "node": 4,
+    "name": "snow_flow_01",
+    "mat": "oxi_02",
+    "order": -90,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "Plane009-0734a79c"
+   },
+   {
+    "kind": "quad",
+    "node": 18,
+    "name": "trail_01",
+    "mat": "oxi_14",
+    "order": -53,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 4,
+    "mesh": null
+   },
+   {
+    "kind": "mesh",
+    "node": 22,
+    "name": "wind_01",
+    "mat": "oxi_20",
+    "order": -52,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "general_plane_50-a2d9da4f"
+   },
+   {
+    "kind": "quad",
+    "node": 23,
+    "name": "fire_02_ab",
+    "mat": "oxi_61",
+    "order": -30,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 9,
+    "mesh": null
+   },
+   {
+    "kind": "quad",
+    "node": 21,
+    "name": "fire_02",
+    "mat": "oxi_16",
+    "order": -23,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 2,
+    "mesh": null
+   },
+   {
+    "kind": "mesh",
+    "node": 9,
+    "name": "fire_03 (1)",
+    "mat": "oxi_07",
+    "order": -22,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "general_plane_50-a2d9da4f"
+   },
+   {
+    "kind": "quad",
+    "node": 24,
+    "name": "fire_02_add",
+    "mat": "oxi_62",
+    "order": -21,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 9,
+    "mesh": null
+   },
+   {
+    "kind": "quad",
+    "node": 16,
+    "name": "star_01",
+    "mat": "oxi_21",
+    "order": -13,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 4,
+    "mesh": null
+   },
+   {
+    "kind": "mesh",
+    "node": 10,
+    "name": "fire_01_add",
+    "mat": "oxi_08",
+    "order": -12,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "general_plane_50-a2d9da4f"
+   },
+   {
+    "kind": "mesh",
+    "node": 5,
+    "name": "fire_01",
+    "mat": "oxi_03",
+    "order": 1,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "general_plane_06-5f8fa0e9"
+   },
+   {
+    "kind": "mesh",
+    "node": 6,
+    "name": "fire_01_add",
+    "mat": "oxi_04",
+    "order": 2,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "general_plane_06-5f8fa0e9"
+   },
+   {
+    "kind": "mesh",
+    "node": 7,
+    "name": "fire_02",
+    "mat": "oxi_05",
+    "order": 3,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "general_plane_58-dcf0fe97"
+   },
+   {
+    "kind": "mesh",
+    "node": 8,
+    "name": "fire_01_add",
+    "mat": "oxi_06",
+    "order": 4,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": "general_plane_58-dcf0fe97"
+   },
+   {
+    "kind": "quad",
+    "node": 14,
+    "name": "snow_01",
+    "mat": "oxi_11",
+    "order": 21,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 50,
+    "mesh": null
+   },
+   {
+    "kind": "quad",
+    "node": 20,
+    "name": "fire_01",
+    "mat": "oxi_16",
+    "order": 31,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 1,
+    "mesh": null
+   },
+   {
+    "kind": "quad",
+    "node": 15,
+    "name": "snow_02",
+    "mat": "oxi_12",
+    "order": 32,
+    "layer": 0,
+    "ground": true,
+    "sub": 0,
+    "count": 6,
+    "mesh": null
+   }
+  ],
+  [
+   {
+    "kind": "quad",
+    "node": 19,
+    "name": "spark_01",
+    "mat": "oxi_15",
+    "order": 30,
+    "layer": 0,
+    "ground": false,
+    "sub": 0,
+    "count": 13,
+    "mesh": null
+   }
+  ]
+ ],
+ "gather": [
+  {
+   "kind": null,
+   "node": 3,
+   "ground": true,
+   "mat": "oxi_01"
+  },
+  {
+   "kind": null,
+   "node": 4,
+   "ground": true,
+   "mat": "oxi_02"
+  },
+  {
+   "kind": null,
+   "node": 5,
+   "ground": true,
+   "mat": "oxi_03"
+  },
+  {
+   "kind": null,
+   "node": 6,
+   "ground": true,
+   "mat": "oxi_04"
+  },
+  {
+   "kind": null,
+   "node": 7,
+   "ground": true,
+   "mat": "oxi_05"
+  },
+  {
+   "kind": null,
+   "node": 8,
+   "ground": true,
+   "mat": "oxi_06"
+  },
+  {
+   "kind": null,
+   "node": 9,
+   "ground": true,
+   "mat": "oxi_07"
+  },
+  {
+   "kind": null,
+   "node": 10,
+   "ground": true,
+   "mat": "oxi_08"
+  },
+  {
+   "kind": null,
+   "node": 11,
+   "ground": true,
+   "mat": "oxi_09"
+  },
+  {
+   "kind": null,
+   "node": 12,
+   "ground": true,
+   "mat": "oxi_10"
+  },
+  {
+   "kind": null,
+   "node": 13,
+   "ground": true,
+   "mat": "oxi_13"
+  },
+  {
+   "kind": null,
+   "node": 14,
+   "ground": true,
+   "mat": "oxi_11"
+  },
+  {
+   "kind": null,
+   "node": 15,
+   "ground": true,
+   "mat": "oxi_12"
+  },
+  {
+   "kind": null,
+   "node": 16,
+   "ground": true,
+   "mat": "oxi_21"
+  },
+  {
+   "kind": null,
+   "node": 17,
+   "ground": true,
+   "mat": "oxi_21"
+  },
+  {
+   "kind": null,
+   "node": 18,
+   "ground": true,
+   "mat": "oxi_14"
+  },
+  {
+   "kind": null,
+   "node": 19,
+   "ground": false,
+   "mat": "oxi_15"
+  },
+  {
+   "kind": null,
+   "node": 20,
+   "ground": true,
+   "mat": "oxi_16"
+  },
+  {
+   "kind": null,
+   "node": 21,
+   "ground": true,
+   "mat": "oxi_16"
+  },
+  {
+   "kind": null,
+   "node": 22,
+   "ground": true,
+   "mat": "oxi_20"
+  },
+  {
+   "kind": null,
+   "node": 23,
+   "ground": true,
+   "mat": "oxi_61"
+  },
+  {
+   "kind": null,
+   "node": 24,
+   "ground": true,
+   "mat": "oxi_62"
+  }
+ ],
+ "nodes": [
+  {
+   "i": 3,
+   "name": "ground01",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    2.068,
+    0,
+    0,
+    0,
+    0,
+    0.505,
+    -0.292,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -5.182,
+    1.036,
+    -0.021,
+    1
+   ],
+   "mesh": "builtin:Quad",
+   "meshLoaded": true,
+   "mats": [
+    0
+   ],
+   "order": -102,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 4,
+   "name": "snow_flow_01",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    0.058,
+    0.456,
+    -0.263,
+    0,
+    -2.629,
+    0.25,
+    -0.144,
+    0,
+    0,
+    1.13,
+    1.958,
+    0,
+    -6.442,
+    1.181,
+    -0.105,
+    1
+   ],
+   "mesh": "Plane009-0734a79c",
+   "meshLoaded": true,
+   "mats": [
+    1
+   ],
+   "order": -90,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 5,
+   "name": "fire_01",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -0.136,
+    0.036,
+    -0.021,
+    0,
+    0.031,
+    0.09,
+    -0.052,
+    0,
+    0,
+    -0.063,
+    -0.109,
+    0,
+    -4.937,
+    0.959,
+    0.081,
+    1
+   ],
+   "mesh": "general_plane_06-5f8fa0e9",
+   "meshLoaded": true,
+   "mats": [
+    2
+   ],
+   "order": 1,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 6,
+   "name": "fire_01_add",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -0.136,
+    0.036,
+    -0.021,
+    0,
+    0.031,
+    0.09,
+    -0.052,
+    0,
+    0,
+    -0.063,
+    -0.109,
+    0,
+    -4.937,
+    0.953,
+    0.07,
+    1
+   ],
+   "mesh": "general_plane_06-5f8fa0e9",
+   "meshLoaded": true,
+   "mats": [
+    3
+   ],
+   "order": 2,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 7,
+   "name": "fire_02",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -0.585,
+    0.183,
+    -0.094,
+    0,
+    0.141,
+    0.346,
+    -0.204,
+    0,
+    -0.009,
+    -0.272,
+    -0.467,
+    0,
+    -5.279,
+    1.171,
+    -0.041,
+    1
+   ],
+   "mesh": "general_plane_58-dcf0fe97",
+   "meshLoaded": true,
+   "mats": [
+    4
+   ],
+   "order": 3,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 8,
+   "name": "fire_01_add",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -0.585,
+    0.183,
+    -0.094,
+    0,
+    0.141,
+    0.346,
+    -0.204,
+    0,
+    -0.009,
+    -0.272,
+    -0.467,
+    0,
+    -5.28,
+    1.144,
+    -0.088,
+    1
+   ],
+   "mesh": "general_plane_58-dcf0fe97",
+   "meshLoaded": true,
+   "mats": [
+    5
+   ],
+   "order": 4,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 9,
+   "name": "fire_03 (1)",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -2.413,
+    -0.373,
+    0.213,
+    0,
+    -0.366,
+    1.777,
+    -1.039,
+    0,
+    0.004,
+    -1.212,
+    -2.075,
+    0,
+    -5.018,
+    1.411,
+    -0.24,
+    1
+   ],
+   "mesh": "general_plane_50-a2d9da4f",
+   "meshLoaded": true,
+   "mats": [
+    6
+   ],
+   "order": -22,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 10,
+   "name": "fire_01_add",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -2.413,
+    -0.373,
+    0.213,
+    0,
+    -0.366,
+    1.777,
+    -1.039,
+    0,
+    0.004,
+    -1.212,
+    -2.075,
+    0,
+    -5.018,
+    1.411,
+    -0.24,
+    1
+   ],
+   "mesh": "general_plane_50-a2d9da4f",
+   "meshLoaded": true,
+   "mats": [
+    7
+   ],
+   "order": -12,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 11,
+   "name": "snow_flow_03",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    0.022,
+    -0.056,
+    0.032,
+    0,
+    0.087,
+    0.026,
+    -0.015,
+    0,
+    0,
+    0.029,
+    0.05,
+    0,
+    -5.544,
+    1.406,
+    -0.235,
+    1
+   ],
+   "mesh": "Plane012-71083909",
+   "meshLoaded": true,
+   "mats": [
+    8
+   ],
+   "order": -110,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 12,
+   "name": "snow_flow_04",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    0.025,
+    -0.043,
+    0.025,
+    0,
+    0.076,
+    0.033,
+    -0.019,
+    0,
+    0,
+    0.025,
+    0.043,
+    0,
+    -5.429,
+    1.365,
+    -0.211,
+    1
+   ],
+   "mesh": "Plane012-71083909",
+   "meshLoaded": true,
+   "mats": [
+    9
+   ],
+   "order": -101,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 13,
+   "name": "snow_flow_05",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -1.495,
+    0.722,
+    -0.417,
+    0,
+    -0.537,
+    -0.834,
+    0.481,
+    0,
+    0,
+    0.626,
+    1.084,
+    0,
+    -5.143,
+    1.387,
+    -0.223,
+    1
+   ],
+   "mesh": "builtin:Quad",
+   "meshLoaded": true,
+   "mats": [
+    10
+   ],
+   "order": -100,
+   "enabled": true,
+   "rendOv": null
+  },
+  {
+   "i": 20,
+   "name": "fire_01",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -0.002,
+    0.497,
+    0.868,
+    0,
+    0.514,
+    0.745,
+    -0.425,
+    0,
+    -0.857,
+    0.446,
+    -0.257,
+    0,
+    -4.566,
+    0.873,
+    0.072,
+    1
+   ],
+   "mesh": null,
+   "meshLoaded": false,
+   "mats": null,
+   "order": null,
+   "enabled": null,
+   "rendOv": null
+  },
+  {
+   "i": 21,
+   "name": "fire_02",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -0.002,
+    0.497,
+    0.868,
+    0,
+    0.514,
+    0.745,
+    -0.425,
+    0,
+    -0.857,
+    0.446,
+    -0.257,
+    0,
+    -4.439,
+    1.057,
+    -0.033,
+    1
+   ],
+   "mesh": null,
+   "meshLoaded": false,
+   "mats": null,
+   "order": null,
+   "enabled": null,
+   "rendOv": null
+  },
+  {
+   "i": 22,
+   "name": "wind_01",
+   "active": 1,
+   "hier": 1,
+   "world": [
+    -0.059,
+    1.618,
+    -0.934,
+    0,
+    -1.869,
+    -0.051,
+    0.03,
+    0,
+    0,
+    0.935,
+    1.619,
+    0,
+    -4.842,
+    1.456,
+    -0.263,
+    1
+   ],
+   "mesh": "general_plane_50-a2d9da4f",
+   "meshLoaded": true,
+   "mats": [
+    17
+   ],
+   "order": -52,
+   "enabled": true,
+   "rendOv": null
+  }
+ ],
+ "errors": [],
+ "state": "play",
+ "time": 1.6000000000000016,
+ "effectCount": 1,
+ "zTest": false
+}
