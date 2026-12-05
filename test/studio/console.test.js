@@ -23,6 +23,7 @@ import { applyFileOverlay } from '../../shared/i18nData.js';
 import { renderInfo } from '../../public/js/render/app/info.js';
 import { scenarioText } from '../../public/studio/js/console/problems.js';
 import { checkInvariants } from '../helpers/battleHarness.js';
+import { isPlaySetChess } from '../../shared/playSets.js';
 import { OfficialFx } from '../../public/js/render/vfx/system.js';
 import { advanceEffectClock } from '../../public/js/render/app/playback.js';
 
@@ -34,6 +35,7 @@ const build = s => buildConsoleScenario(s, raw);
 test('root options keep today\'s scenario and an unknown version is refused on the field path', () => {
   assert.deepEqual(consoleOptions(raw).scenario, newScenario());
   reject({ ...newScenario(), version: 'nope' }, 'version');
+  // V3_1（第三期上半）暂未登记（等 pin 6f63c14e），所以仍是「未知版本」；已登记的 V3_1_1 走下面的合法用例
   reject({ ...newScenario(), version: 'act3autochess@V3_1' }, 'version');
 });
 const op = (id = 'chess_char_1_01_a', uid = 1, row = 12, col = 4) => ({ uid, kind: 'chess', chessId: id, row, col, dir: 'RIGHT', items: [] });
@@ -42,9 +44,11 @@ const scenario = () => { const s = newScenario(); s.players[0].units.push(op());
 
 test('JSON round-trip, schema version, byte cap, prototype keys and unknown fields', () => {
   const s = newScenario(); assert.deepEqual(parseScenario(JSON.stringify(s)), s);
-  // 我方（PLAN §2.3 规程休眠）: the scenario's version must be a registered one; 第二期上半 (V2_1) is.
+  // 2026-12-06 注册后：scenario 的 version 必须是注册表里的 id；第二期上半与规程第三期下半都合法
   const versioned = { ...s, version: 'act2autochess@V2_1' };
   assert.deepEqual(parseScenario(JSON.stringify(versioned)), versioned);
+  const act3 = { ...s, version: 'act3autochess@V3_1_1' };
+  assert.deepEqual(parseScenario(JSON.stringify(act3)), act3);
   for (const text of ['{', 'null', '[]', JSON.stringify({ ...s, v: 2 }), JSON.stringify({ ...s, scripts: [] }), '{"__proto__":{}}', ' '.repeat(SCENARIO_BYTES + 1)]) assert.throws(() => parseScenario(text));
   assert.throws(() => parseScenario(JSON.stringify({ ...s, name: '炎'.repeat(180000) })));
   for (const version of ['nope', null, 1, 'act3autochess@V3_1_1 ']) assert.throws(() => parseScenario(JSON.stringify({ ...s, version })));
@@ -165,7 +169,12 @@ test('bond tiers/layers, band and gated battle choices are explicit', () => {
 
 test('summon stock uses match rules for all regular/elite owners and DIY modules', () => {
   const gd = new GameData(raw);
-  for (const rec of Object.values(raw.chess).filter(c => !c.isDiy && c.tokens?.length)) {
+  // 炸惊 / 湮灭的记录（我方玩法包）不参与这条：它们的召唤物走玩法包自己的棋记录与 kit 口径，而 console 的
+  // placeableTokens(chessId, loadout) 是官方记录的口径（凯尔希·思衡托的 `chess_zj_12_a` 就是这类）。官方
+  // 带召唤物的记录仍逐条强断言 —— 先证明这样的记录存在，避免这条 filter 把整段检查变成空转。
+  const official = Object.values(raw.chess).filter((c) => !isPlaySetChess(c, c.chessId));
+  assert.ok(official.some((c) => c.tokens?.length), 'official token-bearing records exist');
+  for (const rec of official.filter(c => !c.isDiy && c.tokens?.length)) {
     const s = newScenario(); s.players[0].units = [op(rec.chessId)];
     assert.deepEqual(build(s).tokens[0].map(({tokenId,count}) => ({tokenId,count})), gd.placeableTokens(rec.chessId), rec.chessId);
   }
@@ -413,7 +422,11 @@ test('keyed console API: no key, wrong key, foreign origin/Host, public/forwarde
   assert.equal((await request(studio, 'build', { body: { ...newScenario(), version: 'nope' } })).status, 400);
   assert.equal((await request(studio, 'options', { body: { version: 'nope' } })).status, 400);
   const optionsBody = JSON.parse((await request(studio, 'options', { body: {} })).body);
-  assert.equal(optionsBody.scenario.version, 'act2autochess');
+  // 业主口径 2026-12-06：LOBBY_DEFAULT_VERSION 仍是 第二期下半（= DEFAULT_VERSION），而 freshScenario 对默认版本
+  // 省略 `version`（根 scenario 与旧的 newScenario() 逐字节相同），所以一个未点名版本的新请求没有该键。
+  assert.equal(optionsBody.scenario.version, undefined);
+  assert.equal(optionsBody.versions.length, 5, 'four 盟约 + 规程第三期下半');
+  assert.deepEqual(optionsBody.versions.map((v) => v.id), ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1', 'act3autochess@V3_1_1']);
   assert.equal((await request(studio, 'build', { body: ' '.repeat(SCENARIO_BYTES + 1) })).status, 413);
   const disabled = createStudio({ ...args, mode: 'off' }); t.after(() => disabled.close());
   assert.equal((await request(disabled, 'options')).status, 404);

@@ -252,14 +252,20 @@ test('超限盟约回填: the five read the inf overlay, a record without inf st
     assert.equal(overlimitBondPending(rec, false), false, `${rec.bondId}: official view never shows a placeholder`);
   }
   // 赛季版本也带超限数据（业主 2026-11-02）：第二期上半 8 条，第一期上/下没有【卡西米尔】/【叙拉古】，各 6 条。
-  // 横幅 N 用同一个函数算，不写死 8；该版本没有的盟约不会凭空出现一条。
-  const EXPECT_VERSION_INF = { 'act2autochess-v2_1': 8, act1autochess: 6, 'act1autochess-v1_1': 6 };
+  // 规程（2026-12-06 业主裁决「超限只在盟约四期」）：规程构建（tools/build-data.mjs OURS_PLAY_SETS）不含超限
+  // 装备与 inf 覆盖块，所以 V3_1_1 目录的 inf 覆盖是 0 条 —— 具名数字，不是缺数据。
+  const EXPECT_VERSION_INF = { 'act2autochess-v2_1': 8, act1autochess: 6, 'act1autochess-v1_1': 6, 'act3autochess-v3_1_1': 0 };
   for (const v of readdirSync(path.join(ROOT, 'data/versions'))) {
     const recs = Object.values(JSON.parse(read(`data/versions/${v}/bonds.json`)));
     assert.equal(overlimitConfiguredCount(recs), EXPECT_VERSION_INF[v], `${v}: inf overlays`);
     for (const id of OVERLIMIT_PENDING_BONDS) {
       const rec = recs.find((b) => b && b.bondId === id);
       if (!rec) continue;
+      if (EXPECT_VERSION_INF[v] === 0) {
+        // 规程：整个版本没有超限覆盖块（业主口径），所以这些盟约在超限视图里仍是「待补」占位 —— 这就是期望
+        assert.equal(overlimitBondPending(rec, true), true, `${v}: ${id} has no inf overlay (规程)`);
+        continue;
+      }
       assert.equal(overlimitBondPending(rec, true), false, `${v}: ${id} reads the version's own inf overlay`);
       const view = overlimitBondView(rec, true);
       assert.equal(view.changes.length, 1, `${v}: ${id} one 超限模拟 line`);

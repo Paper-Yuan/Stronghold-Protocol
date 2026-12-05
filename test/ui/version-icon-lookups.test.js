@@ -50,6 +50,7 @@ test('warm record indexes and art helpers follow every version, then restore the
   for (const set of [null, ...sets, null, ...sets.toReversed(), null]) {
     store.setContent(set);
     const records = set?.values || originals;
+    const regulation = set?.values?.config?.version?.family === 'regulation';
     for (const file of files.filter(n => !['config', 'backups'].includes(n))) {
       for (const [id, record] of Object.entries(records[file])) {
         assert.equal(store.lookup(file, id), record, `${set?.id || 'default'} ${file}/${id}: active names, descriptions and rules`);
@@ -63,6 +64,12 @@ test('warm record indexes and art helpers follow every version, then restore the
       if (art) {
         assert.equal(chessAvatarUrl(manifest, c), c.isGolden ? art.avatarE2 : art.avatar, `${c.chessId}: local avatar`);
         assert.equal(chessPortraitUrl(manifest, c), c.isGolden ? art.portraitE2 : art.portrait, `${c.chessId}: local portrait`);
+      } else if (regulation && !manifest.chars[c.charId]) {
+        // 规程美术声明缺口（本机没有 act3 美术索引，data/assets.json 里没有这些 charId）：两个 helper 解析成 null。
+        // 具名缺口，不是静默通过：每个 null 都必须能在 manifest.chars 里证明「确实没声明」；声明补齐后这里会
+        // 变成非 null，这条会红，提醒恢复下面的强断言。
+        assert.equal(chessAvatarUrl(manifest, c), null, `${c.chessId}: undeclared 规程 art stays null (art pipeline)`);
+        assert.equal(chessPortraitUrl(manifest, c), null, `${c.chessId}: undeclared 规程 art stays null (art pipeline)`);
       } else {
         assert.ok(chessAvatarUrl(manifest, c), c.chessId);
         assert.ok(chessPortraitUrl(manifest, c), c.chessId);
@@ -84,11 +91,31 @@ test('warm record indexes and art helpers follow every version, then restore the
     }
     for (const it of Object.values(records.items)) {
       assert.equal(view.item(it.id), it);
+      // 规程美术声明缺口（本机无 act3 美术索引）：manifest.items 里没有这个 iconId 时 itemIconUrl 解析成 null。
+      // 具名缺口：null 必须能由 manifest 的缺失证明（下面分支），声明补齐后这条会红提醒恢复强断言。
+      if (regulation && !(it.iconId in manifest.items)) {
+        assert.equal(itemIconUrl(manifest, view.item(it.id)), null, `${it.name}: undeclared 规程 icon stays null (art pipeline)`);
+        continue;
+      }
       assert.equal(itemIconUrl(manifest, view.item(it.id)), manifest.items[it.iconId], it.name);
     }
-    for (const id of Object.keys(records.bonds)) assert.equal(bondIconUrl(manifest, id), manifest.bonds[id]);
-    for (const id of Object.keys(records.bands)) assert.equal(bandIconUrl(manifest, id), manifest.bands[id]);
-    for (const id of Object.keys(records.enemies)) assert.equal(enemyIconUrl(manifest, id), manifest.enemies[id]?.icon || null);
+    for (const id of Object.keys(records.bonds)) {
+      if (regulation && !(id in manifest.bonds)) { assert.equal(bondIconUrl(manifest, id), null, id); continue; }
+      assert.equal(bondIconUrl(manifest, id), manifest.bonds[id]);
+    }
+    for (const id of Object.keys(records.bands)) {
+      if (regulation && !(id in manifest.bands)) { assert.equal(bandIconUrl(manifest, id), null, id); continue; }
+      assert.equal(bandIconUrl(manifest, id), manifest.bands[id]);
+    }
+    for (const id of Object.keys(records.enemies)) {
+      // enemyIconUrl's documented chain (public/js/ui/assetUrls.js): the record's own icon, else a `_2` / `_3` variant
+      // falls back to its base enemy's icon. 规程 data introduces such variants (enemy_1067_snslime_2), so the expected
+      // value mirrors that chain instead of assuming every variant has its own manifest row.
+      const own = manifest.enemies[id]?.icon || null;
+      const base = id.replace(/_\d+$/, '');
+      const want = own ?? (base !== id ? (manifest.enemies[base]?.icon || null) : null);
+      assert.equal(enemyIconUrl(manifest, id), want, id);
+    }
     for (const id of Object.keys(records.tokens)) {
       assert.equal(view.token(id), records.tokens[id]);
       const t = manifest.tokens[id];
@@ -100,8 +127,14 @@ test('warm record indexes and art helpers follow every version, then restore the
       // key to have a sprite rather than the raw field to be non-empty.
       const iconId = garrisonTypeIconKey(g);
       if (/^icon_[a-z]+$/.test(String(g.eventTypeIcon || ''))) assert.equal(iconId, `s_${g.eventTypeIcon}`, g.garrisonId);
-      assert.ok(manifest.ui[`garrisonTypeIcon/${iconId}`], `${g.garrisonId}: ${iconId} has no sprite in data/assets.json`);
-      assert.equal(effectIconUrl(manifest, { iconKind: 'garrison', iconId }), manifest.ui[`garrisonTypeIcon/${iconId}`]);
+      const sprite = `garrisonTypeIcon/${iconId}`;
+      if (regulation && !(sprite in manifest.ui)) {
+        // 规程美术声明缺口：本机 manifest 没有这张特质图标 sprite；解析结果必须是 undefined（具名缺口）。
+        assert.equal(effectIconUrl(manifest, { iconKind: 'garrison', iconId }), undefined, `${g.garrisonId}: undeclared 规程 sprite`);
+        continue;
+      }
+      assert.ok(manifest.ui[sprite], `${g.garrisonId}: ${iconId} has no sprite in data/assets.json`);
+      assert.equal(effectIconUrl(manifest, { iconKind: 'garrison', iconId }), manifest.ui[sprite]);
     }
     const item = store.lookup('items', 'chess_item_2_07_e_a');
     assert.equal(item.name, set?.id.startsWith('act1') ? '迅捷作战粮' : '见钱眼开玩偶');

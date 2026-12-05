@@ -280,7 +280,7 @@ const VANILLA_KITTED = new Set(KITTED_CHARS);
 import { isContentHash } from '../shared/plugins/identity.js';
 import { ruleOption } from '../shared/plugins/rules.js';
 import { msg, wireMessage } from '../shared/i18n.js';
-import { DEFAULT_VERSION, baseRoomMode } from '../shared/versions.js';
+import { DEFAULT_VERSION, baseRoomMode, versionById } from '../shared/versions.js';
 import { CARD_ROSTER, cardEntries, parseCardRoster } from '../shared/cardRoster.js';
 import { parseTestModeEnv, testModeGate, unrecognizedTestMode } from './testMode.js';
 
@@ -1863,6 +1863,10 @@ export class Lobby {
    * @param {string} v @param {string} mode @returns {readonly string[]}
    */
   offered(v, mode) {
+    // 超限模拟只在盟约四期（业主 2026-12-06 裁决）：超限是我们自己的模式，只按四期盟约调过；规程有自己的
+    // 难度阶梯（极速 / 等级 1–20），混用没有验证过，不能默认放开。门控放在这里，create（VERSION_UNSUPPORTED）、
+    // setDifficulty、ladderMode 三条路径一次覆盖。baseRoomMode 只做模式归一（超限 → solo/coop），不是版本门，不动。
+    if (isInfiniteMode(mode) && versionById(v)?.family === 'regulation') return [];
     // 超限模拟在版本数据里没有独立条目：单人（solo_infinite）沿用单人的难度表，
     // 同盟（coop_infinite）沿用同盟的难度表。映射只在 shared/versions.js baseRoomMode 一处，
     // 否则房间版本投票/结算会判 VERSION_UNSUPPORTED，而 match 层四版本 × 超限是能跑的。

@@ -142,6 +142,12 @@ const GAMEDATA_COMMIT = OPTS.gamedataCommit;
 // the version this run builds: its registry entry and its build profile (tools/versions/<slug>.mjs)
 const { entry: VERSION, profile: PROFILE, slug: VERSION_SLUG } = await loadProfile(OPTS.version ?? DEFAULT_VERSION);
 const IS_DEFAULT = VERSION.id === DEFAULT_VERSION;
+/**
+ * 我方自有玩法（超限 / 炸惊 / 湮灭）只属于盟约四期：规程（profile.layout === 'regulation'）从官方数据构建，
+ * 这些模式与记录引用的是盟约的关卡、盟约和四期调过的数值。业主 2026-12-06「超限只在盟约四期」同口径，
+ * 炸惊 / 湮灭同理（它们的记录从来只在默认版本的 IS_DEFAULT 分支里并入，这里把模式与超限产物一并关掉）。
+ */
+const OURS_PLAY_SETS = PROFILE.layout !== 'regulation';
 // the default version's profile: a mirror file's empty {} are checked against its Kengxxiao copies (referenceFiles)
 const DEFAULT_PROFILE = IS_DEFAULT ? PROFILE : (await loadProfile(DEFAULT_VERSION)).profile;
 OPTS.out ??= join(ROOT, 'data', VERSION.dir);
@@ -3683,26 +3689,26 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
   // modeId, so its two mode objects come from docs/research/15-annihilation-mode.json already in this function's shape
   // (the play set computed its rounds/enemyScale/boss tables itself, from the same official levels). Everything below stays
   // additive: with the research file absent the build is byte-identical to before.
-  const annihilation = ctx.research.annihilationMode;
+  const annihilation = OURS_PLAY_SETS ? ctx.research.annihilationMode : null;
   if (annihilation) {
     for (const [modeId, m] of Object.entries(annihilation.modes || {})) {
       if (modes[modeId]) throw new Error(`annihilation mode ${modeId} collides with an official mode`);
       modes[modeId] = m;
     }
-  } else warn('config: docs/research/15-annihilation-mode.json missing — 湮灭模拟 absent');
+  } else if (OURS_PLAY_SETS) warn('config: docs/research/15-annihilation-mode.json missing — 湮灭模拟 absent');
   // 炸惊模拟 (ZHAJING) — the hall's second play set, same shape: its two mode records come from
   // docs/research/17-zhaijing-mode.json, and its 惊变 pools (99 + 21 cards) from 19-zhaijing-jibian.json, where they are
   // kept out of the mode object so that the card faces live in one place. `jibian` / `enemyJibian` are the only keys the
   // two sources jointly own: the mode record carries everything else.
-  const zhaijing = ctx.research.zhaijingMode;
-  const zhajingCards = ctx.research.zhaijingJibian;
+  const zhaijing = OURS_PLAY_SETS ? ctx.research.zhaijingMode : null;
+  const zhajingCards = OURS_PLAY_SETS ? ctx.research.zhaijingJibian : null;
   if (zhaijing) {
     for (const [modeId, m] of Object.entries(zhaijing.modes || {})) {
       if (modes[modeId]) throw new Error(`zhajing mode ${modeId} collides with an official mode`);
       modes[modeId] = { ...m, ...(zhajingCards?.jibian ? { jibian: zhajingCards.jibian } : {}), ...(zhajingCards?.enemyJibian ? { enemyJibian: zhajingCards.enemyJibian } : {}) };
     }
     if (!zhajingCards) throw new Error('docs/research/17-zhaijing-mode.json present without 19-zhaijing-jibian.json: the 惊变 pools would be empty');
-  } else if (zhajingCards || ctx.research.zhaijingContent) warn('config: docs/research/17-zhaijing-mode.json missing — 炸惊模拟 absent (18/19 ignored)');
+  } else if (OURS_PLAY_SETS && (zhajingCards || ctx.research.zhaijingContent)) warn('config: docs/research/17-zhaijing-mode.json missing — 炸惊模拟 absent (18/19 ignored)');
   const hiddenCoreDifficulties = ['NORMAL', 'HARD', 'ABYSS', ...(annihilation?.hiddenCoreDifficulties || []), ...(zhaijing?.hiddenCoreDifficulties || [])];
   // the ban counts are the mode's fallback; gamedata.bans() recomputes them by erosion (the play set's own rule)
   const bans = {
@@ -4670,13 +4676,13 @@ async function main() {
   // 超限词条要发放的装备（docs/research/25-overlimit-items.json）：FGO-SP 的[万色悠滞之核]不在官方物品表里，
   // 与湮灭 mod 同一条范式手写进来。**四份官方数据都有**（业主 2026-11-02：超限作为普通模式，版本扩到第一期上下 /
   // 第二期上半），纯加法：官方记录一个键都不覆盖。
-  if (ctx.research.overlimitItems) {
+  if (OURS_PLAY_SETS && ctx.research.overlimitItems) {
     const ol = applyOverlimitItems(files, ctx.research.overlimitItems);
     log(`超限词条装备: ${Object.entries(ol).map(([k, v]) => `${k}=${v}`).join(' ')}`);
   }
   // 超限模拟的盟约 `inf` 覆盖块（只追加文案行；四份官方数据都有）。默认版本照抄 research 原文；赛季版本只把
   // 「【超限模拟】…」行追加到该版本自己的正文后（tools/overlimit-data.mjs versionBondOverlay）。
-  if (ctx.research.overlimitBonds) {
+  if (OURS_PLAY_SETS && ctx.research.overlimitBonds) {
     const inf = applyOverlimitBonds(files, ctx.research.overlimitBonds, { versionData: !IS_DEFAULT });
     log(`超限盟约覆盖块: ${Object.entries(inf).map(([k, v]) => `${k}=${v}`).join(' ')}`);
   }

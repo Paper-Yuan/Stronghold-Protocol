@@ -74,6 +74,16 @@
         "solo",
         "coop"
       ]
+    },
+    {
+      "id": "act3autochess@V3_1_1",
+      "cs": "<cs:act3autochess@V3_1_1>",
+      "family": "regulation",
+      "label": "第三期下半",
+      "roomModes": [
+        "solo",
+        "coop"
+      ]
     }
   ]
 }

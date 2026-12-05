@@ -27,8 +27,9 @@ function run(opts = {}, env = {}) {
   }
 }
 
-// 我方（PLAN §2.3 规程休眠）: the registry carries the four 盟约 periods only — no act3autochess id.
-const ALL = ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1'];
+// 2026-12-06 业主裁决 C：注册表含盟约四期 + 规程第三期下半（act3autochess@V3_1_1）。
+// V3_1（上半）暂未登记，等 pin 6f63c14e；LOBBY_DEFAULT_VERSION 仍为 第二期下半（业主口径）。
+const ALL = ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1', 'act3autochess@V3_1_1'];
 
 test('nothing set enables every version in registry order; the lobby preselects 第二期下半 (LOBBY_DEFAULT_VERSION)', () => {
   const r = run();
@@ -50,7 +51,7 @@ test("SP_VERSIONS=all enables every version in registry order, one host each bey
   const r = run({}, { SP_VERSIONS: 'all' });
   assert.deepEqual(r.enabled, ALL);
   assert.equal(r.default, 'act2autochess');
-  // without 第三期下半 the unset default is 第二期下半 again (LOBBY_DEFAULT_VERSION or else DEFAULT_VERSION)
+  // the unset default is 第二期下半 (LOBBY_DEFAULT_VERSION), whichever versions are enabled — 规程 does not take it
   assert.equal(run({}, { SP_VERSIONS: 'act2autochess,act1autochess' }).default, 'act2autochess');
   assert.equal(r.maxHosts, ALL.length - 1);
   assert.deepEqual(r.warnings, []);

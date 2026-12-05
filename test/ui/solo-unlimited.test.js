@@ -68,7 +68,11 @@ test('the room, the lobby and the picker say the new lines through t(); en.json 
   assert.match(ROOM, /net\.request\('room\.setSoloUnlimited', \{ on \}\)/);
   assert.match(LOBBY, /soloUnlimited: true/);
   assert.match(LOBBY, /data-testid="solo-unlimited"/);
-  assert.ok(PICKER.includes("t('核心规则已按该版本。悬赏抽取、部分数值和六名敌人的攻击前摇仍是推算')"));
+  // the covenant note is still said through t() with the same msgid; since the 规程 note was added it sits in a
+  // `v.family === 'regulation' ? … : …` branch, so the literal is matched without the closing paren.
+  assert.ok(PICKER.includes("t('核心规则已按该版本。悬赏抽取、部分数值和六名敌人的攻击前摇仍是推算'") || PICKER.includes("'核心规则已按该版本。悬赏抽取、部分数值和六名敌人的攻击前摇仍是推算'"),
+    'the covenant version note is still said through t()');
+  assert.ok(PICKER.includes("'核心规则与赛季数据已按官方表；部分交互仍为推算'"), 'the 规程 note is its own msgid');
   assert.ok(!PICKER.includes('部分规则仍按第二期下半，正在逐步复刻'));
   for (const zh of MSGIDS) {
     assert.equal(typeof EN[zh], 'string', `en.json: ${zh}`);

@@ -35,10 +35,10 @@ export const DEFAULT_VERSION = 'act2autochess';
 
 /**
  * The version a server preselects in the lobby when its configuration names none (server/http/config.js versionsFrom;
- * SP_VERSION_DEFAULT / the `versions.default` option override it): 第二期下半 act2autochess. It is not DEFAULT_VERSION by
- * accident — the owner's merge ruling (2026-12-05) keeps 规程 (act3autochess) asleep in this build: its ids are not
- * registered below, its data is not built, and the lobby therefore preselects the covenant season. A server that does
- * not enable the chosen version falls back to DEFAULT_VERSION.
+ * SP_VERSION_DEFAULT / the `versions.default` option override it): 第二期下半 act2autochess. The owner's ruling of
+ * 2026-12-06 made 规程 (act3autochess) a registered version again (its data is built; its screens are our own), but the
+ * lobby still opens on the covenant season: this build's interface is ours, so an existing server's lobby behaviour
+ * stays what it was. A server that does not enable the chosen version falls back to DEFAULT_VERSION.
  */
 export const LOBBY_DEFAULT_VERSION = 'act2autochess';
 
@@ -52,6 +52,7 @@ export const VERSIONS = Object.freeze([
   { id: 'act2autochess@V2_1', season: 'act2autochess', family: 'covenant', label: N_('第二期上半'), roomModes: ['solo', 'coop'], dir: 'versions/act2autochess-v2_1/' },
   { id: 'act1autochess', season: 'act1autochess', family: 'covenant', label: N_('第一期下半'), roomModes: ['solo', 'coop'], dir: 'versions/act1autochess/' },
   { id: 'act1autochess@V1_1', season: 'act1autochess', family: 'covenant', label: N_('第一期上半'), roomModes: ['solo', 'coop'], dir: 'versions/act1autochess-v1_1/' },
+  { id: 'act3autochess@V3_1_1', season: 'act3autochess', family: 'regulation', label: N_('第三期下半'), roomModes: ['solo', 'coop'], dir: 'versions/act3autochess-v3_1_1/' },
 ].map((v) => /** @type {OfficialVersion} */ (Object.freeze({ ...v, roomModes: Object.freeze(v.roomModes) }))));
 
 /**

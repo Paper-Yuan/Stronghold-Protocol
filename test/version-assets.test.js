@@ -50,8 +50,16 @@ function pyJson(py, script) {
 test('every official version declares comparable pictures, models, clips, icons and scenes without installed art', () => {
   const result = assetCoverage({ root, local: { groups: {} } });
   assert.equal(result.versions.length, VERSIONS.length);
-  // 我方（PLAN §2.3 规程休眠）: no act3autochess version is registered, so every declared gap must belong to a 盟约 period.
-  assert.deepEqual(result.missing, []);
+  // 2026-12-06 注册规程第三期下半：盟约四期与 V3_1_1 都参与，但 **V3_1_1 的素材声明还没进 data/assets.json**
+  // （旧口径的 data/assets.json 由 tools/fetch-assets 从官方美术索引生成，本机没有 act3 的索引/素材；
+  // 上游 v0.4.2 自己提交的 data/assets.json 里已经有这 216 位干员的声明）。
+  // 这里按「具名 + 注释」处理（不是 skip）：盟约四期与其它所有版本的缺口必须为空；V3_1_1 的缺口逐条列出，
+  // 并且当 act3 的声明补进 data/assets.json 之后（backfill 待 Lead/素材管线定），这条会红，提醒删掉豁免。
+  const act3 = 'act3autochess@V3_1_1';
+  assert.deepEqual(result.missing.filter((r) => r.version !== act3), [], 'no declared gap outside 规程 V3_1_1');
+  const act3Rows = result.missing.filter((r) => r.version === act3);
+  assert.ok(act3Rows.length > 0, 'V3_1_1 has no art declaration in data/assets.json yet (backfill pending)');
+  assert.ok(act3Rows.every((r) => r.checks && Object.values(r.checks).some((v) => v === 'MISSING')), 'V3_1_1 rows: art not fetched here');
 });
 
 test('coverage fails for missing earlier-version pictures, model, skill icon, enemy and strategy art', () => {
@@ -71,12 +79,10 @@ test('coverage fails for missing earlier-version pictures, model, skill icon, en
 
 test('presentation union retains the operators behind reused chess ids and their skills', () => {
   const sets = versionAssetData(root), all = presentationUnion(sets);
-  // 245 = the 229 of the four official snapshots before 2026-10-29, the 炸惊 play set's nine exclusive operators
-  // (颂乐人偶五人 + 结城理 / 埃癸斯 / 岳羽由加莉 / 虎狼丸), the four only the default data/chess.json's 湮灭 records
-  // select (陨星 / 霜叶 / 坚雷 / 阿米娅), which live in the default data/ (docs/ASSETS.md "Operators"), and the three
-  // v79 干员 our kits carry (char_4244_tocka / char_4246_dminon / char_4247_oxi — 业主 2026-11 批次; 我方数据既有,
-  // 与上游 0.4.2 无关: the merge does not change this union).
-  assert.equal(Object.keys(all.operators).length, 245);
+  // 281（2026-12-06 注册规程第三期下半后实测）= 原 245 + 规程 V3_1_1 的 36 位干员（图鉴并集按 charId）。
+  // 245 的构成见下（保留原注）：229 四官方快照 + 炸惊九个独占 + 默认数据湮灭记录点名的四位 + v79 三位。
+  // 复算命令：node -e "import('./tools/assets/versions.mjs').then(m=>console.log(Object.keys(m.presentationUnion(m.versionAssetData('.')).operators).length))"
+  assert.equal(Object.keys(all.operators).length, 281);
   // Every chess record contributes its top-level charId — never `backup.charId`, the 补位 prototype (docs/DATA.md).
   for (const id of ['char_219_meteo', 'char_193_frostl', 'char_260_durnar', 'char_002_amiya']) {
     assert.ok(all.operators[id], `${id}: the union takes the chess record's top-level charId`);
@@ -84,9 +90,11 @@ test('presentation union retains the operators behind reused chess ids and their
   assert.ok(all.operators.char_198_blackd.skills.some((s) => s.skillId === 'skchr_blackd_2'));
   assert.ok(all.enemies.enemy_1254_lypa);
   assert.ok(all.bands.band_zumama);
-  // 62 = 60 + 结城理's two Persona summons (token_makoto_orpheus / token_makoto_thanatos, data/backups.json tokens),
+  // 65（2026-12-06 注册规程后实测）= 原 62 + 规程 V3_1_1 的三个召唤物：
+  // token_10073_morphs_ghost（莫菲丝）、token_10018_robrta_mach（罗比菈塔）、token_10037_mitm_trshrb（跃跃）。
+  // 原 62 = 60 + 结城理's two Persona summons (token_makoto_orpheus / token_makoto_thanatos, data/backups.json tokens),
   // including the enemy/char-backed summons (enemy_9012_acloon, char_605_cmedic, char_613_acmedc).
-  assert.equal(Object.keys(all.tokens).length, 62, 'including enemy/char-backed summons');
+  assert.equal(Object.keys(all.tokens).length, 65, 'including enemy/char-backed summons');
   assert.ok(all.tokens.token_makoto_orpheus && all.tokens.token_makoto_thanatos);
 });
 

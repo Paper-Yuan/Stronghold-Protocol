@@ -156,8 +156,13 @@ const EXPECT = Object.freeze({
   },
   // 规程·序列Ⅱ: 镜匠 is one more charId kit. 瑰盐, 凯瑟琳 and 诗怀雅 keep a tier kit, so the tier count is one higher
   // and the charId-kit count stays. 莫菲丝 has op-morphs.js (PENDING_NEW_DIY_CHARS is empty).
+  // diy.kitted 69 → 71（2026-12-06，两条都有出处）:
+  //   ① op-morphs.js 是 0.4.2 合并漏接（upstream c8cbb3d98, round 96），补回后 莫菲丝计入（+1）；
+  //   ② 本仓 act3 backups.json 的 diy.ownedPool 比上游构建多 2 条（DIY_POOL_EXTRA，业主 2026-11-01：丰川祥子
+  //      char_4182_oblvns、结城理 char_4217_makoto），其中带 charId kit 的那条计入（+1）；实测 71、generic 3，
+  //      与 `data/versions/act3autochess-v3_1_1/backups.json` 的 ownedPool 62 条自洽。
   'data/versions/act3autochess-v3_1_1': {
-    kits: { own: 3, tier: 67, op: 74, pending: 0 }, diy: { kitted: 69, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
+    kits: { own: 3, tier: 67, op: 74, pending: 0 }, diy: { kitted: 71, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
     items: 24, handlers: 13, battleEffect: 88,
     hammers: ['chess_item_4_05_e', 'chess_item_3_08_e', 'chess_item_3_09_e', 'chess_item_2_03_e', 'chess_item_5_07_e'],
     meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],

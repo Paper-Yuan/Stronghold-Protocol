@@ -41,6 +41,8 @@ const PINNED = Object.freeze({
   'act2autochess@V2_1': { bonds: 23, bands: 36, visibleNonDiy: 115, chess: 240, items: 116, effects: 362, hiddenCore: [350, 1200], milestones: 35 },
   act1autochess: { bonds: 18, bands: 30, visibleNonDiy: 95, chess: 200, items: 90, effects: 282, hiddenCore: [300, 1000], milestones: 60 },
   'act1autochess@V1_1': { bonds: 18, bands: 20, visibleNonDiy: 95, chess: 200, items: 90, effects: 282, hiddenCore: [300, 1000], milestones: 35 },
+  // 规程第三期下半（pin 9a712102）：官方赛季自己的记录集，无我方玩法包、无 功勋 milestones
+  'act3autochess@V3_1_1': { bonds: 26, bands: 61, visibleNonDiy: 142, chess: 312, items: 116, effects: 467, hiddenCore: [350, 1200], milestones: 0 },
 });
 
 const readJson = (dir, name) => JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8'));
@@ -73,8 +75,10 @@ test('registry: unique ids, one default with dir \'\', OS-safe unique dirs, msgi
   assert.equal(versionSlug(versionById('act1autochess@V1_1')), 'act1autochess-v1_1');
   assert.equal(versionSlug(versionById('act2autochess@V2_1')), 'act2autochess-v2_1');
   // the maintainer's names by period (2026-10-22): 第一期 = act1autochess, 第二期 = act2autochess, 上半 / 下半 = V*_1 / V*_2
+  // 规程（2026-12-06 业主裁决 C 后登记）：第三期下半 = act3autochess@V3_1_1（V3_1 上半暂未登记，等 pin 6f63c14e）
   assert.deepEqual(Object.fromEntries(VERSIONS.map((v) => [v.id, v.label])), {
     act2autochess: '第二期下半', 'act2autochess@V2_1': '第二期上半', act1autochess: '第一期下半', 'act1autochess@V1_1': '第一期上半',
+    'act3autochess@V3_1_1': '第三期下半',
   });
   assert.equal(versionById('nope'), null);
   assert.equal(versionOfData({ config: { version: { id: 'act1autochess' } } }), 'act1autochess');
@@ -144,20 +148,41 @@ for (const v of OTHERS) {
     const source = join(ROOT, '.cache', `gamedata@${sha}`, 'excel', 'activity_table.json');
     if (!existsSync(source)) { t.skip(`no ${source}`); return; }
     const raw = JSON.parse(readFileSync(source, 'utf8'));
-    const act = raw.activity.AUTOCHESS_SEASON[profile.season];
+    // 盟约：AUTOCHESS_SEASON.<season>；规程（regulation）：profile.section 指到 activity.AUTOCHESS.act3autochess.<sub-version>
+    const act = profile.section ? profile.section.reduce((o, k) => o?.[k], raw.activity) : raw.activity.AUTOCHESS_SEASON[profile.season];
     const config = readJson(join(ROOT, 'data', v.dir), 'config');
+    const builtBonds = readJson(join(ROOT, 'data', v.dir), 'bonds');
     for (const [id, mode] of Object.entries(config.modes)) {
       const official = act.modeDataDict[id];
       for (const [field, input] of Object.entries({ name: 'name', code: 'code', sortId: 'sortId', type: 'modeType',
         difficulty: 'modeDifficulty', desc: 'desc', effectDescList: 'effectDescList', specialPhaseTime: 'specialPhaseTime',
         activeBondIds: 'activeBondIdList', inactiveBondIds: 'inactiveBondIdList', inactiveEnemyKeys: 'inactiveEnemyKey' })) {
-        assert.deepEqual(mode[field], official[input], `${id}.${field}`);
+        // the official table may leave a list key out (规程's 入门协议 has no effectDescList): build-data normalizes an
+        // absent list to [], so that is the faithful reading of `undefined` — anything else must match exactly.
+        const rawWant = official[input];
+        // 官方模式表可能点名一个本季没有的盟约（规程 入门协议 的 lateranoShip）：build-data 按设计丢掉它并在
+        // build report 里写明「active bond … is not a bond of the season, left out」；上游 0.4.2 自己提交的
+        // act3 构建产物同样是丢掉后的 22 条，所以这里的期望是「官方列表 ∩ 本季盟约」。
+        const want = (field === 'activeBondIds' || field === 'inactiveBondIds')
+          ? (Array.isArray(rawWant) ? rawWant.filter((bondId) => Object.hasOwn(builtBonds, bondId)) : rawWant)
+          : rawWant;
+        if (want === undefined && Array.isArray(mode[field])) { assert.deepEqual(mode[field], [], `${id}.${field}`); continue; }
+        assert.deepEqual(mode[field], want, `${id}.${field}`);
       }
-      const levels = Object.values(act.shopLevelDataDict[id]);
-      assert.deepEqual(mode.shopSlots, Object.fromEntries(levels.map(l => [l.shopLevel, { chess: l.charChessCount, item: l.itemCount }])), id);
-      assert.deepEqual(mode.upgradePrices, levels.slice(0, -1).map(l => l.initialUpgradePrice), id);
-      assert.deepEqual(mode.levelTagColors, Object.fromEntries(levels.map(l => [l.shopLevel, l.levelTagBgColor])), id);
-      assert.equal(mode.maxShopLevel, Math.max(...levels.map(l => l.shopLevel)), id);
+      const levels = act.shopLevelDataDict[id];
+      if (!levels) {
+        // 规程 入门协议 (mode_training_2): the official table gives it no shop level rows; build-data keeps an empty
+        // shop row — {} slots, no upgrade prices, and the display table's max level.
+        assert.deepEqual(mode.shopSlots, {}, `${id}: no official shop rows`);
+        assert.deepEqual(mode.upgradePrices, [], `${id}: no official shop rows`);
+        assert.equal(mode.maxShopLevel, Math.max(...Object.keys(act.shopLevelDisplayDataDict).map(Number)), `${id}: display max`);
+      } else {
+        const levelRows = Object.values(levels);
+        assert.deepEqual(mode.shopSlots, Object.fromEntries(levelRows.map(l => [l.shopLevel, { chess: l.charChessCount, item: l.itemCount }])), id);
+        assert.deepEqual(mode.upgradePrices, levelRows.slice(0, -1).map(l => l.initialUpgradePrice), id);
+        assert.deepEqual(mode.levelTagColors, Object.fromEntries(levelRows.map(l => [l.shopLevel, l.levelTagBgColor])), id);
+        assert.equal(mode.maxShopLevel, Math.max(...levelRows.map(l => l.shopLevel)), id);
+      }
       for (const [round, built] of Object.entries(mode.rounds)) {
         const turn = raw.autoChessData.turnInfoDataDict[id][round];
         assert.equal(built.prepTimeData, turn.normalPhaseTime, `${id} R${round}`);
@@ -174,7 +199,9 @@ for (const v of OTHERS) {
     assert.deepEqual(names, [...BUILT, 'tuning'].sort(), 'exactly the 17 built files and tuning.json');
     for (const n of VERSION_DATA_FILES) assert.ok(names.includes(n), `${n}.json: server/data.js VERSION_DATA_FILES expects it`);
     const total = BUILT.reduce((n, f) => n + statSync(join(dir, `${f}.json`)).size, 0);
-    assert.ok(total < 6 * 1024 * 1024, `${v.id}: ${total} bytes`);
+    // 盟约四期的版本目录 < 6 MB；规程赛季更大，profile 自己声明上限（act3：7 MB）
+    const maxMB = profile.expect?.maxMB ?? 6;
+    assert.ok(total < maxMB * 1024 * 1024, `${v.id}: ${total} bytes < ${maxMB} MB`);
     const f = Object.fromEntries(BUILT.map((n) => [n, readJson(dir, n)]));
     assert.equal(f.config.version?.id, v.id);
     assert.equal(f.config.version.family, v.family);
@@ -186,8 +213,14 @@ for (const v of OTHERS) {
     // 上半's constData has no singleReconnectTime (12e0a020 added it): null, never the 下半 value (server/lobby.js falls back)
     if (v.season === 'act1autochess') assert.equal(f.config.constants.singleReconnectTime, null, 'no 下半 constant as official data');
     // no 终极 mode before V2_2 (上半 has none; V2_1's table lists it with a later startTime, adapter launchModes)
-    assert.ok(Object.values(f.config.modes).every((m) => m.difficulty !== 'ABYSS'), `${v.id}: no 终极 mode`);
-    assert.ok(Object.keys(f.config.modes).every((id) => !/abyss/.test(id)), `${v.id}: no abyss mode id`);
+    // 规程相反：终极（ABYSS）是官方阶梯的一部分（规程等级 15–20 与多人终极模拟），不能照盟约的规则断言
+    if (v.family === 'regulation') {
+      assert.ok(Object.values(f.config.modes).some((m) => m.difficulty === 'ABYSS'), `${v.id}: the official ABYSS ladder`);
+      assert.equal(f.config.modes.mode_single_20?.difficulty, 'ABYSS', `${v.id}: 规程等级20 is ABYSS`);
+    } else {
+      assert.ok(Object.values(f.config.modes).every((m) => m.difficulty !== 'ABYSS'), `${v.id}: no 终极 mode`);
+      assert.ok(Object.keys(f.config.modes).every((id) => !/abyss/.test(id)), `${v.id}: no abyss mode id`);
+    }
     for (const st of Object.values(f.stages)) assert.ok(st.modes.every((id) => f.config.modes[id]), `${v.id} ${st.id}: a stage mode the version lacks`);
     assert.equal(Object.keys(f.bonds).length, profile.expect.bonds);
     assert.equal(Object.keys(f.bands).length, profile.expect.bands);
@@ -202,21 +235,29 @@ for (const v of OTHERS) {
     }, pin, `${v.id}: the pinned counts`);
     assert.deepEqual(f.config.rewards.milestones.map((m) => m.level), Array.from({ length: pin.milestones }, (_, i) => i + 1), `${v.id}: the 功勋 levels 1…n`);
     // 超限模拟（业主 2026-11-02：作为普通模式，四份官方数据都带它）：词条两张表 / FGO-SP 的装备 / 盟约 `inf` 覆盖块。
-    // 第一期没有【卡西米尔】与【叙拉古】，所以它只有 6 条 inf；其余版本 8 条。
+    // 第一期没有【卡西米尔】与【叙拉古】，所以它只有 6 条 inf；其余盟约版本 8 条。
+    // 规程（2026-12-06 业主裁决「超限只在盟约四期」）：没有 FGO-SP 装备、没有 inf 覆盖块；两张词条表仍是
+    // server/data.js VERSION_DATA_FILES 要求的文件（内容与默认版本同源，不参与规程模式）。
     assert.equal(f.relicsOverlimit.entries.length, 36, `${v.id}: 超限词条 36 条`);
     assert.equal(f.relicsOverlimitNegative.count, 17, `${v.id}: 超限负面词条 17 条`);
-    assert.equal(f.items.chess_item_ol_01_e_a?.olOnly, true, `${v.id}: FGO-SP 的装备在 items.json`);
-    assert.equal(f.effects.eff_ol_core?.olOnly, true, `${v.id}: 它的 effect 在 effects.json`);
-    const infIds = Object.keys(f.bonds).filter((id) => f.bonds[id].inf);
-    assert.equal(infIds.length, v.id === 'act1autochess' || v.id === 'act1autochess@V1_1' ? 6 : 8, `${v.id}: 超限盟约覆盖块条数`);
-    for (const id of infIds) {
-      const inf = f.bonds[id].inf;
-      assert.ok(/【超限模拟】/.test(inf.desc) && /【超限模拟】/.test(inf.descRaw), `${v.id} ${id}: inf 带超限专属行`);
-      assert.equal(richTextPlain(inf.descRaw), inf.desc, `${v.id} ${id}: inf desc = richTextPlain(descRaw)`);
-      if (inf.effectDesc != null) assert.equal(richTextPlain(inf.effectDescRaw), inf.effectDesc, `${v.id} ${id}: inf effectDesc = richTextPlain(effectDescRaw)`);
-      // 版本自己的正文 + 追加行：原文不能被默认版本的正文替换（第一期没有 9 人档等）
-      const first = f.bonds[id].desc.split('\n')[0];
-      assert.ok(inf.desc.startsWith(first), `${v.id} ${id}: inf 保留该版本自己的正文`);
+    if (v.family === 'regulation') {
+      assert.equal(Object.values(f.items).filter((x) => x.olOnly).length, 0, `${v.id}: 超限只在盟约四期（无 olOnly 装备）`);
+      assert.equal(Object.values(f.effects).filter((x) => x.olOnly).length, 0, `${v.id}: 超限只在盟约四期（无 olOnly effect）`);
+      assert.equal(Object.keys(f.bonds).filter((id) => f.bonds[id].inf).length, 0, `${v.id}: 超限只在盟约四期（无 inf 覆盖块）`);
+    } else {
+      assert.equal(f.items.chess_item_ol_01_e_a?.olOnly, true, `${v.id}: FGO-SP 的装备在 items.json`);
+      assert.equal(f.effects.eff_ol_core?.olOnly, true, `${v.id}: 它的 effect 在 effects.json`);
+      const infIds = Object.keys(f.bonds).filter((id) => f.bonds[id].inf);
+      assert.equal(infIds.length, v.id === 'act1autochess' || v.id === 'act1autochess@V1_1' ? 6 : 8, `${v.id}: 超限盟约覆盖块条数`);
+      for (const id of infIds) {
+        const inf = f.bonds[id].inf;
+        assert.ok(/【超限模拟】/.test(inf.desc) && /【超限模拟】/.test(inf.descRaw), `${v.id} ${id}: inf 带超限专属行`);
+        assert.equal(richTextPlain(inf.descRaw), inf.desc, `${v.id} ${id}: inf desc = richTextPlain(descRaw)`);
+        if (inf.effectDesc != null) assert.equal(richTextPlain(inf.effectDescRaw), inf.effectDesc, `${v.id} ${id}: inf effectDesc = richTextPlain(effectDescRaw)`);
+        // 版本自己的正文 + 追加行：原文不能被默认版本的正文替换（第一期没有 9 人档等）
+        const first = f.bonds[id].desc.split('\n')[0];
+        assert.ok(inf.desc.startsWith(first), `${v.id} ${id}: inf 保留该版本自己的正文`);
+      }
     }
     for (const [file, recs] of [['items', f.items], ['bands', f.bands]]) {
       for (const r of Object.values(recs)) assert.ok(!Object.hasOwn(r, 'effectRef'), `${file} ${r.id ?? r.bandId}: no effectRef (it would name a default-version id)`);

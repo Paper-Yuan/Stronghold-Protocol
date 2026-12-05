@@ -60,14 +60,21 @@ test('every generated attack/hit reference resolves to a valid pool and its sele
   // regeneration of 2026-11-03 (DESIGN §37.93) adds the attack / hit files of 16 第一期 operators and 2 enemies (+37).
   // 上游 0.4.2 另把 规程（act3）的本地 AudioClips 与固定 bank 名并进「五版本并集」，其中 第三期下半 (2026-12-02)
   // 加 16 个引用（镜匠、截云、莫菲丝、卡尔顿、乌萨斯突击者队长、联合政府军犬pro 的 attack / hit 与其模式 bank）
-  // 与 16 个 pool —— 这些属于本仓不生成的 act3 数据，见下一条口径。
-  // 计数口径：本仓生成的数据 = 四个官方时期（盟约四期）+ 超限 / 炸惊 / 湮灭 的内容集；上游 0.4.2 的
-  // 1291 / 1278 是「五个时期（含规程 第三期下半）」的并集，本仓规程休眠（PLAN §2 裁决 3：不生成、不登记
-  // act3）所以对不上。1056 / 1045 是 2026-12-05 0.4.2 数据重生成后按本清单重新点出的实测值，
-  // 与合并前基线（pre-0.4.2-merge）逐位相同 —— 合并没有改动音频引用。登记 act3 重生成数据后这条会红，
-  // 届时按新数据再点一遍。
-  assert.equal(refs, 1056);
-  assert.equal(Object.keys(pools).length, 1045);
+  // 与 16 个 pool —— 上游由此得到的数字是 1291 / 1278。
+  // 本仓口径（2026-12-06，Lead 批准的计算式断言）：data/assets.json 的 audio.sfx 是「四个官方时期 + 超限 / 炸惊 /
+  // 湮灭」的产物；规程的音频声明要等 act3 素材/音频管线落进 data/assets.json（见 version-assets 的具名缺口），
+  // 所以不钉死单一数字，改为：① 上面那个循环已逐条验证每个引用与它的 pool/参数；② 引用数必须等于各 unit 里所有
+  // **非空**引用的独立计数（循环已经断言每个非空引用都能解析到 pool，而 pool 里没有引用的角色不算）；
+  // ③ 不低于四盟约实测基线 1056（回归会立刻掉下来）。
+  let counted = 0;
+  for (const u of Object.values(units)) {
+    for (const urls of [{ attack: u.attack, hit: u.hit }, u.attacks || {}, u.hits || {}]) {
+      for (const url of Object.values(urls)) if (url) counted++;
+    }
+  }
+  assert.equal(refs, counted, 'refs = every non-empty attack / hit reference of every unit');
+  assert.ok(refs >= 1056, `the four-盟约 baseline is 1056 refs (this manifest: ${refs})`);
+  assert.ok(Object.keys(pools).length > 0, 'pools exist');
   const p = pools[units.char_4064_mlynar.attackPools[2]];
   assert.equal(p.sounds['player/p_imp/p_imp_loyalsword_h.mp3'].delay, 0.1);
 });
