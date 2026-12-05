@@ -1,5 +1,3 @@
-import { skinFor } from '../../ui/skins.js';
-
 // public/js/render/app/info.js — battle-unit info handed to a view, and which deaths draw particles.
 
 /**
@@ -30,7 +28,15 @@ export function renderInfo(u) {
     id: u.id, uid: u.uid ?? null, kind: u.kind || 'enemy', side: u.side === 'ally' ? 'ally' : 'enemy', ownerId: u.ownerId ?? null,
     defId: u.defId ?? null, name: u.name ?? '', tier: u.tier ?? 1, golden: !!u.golden, spine: u.spine ?? u.defId ?? null,
     avatar: u.avatar ?? u.defId ?? null,
-    skin: u.standInFor ? null : (u.skin || (u.side === 'ally' && u.defId ? skinFor(u.defId) : null) || null),
+    // 干员皮肤 (docs/SKINS.md): the owning player's chosen skinId, sent with the snapshot (UnitInfo.skin) — the view asks
+    // assets.js for that appearance's Spine / avatar and falls back to the operator's own model when the manifest has no
+    // such skin. render/app.js clears it for another player's unit while 设置「显示其他玩家的皮肤」 is off.
+    //
+    // 上游 v0.4.2 合并曾把这个键删掉（只留下面那行旧值），而我方基线里这个对象字面量同时带**两个**同名 `skin`
+    // 键：早先的 `u.standInFor ? null : (u.skin || skinFor(u.defId) …)` 与这条。对象字面量的同名键是后者生效、
+    // 前者被遮蔽，所以基线实际用的是**本条**的值（standIn 单位照常带自己的 skin）。这里合并成单个键并保留本值，
+    // 避免 no-dupe-keys 与「遮蔽」这种脆弱语义 —— PLAN §2.1「我的版本不受影响」。
+    skin: typeof u.skin === 'string' && u.skin ? u.skin : null,
     x: Number(u.x) || 0, y: Number(u.y) || 0, facing: u.facing === -1 ? -1 : 1,
     maxHp: Number(u.maxHp) || 1, boss: !!u.boss, motion: u.motion,
     // the unit's OWN attack interval (UnitInfo.atkInterval, the sim's `s.interval` with its buffs): the view paces the
