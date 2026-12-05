@@ -19,11 +19,17 @@ test('地灵 default and selectable skills resolve to her authored specs in ever
   for (const version of VERSIONS) {
     const data = getVersionData(version.id);
     const records = Object.values(data.chess).filter((c) => c.charId === CHAR);
-    assert.equal(records.length, version.season === 'act1autochess' ? 0 : 2, version.id);
+    // 我方（PLAN §2.2 数据口径）: the default set (act2autochess) also carries the 炸惊 棋库 copies of every operator, so one
+    // charId resolves to four chess records there (normal + elite, 盟约 + 炸惊) and to two on a version season.
+    assert.equal(records.length, version.season === 'act1autochess' ? 0 : (version.id === 'act2autochess' ? 4 : 2), version.id);
     if (!records.length) continue;
+    // 我方（PLAN §2.1）: the 炸惊 棋库 copies of her resolve through their own kit tiers (zj-kit-resolution.test.js covers that);
+    // this contract is the covenant roster's authored skills.
+    const covenantRecords = records.filter((r) => !String(r.chessId).startsWith('chess_zj_'));
+    if (!covenantRecords.length) continue;
     setGameData(data);
     const ds = new DataSource(data);
-    for (const record of records) {
+    for (const record of covenantRecords) {
       const def = ds.getChess(record.chessId);
       assert.equal(def.skill.id, S1);
       assert.equal(skillSpecSource(def), 'kit');

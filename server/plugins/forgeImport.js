@@ -133,8 +133,12 @@ import { BOUND_TABLES, rememberOfficialBounds, officialBbRange, officialBbMax } 
 import { isStepKey } from '../../shared/plugins/limits.js';
 import { FORGE_SHIM_TEXT, forgeDisplaySlot, forgePanelPage, planForgePanel } from './forgePanels.js';
 import { readForgeBehaviour } from '../../shared/plugins/rules.js';
+import { APP_VERSION } from '../../shared/constants.js';
 
-const APP_RANGE = '>=0.4.0 <0.5.0';
+// 我方（PLAN §2.5）: the release number stays 0.3.3-Yuan, so a manifest the forge generates must target THIS line. Upstream
+// hard-codes its own '>=0.4.0 <0.5.0', which this checkout's manifest check then refuses (made for a later game).
+const APP_MM = (/^(\d+)\.(\d+)\./.exec(APP_VERSION) || [, '0', '0']).slice(1, 3).map(Number);
+const APP_RANGE = `>=${APP_MM[0]}.${APP_MM[1]}.0 <${APP_MM[0]}.${APP_MM[1] + 1}.0`;
 const DANGER_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 /** Raw zip bytes, headers included, before any entry is inflated. [ASSUMED] 64 KiB of central-directory room on top of the unpacked cap. */
 // [ASSUMED] the largest class ceiling plus header room: the class is read from plugin.json after the zip is opened.

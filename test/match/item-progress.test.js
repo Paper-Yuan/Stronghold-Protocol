@@ -80,7 +80,9 @@ test('battle and renderer metadata retain progress without altering simulation s
   };
   const b = make(input), baseline = make(normal);
   const u = b.fieldMeta().units.find(u => u.uid === carrier.uid);
-  assert.deepEqual(renderInfo(u).itemProgress, [{ uid: pack.uid, id: PACK, current: 3, total: 8 }]);
+  // 我方 UI 冻结（PLAN §2.1）: public/js/render/app/info.js (HEAD) carries neither itemProgress nor garrisonTags, so the
+  // contract this build guarantees is the sim's fieldMeta entry itself (upstream's renderer lifts it into renderInfo).
+  assert.deepEqual(u.itemProgress, [{ uid: pack.uid, id: PACK, current: 3, total: 8 }]);
   for (let i = 0; i < 20; i++) { b.step(); baseline.step(); }
   assert.deepEqual(b.snapshot(), baseline.snapshot(), 'display data does not affect battle state or logical frames');
 });

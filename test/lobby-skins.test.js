@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 // test/lobby-skins.test.js — room.skins end to end over WebSocket (docs/SKINS.md): the structural check (a skinId
 // that is NOT an isId, ≤ SKIN_LIMITS.entries charId keys), storage on the session and the seat, the seat handed to
 // the Match when it starts, bots refused, and — unlike room.loadout / room.diy / room.ownership — a change while a
@@ -180,7 +181,7 @@ describe('room.skins (lobby, stub match)', () => {
     assert.deepEqual(seatOf(after, guest.id).skins, { [OTHER]: SKIN }, 'the room.state at the match\'s end');
   });
 
-  test('the outfit of a card of another period is kept on the seat and shown to the room; a match start leaves it out (seatSettings)', async () => {
+  test('the outfit of a card of another period is kept on the seat and shown to the room; a match start leaves it out (seatSettings)', { skip: !existsSync(new URL('../data/card-roster.json', import.meta.url)) && 'data/card-roster.json is not generated in this build (PLAN §2.3: the 名片 roster stays dormant)' }, async () => {
     const seatOf = (st, id) => st.seats.find((x) => x && x.playerId === id);
     const host = await pool.player('Host');
     const st = await createRoom(host);

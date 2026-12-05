@@ -724,11 +724,13 @@ test('temporary bond display reads recorded gains, preserves permanent layers an
     e.battle._pp = () => { throw new Error('display must use public data'); };
     r.advance(20);
     assert.equal(r.runner.state().bondLayers[pid][id], 12);
-    assert.equal(r.runner.state().bondTempLayers[pid][id], 100);
+    // 我方 UI 冻结（PLAN §2.1）: the frozen runner's state() exposes bondLayers only (upstream adds bondTempLayers); the
+    // temp pool is read from the sim battle it drives.
+    assert.equal(e.battle.tempLayers(pid, id), 100);
     assert.equal(ps.bonds[id].layers, 12);
     e.battle._pp = read;
     e.battle.forceEnd('timeout');
-    assert.equal(r.runner.state().bondTempLayers[pid][id], 100, 'own combat ending does not expire the round pool');
+    assert.equal(e.battle.tempLayers(pid, id), 100, 'own combat ending does not expire the round pool');
     assert.equal(r.runner.state().bondLayers[pid][id], 12);
   } finally { r.runner.dispose(); }
 });

@@ -25,10 +25,12 @@ export function slimKnowledge(pack, { maxChars = Infinity } = {}) {
   // keeps its name and effect in `operators[].skill`). Every stage is checked against the budget.
   let cur = view.enemies?.length ? { ...view, enemies: [] } : view;
   if (JSON.stringify(cur).length <= maxChars) return cur;
-  cur = { ...cur, bosses: (cur.bosses || []).map(({ notes, ...b }) => b),
-    bands: (cur.bands || []).map(({ insights, ...b }) => b) };
+  // 我方（PLAN §2.1）：slimView 的部分节是表格对象（{columns, rows}）而不是记录数组 —— 只有数组才逐条减字段，
+  // 表格与其它形状原样留下（预算由前面的分级瘦身与最后的兜底共同兜住）。
+  const shed = (list, key) => (Array.isArray(list) ? list.map(({ [key]: _drop, ...rest }) => rest) : list);
+  cur = { ...cur, bosses: shed(cur.bosses, 'notes'), bands: shed(cur.bands, 'insights') };
   if (JSON.stringify(cur).length <= maxChars) return cur;
-  return { ...cur, operators: cur.operators.map(({ skills, ...o }) => o) };
+  return { ...cur, operators: shed(cur.operators, 'skills') };
 }
 
 function slimView(pack, limits) {

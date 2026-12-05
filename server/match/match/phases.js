@@ -250,7 +250,10 @@ export class MatchPhases {
    * @returns {string}
    */
   autoBandFor(ps) {
-    const pick = typeof this.bot?.pickBand === 'function' ? () => this.bot.pickBand(this, ps) : () => botPickBand(this, ps);
+    // the seat's own strategy (SP_BOT_STRATEGY_SEATS override, #816 P1), else the match's; a strategy without pickBand
+    // falls back to the legacy draw.
+    const bot = typeof this.botFor === 'function' ? this.botFor(ps) : this.bot;
+    const pick = typeof bot?.pickBand === 'function' ? () => bot.pickBand(this, ps) : () => botPickBand(this, ps);
     let id = pick();
     for (let k = 0; k < 8 && this.bandTaken(id, ps.playerId); k++) id = pick();
     if (this.bandTaken(id, ps.playerId)) id = this.gd.bandIds().find((b) => !this.bandTaken(b, ps.playerId)) || id;

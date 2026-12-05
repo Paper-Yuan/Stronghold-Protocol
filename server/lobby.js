@@ -1463,7 +1463,10 @@ export class Lobby {
     if (!room) return fail(ERR.NOT_IN_ROOM);
     if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
     if (room.match) return fail(ERR.ROOM_STARTED);
-    if (isSoloRoomMode(room.mode) || (on && (room.modded || room.version !== DEFAULT_VERSION))) return fail(ERR.BAD_TARGET);
+    // 我方（PLAN §2.1 + 0.4.x 版本宿主）: a solo/infinite room has no teammate seat to hand over; a modded room's inherited
+    // metrics would leak into personal rewards (§35.100). Another OFFICIAL version is fine now — the match runs in its own
+    // version host (upstream's ai-takeover-version contract), so the version no longer refuses the switch.
+    if (isSoloRoomMode(room.mode) || (on && room.modded)) return fail(ERR.BAD_TARGET);
     if (room.aiTakeoverEnabled !== on) {
       this.dropReplay(room, session.playerId);
       room.aiTakeoverEnabled = on;

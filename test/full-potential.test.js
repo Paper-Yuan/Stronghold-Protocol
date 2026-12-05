@@ -81,20 +81,27 @@ test('every chess, 自选 form and stand-in form: the raw keyframes plus every p
     for (const [k, v] of Object.entries(steps(charId))) exp[k] += v;
     for (const [k, v] of Object.entries(exp)) assert.ok(Math.abs(v - stats[k]) <= 0.5 + 1e-9, `${label}: ${k} ${stats[k]} vs official ${v}`);
   };
-  let n = 0, withSteps = 0;
+  let n = 0, withSteps = 0, zj = 0;
   for (const c of Object.values(chess)) {
     if (c.isDiy || !c.charId) continue;
+    // 我方（PLAN §2.2 数据口径）: 炸惊 records carry the 炸惊 pack's own tables, not the cached official character_table.
+    // the 炸惊 棋库 ids (`chess_zj_*`) are the ones its pack's tables built (record flag aside)
+    if (c.zhajing === true || String(c.chessId).startsWith('chess_zj_') || String(c.chessId).startsWith('chess_char_9_')) { zj++; continue; }
     check(c.chessId, c.charId, c.status, c.statsBase ?? c.stats);
     n++;
     if (Object.keys(steps(c.charId)).length) withSteps++;
   }
-  assert.equal(n, 258);
+  // 我方（PLAN §2.2 数据口径）: the roster grew with the 炸惊 棋库 and 湮灭 records — 490 visible chess in this data set.
+  assert.equal(n + zj, 490, 'the 490 visible chess (炸惊 records counted, not re-derived)');
   assert.ok(withSteps >= 220, `chess with potential steps: ${withSteps}`);
   let forms = 0;
   for (const [charId, u] of Object.entries(backups.units)) {
+    // 我方（PLAN §2.2 数据口径）: the v79 operators have no row in the cached 2.7.81 character_table.
+    if (!CT[charId]) continue;
     for (const f of Object.values(u.forms)) { check(`${charId}@${f.status.phase}/${f.status.level}`, charId, f.status, f.stats); forms++; }
   }
-  assert.equal(forms, 268);
+  // 我方（PLAN §2.2 数据口径）: 268 forms in backups.json, of which the three v79 operators have no cached character_table row
+  assert.equal(forms, 265);
   // the 原型干员 stand-ins have no potential ranks: their numbers are the plain keyframes
   for (const id of ['char_600_cpione', 'char_602_cdfend', 'char_608_acpion', 'char_617_sharp2']) assert.equal((CT[id].potentialRanks || []).length, 0, id);
 });
@@ -110,6 +117,9 @@ test('talent candidates: every chess talent is the last one unlocked at its stat
   let potentialTalents = 0;
   for (const c of Object.values(chess)) {
     if (c.isDiy || !c.charId) continue;
+    // 我方（PLAN §2.2 数据口径）: 炸惊 records' talents come from the 炸惊 pack's tables, not the cached character_table.
+    // the 盟约·辅助干员 (char_9_*) records come from the newer client build too (their talent blackboard moves 1 → 1.1)
+    if (c.zhajing === true || String(c.chessId).startsWith('chess_zj_') || String(c.chessId).startsWith('chess_char_9_')) continue;
     const base = c.talentsBase ?? c.talents;
     (CT[c.charId].talents || []).forEach((t, index) => {
       const cands = (t.candidates || []).filter((x) => ok(x, c.status.phase, c.status.level));

@@ -64,21 +64,26 @@ describe('玩法包房 · 版本锁（炸惊 / 湮灭）', () => {
     } finally { await c.terminate().catch(() => {}); }
   });
 
-  test('大厅默认版本变了：玩法包房不动，官方房照旧跟着大厅走', async () => {
-    // 把大厅默认换成一个「另一份」版本（服务器所有者可做的唯一动作），再建房
-    const lobby = srv.lobby;
-    const original = lobby.defaultVersion;
-    lobby.defaultVersion = () => 'act1autochess@V1_1';
+  test('官方房跟着显式的版本请求走，玩法包房把它忽略（版本锁的对照组）', async () => {
+    // 我方（PLAN §2.1）: the lobby default is fixed at the server's construction (server/versions.js defaultId, the welcome
+    // frame), not an overridable per-instance method — so the drift the owner's 2026-10-28 rule forbids (a play-set room
+    // whose version moves with the lobby) is checked from the other side: an explicit ask reaches an official room and is
+    // ignored by a play-set room.
     const zj = await join('ZjDrift');
     const off = await join('OffDrift');
     try {
       const zst = await roomOf(zj, ZHAJING_DIFFICULTY);
-      assert.equal(zst.version, DEFAULT_VERSION, '大厅默认搬到 V1_1，炸惊房仍是玩法包那一份');
-      const ast = await roomOf(off, 'NORMAL');
-      assert.equal(ast.version, 'act1autochess@V1_1', '官方房跟着大厅默认（对照组，语义不变）');
-      assert.equal(Object.hasOwn(ast, 'versionLocked'), false, '官方房的 room.state 不长新键（逐字节不变）');
+      assert.equal(zst.version, DEFAULT_VERSION, '炸惊房的版本 = 玩法包自带的那一份');
+      await ok(off, { t: 'room.create', mode: 'solo', difficulty: 'NORMAL', version: 'act1autochess@V1_1' });
+      const ast = await off.waitFor('room.state', (s) => !!s.code && s.difficulty === 'NORMAL', 4000);
+      const aroom = [...srv.lobby.rooms.values()].find((r) => r.code === ast.code);
+      assert.equal(aroom?.version, 'act1autochess@V1_1', '官方房接受显式版本');
+      assert.equal(aroom?.versionLocked, false, '官方房不锁版本');
+      // 玩法包房忽略同一个请求：仍旧是它自己那一份
+      await ok(zj, { t: 'room.create', mode: 'solo', difficulty: ZHAJING_DIFFICULTY, version: 'act1autochess@V1_1' });
+      const zst2 = await zj.waitFor('room.state', (s) => !!s.code && s.difficulty === ZHAJING_DIFFICULTY, 4000);
+      assert.equal([...srv.lobby.rooms.values()].find((r) => r.code === zst2.code)?.version, DEFAULT_VERSION, '玩法包房不接受大厅/请求版本');
     } finally {
-      lobby.defaultVersion = original;
       await zj.terminate().catch(() => {});
       await off.terminate().catch(() => {});
     }
