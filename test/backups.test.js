@@ -10,24 +10,24 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { standInRecord, composeUnitRecord, unitForm, statusKey, IDENTITY_FIELDS } from '../shared/standIn.js';
 import { diyRecordOf, lockedSelection } from '../shared/diy.js';
 import { composeStats, composeTalents, resolveLoadout, loadoutRecord, normalizeChess } from '../server/sim/simdata.js';
 import { isOfficialChess, isOfficialBond } from '../shared/playSets.js';
+import { hasDefaultGamedata, readDefaultGamedata } from './helpers/defaultGamedata.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = process.env.DATA_DIR || join(ROOT, 'data');
-const CACHE = join(ROOT, '.cache', 'gamedata');
-const HAS_CACHE = ['activity_table', 'character_table', 'skill_table', 'battle_equip_table'].every((f) => existsSync(join(CACHE, 'excel', `${f}.json`)));
+const HAS_CACHE = hasDefaultGamedata(...['activity_table', 'character_table', 'skill_table', 'battle_equip_table'].map((f) => `excel/${f}.json`));
 const load = (name) => JSON.parse(readFileSync(join(DATA, `${name}.json`), 'utf8'));
 const chess = load('chess');
 const backups = load('backups');
 const bonds = load('bonds');
 const config = load('config');
-const raw = (f) => JSON.parse(readFileSync(join(CACHE, 'excel', `${f}.json`), 'utf8'));
+const raw = (f) => readDefaultGamedata(`excel/${f}.json`);
 
 // Official records only: data/chess.json also carries the play sets' cards merged next to the official roster — 炸惊模拟's
 // imported records (`zhajing` marker / chess_zj_ / chess_chen3_) and 湮灭模拟's 26 `annihilation: true` cards. Their
@@ -352,6 +352,7 @@ test('DIY: the owned-6★ pool and the faction → bond rule (mainPower + every 
     const hit = core.filter((b) => b.powerIdList.some((p) => o.powers.includes(p))).map((b) => b.bondId);
     assert.deepEqual(o.bonds, NAMED[id] ?? (hit.length ? hit : [config.economy.fallbackBondId]), `${id}: bonds from powers (or the owner's)`);
   }
+  // (冻河, 国度 and 塔露拉 — CN 2.7.91, 乌萨斯 — meet no core bond of 下半: 协防干员)
   const tally = {};
   for (const id of ownedPool) { const k = operators[id].bonds.join('+'); tally[k] = (tally[k] || 0) + 1; }
   assert.deepEqual(tally, { emptyShip: 39, yanShip: 14, victoriaShip: 8, sargonShip: 4, siracusaShip: 4, lateranoShip: 1, kazimierzShip: 1, egirShip: 1, 'yanShip+victoriaShip': 1, 'arcaneShip+emptyShip': 1, 'swiftShip+emptyShip': 1, 'skillfulShip+emptyShip': 1, indomShip: 1 });

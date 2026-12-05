@@ -142,7 +142,15 @@ test('an operator left out of 自选 (data/backups.json diy.excluded: the collab
     assert.ok(!Object.keys(m.skills).some((k) => k.startsWith(`skchr_${code}_`)), `${id}: skill icons`);
     assert.ok(!text.includes(id), `${id}: no file of theirs`);
   }
-  assert.deepEqual(exempted.sort(), ['char_4182_oblvns', 'char_4217_makoto'], 'only the two 炸惊 invisible picks are exempt; any other excluded operator still needs no art');
+  // 2026-11-01 的业主决定把这两名 炸惊 干员从 `diy.excluded` 挪进 `diy.ownedPool` 之后（tools/build-data.mjs
+  // DIY_POOL_EXTRA），排除名单里已经没有“隐形记录独占”的干员，豁免名单因此为空 —— 它们现在是自选干员，
+  // 素材由上面那条 ownedPool 断言覆盖（隐形记录同样要图）。这条断言按 id 钉死现状，名单一变就红。
+  assert.deepEqual(exempted.sort(), [], 'no excluded operator has only invisible chess records today; the two extras are ownedPool picks');
+  for (const id of ['char_4182_oblvns', 'char_4217_makoto']) {
+    assert.ok(BACKUPS.diy.ownedPool.includes(id), `${id}: moved into the 自选 pool (DIY_POOL_EXTRA)`);
+    assert.ok(!BACKUPS.diy.excluded.includes(id), `${id}: no longer excluded`);
+    assert.ok(m.chars[id], `${id}: art kept as an ownedPool pick`);
+  }
   assert.equal(m.stats.chars, Object.keys(m.chars).length);
   assert.equal(m.stats.skills, Object.keys(m.skills).length);
 });

@@ -26,6 +26,7 @@ import { kindOf } from './formats.mjs';
 import { pickUnitSfx, assignSkillModeSfx, UI_SFX, BATTLE_SFX, resolveSpec, indexVoice, nativeVoiceDirs, VOICE_DIRS, VOICE_CUSTOM_DIR, VOICE_BATTLE_SLOTS } from './audio.mjs';
 import { literal } from './manifest.mjs';
 import { EMOTE_CATALOG } from '../../shared/constants.js';
+import { DEFAULT_VERSION } from '../../shared/versions.js';
 
 /**
  * The voice slots are read from the zh_CN charword table, whose voiceIds are always `CN_*`: the other dubs
@@ -126,8 +127,6 @@ export const UI_EXTRAS = (() => {
   for (const k of ['head_bg', 'head_outline']) L.push(['effectChoose', `avatar_${k}`, `${ec}card_avatar_item/${k}.png`]);
   const er = 'ui/autochess/[uc]autochessbattle/equipreplace/equip_replace_dialog/equip_replace_';
   for (const k of ['bg', 'arrow_head', 'arrow_line', 'avatart_bg', 'avatart_frame', 'close', 'replace_icon', 'opiton_bg']) L.push(['equipReplace', k, `${er}${k}.png`]);
-  const bd = 'ui/autochess/[uc]autochessbattle/hud/dialog/autochess_hud_bond_detail_dialog/';
-  for (const k of ['active_icon', 'active_stack_bg', 'arrow', 'detail_bg', 'matte_circle', 'title_char_icon']) L.push(['bondDetail', k, `${bd}${k}.png`]);
   const pr = 'ui/autochess/[uc]autochessbattle/prepready/';
   for (const k of ['cancel_bg', 'cancel_icon', 'player_bg', 'player_frame', 'player_ready', 'ready_bg', 'ready_frame', 'ready_icon']) L.push(['prepReady', k, `${pr}panel_prep_ready/${k}.png`]);
   L.push(['prepReady', 'countdown_arrow', `${pr}countdown_arrow.png`]);
@@ -243,14 +242,16 @@ function walkKeys(node, add) {
  * @param {{ subProfessionId?: string|null, nationId?: string|null, skills?: Array<{ index: number, skillId: string, iconId?: string|null }> }} x
  */
 export function patternOperator(id, x = {}) {
+  // skin_table.buildinPatchMap: medic Amiya's only default skin is char_1037_amiya3#2.
+  const baseE2 = id === 'char_1037_amiya3';
   const sp = (side) => {
     const b = `${RAW.fexli}spine/${id}/${id}/${side}/${id}`;
     return { skel: `${b}.skel`, atlas: `${b}.atlas`, png: `${b}.png` };
   };
   return {
     name: x.name ?? null, subProfessionId: x.subProfessionId ?? null, nationId: x.nationId ?? null, chess: [],
-    avatar: { e0e1: { url: `${RAW.yuanyan}avatar/${id}.png` }, e2: { url: `${RAW.yuanyan}avatar/${id}_2.png` } },
-    portrait: { e0e1: { url: `${RAW.yuanyan}portrait/${id}_1.png` }, e2: { url: `${RAW.yuanyan}portrait/${id}_2.png` } },
+    avatar: { e0e1: { url: `${RAW.yuanyan}avatar/${id}${baseE2 ? '_2' : ''}.png` }, e2: { url: `${RAW.yuanyan}avatar/${id}_2.png` } },
+    portrait: { e0e1: { url: `${RAW.yuanyan}portrait/${id}_${baseE2 ? '2' : '1'}.png` }, e2: { url: `${RAW.yuanyan}portrait/${id}_2.png` } },
     skills: (x.skills || []).map((s) => ({
       index: s.index, skillId: s.skillId, iconId: s.iconId || s.skillId,
       icon: { url: `${RAW.yuanyan}skill/skill_icon_${encodeURIComponent(s.iconId || s.skillId)}.png` },
@@ -400,12 +401,19 @@ export function collectEnemyIds({ assets07, enemies05, maps05, ops03 }) {
  * @param {Array<{name:string,rel:string,urls:string[],kind:string}>} [p.statsTemplate] official statistics UI assets
  * @param {Map<string, {modes:{name:string}[], skillMode:Map<string, number|null>}>|null} [p.charModes]
  *   from {@link charModesFromIndex} (the local fx index). Absent: skill attack slots stay on the filename letter.
+ * @param {{ seasons?: Record<string, { season?: string, combat?: { early: string, late: string }, bosses?: Record<string, string>, unite?: string|null, notes?: string[] }> }|null} [p.seasonMusic]
+ *   bank names per season, plus a version id whose music differs from that season (`seasonMusicSpec` in
+ *   tools/assets/versions.mjs). Absent: no `audio.seasons` — the default season stays the top-level `audio.bgm` /
+ *   `audio.bossBgm`, and a plan that does not ask for seasons keeps that object's keys. The default season is never
+ *   written under `seasons` even if the spec names it. `spec.season` is the activity id of the lobby bank
+ *   (`sys.ON_ACTIVITY_LOADED.<season>`); a version-id key without it uses the text before `@`.
  * @returns {{ template: any, models: Map<string, any>, notes: string[] }}
  */
 export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsData, charword = null, voiceLang = 'cn',
   voiceJp = true, voiceSlots = VOICE_BATTLE_SLOTS, optionalVoice = false,
   extraEnemyIds = [], extraTokenIds = [], extraHandbook = {}, localEnemySpines = {}, localTokenSpines = {}, extraOperators = {},
-  moduleTypes = [], statsTemplate = [], charModes = null, extraBands = {}, extraItems = {}, extraBonds = {} }) {
+  moduleTypes = [], statsTemplate = [], charModes = null, extraBands = {}, extraItems = {}, extraBonds = {},
+  seasonMusic = null }) {
   const notes = [];
   /** @type {Map<string, any>} */
   const models = new Map();
@@ -454,9 +462,10 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     const idx0 = skillIdx.get(id) || [0];
     const idx = [...idx0, ...(o.skills || []).map((k) => k.index).filter((i) => Number.isInteger(i) && i >= 0 && !idx0.includes(i)).sort((a, b) => a - b)];
     const c = {};
-    c.avatar = leaf(alt(`char/avatar/${id}.png`, o.avatar?.e0e1?.url, o.avatar?.e0e1?.bytes));
+    const baseE2 = id === 'char_1037_amiya3'; // the default patch skin above, including non-golden chess
+    c.avatar = leaf(alt(`char/avatar/${id}${baseE2 ? '_2' : ''}.png`, o.avatar?.e0e1?.url, o.avatar?.e0e1?.bytes));
     if (o.avatar?.e2?.url) c.avatarE2 = leaf(alt(`char/avatar/${id}_2.png`, o.avatar.e2.url, o.avatar.e2.bytes));
-    c.portrait = leaf(alt(`char/portrait/${id}_1.png`, o.portrait?.e0e1?.url, o.portrait?.e0e1?.bytes));
+    c.portrait = leaf(alt(`char/portrait/${id}_${baseE2 ? '2' : '1'}.png`, o.portrait?.e0e1?.url, o.portrait?.e0e1?.bytes));
     if (o.portrait?.e2?.url) c.portraitE2 = leaf(alt(`char/portrait/${id}_2.png`, o.portrait.e2.url, o.portrait.e2.bytes));
     c.spine = {};
     const front = fexliModel(`op:${id}:front`, 'op', `spine/op/${id}/front/`, o.battleSpine?.front, idx);
@@ -669,12 +678,14 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
   }
 
   // --- professions ----------------------------------------------------------
-  const prof = { icon: {}, large: {}, battlecard: {}, sub: {} };
+  const prof = { icon: {}, large: {}, battlecard: {}, mark: {}, sub: {} };
   for (const p of PROFESSIONS) {
     const i = assets07?.arts?.professionIcon?.[p];
     if (i) prof.icon[p] = leaf(alt(`prof/icon_${p}.png`, i));
     const l = assets07?.arts?.professionIconLargeWhite?.[p];
     if (l) prof.large[p] = leaf(alt(`prof/large_${p}.png`, l));
+    // White-on-transparent sign used by the 规程 shop name bar; the ordinary profession icon stays in detail panels.
+    prof.mark[p] = leaf(alt(`prof/mark_${p}.png`, joinUrl(RAW.aa2, `arts/misc/profession_icons_v2_hub/icon_profession_${p}.png`)));
   }
   for (const p of [...PROFESSIONS, 'token']) {
     prof.battlecard[p] = leaf(alt(`prof/battlecard_${p}.png`, joinUrl(RAW.aa2, `arts/ui/[uc]battlecommon/ui_battle_new/battlecard/icon_profession_${p}.png`)));
@@ -752,6 +763,55 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       if (m && !bossBgm[m[1]] && !String(u).startsWith('mode_training')) bossBgm[m[1]] = flatBgm(bgmLeaf(`battle.ON_GAME_READY.${lv.bgm}`));
     }
   }
+  // Other seasons (第一期, 规程, …) and a version id whose banks differ from its season (第三期下半:
+  // `act3autochess@V3_1_1`). The default season is the top-level `bgm` / `bossBgm` above and is not repeated
+  // here, so an older client and an older manifest keep working. Banks come from seasonMusicSpec (each version's
+  // waves.json `bgm`, the level's official bgmEvent). The lobby bank is the activity's
+  // (`sys.ON_ACTIVITY_LOADED.<season>`), never the version id. A missing lobby bank is not a note: the key is optional.
+  let seasons = null;
+  if (seasonMusic && typeof seasonMusic.seasons === 'object' && seasonMusic.seasons) {
+    const built = {};
+    for (const [key, spec] of Object.entries(seasonMusic.seasons)) {
+      if (key === DEFAULT_VERSION || !spec || typeof spec !== 'object' || Array.isArray(spec)) continue;
+      for (const note of Array.isArray(spec.notes) ? spec.notes : []) if (typeof note === 'string' && note) notes.push(note);
+      const slotBgm = {};
+      const activity = typeof spec.season === 'string' && spec.season && !spec.season.includes('@')
+        ? spec.season
+        : (key.includes('@') ? key.slice(0, key.indexOf('@')) : key);
+      const lobbyName = `sys.ON_ACTIVITY_LOADED.${activity}`;
+      if (audio.bgm(lobbyName)?.loop) {
+        const lobby = flatBgm(bgmLeaf(lobbyName));
+        if (lobby) slotBgm.lobby = lobby;
+      }
+      const combat = spec.combat;
+      if (combat && typeof combat.late === 'string' && combat.late && typeof combat.early === 'string' && combat.early) {
+        const late = flatBgm(bgmLeaf(`battle.ON_GAME_READY.${combat.late}`));
+        const early = flatBgm(bgmLeaf(`battle.ON_GAME_READY.${combat.early}`));
+        // Both or neither. One missing bank must not shift the indexes (0 = rounds 8+, 1 = rounds 1–7).
+        if (late && early) slotBgm.combatAlts = [late, early];
+      }
+      if (spec.unite === null) {
+        // [ASSUMED] Escaped levels that name no bgmEvent (第一期) keep the round's 开战 music. An explicit null, not a
+        // missing key: a missing key would fall back to the default season's 联防 track. literal() so resolveTemplate
+        // keeps the null — a plain null node is dropped.
+        slotBgm.unite = literal(null);
+      } else if (typeof spec.unite === 'string' && spec.unite) {
+        const uniteTrack = flatBgm(bgmLeaf(`battle.ON_GAME_READY.${spec.unite}`));
+        if (uniteTrack) slotBgm.unite = uniteTrack;
+      }
+      const slotBoss = {};
+      const bossIds = Object.keys(spec.bosses || {}).filter((id) => /^boss_\d+$/.test(id))
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+      for (const id of bossIds) {
+        const name = spec.bosses[id];
+        if (typeof name !== 'string' || !name) continue;
+        const bossTrack = flatBgm(bgmLeaf(`battle.ON_GAME_READY.${name}`));
+        if (bossTrack) slotBoss[id] = bossTrack;
+      }
+      if (Object.keys(slotBgm).length || Object.keys(slotBoss).length) built[key] = { bgm: slotBgm, bossBgm: slotBoss };
+    }
+    if (Object.keys(built).length) seasons = built;
+  }
   const sfxUi = {};
   for (const [name, spec] of Object.entries(UI_SFX)) { const l = soundLeaf(resolveSpec(spec, audio.bank)); if (l) sfxUi[name] = l; else notes.push(`UI SFX ${name}: no sound`); }
   const sfxBattle = {};
@@ -824,6 +884,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     audio: {
       bgm,
       bossBgm: Object.fromEntries(Object.entries(bossBgm).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))),
+      ...(seasons ? { seasons } : {}),
       voice,
       ...(voiceJp ? { voiceJp: voiceTree(VOICE_JP_LANG) } : {}),
       ...optionalTrees,

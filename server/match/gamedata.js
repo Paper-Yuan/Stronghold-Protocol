@@ -22,10 +22,17 @@ import { zjBondView, zjEquipCombos, overlayBondView } from '../../shared/zjBonds
 import { mergeData } from '../../shared/plugins/dataUtils.js';
 import { standInRecord } from '../../shared/standIn.js';
 import { MAX_OFFER_SLOTS } from './player/common.js';
+import { diyBringLimitsOf } from '../../shared/diyBring.js';
+import { equipmentCapacity } from '../../shared/itemRules.js';
 
 const own = (map, id) => (map && typeof map === 'object' && typeof id === 'string' && Object.hasOwn(map, id) && map[id] && typeof map[id] === 'object' ? map[id] : null);
 const numOr = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const posIntOr = (v, d) => (Number.isInteger(v) && v > 0 ? v : d);
+/** 规程's avatar thresholds (activity_table autoChessData.constData), for data without them. */
+export const AVATAR_WIN_STREAK = Object.freeze([3, 5]);
+export const AVATAR_BOSS_DAMAGE = Object.freeze([0.2, 0.5, 0.8]);
+/** An ascending list of positive numbers, else the fallback. @param {any} v @param {readonly number[]} d */
+const thresholdsOr = (v, d) => (Array.isArray(v) && v.length && v.every((x, i) => typeof x === 'number' && x > 0 && (i === 0 || x > v[i - 1])) ? v : d);
 
 /**
  * 湮灭模拟里**默认开启**的两条内容 mod（业主 2026-10-29）：名单与「显式压缺省」的判据都在
@@ -402,7 +409,9 @@ export class GameData {
   bossPoolHp(bossId, aliveCount, round) {
     const boss = this.boss(bossId);
     const diff = this.difficulty;
-    let base = boss && boss.bloodPoint && Number.isFinite(boss.bloodPoint[diff]) ? boss.bloodPoint[diff] : null;
+    // 规程 lists the pool per mode (bloodByMode: 规程等级 1–20 share a difficulty, not a pool); 盟约 per difficulty
+    let base = Number.isFinite(boss?.bloodByMode?.[this.modeId]) ? boss.bloodByMode[this.modeId] : null;
+    if (base == null && boss && boss.bloodPoint && Number.isFinite(boss.bloodPoint[diff])) base = boss.bloodPoint[diff];
     if (base == null && boss && boss.bloodPoint) base = Object.values(boss.bloodPoint).find((v) => Number.isFinite(v)) ?? null;
     if (base == null) base = 500000;
     return Math.max(1, Math.round(base * this.bossPoolShare(aliveCount)));
@@ -434,6 +443,21 @@ export class GameData {
 
   chess(id) { return own(this._chess, id); }
   item(id) { return own(this._items, id); }
+  /**
+   * The fused (二合一) items: every `canFuse` record's `fuseResult` (规程; empty in the 盟约 periods). The 同盟盟约速查
+   * row draws each operator's carried items as bars above its portrait — white for a normal item, yellow for a fused
+   * one (the owner, 2026-11-30, reading the official panel) — so MatchViews._boardOps sends only these 0/1 flags.
+   * Cached: the table is the version's and never changes.
+   * @returns {Set<string>}
+   */
+  fusedItemIds() {
+    if (!this._fusedItems) {
+      this._fusedItems = new Set();
+      for (const it of Object.values(this._items)) if (it && it.canFuse === true && typeof it.fuseResult === 'string') this._fusedItems.add(it.fuseResult);
+    }
+    return this._fusedItems;
+  }
+  // 我方 湮灭专属 mod：a bond switched off by the room's annMods reads as absent (GameData.annMod).
   bond(id) { return this._annModsOff.has(id) ? null : own(this._bonds, id); }
   band(id) { return own(this.raw.bands, id); }
   garrison(id) { return own(this.raw.garrisons, id); }
@@ -606,6 +630,8 @@ export class GameData {
     if (this.endless) return Infinity;
     return posIntOr(this.economy.equipPerChess, DEFAULTS.equipPerChess);
   }
+  /** 规程 / 装备册: per-form capacity (`equipSlotNum` on the record, else equipPerChess). */
+  equipSlots(id) { return equipmentCapacity(this.chess(id), this.equipPerChess); }
   /**
    * 无尽湮灭: 盟约叠层无层限制 — the layer writers take the gain whole instead of clamping it through
    * shared/constants.js layerGainRoom (player/economy.js addLayers).
@@ -615,6 +641,8 @@ export class GameData {
   get goldenCopies() { return posIntOr(this.economy.goldenCopies, DEFAULTS.goldenCopies); }
   get itemMergeCount() { return posIntOr(this.economy.itemMergeCount, DEFAULTS.itemMergeCount); }
   get leftoverKeptBands() {
+    if (this.raw.config?.version) return Object.values(this.raw.bands || {})
+      .filter(b => b.buffs?.some(buff => buff.key === 'coin_carry_over')).map(b => b.bandId);
     const ids = Array.isArray(this.economy.leftoverFundsKeptByBands) ? this.economy.leftoverFundsKeptByBands : DEFAULTS.leftoverFundsKeptByBands;
     const extra = Object.values(this.raw.bands || {}).filter(b => b.effectRef && ids.includes(b.effectRef)).map(b => b.bandId);
     return extra.length ? [...ids, ...extra] : ids;
@@ -1327,9 +1355,9 @@ export class GameData {
   }
 
   /**
-   * Official enemy multipliers of round r (config enemyScale: the PRTS table + 终极 speed ×1.15 from R3). `supplyHpMul`
-   * (only when ≠ 1: co-op 终极 R5–R15) = the share of hpMul from 补给线 / 补给线II (config `supplyHp`), effects whose
-   * `enemy_exclude` leaves out the 14 器物 hit-count keys — they take hpMul / supplyHpMul (archetypes.js `times`).
+   * Per-round enemy effects from config.enemyScale. `supplyHpMul` is the share of HP from effects that
+   * exclude hit-count 器物. Measured 规程 co-op rows also carry the additive ASPD (0 on 标准 / 险境 / 绝境) and
+   * the common exclusion list.
    */
   baseEnemyScale(r) {
     // 超限模拟（界面上叫「绝境模拟」）的 R1–R15 用**绝境**的数值曲线（业主 2026-10-19）。
@@ -1342,11 +1370,14 @@ export class GameData {
     const e = table && table[String(r)];
     if (!e || typeof e !== 'object') return { hpMul: 1, atkMul: 1, speedMul: 1 };
     const supply = numOr(e.supplyHp, 1);
+    const aspdAdd = numOr(e.aspdAdd, 0);
     return {
       hpMul: Math.max(0.01, numOr(e.hp, 1)),
       atkMul: Math.max(0, numOr(e.atk, 1)),
       speedMul: Math.max(0.01, numOr(e.speed, 1)),
       ...(supply > 0 && supply !== 1 ? { supplyHpMul: supply } : {}),
+      ...(aspdAdd !== 0 ? { aspdAdd } : {}),
+      ...(typeof e.excludeEffect === 'string' ? { roundEnemyExcludeEffect: e.excludeEffect } : {}),
     };
   }
 
@@ -1394,6 +1425,17 @@ export class GameData {
   }
 
   get lpCapPerRound() { return posIntOr(this.config.lpCapPerRound, DEFAULTS.lpCapPerRound); }
+  /**
+   * The avatar's 完美连胜 levels (§37.148): the streak lengths — rounds in a row without an LP loss — where level 1 and 2
+   * start. 规程's constData playerAvatarWinStreakThresholds ([3, 5]); a version without it takes 规程's values (the owner
+   * asked for the badge in every version).
+   */
+  get winStreakThresholds() { return thresholdsOr(this.config.constants?.playerAvatarWinStreakThresholds, AVATAR_WIN_STREAK); }
+  /**
+   * The avatar's 领袖伤害 levels (§37.148): the player's share of the round's leader pool where levels 1–3 start. 规程's
+   * constData playerAvatarBossDamageThresholds ([0.2, 0.5, 0.8], the BOSS_HIT tickers' steps); other versions likewise.
+   */
+  get bossDamageThresholds() { return thresholdsOr(this.config.constants?.playerAvatarBossDamageThresholds, AVATAR_BOSS_DAMAGE); }
   /**
    * Boss overtime (`bossTurnHpReduceTime` 150 / 1 LP per second): a server turn timer of turnInfoDataDict like
    * prepPhaseTime, so REAL seconds on the same clock as the boss level's 120 s maxPlayTime (combat limits are real
@@ -1456,6 +1498,35 @@ export class GameData {
       difficulties: Array.isArray(h.difficulties) ? h.difficulties : DEFAULTS.hiddenCore.difficulties,
     };
   }
+  /** 规程 noStack bonds have no hidden layer balance; covenant keeps its recorded rules. */
+  get regulationLayers() { return this.config.version?.family === 'regulation'; }
+
+  get regulationBondDraw() { return this.config.version?.rules?.bondDraw === 'regulation'; }
+
+  /** Per-tier 选择自编 caps, or null when this data has no CUSTOM_CHECK step and limit map. */
+  get diyBringLimits() { return diyBringLimitsOf(this.config); }
+
+  /** Official seconds of 选择自编 (enterSteps CUSTOM_CHECK `time`; 30 on 规程). */
+  customCheckSeconds() {
+    const steps = this.config?.timers?.enterSteps;
+    const step = Array.isArray(steps) ? steps.find((s) => s && s.step === 'CUSTOM_CHECK') : null;
+    const t = step && Number(step.time);
+    return Number.isFinite(t) && t > 0 ? t : 30;
+  }
+
+  /**
+   * Regulation: core bonds decide when present; otherwise all add-ons must be grey to exclude the operator.
+   * Official multiplayer recording BV1hmWL6fEmQ (00:13 / 01:20): 初雪 is banned with 谢拉格 grey and 协防 lit.
+   * Multiple cores retain the operator while any core is lit. Covenant keeps its original joint every-bond rule.
+   */
+  bondsExclude(rec, off) {
+    const bonds = Array.isArray(rec?.bonds) ? rec.bonds : [];
+    if (!this.regulationBondDraw) return bonds.length > 0 && bonds.every(b => off.has(b));
+    const core = bonds.filter(b => this.bond(b)?.isCore);
+    const relevant = core.length ? core : bonds;
+    return relevant.length > 0 && relevant.every(b => off.has(b));
+  }
+
   /**
    * Bond bans of a difficulty. 无尽湮灭 bans nothing (所有盟约干员不禁用); the 蚀流 tiers derive the counts from the mode's
    * own eligible pool instead of the fixed 5/7 of config.bans:
@@ -1482,7 +1553,9 @@ export class GameData {
     const b = this.config.bandDraft && typeof this.config.bandDraft === 'object' ? this.config.bandDraft : {};
     return {
       skipsPerPlayer: Number.isInteger(b.skipsPerPlayer) && b.skipsPerPlayer >= 0 ? b.skipsPerPlayer : DEFAULTS.bandDraft.skipsPerPlayer,
-      timeoutBandId: typeof b.timeoutBandId === 'string' && this.band(b.timeoutBandId) ? b.timeoutBandId : this.defaultBandId,
+      // a strategy this mode offers: the configured one, else the default band, else the mode's first (GitHub #1048:
+      // 规程's data named 盟约's band_bldsk, which 规程 does not have)
+      timeoutBandId: [b.timeoutBandId, this.defaultBandId].find((id) => typeof id === 'string' && this.bandAllowed(id)) ?? this.bandIds()[0] ?? this.defaultBandId,
     };
   }
 
@@ -1505,6 +1578,8 @@ export class GameData {
     if (!b) return false;
     // 惊变专属策略（data/bands.json `zjOnly: true`，例如「祀」）：只在炸惊模拟里出现（其他难度完全看不到）
     if (b.zjOnly === true && !this.zhajing) return false;
+    // 规程 turns a band off per mode (bands.json inactiveModeIds: 30 strategies are not offered in 极速模拟)
+    if (Array.isArray(b.inactiveModeIds) && b.inactiveModeIds.includes(this.modeId)) return false;
     const list = Array.isArray(b.modeTypeList) ? b.modeTypeList : null;
     if (!list) return true;
     return list.includes(this.isSolo ? 'SINGLE' : 'MULTI');

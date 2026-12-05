@@ -263,6 +263,12 @@ export function GameScreen() {
 
 // ---- match screen ----------------------------------------------------------------------------------------
 
+/**
+ * In-match theme this build ships: an opt-in stylesheet (`css/screens/crimson-troupe.css`), selected by
+ * 设置 → 局内皮肤. Any value outside this set — including `neutral` and retired themes — leaves the official HUD untouched.
+ */
+const INMATCH_THEMES = new Set(['crimson-troupe']);
+
 /** A card of a unit of the battle on screen: a unit's, or a crate's / turret's (a device card with its `unitId`, #228). */
 const inBattleCard = (d) => d?.kind === 'unit' || (d?.kind === 'device' && d.device?.unitId != null);
 
@@ -290,6 +296,23 @@ function MatchScreen() {
   const spectator = useStore((s) => isSpectating(s.room, s.me.playerId));
   const playerSettings = useSettings();
   const metricsSetting = playerSettings.combatMetrics === true;
+  // body carries the opt-in scope across match/draft/result and global modals; CSS never reads
+  // it as a geometry switch. Quality follows the real renderer preference for material fallback.
+  // The list mirrors UI_SKINS in ui/gameLogic/settings.js — only themes this build ships a
+  // stylesheet for (index.html links each css/screens/<id>.css) ever reach the attribute.
+  const themableSkin = INMATCH_THEMES.has(playerSettings.uiSkin) ? playerSettings.uiSkin : null;
+  useEffect(() => {
+    const skin = themableSkin;
+    const quality = playerSettings.quality === 'low' || playerSettings.compatMode === 'smooth' ? 'low' : 'high';
+    // Assign before the next browser paint as well as on a skin change; neutral is an explicit
+    // absence of the attribute, never a leftover theme from a previous settings value.
+    document.body.dataset.uiSkin = skin || '';
+    document.body.dataset.uiQuality = quality;
+    return () => {
+      delete document.body.dataset.uiSkin;
+      delete document.body.dataset.uiQuality;
+    };
+  }, [themableSkin, playerSettings.quality, playerSettings.compatMode]);
   // gameplay plugins (DESIGN §32.6): the HUD corner's MOD mark — re-rendered only when the room's content changes
   const modRoom = useStore((s) => (s.room?.content?.vanilla === false ? s.room : null), (a, b) => (a?.content ?? null) === (b?.content ?? null));
   // the room's spectator seats for the top bar's 观战席 capsule (ui/hud.js SpectatorPill; GitHub #120): room.state keeps coming

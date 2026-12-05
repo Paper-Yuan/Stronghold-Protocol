@@ -61,7 +61,11 @@ describe('room.kick (lobby)', () => {
   test('protocol: room.kick {seat, playerId} — a seat index and the confirmed player', () => {
     assert.equal(validateC2S({ t: 'room.kick', seat: 1, playerId: 'p_0123456789' }), null);
     assert.notEqual(validateC2S({ t: 'room.kick', seat: 1 }), null, 'the player is required');
-    assert.notEqual(validateC2S({ t: 'room.kick', seat: 9, playerId: 'p_0123456789' }), null);
+    // 席位上限是 MAX_SEATS_CAP（12 人房，room.setSeats 把它抬到 12；默认房仍是 MAX_SEATS=4），
+    // 所以协议层 0..11 结构合法、12 以上才是坏字段；「本房没有这个席位」由大厅按房内 maxSeats 拒
+    // （见下面 refusals 那条：空席位 / 越界席位都被 room.kick 拒）。
+    assert.equal(validateC2S({ t: 'room.kick', seat: 11, playerId: 'p_0123456789' }), null, 'a 12-seat room may name seat 11');
+    assert.notEqual(validateC2S({ t: 'room.kick', seat: 12, playerId: 'p_0123456789' }), null);
     assert.notEqual(validateC2S({ t: 'room.kick', seat: 1, playerId: '' }), null);
     assert.notEqual(validateC2S({ t: 'room.kick' }), null);
   });

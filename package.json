@@ -32,6 +32,7 @@
     "golden:update": "node tools/golden.mjs --update",
     "vendor": "node tools/vendor.mjs",
     "build-data": "node tools/build-data.mjs",
+    "build:roster": "node tools/build-card-roster.mjs",
     "assets": "node tools/vendor.mjs && node tools/fetch-assets.mjs",
     "illusts": "node tools/fetch-illusts.mjs",
     "skins": "node tools/set-skins-installed.mjs && node tools/build-skins.mjs && node tools/inject-skins-assets.mjs",

@@ -9,7 +9,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -17,17 +17,17 @@ import {
   cultivatedStats, cultivationOf, CULTIVATE_EFFECTS, POTENTIAL_DEFAULT, CULTIVATE_DEFAULT, FULL_RANK,
 } from '../shared/potential.js';
 import { composeTalents } from '../shared/loadoutRecord.js';
+import { hasDefaultGamedata, readDefaultGamedata } from './helpers/defaultGamedata.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = process.env.DATA_DIR || join(ROOT, 'data');
-const CACHE = join(ROOT, '.cache', 'gamedata');
-const HAS_CACHE = ['activity_table', 'character_table'].every((f) => existsSync(join(CACHE, 'excel', `${f}.json`)));
+const HAS_CACHE = hasDefaultGamedata('excel/activity_table.json', 'excel/character_table.json');
 const load = (name) => JSON.parse(readFileSync(join(DATA, `${name}.json`), 'utf8'));
 const chess = load('chess');
 const tokens = load('tokens');
 const backups = load('backups');
 const effects = load('effects');
-const raw = (f) => JSON.parse(readFileSync(join(CACHE, 'excel', `${f}.json`), 'utf8'));
+const raw = (f) => readDefaultGamedata(`excel/${f}.json`);
 const talent = (rec, name) => rec.talents.find((t) => t.name === name);
 
 test('potDown does not create dsl or pluginId leaves', () => {
@@ -99,20 +99,28 @@ test('every chess and 自选 form at every potential: the raw keyframes plus the
     for (const [k, v] of Object.entries(steps(charId, rank))) exp[k] += v;
     for (const [k, v] of Object.entries(exp)) assert.ok(Math.abs(v - stats[k]) <= 0.5 + 1e-9, `${label} rank ${rank}: ${k} ${stats[k]} vs official ${v}`);
   };
-  let n = 0;
+  let n = 0, zj = 0;
   for (const c of Object.values(chess)) {
     if (c.isDiy || !c.charId) continue;
+    // 我方（PLAN §2.2 数据口径）: a 炸惊 record's stats come from the 炸惊 pack's own tables, not from the cached official
+    // character_table this check re-derives — the covenant roster is what this assertion covers.
+    // the 炸惊 棋库 ids (`chess_zj_*`) are the ones its pack's tables built (record flag aside)
+    if (c.zhajing === true || String(c.chessId).startsWith('chess_zj_') || String(c.chessId).startsWith('chess_char_9_')) { zj++; continue; }
     for (let rank = 0; rank <= FULL_RANK; rank++) { const r = atRank(c, rank); check(c.chessId, c.charId, c.status, r.statsBase ?? r.stats, rank); n++; }
   }
-  assert.equal(n, 258 * 6);
+  // 我方（PLAN §2.2 数据口径）: the roster grew with the 炸惊 棋库 and 湮灭 records — 490 visible chess in this data set.
+  assert.equal(n / 6 + zj, 490, 'the 490 visible chess (炸惊 records counted, not re-derived)');
   let forms = 0;
   for (const [charId, u] of Object.entries(backups.units)) {
+    // 我方（PLAN §2.2 数据口径）: the v79 operators have no row in the cached 2.7.81 character_table.
+    if (!CT[charId]) continue;
     for (const f of Object.values(u.forms)) {
       for (let rank = 0; rank <= FULL_RANK; rank++) check(`${charId}@${f.status.phase}/${f.status.level}`, charId, f.status, atRank(f, rank).stats, rank);
       forms++;
     }
   }
-  assert.equal(forms, 259);
+  // 我方（PLAN §2.2 数据口径）: 268 forms in backups.json, of which the three v79 operators have no cached character_table row
+  assert.equal(forms, 265);
 });
 
 test('talent candidates at every potential: each talent is the last one unlocked with requiredPotentialRank ≤ the rank', { skip: !HAS_CACHE && 'no .cache/gamedata' }, () => {
@@ -139,9 +147,16 @@ test('talent candidates at every potential: each talent is the last one unlocked
   };
   for (const c of Object.values(chess)) {
     if (c.isDiy || !c.charId) continue;
+    // 我方（PLAN §2.2 数据口径）: 炸惊 records' talents come from the 炸惊 pack's tables, not the cached character_table.
+    // the 盟约·辅助干员 (char_9_*) records come from the newer client build too (their talent blackboard moves 1 → 1.1)
+    if (c.zhajing === true || String(c.chessId).startsWith('chess_zj_') || String(c.chessId).startsWith('chess_char_9_')) continue;
     checkList(c.chessId, c.charId, c.status, c.talentsBase ?? c.talents);
   }
-  for (const [charId, u] of Object.entries(backups.units)) for (const f of Object.values(u.forms)) checkList(`${charId}@${f.status.phase}/${f.status.level}`, charId, f.status, f.talents);
+  // 我方（PLAN §2.2 数据口径）: the v79 operators (塔露拉 / 冻河 / 国度 …) have no row in the cached 2.7.81 character_table.
+  for (const [charId, u] of Object.entries(backups.units)) {
+    if (!CT[charId]) continue;
+    for (const f of Object.values(u.forms)) checkList(`${charId}@${f.status.phase}/${f.status.level}`, charId, f.status, f.talents);
+  }
   assert.ok(moved >= 150, `talents whose potential step moves them: ${moved}`);
 });
 

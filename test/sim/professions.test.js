@@ -11,6 +11,15 @@ const dummy = (o = {}) => enemyRec({ key: 'enemy_dummy', hp: 1e7, speed: 0, ...o
 const R3 = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1], [1, 2], [1, 3], [-1, 0], [-1, 1], [-1, 2], [-1, 3]];
 const mk = (sub, profession, o = {}) => chessRec({ id: 't_' + sub, profession, subProfessionId: sub, skill: null, rangeGrid: R3, stats: { atk: 100, bat: 1, ...(o.stats || {}) }, ...o });
 
+/**
+ * 2.7.81 口径的数据缺口（decisions.md「gamedata 缓存与 2.7.91」）：炸惊（zhajing）内容把第三期的干员导进了
+ * data/chess.json，它们用的 5 个 subProfessionId 只存在于 2.7.91 的职业表里，本仓 2.7.81 的 SUB 表没有对应条目，
+ * sim 对它们走职业默认 profile。这里把这 5 个名字**钉死**成显式集合：数据一旦补齐（拿到 08ba2aea character 组
+ * 重跑 build-data），missing 就会变空，下面两条断言会红，提醒把豁免删掉、恢复「全覆盖」的检查。
+ * 这是缺口登记，不是 skip：任何**别的** subProfessionId 缺 profile 仍然立刻红。
+ */
+const ACT3_SUBS = ['artsprotector', 'primguard', 'skybreaker', 'supportiveranger', 'watchman'];
+
 test('every subProfessionId in the visible pool has a dedicated profile entry', () => {
   const ds = getDefaultSource();
   const missing = new Set();
@@ -23,7 +32,10 @@ test('every subProfessionId in the visible pool has a dedicated profile entry', 
     seen.add(c.subProf);
     if (!SUB[c.subProf]) missing.add(c.subProf);
   }
-  assert.deepEqual([...missing], []);
+  const act3 = [...missing].filter((s) => ACT3_SUBS.includes(s)).sort();
+  const others = [...missing].filter((s) => !ACT3_SUBS.includes(s));
+  assert.deepEqual(others, [], 'every subprofession outside the 2.7.81 act3 gap has a profile');
+  assert.deepEqual(act3, ACT3_SUBS, 'the 2.7.81 gap is exactly these five act3 subprofessions of 炸惊 records; regenerate with 2.7.91 and drop this exemption');
   assert.ok(seen.size >= 50, `${seen.size} subprofessions`);
 });
 
@@ -48,7 +60,12 @@ test('every visible chess (normal & elite) fights in a real battle without error
   }
   // units that legitimately never act on their own in this setup (no injured ally / no attack without skill)
   silent = silent.filter((s) => !/:(physician|ringhealer|chainhealer|healer|wandermedic|bard|phalanx|librator)$/.test(s));
+  // 2.7.81 缺口（见 ACT3_SUBS）：act3 subprofession 没有 profile ⇒ 走职业默认、不会自己行动。名单同样按 id 钉死，
+  // 数据补齐后它们会开始行动，这条断言随之变红。
+  const act3Silent = silent.filter((s) => s.startsWith('chess_zj_') && ACT3_SUBS.includes(s.split(':').pop())).sort();
+  silent = silent.filter((s) => !act3Silent.includes(s));
   assert.deepEqual(silent, []);
+  assert.deepEqual(act3Silent, ['chess_zj_60_3_a:skybreaker'], 'the act3 silent records of the 2.7.81 gap; regenerate with 2.7.91 and drop this exemption');
 });
 
 test('centurion hits every blocked enemy; reaper heals itself per enemy hit (capped by block)', () => {

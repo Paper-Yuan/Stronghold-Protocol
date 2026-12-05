@@ -12,6 +12,9 @@
 //       problem. Missing strings are listed for a pack that declares `complete` (English) or with --list; --stale
 //       lists entries no code uses and no complete pack has (obsolete). --strict exits 1 on an error, or when a
 //       complete pack misses a msgid. A partial pack is fine: what it lacks falls back (docs/I18N.md).
+//       --delta[=<file>] (PLAN §2.8): compare against test/fixtures/i18n-missing-baseline.json — a msgid that file already
+//       lists as missing is not a failure (the v0.4.2 merge's frozen UI carries a backlog), only a NEW one is; --strict
+//       then exits 1 on a new gap alone.
 //   node tools/i18n.mjs template <code> [--fill <code>]
 //       write a pack skeleton public/i18n/<code>.json: a `_meta` manifest to fill in and every msgid with an empty
 //       value (--fill: the values of another pack, e.g. --fill en). An existing pack keeps its translations and
@@ -178,7 +181,21 @@ function skipReason(node, ancestors, aliases = new Map()) {
     if (a.type === 'CallExpression') {
       if (isConsoleCall(a) || isLogCall(a)) return 'console';
       const name = calleeName(a);
-      if (a.callee.type === 'Identifier' && SKIP_CALLS.has(aliases.get(name) ?? name)) return 'in-call';
+      const kind = a.callee.type === 'Identifier' ? (aliases.get(name) ?? name) : null;
+      if (kind && SKIP_CALLS.has(kind)) {
+        // A msgid call whose msgid is computed — t(flag ? '甲' : '乙'), t(TABLE[k] || '其他'), t(pick()) — or a
+        // template with expressions: extract cannot see a key there, so list the Chinese literals inside that
+        // argument as unwrapped (the guard in test/i18n.test.js) instead of hiding them as consumed by the call.
+        // A params value (`t('…', { m: '单人' })`) is not the msgid and stays in-call.
+        if (kind === 'tc' || MSGID_CALLS.has(kind)) {
+          const arg = a.arguments[kind === 'tc' ? 1 : 0];
+          const computed = arg && (arg === node
+            ? node.type === 'TemplateLiteral' && node.expressions.length > 0
+            : ancestors.includes(arg));
+          if (computed) continue;
+        }
+        return 'in-call';
+      }
     }
     if (a.type === 'NewExpression' && a.callee.type === 'Identifier' && /Error$/.test(a.callee.name)) return 'error';
     if (a.type === 'ThrowStatement') return 'error';
@@ -686,6 +703,18 @@ export function checkPack(json, used, known) {
   return { total: used.size, translated, missing, errors, obsolete };
 }
 
+/** The delta gate's baseline: per pack, the msgids already known to be missing when the merge landed (PLAN §2.8). */
+const DELTA_BASELINE = 'test/fixtures/i18n-missing-baseline.json';
+function readDeltaBaseline(flags) {
+  const rel = typeof flags.delta === 'string' ? flags.delta : DELTA_BASELINE;
+  const abs = path.resolve(ROOT, rel);
+  if (!existsSync(abs)) return { byLang: new Map(), where: rel };
+  const json = JSON.parse(readFileSync(abs, 'utf8'));
+  const byLang = new Map();
+  for (const [k, v] of Object.entries(json)) if (!k.startsWith('_') && Array.isArray(v)) byLang.set(k, new Set(v));
+  return { byLang, where: rel };
+}
+
 async function cmdCheck(flags) {
   const paths = flags._.filter((a) => !isLangArg(a));
   const files = listFiles(paths.length ? paths : DEFAULT_ROOTS, { sim: true });
@@ -698,6 +727,7 @@ async function cmdCheck(flags) {
   if (!codes.length) codes = ['en'];
   const known = new Set(used.keys());
   for (const { pack, json } of byLang.values()) if (pack.manifest.complete) for (const k of Object.keys(json)) if (!k.startsWith('_')) known.add(k);
+  const delta = flags.delta ? readDeltaBaseline(flags) : null;
   let failed = false;
   for (const s of skipped) {
     if (!flags.all && !codes.some((c) => s.where.includes(`/${c}`))) continue;
@@ -717,12 +747,19 @@ async function cmdCheck(flags) {
     const r = checkPack(json, used, known);
     const complete = pack.manifest.complete;
     for (const e of r.errors) console.log(`error    ${where}: ${e}`);
-    if (complete || flags.list) for (const [m, w] of r.missing) console.log(`missing  ${w.padEnd(40)} ${m.replace(/\n/g, '⏎')}`);
+    // --delta (PLAN §2.8): a msgid this build's baseline already lists as missing is not a failure of this change;
+    // only a NEW gap is. The full list stays available with --list.
+    const base = delta ? (delta.byLang.get(code) ?? new Set()) : null;
+    const fresh = base ? r.missing.filter(([m]) => !base.has(m)) : r.missing;
+    if (base) {
+      for (const [m, w] of fresh) console.log(`missing  ${w.padEnd(40)} ${m.replace(/\n/g, '⏎')}  (new vs ${delta.where})`);
+      if (complete && !fresh.length && r.missing.length) console.log(`note     ${where}: ${r.missing.length} msgids missing as in the baseline (delta gate)`);
+    } else if (complete || flags.list) for (const [m, w] of r.missing) console.log(`missing  ${w.padEnd(40)} ${m.replace(/\n/g, '⏎')}`);
     if (flags.stale) for (const k of r.obsolete) console.log(`unused   ${k.replace(/\n/g, '⏎')}`);
     const pct = r.total ? Math.floor((r.translated / r.total) * 1000) / 10 : 100;
     console.log(`${where} (${pack.manifest.name}, ${code}${complete ? ', complete' : ''}): ${r.total} msgids used, ${r.translated} translated (${pct} %), ${r.missing.length} missing`
       + `, ${r.errors.length} errors${r.obsolete.length ? `, ${r.obsolete.length} unused` : ''}${pack.manifest.compatible ? '' : `; made for app ${pack.manifest.app}`}`);
-    if (r.errors.length || (complete && r.missing.length)) failed = true;
+    if (r.errors.length || (complete && fresh.length)) failed = true;
   }
   if (flags.strict && failed) process.exitCode = 1;
 }

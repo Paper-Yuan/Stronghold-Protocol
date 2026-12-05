@@ -1,7 +1,8 @@
 // Bottom shop bar (research 06 §11.2 / D3): LEVEL card (upgrade price hex, 升级), 3–5 operator cards
 // (tier chip, price hex with discount/markup colours, portrait, bonds — a bond the mode never activates struck through,
 // 本局禁用 — class, frozen overlay, sold state,
-// merge progress), the item card, the funds card with ✕ 收起; above it 剩余可放置角色, 冻结/解冻 and 刷新.
+// merge progress), the item card, the funds card with ✕ 收起; above it 剩余可放置角色, 冻结/解冻 (谢幕/返场 under
+// the opt-in crimson-troupe skin) and 刷新.
 // Buying and upgrading take two taps (research 09 §5 / §6.5, official `EventOnFirstClick` → `EventOnConfirm` /
 // `EventOnUpgrade`): the first tap selects a card — it lifts and enlarges, its detail opens and it shows 确认购买
 // (无法购买 + the reason when it cannot be bought) — and a second tap on the same card buys it; the LEVEL card's first
@@ -61,10 +62,10 @@ export function mergeHint(priv, chessId) {
 }
 
 /**
- * Whether a shop card shows its frost: its own slot's `frozen` (m.private shop.slots[i].frozen) — the 冻结 toggle copies onto
+ * Whether a shop card shows its frost: its own slot's `frozen` (m.private shop.slots[i].frozen) — the freeze toggle copies onto
  * every unsold slot, and 梓兰's 猎头顾问 freezes ONE copied card with every active refresh while the toggle stays off
  * (GitHub #354: the bar drew only the toggle, so the frozen card showed no frost) — or the toggle itself (a frame without
- * per-slot flags). The 冻结 button and the bar's frame keep following the toggle alone.
+ * per-slot flags). The toggle button and the bar's frame keep following the toggle alone.
  */
 export const slotFrozen = (slot, toggle = false) => !!slot?.frozen || !!toggle;
 
@@ -359,13 +360,21 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
   }
 
   const hk = { refresh: hotkeyLabelOf('refresh'), freeze: hotkeyLabelOf('freeze') }; // the player's keys (设置 → 快捷键)
+  // The toggle's wording follows the opt-in theatre skin only: body[data-ui-skin] is the scope the match screen
+  // sets (screens/game.js), and every other skin — and the default — keeps 冻结 / 解冻 untouched. Each arm keeps
+  // its own literal t() so tools/i18n.mjs still sees both sets of msgids.
+  const theatre = document.body.dataset.uiSkin === 'crimson-troupe';
+  const freezeLabel = theatre ? (frozen ? t('返场') : t('谢幕')) : (frozen ? t('解冻') : t('冻结'));
+  const freezeTip = theatre
+    ? (frozen ? t('返场商店 · {key}', { key: hk.freeze }) : t('谢幕商店（下回合保留） · {key}', { key: hk.freeze }))
+    : (frozen ? t('解冻商店 · {key}', { key: hk.freeze }) : t('冻结商店（下回合保留） · {key}', { key: hk.freeze }));
   return html`<section class=${cx('shopbar', frozen && 'is-frozen', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed')} ref=${barRef} aria-label=${t('调度中心')}>
     <div class="shopbar__tools">
       <span class="shopbar__remain">${t('剩余可放置角色：')}<b class=${cx('num', remaining === 0 && 't-orange')}>${remaining}</b></span>
       <button type="button" class=${cx('toolbtn', 'toolbtn--ice', frozen && 'is-on')} disabled=${!!frzReason} onClick=${onFreeze}
-        title=${frzReason || (frozen ? t('解冻商店 · {key}', { key: hk.freeze }) : t('冻结商店（下回合保留） · {key}', { key: hk.freeze }))}>
+        title=${frzReason || freezeTip}>
         <${Img} src=${uiUrl(data.get('assets'), frozen ? 'shopPanel/frozen_icon2' : 'shopPanel/frozen_icon')} class="toolbtn__img" fallback=${html`<${Icon} name="snow" />`} />
-        <span>${frozen ? t('解冻') : t('冻结')}</span><kbd>${hk.freeze}</kbd>
+        <span>${freezeLabel}</span><kbd>${hk.freeze}</kbd>
       </button>
       <button type="button" class="toolbtn toolbtn--amber" disabled=${!!refReason || refreshBusy} onClick=${onRefresh} title=${refReason || (refreshBusy ? t('正在刷新…') : t('刷新商店 · {key}', { key: hk.refresh }))}>
         <${Img} src=${uiUrl(data.get('assets'), 'shopPanel/refresh_icon')} class="toolbtn__img" fallback=${html`<${Icon} name="refresh" />`} />

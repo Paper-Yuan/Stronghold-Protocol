@@ -2,9 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { bankPool, indexAudio } from '../tools/assets/audio.mjs';
 import { buildPlan } from '../tools/assets/plan.mjs';
 import { resolveTemplate, collectLeaves } from '../tools/assets/manifest.mjs';
+import { versionAudioData } from '../tools/assets/versions.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../data/assets.json', import.meta.url), 'utf8'));
 const official = new URL('../.cache/gamedata/excel/audio_data.json', import.meta.url);
@@ -54,15 +56,24 @@ test('every generated attack/hit reference resolves to a valid pool and its sele
   }
   // 0.3.1 release fetch-assets: 952 (+ 琳琅诗怀雅 S3, 刻俄柏, 风丸 attacks and 松果's hit); 0.3.2 (#848, DESIGN §35.38): + the 26
   // plain mode-bank slots on 19 operators, and 弑君者 / 莱伊 / 望 / 灰毫's normal attack from their mode-0 banks
-  // The four-version art union adds nine references to installed sounds and 46 official pool records.
-  assert.equal(refs, 987);
-  assert.equal(Object.keys(pools).length, 1013);
+  // The four-version art union adds nine references to installed sounds and 46 official pool records; the online
+  // regeneration of 2026-11-03 (DESIGN §37.93) adds the attack / hit files of 16 第一期 operators and 2 enemies (+37).
+  // 上游 0.4.2 另把 规程（act3）的本地 AudioClips 与固定 bank 名并进「五版本并集」，其中 第三期下半 (2026-12-02)
+  // 加 16 个引用（镜匠、截云、莫菲丝、卡尔顿、乌萨斯突击者队长、联合政府军犬pro 的 attack / hit 与其模式 bank）
+  // 与 16 个 pool —— 这些属于本仓不生成的 act3 数据，见下一条口径。
+  // 计数口径：本仓生成的数据 = 四个官方时期（盟约四期）+ 超限 / 炸惊 / 湮灭 的内容集；上游 0.4.2 的
+  // 1291 / 1278 是「五个时期（含规程 第三期下半）」的并集，本仓规程休眠（PLAN §2 裁决 3：不生成、不登记
+  // act3）所以对不上。1056 / 1045 是 2026-12-05 0.4.2 数据重生成后按本清单重新点出的实测值，
+  // 与合并前基线（pre-0.4.2-merge）逐位相同 —— 合并没有改动音频引用。登记 act3 重生成数据后这条会红，
+  // 届时按新数据再点一遍。
+  assert.equal(refs, 1056);
+  assert.equal(Object.keys(pools).length, 1045);
   const p = pools[units.char_4064_mlynar.attackPools[2]];
   assert.equal(p.sounds['player/p_imp/p_imp_loyalsword_h.mp3'].delay, 0.1);
 });
 
 test('all exported pools match the cached official bank limits, pitches and delays', { skip: !existsSync(official) }, () => {
-  const raw = JSON.parse(readFileSync(official, 'utf8'));
+  const raw = versionAudioData(fileURLToPath(new URL('..', import.meta.url)), JSON.parse(readFileSync(official, 'utf8')));
   const banks = new Map(raw.soundFXBanks.map(b => [b.name, b]));
   for (const [id, pool] of Object.entries(manifest.audio.sfx.pools)) {
     const bank = banks.get(id);

@@ -9,9 +9,10 @@ import { PHASE, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
 import { creditedKillsOf } from '../../sim/spec.js';
 import { buildBossWave, bountySpawns } from '../waves.js';
-import { bossPoolHp, SharedBossPool, CreditPool, hiddenEligible, BOSS_HIT_STEPS } from '../finalAssault.js';
+import { bossPoolHp, SharedBossPool, CreditPool, hiddenEligible, BOSS_HIT_STEPS, bossLayerGainsEnabled } from '../finalAssault.js';
+import { cleanLeaderOps, syncFieldLeaderOps, leaderTopRows } from '../leaderRank.js';
 import { FieldRunner, HeadlessPacer, syntheticResult, BOSS_SILENCE_MS, CATCHUP_TICKS_PER_INTERVAL , GAME_SPEED } from '../fields.js';
-import { FLOW_TICKER_PRIORITY, BOSS_CLOCK_MS, DELAYS } from './common.js';
+import { FLOW_TICKER_PRIORITY, BOSS_CLOCK_MS, DELAYS, applyTempLayers, commitBattleLayerGains } from './common.js';
 import { wantsRelicDraft } from './relicDraft.js';
 import { buildInfiniteBossWave, isInfiniteBossRound } from '../infiniteWaves.js';
 import { partyBossHpMul } from '../../../shared/infiniteMode.js';
@@ -103,6 +104,11 @@ export class MatchBoss {
       },
     });
     this.bossPool = pool;
+    // the operator tally of the leader ranking lives on this pool, every version (§37.149: the owner asked for it in 盟约
+    // too; 规程 only from §37.124). A new pool (the hidden round) starts empty.
+    pool.ops = new Map();
+    // 我方（GitHub #845）: the Hidden Core draws its own pairs and sides, a re-plan keeps intact pairs — see
+    // phases.js _drawBossPairs (the same draw _planBossWaves uses, so a departure here cannot reshuffle the plan).
     const groups = this._drawBossPairs();
     const reuse = this.bossWaves && this.bossWaves.length === groups.length && this.bossWaves.every((w, i) => w.players.join() === groups[i].map((p) => p.playerId).join());
     this.fields = groups.map((g, i) => {
@@ -146,8 +152,9 @@ export class MatchBoss {
         // the round's enemy effects for the leaders' mid-fight summons (server/sim/content/bosses.js summonMods)
         // 湮灭模拟: the mode's own flags — a boss/hidden field carries the 致命级 terrain and the chaotic targeting, no fog
         // 炸惊模拟: layer gains stay ON during a boss / hidden field (`!!gd.zhajing` — the reference build's rule); every
-        // other mode keeps the official `false`. flags.layerGainsEnabled gates Battle.addLayers and the settle bound.
-        flags: { layerGainsEnabled: !!this.gd.zhajing, ...this.gd.dp, enemyScale: this.gd.enemyScale(this.round), ...(this.isInfinite ? { overlimit: true, ...(this.gd.bondLayerCap ? { bondLayerCap: this.gd.bondLayerCap } : {}) } : {}), ...(this.gd.annihilation ? this.gd.annihilationFlags(hidden ? 'hidden' : 'boss', this.round) : null), ...(this.gd.zhajingFlags ? this.gd.zhajingFlags() : null), ...(this.enemyJibianCards && this.enemyJibianCards.length ? { enemyJibian: this.enemyJibianCards.slice() } : null), ...(forgeByPlayer ? { forgeByPlayer } : null) },
+        // other mode keeps the official `false`, unless its version config turns them on (bossLayerGainsEnabled: 规程).
+        // flags.layerGainsEnabled gates Battle.addLayers and the settle bound.
+        flags: { layerGainsEnabled: !!this.gd.zhajing || bossLayerGainsEnabled(this.gd), ...this.gd.dp, enemyScale: this.gd.enemyScale(this.round), ...(this.isInfinite ? { overlimit: true, ...(this.gd.bondLayerCap ? { bondLayerCap: this.gd.bondLayerCap } : {}) } : {}), ...(this.gd.annihilation ? this.gd.annihilationFlags(hidden ? 'hidden' : 'boss', this.round) : null), ...(this.gd.zhajingFlags ? this.gd.zhajingFlags() : null), ...(this.enemyJibianCards && this.enemyJibianCards.length ? { enemyJibian: this.enemyJibianCards.slice() } : null), ...(forgeByPlayer ? { forgeByPlayer } : null) },
         fieldId,
         enemyOverrides: wave.overrides,
         waveId: wave.templateId,
@@ -264,15 +271,26 @@ export class MatchBoss {
    * A boss field's shared-pool damage, as reported cumulatively by its client (`by`: per player) — credited up to the
    * plausibility budget of the field clock; the rest is credited by later reports / the boss clock (`bossReported`).
    */
-  _creditBoss(f, cum, by) {
+  _creditBoss(f, cum, by, ops) {
     const pool = this.bossPool;
     const reported = Number(cum);
     // the team LP ran out first: the run failed at that moment (PRTS "…使目标生命值扣除至0，则无视倒计时直接失败"), so
     // damage reported afterwards — in flight, or rounded up in the final b.result — changes nothing (user playtest #6)
     if (!pool || !Number.isFinite(reported) || this._finalEnding === 'forced') return;
-    if (!f.bossReported || reported > f.bossReported.cum) f.bossReported = { cum: reported, by: by && typeof by === 'object' ? { ...by } : null };
+    if (!f.bossReported || reported > f.bossReported.cum) {
+      const next = { cum: reported, by: by && typeof by === 'object' ? { ...by } : null };
+      // a later report with no `ops` keeps the previous split; an explicit list replaces it (an empty list clears)
+      next.ops = Array.isArray(ops) ? cleanLeaderOps(ops) : (f.bossReported && Array.isArray(f.bossReported.ops) ? f.bossReported.ops : null);
+      f.bossReported = next;
+    } else if (Array.isArray(ops) && f.bossReported) {
+      f.bossReported.ops = cleanLeaderOps(ops);
+    }
+    f.opsReport = f.bossReported && Array.isArray(f.bossReported.ops) ? f.bossReported.ops : null;
     const c = Math.min(reported, this._bossDmgBudget(f));
-    if (!(c > f.bossAcked)) return;
+    if (!(c > f.bossAcked)) {
+      this._syncLeaderOps(f);
+      return;
+    }
     const delta = c - f.bossAcked;
     f.bossAcked = c;
     let attributed = 0;
@@ -290,6 +308,29 @@ export class MatchBoss {
       if (pid) f.bossBy[pid] = (f.bossBy[pid] || 0) + (delta - attributed);
       pool.damage(pid, delta - attributed);
     }
+    this._syncLeaderOps(f);
+  }
+
+  /** Fold this field's operator rows into the current pool. No-op without the pool's operator map. */
+  _syncLeaderOps(f) {
+    if (!f || !this.bossPool || !this.bossPool.ops || this._finalEnding === 'forced') return;
+    syncFieldLeaderOps(this.bossPool, f);
+  }
+
+  /**
+   * The public top 3. Server-run fields are folded here so a tick that dealt damage shows up even when no
+   * client report arrived. The cursor makes a second read add nothing.
+   */
+  _leaderTopView() {
+    const pool = this.bossPool;
+    if (!pool || !pool.ops) return [];
+    if (this._finalEnding !== 'forced') {
+      for (const f of this.fields) this._syncLeaderOps(f);
+    }
+    return leaderTopRows(pool, (pid) => {
+      const ps = this.players.get(pid);
+      return ps && Number.isInteger(ps.seat) ? ps.seat : 1e9;
+    });
   }
 
   /** A boss field's LP cost (leaks × lpr + leader LP effects): `cumulative` totals from its client, deltas from the server run. */
@@ -583,6 +624,9 @@ export class MatchBoss {
 
   _bossTick(runner) {
     this._applyOvertime(runner.time);
+    if (this.bossPool && this.bossPool.ops && this._finalEnding !== 'forced') {
+      for (const f of this.fields) this._syncLeaderOps(f);
+    }
     if (this.teamLp <= 0 && this.bossPool.hp > 0) runner.forceAll('forced');
     // client-side combat with every boss field on the server: humans that reconnect / watch run display replicas
     // whose LocalBossPool follows b.pool
@@ -613,6 +657,7 @@ export class MatchBoss {
         const pp = res.perPlayer && res.perPlayer[pid];
         const ps = this.players.get(pid);
         if (pp) this.lastResults.set(pid, pp);
+        if (ps) applyTempLayers(this.gd, ps, pp);
         if (pp && ps) {
           ps.stats.dmgDealt += Number(pp.damageDealt) || 0;
           ps.stats.kills += Number(pp.killed) || 0;
@@ -628,7 +673,13 @@ export class MatchBoss {
             && this._bossLeaksAgree(f, res, pid);
           this._settleBossBounties(ps, pp, perfect);
         }
-        if (pp && ps) this.dispatch(ps, 'onBattleResult', { result: pp, lpLoss: 0, perfect: !!pp.perfect, boss: true });
+        if (pp && ps) {
+          // Same keeper as SETTLE. The battle (or a validated client report) already applied the flag: 盟约 reports
+          // an empty map, 规程 reports what the fight added. Temporary layers stay on their own ledger above.
+          commitBattleLayerGains(this.gd, ps, pp.layerGains, (p, ev, ctx) => this.dispatch(p, ev, ctx));
+          this.dispatch(ps, 'onBattleResult', { result: pp, lpLoss: 0, perfect: !!pp.perfect, boss: true });
+          ps.recompute();
+        }
       }
     }
     this._syncTeamLp();

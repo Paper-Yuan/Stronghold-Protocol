@@ -139,9 +139,10 @@ const VERSION_ONLY_SHANG = Object.freeze(Object.entries({
   use_equip_add_goods_rule_with_refresh_shop: 'effects: eff_acarm075 eff_acgarm075 | items: chess_item_5_03_e_a chess_item_5_03_e_b',
   use_equip_give_char_to_player_most_bond: 'effects: eff_acarm109 eff_acgarm109 | items: chess_item_5_04_e_a chess_item_5_04_e_b',
 }).map(([key, spec]) => ({ key, records: rec(spec) })));
-// 第二期上半 V2_1's 远见 (visiShip) carries two discount keys no code reads, bond_layer_char_goods_price_bond_discount
+// 第二期上半 V2_1's 远见 (visiShip) carries two discount keys the default data lacks, bond_layer_char_goods_price_bond_discount
 // (V2_1 only) and bond_layer_char_goods_price_discount (also 上半's 100-layer key), not V2_2's
-// bond_multi_layer_char_goods_price_bond_discount: its 80 / 150-layer discounts are inert there until M2 (DESIGN §35.22.5).
+// bond_multi_layer_char_goods_price_bond_discount. Since 0.3.2's M2 port bonds/addon/meta.js reads both (they are no longer
+// inert): 80 layers 远见 chess −1, 150 layers every chess a further −1, stacking (§37.343).
 const VERSION_ONLY_V21 = Object.freeze(Object.entries({
   bond_layer_char_goods_price_bond_discount: 'bonds: visiShip | effects: bondeffect_visi',
   bond_layer_char_goods_price_discount: 'bonds: visiShip | effects: bondeffect_visi',
@@ -183,6 +184,10 @@ const MISSING_KEYS = Object.freeze({
     'zj_fuuka_sees_deploy', 'zj_si_grant_chyue', 'zj_si_spend_sui',
   ],
 });
+// 规程: a new season, not a sub-version of 盟约. Each sub-version's inventory of mechanics no code handles yet is a
+// fixture (V3_1 round 67, V3_1_1 round 96); an entry leaves it when its handler lands.
+const REGULATION = Object.freeze({
+});
 
 for (const dir of VERSION_DIRS) {
   test(`${path.relative(ROOT, dir) || dir}: historical field gaps stay visible, without the modern raid idle trigger`, () => {
@@ -190,6 +195,11 @@ for (const dir of VERSION_DIRS) {
     const { findings, missingBuffKeys } = audit(getData({ log: QUIET }), data, { reads: codeReads(), keys: codeBuffKeys() });
     const rel = path.relative(ROOT, dir).split(path.sep).join('/');
     if (MISSING_KEYS[rel]) assert.deepEqual(missingBuffKeys.map((k) => k.key), MISSING_KEYS[rel], `${rel}: code-named keys it lacks`);
+    if (REGULATION[rel]) {
+      assert.deepEqual(findings.map(({ reads, refs, ...f }) => f), REGULATION[rel].findings, `${rel}: field gaps (fixture)`);
+      assert.deepEqual(missingBuffKeys.map((k) => k.key), REGULATION[rel].missingBuffKeys, `${rel}: code-named keys it lacks (fixture)`);
+      return;
+    }
     if (data.config?.season !== 'act1autochess') {
       // Same-season data has no field gap — unless the default data gained a play set's fields after the version was
       // frozen. Those are registered with a reason in docs/research/versions/blackboard-review.json (the registry the
@@ -213,6 +223,7 @@ for (const dir of VERSION_DIRS) {
     const rel = path.relative(ROOT, dir).split(path.sep).join('/');
     const want = VERSION_ONLY[rel];
     const got = versionOnlyKeys(getData({ log: QUIET }), loadData(dir, { log: QUIET }), NAMES);
+    if (REGULATION[rel]) { assert.deepEqual(got, REGULATION[rel].versionOnlyKeys, `${rel}: season keys no code names yet (fixture)`); return; }
     for (const { key } of want || []) assert.ok(NAMES.has(key), `${rel}: ${key} needs a handler`);
     assert.deepEqual(got, [], `${rel}: unknown historical keys`);
   });
@@ -220,7 +231,7 @@ for (const dir of VERSION_DIRS) {
   test(`${path.relative(ROOT, dir) || dir}: its fields under keys the default data also has are exactly the known ones`, () => {
     const rel = path.relative(ROOT, dir).split(path.sep).join('/');
     const got = versionOnlyFields(getData({ log: QUIET }), loadData(dir, { log: QUIET }), new Map()).map(({ reads, ...f }) => f);
-    assert.deepEqual(got, VERSION_ONLY_FIELDS[rel] ?? [], `${rel}: version-only fields (list them for M2)`);
+    assert.deepEqual(got, REGULATION[rel]?.versionOnlyFields ?? VERSION_ONLY_FIELDS[rel] ?? [], `${rel}: version-only fields (list them for M2)`);
   });
 }
 

@@ -207,7 +207,12 @@ export function formatBondEffect(bond, layers = 0, opts = null) {
       // a layer-scaled chance (迅捷 / 不屈 base_prob + prob_per_stack, 奇迹 baseprob + prob) stops at 100 % like the sim's
       // min(1, …) (bonds/addon procChance, meta.js 奇迹) — the card read 124 % at 266 layers (GitHub #108)
       const chance = /prob/i.test(`${p.base}|${p.perStack}`);
-      values[p.index] = chance ? Math.max(0, Math.min(1, raw)) : raw;
+      let v = chance ? Math.max(0, Math.min(1, raw)) : raw;
+      // 上游 v0.4.2（DESIGN §37.208）：官方 descParamMax 是这一项数字自己的上限（萨尔贡 60%、概率类 100%），
+      // 印出来的值不得超过它。`max` 只在官方给了正数时才存在（tools/build-data.mjs 只写 descParamMax > 0 的项），
+      // 所以没有该字段的数据逐字节不变。
+      if (Number(p.max) > 0) v = Math.min(v, Number(p.max));
+      values[p.index] = v;
     }
     formats[p.index] = p.format || '0';
   }

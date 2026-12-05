@@ -77,8 +77,8 @@ const WAVE_HIT_RADIUS = 1.3;
  * How often the wave's position is sent to the client as an `fx` (`chen3Wave`, carrying the previous point and its
  * direction). The wave is a kit-managed probe (it turns corners and lives as long as the skill), so it is not in the
  * snapshot's projectile list: without these events the client has nothing to draw and the 龙剑气 is invisible (the cast
- * emitted one `dash` puff and each hit a `slash` spark). The rate is the renderer's: each event draws a short blade
- * trail whose life outlasts the gap, so the events join into one continuous wave.
+ * emitted one `dash` puff and each hit a `slash` spark). The client keeps one official trail on the latest sample;
+ * the procedural 'qi' blade still joins the samples when that trail is not installed.
  */
 const WAVE_FX_EVERY = 0.12;
 /** S1's early end: a silence of hers that ends within this of the skill's planned end ended with it. */

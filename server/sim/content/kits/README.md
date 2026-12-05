@@ -9,7 +9,7 @@ operators, the self-select 6★ operators, contributions from GitHub issue #136 
 
 | path | what |
 |---|---|
-| `index.js` | the registry: `KIT_FILES` lists every kit file, grouped by tier, `STANDIN_KIT_FILES` the 补位 stand-in kits, `OPERATOR_KIT_FILES` the 自选 operator kits, `VERSION_KIT_FILES` the 第一期 charId kits, `DIY_BORROW_KIT_FILES` the borrowed 自选 kits (`ops/ver-diy.js`) and `ZHAJING_KIT_FILES` the 炸惊模拟 kits (`ops/chess_zj_<base>-<codename>.js`); `KITS` (base chess id → kit builder, then stand-in charId, then operator charId, then version charId, then borrowed 自选 charId, then 炸惊 chess id), `TIER_KITS`, `STANDIN_KITS`, `OPERATOR_KITS`, `VERSION_KITS`, `DIY_BORROW_KITS`, `ZHAJING_KITS` and `KITTED_CHARS` (who a 自选 slot may field) are built from them; `KIT_CHAR_IDS` names the charId each tier kit was written for (`TIER_KIT_KEYS_BY_CHAR` is its reverse). `PENDING_KIT_CHARS` and `PENDING_DIY_KIT_CHARS` are empty after DESIGN §35.22.9 |
+| `index.js` | the registry: `KIT_FILES` lists every kit file, grouped by tier, `STANDIN_KIT_FILES` the 补位 stand-in kits, `OPERATOR_KIT_FILES` the 自选 operator kits, `VERSION_KIT_FILES` the 第一期 charId kits, `DIY_BORROW_KIT_FILES` the borrowed 自选 kits (`ops/ver-diy.js`) and `ZHAJING_KIT_FILES` the 炸惊模拟 kits (`ops/chess_zj_<base>-<codename>.js`); `KITS` (base chess id → kit builder, then stand-in charId, then operator charId, then version charId, then borrowed 自选 charId, then 炸惊 chess id), `TIER_KITS`, `STANDIN_KITS`, `OPERATOR_KITS`, `VERSION_KITS`, `DIY_BORROW_KITS`, `ZHAJING_KITS` and `KITTED_CHARS` (who a 自选 slot may field) are built from them; `KIT_CHAR_IDS` names the charId each tier kit was written for (`TIER_KIT_KEYS_BY_CHAR` is its reverse). `PENDING_DIY_KIT_CHARS` is empty; `PENDING_KIT_CHARS` is the 规程 operators who still have no kit (empty today, DESIGN §35.22.9) |
 | `ops/<chessId>-<codename>.js` | one kit per file, with the helpers and constants only that kit uses |
 | `ops/standin-<codename>.js` | one 补位 stand-in kit per file (below: "Stand-in kits") |
 | `ops/op-<codename>.js` | one 自选 operator kit per file (below: "How to add an operator (自选)") |
@@ -26,14 +26,16 @@ slot's) ids, which name the replaced operator's kit (a slot has none).
 On another official version's build the by-id kit is used only when `KIT_CHAR_IDS` names the record's charId (official
 versions M0, 0.3.2, DESIGN §35.22): that version may give chess ids to other operators (第一期, 盟约·上半, does), whose kit
 is then found by charId (`content/index.js officialKitKey`, docs/SIM.md §7.2). The default data keeps the by-id lookup.
-A 自选 piece keeps `KITS[def.charId]` there too. The 25 picks whose hand-written kit is a tier kit (24 in 第一期, plus
-银灰, who is only in 第二期上半's pool) borrow that kit under the charId (`ops/ver-diy.js`, DESIGN §35.22.9). They are in
+A 自选 piece keeps `KITS[def.charId]` there too. The 35 picks whose hand-written kit is a tier kit (24 in 第一期, plus
+银灰, who is only in 第二期上半's pool, plus 规程·序列Ⅰ's 10 owned-6★ picks, each with one tier file that authors all
+three skills) borrow that kit under the charId (`ops/ver-diy.js`, DESIGN §35.22.9). They are in
 `KITTED_CHARS` and are not keys of `OPERATOR_KITS`. `PENDING_DIY_KIT_CHARS` is empty. A shop chess of the same operator
 still takes the tier key.
 A kit that lists the members of a character_table group by charId (no built record carries `groupId` or `teamId`:
 深海猎人, 莱茵生命, `STUDENTS`, `SUI`) keeps the default list on data without `config.version`. A member that only another
 official version brings in is added behind `isVersionData` (from `../../tokens.js`), as `shared/tier5.js abyssalOf` and
-the 缪尔赛思 kit's `rhineOf` do; a kit shares an existing list rather than copying it. `test/versions-keying.test.js`
+the 缪尔赛思 kit's `rhineOf` do; a kit shares an existing list rather than copying it. 规程 (`family === 'regulation'`)
+also counts 淬羽赫默 on `rhineOf` [ASSUMED]: she is a shop chess there and stays off the covenant lists. `test/versions-keying.test.js`
 `GROUPS` pins the 深海猎人 and 莱茵生命 members each data directory sees (`STUDENTS` and `SUI` are complete on every build;
 docs/SIM.md §7.2, DESIGN §35.22.4).
 
@@ -196,7 +198,7 @@ or a prototype (DATA.md §18, `shared/diy.js`). The prototypes run their stand-i
 an owned 6★ can be picked only once it has a kit of its own: one file per operator, the same rules as every kit above.
 Contributions are welcome — one operator per pull request is easiest to review.
 
-**Who.** The owned-6★ picks are `data/backups.json diy.ownedPool` (72 operators; the collab operators are not included,
+**Who.** The owned-6★ picks are `data/backups.json diy.ownedPool` (75 operators; the collab operators are not included,
 the owner's decision of 2026-10-05). The ones still without a kit:
 
 ```sh
@@ -224,8 +226,9 @@ const b = JSON.parse(readFileSync('data/backups.json', 'utf8')); for (const id o
    `shared/diy.js diyPool` / `validateDiyPicks` with `kitted`) — never register it under a chess or slot id. A version's
    自选 pick whose only hand-written kit is a tier kit borrows it (`ops/ver-diy.js`, `DIY_BORROW_CHARS`) instead of an
    `op-*` file; `PENDING_DIY_KIT_CHARS` is empty after DESIGN §35.22.9 (`node --test test/versions-keying.test.js` checks it).
-4. `node --test test/content/kits_layout.test.js` checks the name, the key (an owned pick), the registry and that every
-   skill of every form is authored under `skills`.
+4. `node --test test/content/kits_layout.test.js` checks the name, the key (an owned pick of `data/backups.json` or of a
+   version `data/versions/*/backups.json`), the registry and that every skill of every form is authored under `skills`
+   (a version-only pick is built with that version's chess and backups).
 
 **The kit contract** (as for a stand-in): `bb` = the blackboard of the picked skill at the slot's rank; `chess` = the
 composed record (`shared/diy.js diyRecordOf`): `skills` (all three at that rank), `talents` with the picked module's
@@ -386,7 +389,10 @@ Each item is a mistake this project already made once. Tick every one for every 
   “生命回复速度”属性，不受治疗加成和禁疗影响」; 分支特性信息 吟游者) is an hpRegen / hpRegenRatio buff on the target, never
   `battle.heal`: 禁疗 and 无法被友方治疗 (`noHeal`) do not stop it and no 治疗加成 scales it (attack/heal.js `mode: 'regen'`).
   Examples: 安洁莉娜 兼职工作, the 吟游者 trait (professions.js `bardRegen`), 调香师, 瑕光 S2, 铃兰 S3, 锡人;
-  `test/content/feedback5-regen.test.js` (GitHub #96 / #137). A per-second 「恢复…生命」 without such a note stays a heal.
+  `test/content/feedback5-regen.test.js` (GitHub #96 / #137). A blackboard key `hp_recovery_per_sec` or
+  `hp_recovery_per_sec_by_max_hp_ratio` is that attribute's own name (PRTS 术语释义), so such a skill or talent raises
+  生命回复速度 whatever its description says (e.g. 宴 S1, 乌有 S1; round 83 audit). Without such a key or note,
+  a per-second 「恢复…生命」 stays a heal.
 
 ## Old references
 

@@ -2,7 +2,7 @@
 // difficulty | "1/2 确认本局信息" | countdown) and the exit flow (confirm with 暂离 / 放弃, AI 托管 overlay).
 //
 // 暂离 (co-op): turns on AI 托管 (g.autoplay on) so the seat keeps playing; the overlay's 返回模拟 turns it
-// off. 放弃模拟: g.leave then room.leave (the platform treats it as a quit), back to the lobby.
+// off. 放弃模拟: g.leave (room.leave only when no match remains, see quitMatch), back to the lobby.
 
 import { useState } from '../../vendor/hooks.module.js';
 import { html, Button, Modal, PingPill, DifficultyTag, Countdown, MicroLabel } from './components.js';
@@ -17,7 +17,7 @@ import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { TestMark } from './testConsole.js';
 
 /**
- * Exit dialog lines. 放弃模拟 (g.leave → room.leave) ends the run on the server as 'abandoned' and returns to the
+ * Exit dialog lines. 放弃模拟 (g.leave, see quitMatch) ends the run on the server as 'abandoned' and returns to the
  * lobby straight away — no settlement screen follows, so the solo text must not promise one.
  */
 export const EXIT_TEXT = Object.freeze({
@@ -39,20 +39,31 @@ export const awayEnds = (s, prev) => (!!prev?.match?.public && !s?.match?.public
 store.subscribe((s, prev) => { if (awayStore.get().away && awayEnds(s, prev)) awayStore.set({ away: false }); });
 
 /**
- * Leave the match for good (g.leave → room.leave), then drop local room/match state. The server sends a leaver no
- * settlement, so the page records the match itself before it is cleared (本机统计, ui/stats.js recordQuit: a 中途退出
- * entry of the history; it counts only when a round had been cleared) — once the leave went through.
+ * Leave the match for good (g.leave, room.leave only when no match remains), then drop local room/match state. The
+ * server sends a leaver no settlement, so the page records the match itself before it is cleared (本机统计,
+ * ui/stats.js recordQuit: a 中途退出 entry of the history; it counts only when a round had been cleared) — once the
+ * leave went through.
+ *
+ * 上游 v0.4.2：`g.leave` already removes the member and clears `session.roomCode`, so a follow-up `room.leave` can no
+ * longer revoke an acknowledged departure — only a room with no running match (WRONG_PHASE) needs it. A request that
+ * fails for any other reason does not establish that the server released the seat, so the view is kept for a retry
+ * (or a reconnect) instead of being cleared on top of a seat that is still taken. OFFLINE is this client's own code
+ * (net.js rejects with it when the socket is closed, e.g. the desktop/offline build): nothing reaches the server, so
+ * it keeps the old local-quit behaviour — the page leaves the match and the reconnect resyncs the room from scratch.
  * @returns {Promise<void>}
  */
 export async function quitMatch() {
   const before = store.get();
   let left = false;
   try {
-    try { await net.request('g.leave', {}); } catch (err) {
-      if (err?.code !== 'NOT_IN_ROOM' && err?.code !== 'WRONG_PHASE' && err?.code !== 'OFFLINE') throw err;
+    try { await net.request('g.leave', {}); left = true; } catch (err) {
+      if (err?.code === 'NOT_IN_ROOM' || err?.code === 'OFFLINE') left = true;
+      else if (err?.code !== 'WRONG_PHASE') throw err;
     }
-    try { await net.request('room.leave', {}); } catch (err) { if (err?.code !== 'NOT_IN_ROOM' && err?.code !== 'OFFLINE') throw err; }
-    left = true;
+    if (!left) {
+      try { await net.request('room.leave', {}); } catch (err) { if (err?.code !== 'NOT_IN_ROOM' && err?.code !== 'OFFLINE') throw err; }
+      left = true;
+    }
   } catch (err) {
     toastError(err);
   } finally {
@@ -60,7 +71,7 @@ export async function quitMatch() {
     if (left && !store.get().match.result) {
       try { recordQuit(before); } catch (err) { console.warn('[stats] quit record failed', err); }
     }
-    store.set({ room: null, match: emptyMatch() });
+    if (left) store.set({ room: null, match: emptyMatch() });
   }
 }
 

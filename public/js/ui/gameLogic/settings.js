@@ -45,7 +45,10 @@ export const TEXT_SIZES = Object.freeze(['sm', 'md', 'lg', 'xl']);
  *  otherSkins: 设置「显示其他玩家的皮肤」 (docs/SKINS.md), ON by default — draw the appearance another player chose instead
  *  of the operator's own model. A pure client preference (never sent): off, only this player's own pieces wear a skin.
  */
-export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'jp', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', keys: DEFAULT_HOTKEYS });
+/** Opt-in, local-only in-match appearance; the neutral official HUD is always the default. */
+export const UI_SKINS = Object.freeze(['neutral', 'crimson-troupe']);
+
+export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'jp', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', uiSkin: 'neutral', keys: DEFAULT_HOTKEYS });
 /**
  * The values 设置「画面质量」 accepts, weakest first (the dialog's display order is LOW / MEDIUM / HIGH / ULTRA /
  * EXTREME = 低 / 中 / 高 / 超清 / 极致, ui/settings.js QUALITY). `high` is the default, so a profile stored before
@@ -107,6 +110,7 @@ export function sanitizeSettings(raw) {
     otherSkins: r.otherSkins !== false,
     textSize: TEXT_SIZES.includes(r.textSize) ? r.textSize : DEFAULT_SETTINGS.textSize,
     compatMode: COMPAT_MODES.includes(r.compatMode) ? r.compatMode : DEFAULT_SETTINGS.compatMode,
+    uiSkin: UI_SKINS.includes(r.uiSkin) ? r.uiSkin : DEFAULT_SETTINGS.uiSkin,
     keys: sanitizeHotkeys(r.keys),
   };
 }

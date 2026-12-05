@@ -6,28 +6,29 @@
 // none of the owner's attribute steps. The evidence: a tournament video shows 刺玫 (chess_char_1_06_a) at ATK 435 and
 // cost 15 — her E1 Lv55 413 / 17 plus 攻击力+22 and two 部署费用-1. These numbers reach the battle, the 干员调配 局内数值
 // and the detail card through the records (shared/loadoutRecord.js, simdata getChess).
-// With the official-data cache (.cache/gamedata) the potential steps are re-derived from the raw character_table.
+// With the official-data cache (the files the default build reads, test/helpers/defaultGamedata.js) the potential steps
+// are re-derived from the raw character_table.
 // Run: node --test test/full-potential.test.js
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveLoadout, loadoutRecord } from '../server/sim/simdata.js';
 import { diyRecordOf } from '../shared/diy.js';
 import { standInRecord } from '../shared/standIn.js';
 import { makeBattle } from './helpers/battleHarness.js';
+import { hasDefaultGamedata, readDefaultGamedata } from './helpers/defaultGamedata.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = process.env.DATA_DIR || join(ROOT, 'data');
-const CACHE = join(ROOT, '.cache', 'gamedata');
-const HAS_CACHE = ['activity_table', 'character_table'].every((f) => existsSync(join(CACHE, 'excel', `${f}.json`)));
+const HAS_CACHE = hasDefaultGamedata('excel/activity_table.json', 'excel/character_table.json');
 const load = (name) => JSON.parse(readFileSync(join(DATA, `${name}.json`), 'utf8'));
 const chess = load('chess');
 const tokens = load('tokens');
 const backups = load('backups');
-const raw = (f) => JSON.parse(readFileSync(join(CACHE, 'excel', `${f}.json`), 'utf8'));
+const raw = (f) => readDefaultGamedata(`excel/${f}.json`);
 const talent = (rec, name) => rec.talents.find((t) => t.name === name);
 
 test('刺玫 at full potential: ATK 435 / cost 15 (the tournament video), 再部署 66 s, 土壤基肥改良 at its 「天赋效果增强」 step', () => {
@@ -80,20 +81,27 @@ test('every chess, 自选 form and stand-in form: the raw keyframes plus every p
     for (const [k, v] of Object.entries(steps(charId))) exp[k] += v;
     for (const [k, v] of Object.entries(exp)) assert.ok(Math.abs(v - stats[k]) <= 0.5 + 1e-9, `${label}: ${k} ${stats[k]} vs official ${v}`);
   };
-  let n = 0, withSteps = 0;
+  let n = 0, withSteps = 0, zj = 0;
   for (const c of Object.values(chess)) {
     if (c.isDiy || !c.charId) continue;
+    // 我方（PLAN §2.2 数据口径）: 炸惊 records carry the 炸惊 pack's own tables, not the cached official character_table.
+    // the 炸惊 棋库 ids (`chess_zj_*`) are the ones its pack's tables built (record flag aside)
+    if (c.zhajing === true || String(c.chessId).startsWith('chess_zj_') || String(c.chessId).startsWith('chess_char_9_')) { zj++; continue; }
     check(c.chessId, c.charId, c.status, c.statsBase ?? c.stats);
     n++;
     if (Object.keys(steps(c.charId)).length) withSteps++;
   }
-  assert.equal(n, 258);
+  // 我方（PLAN §2.2 数据口径）: the roster grew with the 炸惊 棋库 and 湮灭 records — 490 visible chess in this data set.
+  assert.equal(n + zj, 490, 'the 490 visible chess (炸惊 records counted, not re-derived)');
   assert.ok(withSteps >= 220, `chess with potential steps: ${withSteps}`);
   let forms = 0;
   for (const [charId, u] of Object.entries(backups.units)) {
+    // 我方（PLAN §2.2 数据口径）: the v79 operators have no row in the cached 2.7.81 character_table.
+    if (!CT[charId]) continue;
     for (const f of Object.values(u.forms)) { check(`${charId}@${f.status.phase}/${f.status.level}`, charId, f.status, f.stats); forms++; }
   }
-  assert.equal(forms, 259);
+  // 我方（PLAN §2.2 数据口径）: 268 forms in backups.json, of which the three v79 operators have no cached character_table row
+  assert.equal(forms, 265);
   // the 原型干员 stand-ins have no potential ranks: their numbers are the plain keyframes
   for (const id of ['char_600_cpione', 'char_602_cdfend', 'char_608_acpion', 'char_617_sharp2']) assert.equal((CT[id].potentialRanks || []).length, 0, id);
 });
@@ -109,6 +117,9 @@ test('talent candidates: every chess talent is the last one unlocked at its stat
   let potentialTalents = 0;
   for (const c of Object.values(chess)) {
     if (c.isDiy || !c.charId) continue;
+    // 我方（PLAN §2.2 数据口径）: 炸惊 records' talents come from the 炸惊 pack's tables, not the cached character_table.
+    // the 盟约·辅助干员 (char_9_*) records come from the newer client build too (their talent blackboard moves 1 → 1.1)
+    if (c.zhajing === true || String(c.chessId).startsWith('chess_zj_') || String(c.chessId).startsWith('chess_char_9_')) continue;
     const base = c.talentsBase ?? c.talents;
     (CT[c.charId].talents || []).forEach((t, index) => {
       const cands = (t.candidates || []).filter((x) => ok(x, c.status.phase, c.status.level));

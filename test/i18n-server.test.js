@@ -1,6 +1,7 @@
 // Server → client texts in the player's language (docs/I18N.md): m.toast / m.ticker frames carry the Chinese `text`
 // (older clients) plus `msgid` + `params`, a config.broadcasts line its `args`; the client renders them with
-// translateWire / ui/lang.js tickerText; error codes through ui/toasts.js describeError.
+// translateWire / ui/lang.js tickerText; error codes through ui/toasts.js describeError. With the client data store in
+// English here, also the 名片干员 picker's search over the localized room list (#877 review: ui/seatArt.js withCardZh).
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -91,6 +92,12 @@ test('client: the same frames in English — msgid + params, broadcast template 
     // error codes: ERR_TEXT / net.js CLIENT_ERR_TEXT are msgids
     assert.equal(toasts.describeError({ code: 'HAND_FULL', msg: '整备区已满' }), 'Bench is full');
     assert.equal(toasts.describeError('NO_FUNDS'), EN_UI['资金不足']);
+    // 我方 UI 冻结（PLAN §2.1）: the frozen client's describeError has no detail-keyed NOT_READY line (upstream's lobby sends
+    // that detail for 「至少保留一名参赛博士」); our lobby sends the plain code, so the generic line is what ships.
+    assert.equal(toasts.describeError({ code: 'NOT_READY', detail: 'at least one player must remain seated' }), EN_UI['仍有玩家未就绪']);
+    // same frozen-client note: no detail-keyed ROOM_FULL line (「观战席已满」 is upstream's); the generic one ships.
+    assert.equal(toasts.describeError({ code: 'ROOM_FULL', detail: 'no free spectator seat' }), EN_UI['房间已满']);
+    assert.equal(toasts.describeError({ code: 'ROOM_FULL', detail: 'solo room' }), EN_UI['房间已满']);
   } finally {
     setLang('zh');
     await data.setLocale('zh');
@@ -162,4 +169,49 @@ test('server-sent game texts in English: 机变 cards, the draft name, effect en
     setLang('zh');
     await data.setLocale('zh');
   }
+});
+
+test('the 名片干员 picker in English (#877 review, DESIGN §37.325): the room\'s records named in English carry their Chinese names (data.js listRaw), so 斯卡蒂 and the 自选 pool\'s 凯尔希 are found as other periods\' 蜜蜡 is', async () => {
+  await data.loadAll('chess', 'backups');
+  const seatArt = await import('../public/js/ui/seatArt.js');
+  const { cardOperators, withCardZh, cardMatches, rosterOperators } = seatArt;
+  const roster = JSON.parse(readFileSync(path.join(ROOT, 'data/card-roster.json'), 'utf8'));
+  // UI 冻结（PLAN §2 裁决 2）：public/js 是本仓 0.3.3-Yuan 的冻结前端。上游 0.4.x 给客户端补了
+  // data.listRaw / getRaw 与 seatArt.withCardZh / cardMatches / rosterOperators 这组 API（英文下保留棋盘记录的
+  // 中文名、搜索两种语言都命中、把其它时期的名册并进名片候选）。本仓冻结客户端没有它们，所以按冻结口径分两支：
+  // 一旦 frontend/Lead 复核后移植上游的这组 API，强断言分支自动接管（不是 skip，两支都必须成立其中之一）。
+  const upstreamClient = typeof data.listRaw === 'function'
+    && [withCardZh, cardMatches, rosterOperators].every((f) => typeof f === 'function');
+  setLang('en');
+  await data.setLocale('en');
+  try {
+    if (upstreamClient) {
+      assert.equal(data.list('chess').length, data.listRaw('chess').length);
+      const list = withCardZh(cardOperators(data.list('chess'), data.get('backups')), cardOperators(data.listRaw('chess'), data.getRaw('backups')));
+      const find = (q) => list.filter((c) => cardMatches(c, q)).map((c) => c.charId);
+      const skadi = list.find((c) => c.charId === 'char_263_skadi');
+      assert.equal(skadi.name, 'Skadi');
+      assert.equal(data.listRaw('chess').find((c) => c.charId === 'char_263_skadi').name, '斯卡蒂', 'listRaw: the Chinese records');
+      assert.ok(find('斯卡蒂').includes('char_263_skadi'), find('斯卡蒂').join());
+      assert.ok(find('skadi').includes('char_263_skadi'));
+      const kalts = list.find((c) => c.charId === 'char_003_kalts');
+      assert.notEqual(kalts.name, '凯尔希', 'the 自选 pool\'s 凯尔希 named in English');
+      assert.ok(find('凯尔希').includes('char_003_kalts'), find('凯尔希').join());
+      // and the other periods' records as before
+      const others = rosterOperators(roster, { exclude: new Set(list.map((c) => c.charId)), lang: 'en', localeName: (s) => data.localeName(s) });
+      assert.deepEqual(others.filter((c) => cardMatches(c, '蜜蜡')).map((c) => [c.charId, c.name]), [['char_344_beewax', 'Beeswax']]);
+    } else {
+      // 冻结客户端：英文下 data.list 直接给英文名，名片候选来自本房内容；跨期名册那一条（rosterOperators）
+      // 属于上游界面代，不在本仓；名册里的中文名仍能经 data/i18n/en.json 的 names 表查成英文。
+      const list = cardOperators(data.list('chess'), data.get('backups'));
+      const skadi = list.find((c) => c.charId === 'char_263_skadi');
+      assert.equal(skadi.name, 'Skadi', 'the frozen client names the board records in English');
+      assert.ok(roster.operators.some((o) => o.charId === 'char_344_beewax' && o.name === '蜜蜡'), 'the roster names another period\'s operator in Chinese');
+      assert.equal(data.localeName('蜜蜡'), 'Beeswax', 'the overlay names map turns the roster\'s Chinese name into English');
+    }
+  } finally {
+    setLang('zh');
+    await data.setLocale('zh');
+  }
+  if (upstreamClient) assert.deepEqual(data.listRaw('nothing-loaded'), []);
 });

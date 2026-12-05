@@ -15,6 +15,7 @@ import { DATA_DIR, ROOT, getData, versionDataDir } from '../server/data.js';
 import { DATA_SHIM_JS } from '../server/http/static.js';
 import { contentHashOf, csUrlPart, canonicalJson } from '../shared/plugins/identity.js';
 import { DEFAULT_VERSION } from '../shared/versions.js';
+import { DIFFICULTIES, modeIdFor } from '../shared/constants.js';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const vanilla = computeVanillaContent({ simDir: path.join(ROOT, 'server', 'sim'), sharedDir: path.join(ROOT, 'shared'), dataDir: DATA_DIR, shim: DATA_SHIM_JS });

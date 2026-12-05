@@ -1,7 +1,7 @@
 // server/match/match/phases.js — Match methods: the round flow up to the prep — INFO_CHECK, the strategy draft
 // (BAND_DRAFT: one countdown of BAND_TURN_SECONDS per turn, 队友已选, the highlighted strategy on a timeout, skips),
-// BATTLE_CHECK and ROUND_START (the round's enemies — a normal wave or the boss pairing — planned before the players'
-// round start).
+// CUSTOM_CHECK (选择自编, only when the data has diyBringLimits), BATTLE_CHECK and ROUND_START (the round's enemies —
+// a normal wave or the boss pairing — planned before the players' round start).
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
 import { PHASE, ERR } from '../../../shared/constants.js';
@@ -21,17 +21,101 @@ import { createRng, deriveSeed } from '../../sim/rng.js';
 import { botPickBand } from '../bot.js';
 import { trackHpMax } from '../teams.js';
 import { OK, fail, DELAYS, BAND_TURN_SECONDS } from './common.js';
+import { SharedPool, bannedChessForBonds } from '../pool.js';
+import { botPickBondGroup } from '../botBondGroups.js';
+import { LEGACY_BOT } from '../botStrategyContract.js';
+import { diySlot, diySlotIds } from '../../../shared/diy.js';
+import { botPickDiy, checkDiyBring, defaultDiyBring } from '../../../shared/diyBring.js';
 
 export class MatchPhases {
   enterInfoCheck() {
     this.phase = PHASE.INFO_CHECK;
-    for (const ps of this.order) if (ps.botControlled) ps.infoReady = true;
+    for (const ps of this.order) if (ps.botControlled) {
+      this.pickBotBondGroup(ps);
+      ps.infoReady = true;
+    }
+    // 规程 solo: the official 1/3 确认本局信息 opens with the first group already activated; the player may switch until
+    // 准备就绪 (the owner's recording of 2026-11-30, 0:04 – 0:36: left group lit at once, right, left again)
+    this.preselectBondGroup();
     // solo: no time limit (the player confirms); co-op: the official 25 s guard
     this.setDeadline(this.soloUntimed ? 0 : this.gd.timer('infoCheck'), () => this.enterBandDraft());
     this.markPublic();
     for (const ps of this.order) this.markPrivate(ps);
     this.flush(true);
     this.maybeEndInfo();
+  }
+
+  /**
+   * An AI seat's pick (at INFO_CHECK's start, or a seat handed to the AI — 托管 — during it): the group of its plan's or
+   * strategy's core. The briefing's own default (preselectBondGroup) is provisional: a seat taken over before its player
+   * switched groups chooses as if nothing were chosen yet (both groups open, so its plan can see either group's cores);
+   * a player's own switch stays.
+   */
+  pickBotBondGroup(ps) {
+    const choice = this.bondChoice;
+    if (!choice || this.phase !== PHASE.INFO_CHECK || this.setupVote) return;
+    if (choice.picked !== null && !this._bondPreset) return;
+    if (choice.picked !== null) this.applyBondGroup(null);
+    this.pickBondGroup(ps, botPickBondGroup(this, ps), this.setupRevision);
+  }
+
+  /** Whether solo 规程's core group is unsettled or can still be switched (INFO_CHECK): no copies may leave the pool. */
+  bondChoiceOpen() {
+    return !!this.bondChoice && (this.bondChoice.picked === null || this.phase === PHASE.INFO_CHECK);
+  }
+
+  /** The official default: group 1 lit when the briefing opens (an AI seat's own pick, made first, stays).
+   * `_bondPreset` (the match's own, not in m.public) marks it provisional until a player picks. */
+  preselectBondGroup() {
+    if (this.phase === PHASE.INFO_CHECK && !this.setupVote && this.bondChoice?.picked === null) {
+      this.applyBondGroup(0);
+      this._bondPreset = true;
+    }
+  }
+
+  /**
+   * g.bondGroup: activate one of solo 规程's two core groups — again and again while INFO_CHECK runs, until this player
+   * confirms (准备就绪; the official switch, recording of 2026-11-30). Picking the active group again changes nothing.
+   */
+  pickBondGroup(ps, idx, revision) {
+    if (this.phase !== PHASE.INFO_CHECK || this.setupVote || !this.bondChoice) return fail(ERR.WRONG_PHASE);
+    if (ps.left || !this.players.has(ps.playerId)) return fail(ERR.NOT_IN_ROOM);
+    if (revision !== this.setupRevision || !Number.isInteger(idx) || idx < 0 || idx > 1) return fail(ERR.BAD_TARGET);
+    // a confirmed briefing keeps its group
+    if (ps.infoReady && this.bondChoice.picked !== null) return fail(ERR.WRONG_PHASE);
+    this.applyBondGroup(idx);
+    this._bondPreset = false;
+    return OK;
+  }
+
+  /**
+   * Make group `idx` the active one: the other group's bonds join the drawn set (on a switch, the group left before
+   * leaves it), and the banned chess, the pool and every player's provisional 自选 stock are rebuilt from that set.
+   * `null` takes the choice back to none (both groups open, the match's opening state; pickBotBondGroup only).
+   * No RNG or stock is consumed (bannedChessForBonds, SharedPool, buildDiyStock), so a switch leaves the match where a
+   * first pick of the same group would.
+   */
+  applyBondGroup(idx) {
+    const choice = this.bondChoice;
+    if (choice.picked === idx) return;
+    // INFO_CHECK has no shop roll or opening grants. Rebuild its provisional stock before the strategy draft.
+    const left = choice.picked === null ? [] : choice.groups[1 - choice.picked];
+    const base = this.disabledBonds.filter((b) => !left.includes(b));
+    const drawn = [...base, ...(idx === null ? [] : choice.groups[1 - idx])].sort();
+    const banned = bannedChessForBonds(this.gd, drawn, this.staticInactiveBonds);
+    const pool = new SharedPool(this.gd, { banned });
+    const off = new Set([...drawn, ...this.staticInactiveBonds]);
+    const stocks = this.order.map(p => p.buildDiyStock(off));
+    this.disabledBonds = drawn;
+    this.bannedChess = banned;
+    this.pool = pool;
+    choice.picked = idx;
+    for (const [i, p] of this.order.entries()) {
+      p.diyStock = stocks[i].stock;
+      p.diyBanned = stocks[i].banned;
+      this.markPrivate(p);
+    }
+    this.markPublic();
   }
 
   maybeEndInfo() {
@@ -54,6 +138,8 @@ export class MatchPhases {
    */
   enterBandDraft() {
     if (this.phase !== PHASE.INFO_CHECK) return;
+    // the briefing opens on the first group (preselectBondGroup); kept here for a choice settled nowhere else
+    if (this.bondChoice?.picked === null) this.applyBondGroup(0);
     this.phase = PHASE.BAND_DRAFT;
     let order = this.order.map((p) => p.playerId);
     if (!this.isSolo) this.rngDraft.shuffle(order);
@@ -133,6 +219,9 @@ export class MatchPhases {
       if (this.phase !== PHASE.BAND_DRAFT || token !== this._turnToken) return;
       const ps = this.players.get(this.draftTurn());
       if (!ps || !ps.botControlled) return;
+      // a co-op seat gone before its pick has no game of its own to play: whatever strategy plays the AI seats, it drafts
+      // by the team's rule (botPickBand's departedWeight: Touch while nobody else holds it, never 歌利亚; §37.65)
+      const bot = !this.isSolo && ps.alive === false ? LEGACY_BOT : this.botFor(ps);
       const fallback = () => {
         if (this.phase !== PHASE.BAND_DRAFT || token !== this._turnToken) return;
         this._applyBand(ps, this.autoBandFor(ps), { dedupe: true });
@@ -141,12 +230,13 @@ export class MatchPhases {
       // controller as a `band` JOB — its legal actions are g.band / g.bandSkip / g.bandFocus (externalAI AI_ACTIONS.band),
       // and external-knowledge / external-ai assert the first job of such a room IS that draft. Without this call the seat
       // is assigned by the legacy heuristic and the controller never sees the draft at all. Built-in strategies have no
-      // `decide` (botStrategyContract) and take the fallback immediately, so their behaviour is unchanged.
-      if (this.bot.decide?.(this, ps, {
+      // `decide` (botStrategyContract) and take the fallback immediately, so their behaviour is unchanged. The seat's own
+      // strategy asks (`bot`, not the match default): a departed seat's LEGACY_BOT has no decide and falls through.
+      if (bot.decide?.(this, ps, {
         kind: 'band', key: 'band',
         valid: () => this.phase === PHASE.BAND_DRAFT && token === this._turnToken
           && ps.alive && ps.botControlled && !this.draft?.picks[ps.playerId],
-        complete: () => !!this.draft?.picks[ps.playerId],
+        complete: () => token !== this._turnToken || !!this.draft?.picks[ps.playerId],
         fallback,
       })) return;
       fallback();
@@ -160,7 +250,10 @@ export class MatchPhases {
    * @returns {string}
    */
   autoBandFor(ps) {
-    const pick = typeof this.bot?.pickBand === 'function' ? () => this.bot.pickBand(this, ps) : () => botPickBand(this, ps);
+    // the seat's own strategy (SP_BOT_STRATEGY_SEATS override, #816 P1), else the match's; a strategy without pickBand
+    // falls back to the legacy draw.
+    const bot = typeof this.botFor === 'function' ? this.botFor(ps) : this.bot;
+    const pick = typeof bot?.pickBand === 'function' ? () => bot.pickBand(this, ps) : () => botPickBand(this, ps);
     let id = pick();
     for (let k = 0; k < 8 && this.bandTaken(id, ps.playerId); k++) id = pick();
     if (this.bandTaken(id, ps.playerId)) id = this.gd.bandIds().find((b) => !this.bandTaken(b, ps.playerId)) || id;
@@ -170,7 +263,8 @@ export class MatchPhases {
   /**
    * Whether `bandId` was already picked by another player of this draft. Research 09 §5 / DESIGN §14 corrections:
    * the strategy draft marks a teammate's pick as 队友已选 and it cannot be chosen again (co-op). The automatic
-   * assignments — a turn that runs out and a departing seat — obey the same rule: see timeoutBand / defaultBand.
+   * assignments — a turn that runs out, the AI's pick (also for a departed seat, scheduleBandBot) — obey the same rule:
+   * see timeoutBand / defaultBand.
    */
   bandTaken(bandId, playerId) {
     const picks = this.draft?.picks || {};
@@ -179,11 +273,11 @@ export class MatchPhases {
   }
 
   /**
-   * The strategy an automatic assignment gives `playerId` (a departing seat; a timed-out turn without a usable
-   * highlight, timeoutBand): the official default 「华法琳」 (bandDraft.timeoutBandId) while no teammate holds it, else the
-   * first strategy of the mode (sortId order, gd.bandIds) that nobody else picked — never a duplicate (队友已选; the
-   * client shows the same choice: public/js/screens/bandDraft.js timeoutBand). Solo drafts have no teammates, so it is
-   * always the default.
+   * The strategy an automatic assignment gives `playerId` (a timed-out turn without a usable highlight, timeoutBand; a
+   * seat still to pick when finishBandDraft ends the draft): the official default 「华法琳」 (bandDraft.timeoutBandId)
+   * while no teammate holds it, else the first strategy of the mode (sortId order, gd.bandIds) that nobody else picked —
+   * never a duplicate (队友已选; the client shows the same choice: public/js/screens/bandDraft.js timeoutBand). Solo drafts
+   * have no teammates, so it is always the default.
    * @param {string} playerId
    */
   defaultBand(playerId) {
@@ -236,7 +330,9 @@ export class MatchPhases {
     if (dedupe && this.bandTaken(id, ps.playerId)) id = this.gd.bandIds().find((b) => !this.bandTaken(b, ps.playerId)) || id;
     d.picks[ps.playerId] = id;
     ps.bandId = id;
-    ps.lp = this.gd.startLp(id);
+    // the strategy's starting LP is a living seat's: one gone before its pick (its turn is the AI's) keeps the 0 it left
+    // with (_quit), in m.public and the result as well (§37.65)
+    if (ps.alive) ps.lp = this.gd.startLp(id);
     this.markPrivate(ps);
     this.markPublic();
     this.startDraftTurn();
@@ -276,11 +372,124 @@ export class MatchPhases {
         const id = this.defaultBand(ps.playerId);
         this.draft.picks[ps.playerId] = id;
         ps.bandId = id;
-        ps.lp = this.gd.startLp(id);
+        if (ps.alive) ps.lp = this.gd.startLp(id); // a seat gone before its pick keeps its 0 (_applyBand)
       }
       this.markPrivate(ps);
     }
     void timeout;
+    if (this.gd.diyBringLimits) this.enterCustomCheck();
+    else this.enterBattleCheck();
+  }
+
+  _diyOff() { return new Set([...this.disabledBonds, ...this.staticInactiveBonds]); }
+
+  /** Bond-excluded slot ids of this player's current roster (the cards 选择自编 greys out). */
+  _diyBannedSlots(ps) {
+    const off = this._diyOff();
+    const banned = [];
+    for (const slotId of Object.keys(ps?.diy || {})) {
+      const rec = ps._diyRecords.get(slotId);
+      if (rec && this.gd.bondsExclude(rec, off)) banned.push(slotId);
+    }
+    return banned;
+  }
+
+  /**
+   * The bring for a controlled seat: a bot's ranked picks, or the first legal slots for a player who enabled autoplay
+   * [ASSUMED]. An empty bot roster is synthesized first. A live human who does not confirm brings nothing.
+   * @param {any} ps
+   * @returns {string[]}
+   */
+  _diyChoice(ps) {
+    const limits = this.gd.diyBringLimits;
+    const off = this._diyOff();
+    if (ps.isBot && Object.keys(ps.diy || {}).length === 0) ps.synthesizeBotRoster(off, limits);
+    const data = this.gd.raw;
+    const tierOf = (id) => diySlot(id, data)?.tier ?? null;
+    const order = diySlotIds(data);
+    const ctx = { roster: ps.diy || {}, banned: this._diyBannedSlots(ps), limits, tierOf };
+    if (ps.isBot) {
+      return botPickDiy(order, {
+        ...ctx,
+        rank: (id) => {
+          const rec = ps._diyRecords.get(id);
+          const bonds = Array.isArray(rec?.bonds) ? rec.bonds : [];
+          return { count: bonds.filter((b) => !off.has(b)).length, charId: ps.diy[id]?.charId || '' };
+        },
+      });
+    }
+    return defaultDiyBring(order, ctx);
+  }
+
+  _applyDiyBring(ps, slots) {
+    if (!ps || ps.diyBring != null) return;
+    ps.diyBring = Object.freeze([...slots]);
+    const built = ps.buildDiyStock(this._diyOff());
+    ps.diyStock = built.stock;
+    ps.diyBanned = built.banned;
+    this.markPrivate(ps);
+  }
+
+  /**
+   * 选择自编. Bot-controlled seats confirm immediately.
+   * [ASSUMED] Solo and a lone human are untimed, like the other decision steps. Co-op with two or more humans uses
+   * the enter-step seconds (30 on 规程).
+   */
+  enterCustomCheck() {
+    if (!this.gd.diyBringLimits) { this.enterBattleCheck(); return; }
+    this.phase = PHASE.CUSTOM_CHECK;
+    for (const ps of this.order) {
+      if (ps.botControlled) this._applyDiyBring(ps, this._diyChoice(ps));
+    }
+    this.setDeadline(this.soloUntimed ? 0 : this.gd.customCheckSeconds(), () => this.finishCustomCheck(true));
+    this.markPublic();
+    for (const ps of this.order) this.markPrivate(ps);
+    this.flush(true);
+    this.maybeEndCustom();
+  }
+
+  /**
+   * g.diyBring { slots }: confirm the slots this match brings. Any illegal slot refuses the whole list.
+   * An empty list is 禁用自选.
+   * @param {any} ps
+   * @param {string[]} slots
+   */
+  confirmDiyBring(ps, slots) {
+    if (this.phase !== PHASE.CUSTOM_CHECK || !this.gd.diyBringLimits) return fail(ERR.WRONG_PHASE);
+    if (!ps || ps.left || ps.spectator || !this.players.has(ps.playerId)) return fail(ERR.NOT_IN_ROOM);
+    if (ps.diyBring != null) return fail(ERR.ALREADY);
+    const data = this.gd.raw;
+    const res = checkDiyBring(slots, {
+      roster: ps.diy || {},
+      banned: this._diyBannedSlots(ps),
+      limits: this.gd.diyBringLimits,
+      tierOf: (id) => diySlot(id, data)?.tier ?? null,
+    });
+    if (!res.ok) return fail(res.error === 'BAD_MSG' ? ERR.BAD_MSG : ERR.BAD_TARGET, res.detail);
+    this._applyDiyBring(ps, res.slots);
+    this.markPublic();
+    this.maybeEndCustom();
+    return OK;
+  }
+
+  maybeEndCustom() {
+    if (this.phase !== PHASE.CUSTOM_CHECK || this._diyAdvanceTimer) return;
+    if (!this.order.every((p) => p.diyBring != null || p.left)) return;
+    this.setDeadline(0);
+    this._diyAdvanceTimer = this.later(0, () => {
+      this._diyAdvanceTimer = null;
+      if (this.phase === PHASE.CUSTOM_CHECK) this.finishCustomCheck(false);
+    });
+  }
+
+  finishCustomCheck(timeout) {
+    if (this.phase !== PHASE.CUSTOM_CHECK) return;
+    this.cancel(this._diyAdvanceTimer);
+    this._diyAdvanceTimer = null;
+    void timeout;
+    for (const ps of this.order) {
+      if (ps.diyBring == null) this._applyDiyBring(ps, ps.botControlled ? this._diyChoice(ps) : []);
+    }
     this.enterBattleCheck();
   }
 

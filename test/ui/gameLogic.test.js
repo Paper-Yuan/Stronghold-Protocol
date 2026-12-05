@@ -4,7 +4,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -13,7 +13,7 @@ import {
   bondMembers, memberHeadCount, bannedPerBond, priceTone, mergeProgress, shopBlockReason, deploySets, indexPieces, placementContext, canPlace,
   boardTargets, dropIntent, normalizeDraft, heldDraftPub, normalizeSp, normalizePersonalChoice, groupEnemies, factionTypes, snapHud, bossFrac, attackInterval, fmtNum,
   rangeGridBox, shortcutFor, sanitizeSettings, DEFAULT_SETTINGS, QUALITY_TIERS, normalizeResult, cycleField, fieldLabel, homeFieldId,
-  activeBubbles, sortedPlayers, tileKey, prepCapsuleLabel, prepCamera, deployFieldOf, dropFailureReason, terrainInfo,
+  activeBubbles, sortedPlayers, tileKey, prepCapsuleLabel, prepCamera, deployFieldOf, dropFailureReason, terrainInfo, UI_SKINS,
 } from '../../public/js/ui/gameLogic.js';
 import { PHASE, GEO } from '../../shared/constants.js';
 import { setLang, setMessages } from '../../shared/i18n.js';
@@ -743,7 +743,7 @@ describe('keyboard & settings', () => {
   test('sanitizeSettings', () => {
     assert.deepEqual(sanitizeSettings(null), { ...DEFAULT_SETTINGS });
     assert.deepEqual(sanitizeSettings({ bgm: 3, sfx: -1, voice: 2, muted: 'yes', damageNumbers: false, quality: 'nope' }),
-      { bgm: 1, sfx: 0, voice: 1, voiceLang: 'jp', voiceNative: false, voiceOverrides: {}, muted: false, damageNumbers: false, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', keys: { ...DEFAULT_SETTINGS.keys } },
+      { bgm: 1, sfx: 0, voice: 1, voiceLang: 'jp', voiceNative: false, voiceOverrides: {}, muted: false, damageNumbers: false, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', uiSkin: 'neutral', keys: { ...DEFAULT_SETTINGS.keys } },
       'a saved profile without `keys` (before 0.2.0) gets the default key map (test/ui/feedback5-hotkeys.test.js); an unknown quality falls back to 高');
     // 显示其他玩家的皮肤 (docs/SKINS.md): on by default, and off only when the profile says so
     assert.equal(DEFAULT_SETTINGS.otherSkins, true);
@@ -781,6 +781,23 @@ describe('keyboard & settings', () => {
     assert.equal(DEFAULT_SETTINGS.quality, 'high', 'the default tier stays 高: an old profile and a new one see the same picture');
     for (const bad of ['nope', 'HIGH', 'Ultra', 'exreme', 1, null, undefined]) {
       assert.equal(sanitizeSettings({ quality: bad }).quality, 'high', String(bad));
+    }
+    // The official neutral HUD stays the default; an invalid or retired saved skin cannot leak into CSS.
+    assert.deepEqual(UI_SKINS, ['neutral', 'crimson-troupe']);
+    assert.equal(sanitizeSettings({}).uiSkin, 'neutral');
+    assert.equal(sanitizeSettings({ uiSkin: 'crimson-troupe' }).uiSkin, 'crimson-troupe');
+    for (const bad of ['unknown', 'joklumarkar-frost', 'p3r', true, 1, null, {}]) {
+      assert.equal(sanitizeSettings({ uiSkin: bad }).uiSkin, 'neutral', String(bad));
+    }
+    // Every shipped theme survives the sanitizer, and each one has the stylesheet index.html links.
+    for (const id of UI_SKINS) assert.equal(sanitizeSettings({ uiSkin: id }).uiSkin, id, id);
+    for (const id of UI_SKINS.filter((s) => s !== 'neutral')) {
+      assert.ok(existsSync(path.join(ROOT, 'public', 'css', 'screens', `${id}.css`)), `css/screens/${id}.css`);
+      for (const html of ['public/index.html', 'public/dev/game-mock.html']) {
+        assert.ok(readFileSync(path.join(ROOT, html), 'utf8').includes(`/css/screens/${id}.css`), html + ': ' + id);
+      }
+      assert.ok(readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8').includes(`'${id}'`), 'INMATCH_THEMES: ' + id);
+      assert.ok(readFileSync(path.join(ROOT, 'public/js/ui/settings.js'), 'utf8').includes(`id: '${id}'`), 'settings option: ' + id);
     }
   });
   test('fullscreen wake lock is opt-in and accepts only boolean saved values', () => {

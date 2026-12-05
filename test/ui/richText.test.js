@@ -97,4 +97,16 @@ describe('placeholders', () => {
     assert.equal(formatBondEffect(null, 3), '');
     assert.equal(formatBondEffect({ effectDesc: 'x{0:0}', effectDescParams: [{ index: 0, format: '0', base: 'a', perStack: 'b' }], bb: { a: 1, b: 2 } }, 'bad'), 'x1');
   });
+  // 上游 v0.4.2: `max` = the official descParamMax of that one number (萨尔贡 60 %, chances 100 %, DESIGN §37.208).
+  // Absent `max` keeps every number byte-identical, so this only ever clamps a param the data marks.
+  test('formatBondEffect caps a param at its official max', () => {
+    const mk = (max) => ({
+      effectDesc: 'x{0:0%}',
+      effectDescParams: [{ index: 0, format: '0%', base: 'p', perStack: 'q', ...(max == null ? {} : { max }) }],
+      bb: { p: 0.2, q: 0.02 },
+    });
+    assert.equal(richTextPlain(formatBondEffect(mk(0.6), 60)), 'x60%');   // uncapped 20 % + 2 %×60 = 140 %, capped at 60 %
+    assert.equal(richTextPlain(formatBondEffect(mk(0), 60)), 'x140%');   // 0 / non-positive max is no cap at all
+    assert.equal(richTextPlain(formatBondEffect(mk(null), 3)), 'x26%');   // no max: base + perStack×layers, unchanged
+  });
 });

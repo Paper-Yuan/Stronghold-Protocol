@@ -1,6 +1,8 @@
 // server/match/match/common.js — constants and small helpers shared by the Match method modules
 // (server/match/match/*.js); server/match/Match.js re-exports FLOW_TICKER_PRIORITY, DELAYS and BAND_TURN_SECONDS.
 
+import { layerGainRoom } from '../../../shared/constants.js';
+
 /**
  * Ticker priority of the remake's match-flow notices (隐秘核心已解锁, 联防阶段, a player out or gone): the official lines
  * (research 06 §9.2) go BOSS_HIT 30 > CHAR_DAMAGE 20 > SHOP_LEVEL 11 > GOLDEN_CHAR 2 > CHAR_GIFT 1; ours sit under the
@@ -29,3 +31,35 @@ export const DELAYS = Object.freeze({
  * the remake's (50 s per turn per the owner's 2026-10-10 official-play report). It is also the step's only countdown (m.public.deadline = draft.turnDeadline). × timerScale.
  */
 export const BAND_TURN_SECONDS = 50;
+
+/** Replace the round's temporary balance with a detached, bounded copy of the own-field result. */
+export function applyTempLayers(gd, ps, result) {
+  const balance = {};
+  for (const [id, amount] of Object.entries(result?.tempLayerGains ?? {})) {
+    if (!gd.bond(id) || (gd.regulationLayers && gd.bond(id).noStack) || !Number.isFinite(amount) || amount < 1) continue;
+    balance[id] = Math.min(10000, Math.floor(amount));
+  }
+  if (Object.keys(balance).length) ps.tempLayers = balance;
+  else delete ps.tempLayers;
+}
+
+/**
+ * Keep one battle's permanent IN_BATTLE gains on the player. The same write a normal SETTLE uses and the boss /
+ * hidden finish uses: unknown bonds, non-positive counts, and a bond already at BOND_LAYER_CAP add nothing and
+ * dispatch nothing. `dispatch` is Match.dispatch.
+ */
+export function commitBattleLayerGains(gd, ps, layerGains, dispatch) {
+  for (const [bondId, n] of Object.entries(layerGains || {})) {
+    if (!gd.bond(bondId) || (gd.regulationLayers && gd.bond(bondId).noStack) || !(n > 0)) continue;
+    const before = ps.layers[bondId] || 0;
+    // 我方 炸惊模拟 规则1 / 超限模拟: a mode that configures its own per-bond cap (gd.bondLayerCap, 9999) bounds the
+    // gain with it instead of the official 999 `layerGainRoom` enforces (null in every other mode ⇒ the old line);
+    // 无尽湮灭 (gd.unlimitedLayers) takes the in-battle gains whole.
+    const cap = gd.bondLayerCap;
+    const add = gd.annihilation && gd.unlimitedLayers ? Math.floor(n)
+      : cap ? Math.max(0, Math.min(Math.floor(n), Math.max(0, cap - before))) : layerGainRoom(before, Math.floor(n));
+    if (!(add > 0)) continue;
+    ps.layers[bondId] = before + add;
+    dispatch(ps, 'onLayers', { bondId, from: before, to: ps.layers[bondId], reason: 'battle' });
+  }
+}

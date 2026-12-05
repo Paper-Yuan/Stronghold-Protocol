@@ -4,10 +4,12 @@
 // test/setup-local-freshness.test.js fails when this copy drifts.
 // DESIGN §34.3
 //
-// [ASSUMED] A full extract (no --only) writes exactly these local-assets group keys. A client
-// that is missing one bundle still lacks that key, and setup asks for --local again. Extra
-// keys left by an earlier --only merge are not stale. There is no canonical file count: it
-// depends on the client. fx is opt-in (--only fx) and is not one of these keys.
+// [ASSUMED] A full extract (no --only) writes exactly these local-assets group keys. A client that is missing one
+// bundle still lacks that key, and setup asks for --local again. Extra keys left by an earlier --only merge are not
+// stale. There is no canonical file count: it depends on the client. fx is opt-in (--only fx) and is not one of these
+// keys. The pinned font faces (`fonts`) and the shop item icons (`item`) are optional: a full extract attempts them,
+// but no install's Arknights_Data or no matching sprite leaves the key out (item is written only when at least one
+// sprite matched), and that absence must not make the extraction stale — like ui/cursor.
 export const EXPECTED_LOCAL_GROUPS = Object.freeze([
   "emoticon/basic",
   "emoticon/basic_2",
@@ -91,14 +93,18 @@ export const EXPECTED_LOCAL_GROUPS = Object.freeze([
   "ui/battle",
   "ui/common",
   "ui/outer",
+  "ui/season/act3autochess",
+  "ui/season/act3autochess/entry",
 ]);
 
 // Manifest `scene` record version (kind Scene on each scene/<stageId> group). scene.json's mesh version stays 1.
 // An extracted record whose version is not this one is stale: setup asks once (DESIGN §34.12).
 // 4 removes exact redundant scene renderers (#684); older extracts still contain the source duplicates.
+// 5 writes 规程's three pieces whole (regulation_scenes.py layout 'pieces'); a 4 extract is the rows cut from them.
+// 6 gives opaque albedo a lossless RGB companion while preserving shared alpha atlases.
 // [ASSUMED] A group with no kind:Scene record is not a version problem (the group-key check still applies).
 export const EXPECTED_SCENE = Object.freeze({
-  version: 4,
+  version: 6,
 });
 
 export const EXPECTED_FX = Object.freeze({

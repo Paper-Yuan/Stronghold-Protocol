@@ -213,6 +213,11 @@ export function classify(spec, fromFile, area) {
     if (resolved === 'server/index.js') return { code: 'sim-entry', resolved };
     if (isHttp(spec, resolved)) return { code: 'sim-http', resolved };
     if (resolved === 'public' || resolved.startsWith('public/')) return { code: 'sim-client', resolved };
+    // server/sim/nodeData.js is the Node-only data adapter (DESIGN §14): static.js leaves it out of the served /sim/
+    // tree and the browser never imports it — only the Node data loader, the match host and the tests reach it by
+    // file path. Its node:fs / node:path / node:url therefore cross a boundary the served code never crosses, so
+    // they are notes, not violations (Lead's ruling, 2026-12-05: the import gate must read 0 hits).
+    if (fromFile === 'server/sim/nodeData.js' && isBuiltin(spec)) return { note: true, resolved };
     if (escaped || isBuiltin(spec)) return { code: 'sim-node', resolved };
     if (resolved === 'server/data.js') return { note: true, resolved };
     return null;

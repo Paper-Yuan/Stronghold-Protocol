@@ -50,8 +50,18 @@ if (!existsSync(path.join(ROOT, 'node_modules', 'electron'))) {
 // shell, and a shell would then mangle the `--config.*` arguments.
 const builderCli = path.join(ROOT, 'node_modules', 'electron-builder', 'cli.js');
 
+// Offline first: electron-builder otherwise downloads the Electron zip from GitHub, which times out on this machine
+// (connect ETIMEDOUT github.com:443). When the same Electron version is already unpacked under node_modules/electron,
+// hand it over as the distribution instead — electron-builder then copies the local tree, no network.
+const localElectronDist = path.join(ROOT, 'node_modules', 'electron', 'dist');
+const builderArgs = [builderCli, '--dir', '--config.directories.output=' + OUT];
+if (existsSync(path.join(localElectronDist, 'electron.exe'))) {
+  builderArgs.push('--config.electronDist=' + 'node_modules/electron/dist');
+  console.log('[desktop] using the local Electron distribution (no download)');
+}
+
 console.log(`[desktop] building ${PRODUCT} v${VERSION} (asar: false, full art)`);
-const run = spawnSync(process.execPath, [builderCli, '--dir', `--config.directories.output=${OUT}`], {
+const run = spawnSync(process.execPath, builderArgs, {
   cwd: ROOT,
   stdio: 'inherit',
   env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: 'false' },

@@ -35,15 +35,22 @@ describe('app api (version / patch / lan probe)', () => {
     assert.equal(typeof body.build, 'string');
     assert.ok(body.build.length > 0, 'a build tag rides along (same one /healthz reports)');
     assert.equal(typeof body.serverNow, 'number');
-    assert.equal(body.hotUpdate.supported, true);
-    assert.equal(body.hotUpdate.patchUrl, '/api/app/patch.zip');
+    const built = existsSync(new URL('../dist/patch.zip', import.meta.url))
+      || existsSync(new URL('../public/patch.zip', import.meta.url));
+    assert.equal(body.hotUpdate.supported, built);
+    if (built) assert.equal(body.hotUpdate.patchUrl, '/api/app/patch.zip');
+    else assert.equal(body.hotUpdate.patchUrl, undefined);
     assert.equal(body.hotUpdate.bundleVersion, body.build);
   });
 
   test('GET /api/version is the same answer (the alias older clients use)', async () => {
     const body = await (await fetch(`${base()}/api/version`)).json();
+    const built = existsSync(new URL('../dist/patch.zip', import.meta.url))
+      || existsSync(new URL('../public/patch.zip', import.meta.url));
     assert.equal(body.app, APP_VERSION);
-    assert.equal(body.hotUpdate.patchUrl, '/api/app/patch.zip');
+    assert.equal(body.hotUpdate.supported, built);
+    if (built) assert.equal(body.hotUpdate.patchUrl, '/api/app/patch.zip');
+    else assert.equal(body.hotUpdate.patchUrl, undefined);
   });
 
   test('the patch endpoint answers a zip when a patch exists and 404 when none was built', async () => {

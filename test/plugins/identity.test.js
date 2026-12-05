@@ -192,6 +192,16 @@ describe('the vanilla content of a server (server/plugins/identity.js)', () => {
     for (const name of ['chess', 'enemies', 'config', 'backups', 'waves']) assert.ok(c.data[name], name);
     for (const name of PRESENTATION_DATA) assert.equal(c.data[name], undefined, name);
   });
+
+  test('this checkout: the cross-period 名片干员 roster (data/card-roster.json, DESIGN §37.325) is a presentation file — in no cs, no manifest', { skip: !fs.existsSync(path.join(ROOT, 'data/card-roster.json')) && 'data/card-roster.json is not generated in this build (PLAN §2.3: dormant)' }, () => {
+    const dataDir = path.join(ROOT, 'data');
+    assert.ok(fs.existsSync(path.join(dataDir, 'card-roster.json')), 'the roster is committed');
+    assert.ok(PRESENTATION_DATA.includes('card-roster'));
+    assert.ok(!gameplayDataFiles(dataDir).some((f) => f.name === 'card-roster'), 'not a gameplay data file');
+    const c = computeVanillaContent({ simDir: path.join(ROOT, 'server/sim'), sharedDir: path.join(ROOT, 'shared'), dataDir, shim: DATA_SHIM_JS });
+    assert.equal(Object.hasOwn(c.index.data, 'card-roster'), false, 'not in the vanilla /cs/ index');
+    assert.equal(Object.hasOwn(c.data, 'card-roster'), false);
+  });
 });
 
 describe('the wire: welcome, room.state, the match, /healthz, /cs/, BattleSpec, b.result', () => {
@@ -214,7 +224,10 @@ describe('the wire: welcome, room.state, the match, /healthz, /cs/, BattleSpec, 
     const c = await TestClient.connect(srv.url.replace('http', 'ws') + '/ws');
     clients.push(c);
     const w = await c.hello('Amiya');
-    assert.deepEqual(w.content, { vanilla: srv.content.cs });
+    // 上游 0.4.x: the welcome's content block also reports how many plugins this server installed; the vanilla content hash
+    // is what the frozen client keys off.
+    assert.equal(w.content.vanilla, srv.content.cs);
+    assert.deepEqual(Object.keys(w.content).sort(), ['plugins', 'vanilla']);
     assert.ok(Array.isArray(w.diyKitted), 'welcome keeps diyKitted');
     const r = await c.request({ t: 'room.create', mode: 'solo', difficulty: 'FUNNY' });
     assert.equal(r.t, 'ok', JSON.stringify(r));
@@ -227,7 +240,8 @@ describe('the wire: welcome, room.state, the match, /healthz, /cs/, BattleSpec, 
 
   test('/healthz names the vanilla content; /cs/<cs16>/index.json is its manifest, cached for good, and only that one', async () => {
     const h = await (await fetch(`${srv.url}/healthz`)).json();
-    assert.deepEqual(h.content, { vanilla: srv.content.cs, sets: 0 });
+    // 上游 0.4.x: /healthz's content block adds the installed-plugin count next to the vanilla hash and the set count.
+    assert.deepEqual(h.content, { vanilla: srv.content.cs, sets: 0, plugins: 1 });
     const url = `${srv.url}/cs/${srv.content.cs.slice(0, 16)}/index.json`;
     const res = await fetch(url);
     assert.equal(res.status, 200);

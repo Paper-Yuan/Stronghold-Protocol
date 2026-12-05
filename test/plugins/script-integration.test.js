@@ -19,7 +19,9 @@ const quiet={info(){},warn(){},error(){}};
 const timeout=(ms)=>new Promise((_,reject)=>{const timer=setTimeout(()=>reject(new Error('timeout')),ms);timer.unref();});
 function template(f){
  const dir=path.join(ROOT,'plugins/_template/script');
- return f.put('script-demo',fs.readFileSync(path.join(dir,'sim/index.js'),'utf8'),JSON.parse(fs.readFileSync(path.join(dir,'plugin.json'))),{
+ // 模板的 app 区间是 `>=0.3.0 <0.5.0`（2026-12-05 Lead 裁决：本仓版本号 0.3.3-Yuan，模板生出来的包必须能在
+ // 本 checkout 注册），所以 fixture 直接用模板原值 —— 这条测试覆盖的就是「模板路径」本身。
+ return f.put('script-demo',fs.readFileSync(path.join(dir,'sim/index.js'),'utf8'),JSON.parse(fs.readFileSync(path.join(dir,'plugin.json'),'utf8')),{
   'sim/index.js':fs.readFileSync(path.join(dir,'sim/index.js'),'utf8'),
   'guard.json':JSON.parse(fs.readFileSync(path.join(dir,'guard.json'))),
  });

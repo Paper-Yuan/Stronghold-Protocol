@@ -10,8 +10,12 @@ export const COOP_INFINITE = 'coop_infinite';
 /**
  * 超限局真正跑的官方难度（业主 2026-11-03）：**恒为同队型的终极（ABYSS）**，与单人超限建房一致 ——
  * 超限是「终极难度的无限推演」，房间自己的 difficulty 只是关掉超限后回到哪一档。
- * 版本没有终极（第一期三个版本）时服务端 server/lobby.js 的 fallbackDifficulty 降到 HARD。
- * 判定在服务端 startMatch（本文件只给浏览器端一份同源常量，客户端不自行推导）。
+ * 版本没有终极（第一期三个版本的 config.json 只有 funny/normal/hard）时，
+ * server/lobby.js 的 fallbackDifficulty 按既有规则降到 HARD。
+ *
+ * 以前同盟房在房里打开超限只换 room.mode 而不换难度，Match 的 modeId 仍按 room.difficulty 取 ——
+ * 于是一间「标准」同盟房开超限后进的是 mode_multi_funny：briefing 里那 10 条标准静态本局禁用跟着进来、
+ * 战场固定为战场#01，重刷本局既改不了禁用名单也换不了地图（业主报告：「盟约禁用不变」「重刷没效果」）。
  */
 export const OVERLIMIT_DIFFICULTY = 'ABYSS';
 

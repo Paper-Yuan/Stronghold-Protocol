@@ -1,4 +1,4 @@
-﻿// server/match/PlayerState.js — authoritative per-player state + every prep intent handler (DESIGN §6.2).
+// server/match/PlayerState.js — authoritative per-player state + every prep intent handler (DESIGN §6.2).
 //
 // Handlers validate → mutate → recompute bonds → mark the private view dirty. They never throw on bad input; they
 // return `{ ok: true }` or `{ error: ERR.*, detail? }`. Rules (research 00-INDEX §3–§4, 01 A1, 04 §2):
@@ -15,6 +15,8 @@
 //     SETTLE (battle-result grants, merges, returned equipment) or at the next round start / 机变 stays visible and
 //     usable (move to a free hand slot, place, equip, destroy, sell) through the NEXT prep — nothing is destroyed before
 //     the player saw it in a prep ("处于临时整备区的调度资源，在进入下一回合后会自动销毁").
+//     With config.version.rules.equipHand (规程), hand holds characters/summons only and temp[0..4] is permanent
+//     equipment storage. Hidden temp[5..] alone blocks Ready and expires; see pieces.js and docs/META.md.
 //   * Board: own region rows 9–12 × cols 2–10, legality from the stage legend (board.js); deploy cap 8 (+effects);
 //     tokens (placeable summons) don't use deploy slots. Board↔hand swaps are always allowed. In a boss round the
 //     legality reads the player's half of the boss field (Match.deployFieldOf → board.js field 'bossL' / 'bossR',
@@ -27,8 +29,10 @@
 //   * Merge: 3 normal copies (风丸 2) on board/hand/temp → 1 elite; equipment returns to the hand; a
 //     reward offer of 3 different free chess of tier min(level+1, 6) is queued (never one operator twice — user
 //     playtest #6 item 19; a short tier tops up from the tier below; the player's stocked 自选 of that tier joins,
-//     §30.23; pick 1, expires at prep end; an offer earned
-//     after the prep — SETTLE / Final Assault effects — is kept for the next prep). Where the elite goes (PRTS
+//     §30.23; pick 1; like every queued offer it lapses unpicked at the end of the prep in which the player could
+//     act on it — an offer earned after Ready or after the prep (onPrepEnd, SETTLE / Final Assault effects) is shown
+//     in the next prep and lapses at its end [ASSUMED]: offerDue, the official tip 「晋级的特殊奖励无法被刷新、冻结，也不会保留至下一
+//     回合」, §37.339). Where the elite goes (PRTS
 //     卫戍协议/帮助 "发送1名【精锐】状态的该干员至手牌区（若消耗已部署至作战区的干员，则发送至作战区对应位置）", user
 //     playtest #6 follow-up): when a consumed copy stood on the board, onto that copy's tile with its facing (of several,
 //     the one that deploys first — board.js mergeTile, [ASSUMED]); it replaces a deployed copy, so the deploy count
@@ -53,7 +57,9 @@
 //     流形) sends one stack (deployLimit copies — 凯瑟琳 2) to the hand, placed by hand like any piece (no deploy slot);
 //     withdrawing/selling/merging the owner removes its tokens (an elite that takes a merged copy's tile gets a fresh
 //     stack of its own, like any deployment), moving it on the board (also when a summon dragged onto
-//     it swaps it away) sends its placed summons back onto their stack ("移动干员时，其所属召唤物全部退场并重置至手牌区");
+//     it swaps it away) keeps its placed summons on legal tiles, returning those the final layout leaves illegal —
+//     outside the placement range, or on a tile the summon cannot stand on (GitHub #984: position class, water, blocked)
+//     (2026-11-12 owner-reported official QoL; the old PRTS help still describes recalling all of them);
 //     a summon stack removed from temp at a prep deadline comes back at the next round start (startRound tops every
 //     board owner's summons up to the deploy limit, "干员所属召唤物会于下一回合返还"). In battle a skill's summon takes its
 //     tile when the skill fires (sim/content/tokens.js dockSkillSummons). A summon whose text reads "只能部署在召唤者
@@ -63,7 +69,7 @@
 //     (or a promotion) leaves outside goes back onto its stack (recompute → _liftOutOfRange) [ASSUMED: kept when still
 //     inside]. A re-orientation that would leave such a summon with no stack and no free hand / temp slot is refused
 //     (HAND_FULL); elsewhere (a promotion, an owner moved with no room) it leaves the board and its stack joins
-//     the expandable temp queue — no out-of-range placement reaches the battle.
+//     the expandable temp queue — no illegal placement reaches the battle.
 //   * Facing (DESIGN §3, research 09 §1.2): every board piece has `dir` ∈ UP|RIGHT|DOWN|LEFT (server/sim/dir.js), set
 //     by g.move {…, dir} (absent ⇒ RIGHT) and kept across rounds. g.move onto the piece's OWN tile re-orients it in
 //     place; a swap keeps the occupant's dir; a piece put on the board by an effect (a merge elite taking a consumed
@@ -91,7 +97,8 @@
 //     and what shows it shows the stand-in (the owner's recall of the official mode, 2026-10-06): the scouting views
 //     (board and bench), the m.result lineup (`standInFor`), the elite / gift tickers' names. m.private exposes `standIns`.
 //   * 自选编队 (0.2.0 DIY, the owner's decisions of 2026-10-05; player/diy.js): the human's `seat.diy` picks are re-checked
-//     against this match's data and kits and fixed for the match (`diy`; bots none [ASSUMED]). With picks, `this.gd` is the
+//     against this match's data and kits and fixed for the match (`diy`; bots field no lobby roster [ASSUMED];
+//     规程 gives an empty bot a capped roster at 选择自编). With picks, `this.gd` is the
 //     player's data view: the slotted slots' ids (normal and elite) are the composed 自选 records, so the player's piece
 //     of a slot is the operator for every rule (name, class, position, bonds from its factions, no 特质, the pick's skill
 //     and module; tier, price, sell price and the 3 → elite merge are the slot's). Each slotted piece has its own stock
@@ -136,6 +143,7 @@ import { PlayerRound } from './player/round.js';
 import { PlayerViews } from './player/views.js';
 import { PlayerDiy, DiyStock } from './player/diy.js';
 import { PlayerOverlimit } from './player/overlimit.js';
+import { PlayerCommands } from './player/commands.js';
 
 export class PlayerState {
   /**
@@ -155,6 +163,10 @@ export class PlayerState {
     this.alive = true;
     this.lp = 0;
     this.bandId = null;
+    this.command = null;
+    this.commandMarks = [];
+    this.commandDrafts = [];
+    this.commandDiscounts = [];
     this.funds = 0;
     this.pendingFunds = 0;
     this.ready = false;
@@ -208,7 +220,7 @@ export class PlayerState {
     if (!this.isBot && seat.skins) this.setSkins(seat.skins);
     /**
      * 自选编队 (0.2.0): the slotted picks { [slotBaseId]: { charId, skillIndex, uniEquipId } } — the seat's when the match
-     * started, re-checked; frozen; {} = none (bots always). setDiy makes `this.gd` the player's data view.
+     * started, re-checked; frozen; {} = none (bots have no lobby roster). setDiy makes `this.gd` the player's data view.
      */
     this.diy = Object.freeze({});
     /** @type {Map<string, object>} slot id (normal / elite) → composed 自选 record (setDiy) */
@@ -217,16 +229,34 @@ export class PlayerState {
     this.diyStock = new DiyStock();
     /** slotted slots without stock: every bond of the operator is switched off this match */
     this.diyBanned = Object.freeze([]);
+    /**
+     * 选择自编 confirmation: null until the player confirms; an array afterwards (possibly empty = 禁用自选).
+     * A season without the step leaves it null and stocks every legal lobby slot.
+     * @type {string[]|null}
+     */
+    this.diyBring = null;
     // A modded room's content list (Match.diyKitted) is what the lobby already accepted. Without it setDiy
     // keeps the vanilla kit list and drops a plugin operator with no error (checkDiyPicks is lenient).
-    // Bots never slot 自选; they read the human's composed records once this succeeds (bot.js chessRec).
+    // Bots have no lobby roster; 规程 synthesizes one at 选择自编. They read a human's composed records once setDiy
+    // succeeds (bot.js chessRec).
     if (!this.isBot && seat.diy) this.setDiy(seat.diy, this.m.diyKitted ? { kitted: this.m.diyKitted } : undefined);
     /** 皮肤 (docs/SKINS.md): frozen `{ [charId]: skinId }`, {} = every operator on its default model. Unlike the
      * loadout these are PUBLIC (a teammate sees your skin), so they travel in Match.publicView().players[]. */
     this.skins = Object.freeze({});
     if (!this.isBot && seat.skins) this.setSkins(seat.skins);
-    this.shop = { level: 1, upgradePrice: this.gd.upgradeBase(1) ?? 0, slots: [], frozen: false, freeRefreshes: 0 };
-    /** reward offers queue (merge rewards, special refreshes): { tier, source, label, slots: [{ kind, id, price, sold }] } */
+    // `specialRefreshCharges` = special refreshes armed but not rolled yet (佩佩 arms one per 2/4/6 upgrade;
+    // a garrison's charge is the separate shop.bondRefresh queue): the refresh button shows its special state
+    // for as long as either is pending, while `specialRefresh` is only the roll that spent one
+    // (C# ctrl _specToggle vs slots panel isSpecialRecruit). A 指挥 refresh does not spend the queue and does
+    // not set specialRefresh [ASSUMED] (`rollShop({ skipBondRefresh: true })`).
+    this.shop = {
+      level: 1, upgradePrice: this.gd.upgradeBase(1) ?? 0, slots: [], frozen: false, freeRefreshes: 0,
+      refreshSeq: 0, specialRefresh: false, specialRefreshCharges: 0,
+    };
+    /**
+     * reward offers queue (merge rewards, special refreshes, item offers): { tier, source, label, slots: [{ kind, id,
+     * price, sold }], picks?, taken?, due } — `due` the prep whose deadline lapses it unpicked (offerDue, §37.339)
+     */
     this.offers = [];
     /**
      * 整备区 (the bench). The size is the MODE's: `gd.benchSize` (data/config.json economy.benchSize, a mode record may
@@ -296,6 +326,8 @@ export class PlayerState {
     this.stats = {
       dmgDealt: 0, kills: 0, leaks: 0, gold: 0, refreshes: 0, merges: 0, itemMerges: 0, itemsEquipped: 0,
       bossDamage: 0, lpLost: 0, buys: 0, sells: 0, perfectRounds: 0, fundsGained: 0, healing: 0,
+      // 完美连胜 (§37.148): the rounds in a row this player settled without an LP loss, now (0 after a loss)
+      perfectStreak: 0,
     };
     this.eliminatedRound = null;
     this.creditedKills = 0;
@@ -314,7 +346,7 @@ export class PlayerState {
 }
 
 // the method modules, in this order (a name defined twice is an error, never a silent override)
-for (const part of [PlayerBasics, PlayerPieces, PlayerAcquire, PlayerEconomy, PlayerPlacement, PlayerItems, PlayerPrep, PlayerRound, PlayerViews, PlayerOverlimit, PlayerDiy]) {
+for (const part of [PlayerBasics, PlayerPieces, PlayerAcquire, PlayerEconomy, PlayerPlacement, PlayerItems, PlayerPrep, PlayerRound, PlayerViews, PlayerOverlimit, PlayerDiy, PlayerCommands]) {
   for (const key of Reflect.ownKeys(part.prototype)) {
     if (key === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(PlayerState.prototype, key)) throw new Error(`PlayerState.${String(key)} is defined twice`);
@@ -322,26 +354,9 @@ for (const part of [PlayerBasics, PlayerPieces, PlayerAcquire, PlayerEconomy, Pl
   }
 }
 
-PlayerState.prototype.setSkins = function(skins) {
-  if (this.isBot) return false;
-  const out = {};
-  if (skins && typeof skins === 'object' && !Array.isArray(skins)) {
-    for (const [id, skinId] of Object.entries(skins)) {
-      if (typeof skinId !== 'string' || !skinId) continue;
-      if (typeof id === 'string' && (id.startsWith('char_') || (id.startsWith('chess_char_') && id.includes('_diy')))) {
-        out[id] = skinId;
-        continue;
-      }
-      const rec = this.gd.chess(id);
-      if (!rec) continue;
-      out[id] = skinId;
-      if (rec.baseId) out[rec.baseId] = skinId;
-      if (rec.charId) out[rec.charId] = skinId;
-    }
-  }
-  this.skins = Object.freeze(out);
-  if (this.m?._privDirty) this.dirty();
-  return Object.keys(out).length > 0;
-};
+// 皮肤（docs/SKINS.md）的 setSkins 由 player/basics.js 这个方法模块提供（checkSkinSelection + operatorCharIds：
+// 键必须是干员 charId，房间内容没有的干员只丢那一条，空选择 = 清空而合法）。合并时这里曾残留 0.3.3 单文件版的
+// 内联实现，直接在原型上覆盖了方法模块 —— 于是「空选择」被判 BAD_MSG、棋盘 id 被当作合法皮肤键。
+// 上游 v0.4.2 把 setSkins 放在 player/basics.js，重复定义由上面那条守卫负责，这里不再覆盖。
 
 export { FIELD };

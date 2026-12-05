@@ -4,6 +4,19 @@ Part of [DESIGN.md](../DESIGN.md) (the index; section numbers are global).
 
 ## 6. Match & meta (server/match)
 
+Regulation Nymph tile commands (`MAP_TILE` / `PASSABLE`) exclude red and blue gates (`tile_start`, `tile_end`),
+even though these tiles are passable. Ordinary passable ground remains eligible; high ground, fences and this
+round's already-marked cells retain their existing restrictions. See META §1.1a and the PR #940 follow-up recording.
+
+投机骰子 (`skill_change_1`) and 追随者们 (`skill_change_2`) each offer one row of every other strategy chain:
+the ACTIVE or PASSIVE row the player would hold now, except a row that can no longer take effect (an opening-only
+passive with no buffs, a preparation-start grant whose rounds have all passed, a bond grant whose bond is not
+playable). A chain still on NONE is left out, except a leading round gate whose next row is
+`skill_transform_char_up_tier` (昆图斯: the draft offers that active row from round 1). The chain already held is
+left out. A 变约 row (`auto_chess_effect_replace`) is left out unless its only other buffs are `skill_gain_bond_char`
+and that bond is playable (歌蕾蒂娅). 追随者们' own per-round choice is left out. Picking a card starts that effect's
+cost and stock fresh; an in-place upgrade keeps the record. See META §1.1a.
+
 ### 6.1 State machine (Match.js)
 
 ```
@@ -18,9 +31,9 @@ LOBBY(room) → INFO_CHECK (co-op 25 s; solo and any single-human match untimed 
                     and the traits' <进入休整期时> effects (META.md §2.3), after the 机变 draft, GitHub #851, DESIGN §35.24 /
                     §35.53; co-op: timer from config, ends when all alive humans+bots ready;
                     solo / single human: untimed, ends on ready)
-     PREP_END      (<休整期结束时> effects; unfrozen shop cleared; Ready is blocked while a personal choice or temp overflow is pending;
-                    at the deadline personal choices are auto-picked first, then
-                    the temp pieces due at this prep are resolved (chess sold back, items destroyed, summon stacks removed — they come back at the next round start, §20.1) — pieces that arrived
+     PREP_END      (<休整期结束时> effects; unfrozen shop cleared; Ready is blocked while a personal choice or (Covenant) temp overflow is pending —
+                    规程 readies with overflow after a confirmation (§37.356); at the deadline personal choices are auto-picked first, then
+                    the temp pieces due at this prep are resolved — on every seat before the <休整期结束时> effects (chess sold back, items destroyed, summon stacks removed — they come back at the next round start, §20.1) — pieces that arrived
                     after Ready or during the <休整期结束时> effects wait for the next prep (§6.2 tempDue))
      COMBAT        (one Battle per alive player, all in parallel, 2×; watchers get snapshots; solo: pausable, §14 Solo pause)
      UNITE         (co-op only, if ≥1 leaked & ≥1 perfect: ≤2 perfect helpers in `unite.js helperOrder` order (research 08 §5 / PRTS 帮助:
@@ -84,23 +97,36 @@ Intent handlers (validate → mutate → recompute bonds → push private view):
 「第一期也允许互换」，因此取代 0.3.2 的第一期限制，作为四版本共用的便利功能保留
 （[§36.2](../history/0.3.3.md#362-满休整区互换回归round53-benchswap2026-10-25)）。
 
-Summons (§20.1): an operator on the board sends its manually deployable summons to the hand — deploy-limit copies in one stack, no deploy slot (tokens.json `placeable`, `gamedata.placeableTokens`); moving or swapping it sends its placed summons back to their stack, withdrawing or selling it removes them. A range-bound summon (tokens.json `ownerRange`: 狼群, 流形) goes only on a tile of its owner's attack range (`PlayerState._legal` / `summonRange`); in a swap each piece is checked from the tile it ends on; an in-place re-orientation or promotion that leaves it outside sends it back to its stack with a toast (one still inside stays [ASSUMED], user-confirmed 2026-10-03), and a re-orientation whose lifted summon would have no room is refused with `HAND_FULL`; on the other paths it leaves the board and joins the expandable temp queue (§32.14.21).
+Summons (§20.1): an operator on the board sends its manually deployable summons to the hand — deploy-limit copies in one stack, no deploy slot (tokens.json `placeable`, `gamedata.placeableTokens`); moving or swapping it keeps summons on still-legal tiles with their identity and facing, and returns a summon whose final tile is illegal — outside the owner's placement range, or a tile its position class cannot stand on (a melee summon on a ranged tile, a blocked or water tile; GitHub #984) — to its stack (owner-reported official QoL, 2026-11-12; the tile-class return uses that same path). Withdrawing or selling it still removes them. A range-bound summon (tokens.json `ownerRange`: 狼群, 流形) goes only on a tile of its owner's attack range (`PlayerState._legal` / `summonRange`); in a swap each piece is checked from the tile it ends on, except the mover's own summon, which may land illegally and is then returned; an in-place re-orientation or promotion that leaves it outside sends it back to its stack with a toast (one still inside stays, user-confirmed 2026-10-03 and 2026-11-12), and a re-orientation whose lifted summon would have no room is refused with `HAND_FULL` (facing does not change the summon's tile, so the pre-check does not repeat the tile-class test); on the other paths it leaves the board and joins the expandable temp queue (§32.14.21).
 
-Equipment (research 04 §2 + addendum, 09 §1.2): 2 slots per chess; a third item on a full carrier replaces the equipped item `replaceUid` names (the replace dialog's pick, official `UseEquipUp.unloadInstId`; absent ⇒ the oldest; a uid not equipped on the target ⇒ `BAD_TARGET`, nothing changes) and the replaced item is destroyed. A consume-on-equip item (盟约之币, 博士投影 …) on a full carrier replaces the same way before it resolves, so the carrier is left with a free slot (the normal 博士投影 takes it until the next round start); a target its effect refuses (博士投影 on an elite) keeps both items — PRTS 卫戍协议/帮助 "达到上限强行佩戴会改为替换装备" names no exception (GitHub #263; the client opens the replace dialog for it, `equipReplaces`). Equipped items are otherwise **locked**: `destroy` (销毁) accepts hand / temp items only (`BAD_TARGET 'equipped items are locked'`); equipment goes back to the hand only when its carrier merges, is sold, or is destroyed by 突变细胞's transformation (the cell itself returns too; PRTS 帮助 "在失去该干员（干员出售、销毁、合并等）…时自动卸除", §21.1) — sales retain all returned equipment in the expandable temp queue; returned equipment is stowed before the operator a transformation gains and before a merge elite's summon cards, and every path that hands the player an item — returned equipment included — ends with the auto-merge, so no player holds two identical mergeable normal items (§21.7).
+Equipment (research 04 §2 + addendum, 09 §1.2): mode-default slots per chess (normally 2), overridden by official `equipSlotNum` (Ironhide normal 4 / elite 6); a further item on a full carrier replaces the equipped item `replaceUid` names (the replace dialog's pick, official `UseEquipUp.unloadInstId`; absent ⇒ the oldest; a uid not equipped on the target ⇒ `BAD_TARGET`, nothing changes) and the replaced item is destroyed. A consume-on-equip item (盟约之币, 博士投影 …) on a full carrier replaces the same way before it resolves, so the carrier is left with a free slot (the normal 博士投影 takes it until the next round start); a target its effect refuses (博士投影 on an elite) keeps both items — PRTS 卫戍协议/帮助 "达到上限强行佩戴会改为替换装备" names no exception (GitHub #263; the client opens the replace dialog for it, `equipReplaces`). Equipped items are otherwise **locked**: `destroy` (销毁) accepts hand / temp items only (`BAD_TARGET 'equipped items are locked'`); equipment goes back to the hand only when its carrier merges, is sold, or is destroyed by 突变细胞's transformation (the cell itself returns too; PRTS 帮助 "在失去该干员（干员出售、销毁、合并等）…时自动卸除", §21.1) — sales retain all returned equipment in the expandable temp queue; returned equipment is stowed before the operator a transformation gains and before a merge elite's summon cards, and every path that hands the player an item — returned equipment included — ends with the auto-merge, so no player holds two identical mergeable normal items (§21.7).
 
 Economy/shop/pool/merge/hand rules: exactly as research 00-INDEX §3–§4 (income `min(3+r,12)` — **超限模拟 +2** each round, `shared/infiniteMode.js` `OVERLIMIT_FUNDS_BONUS`, added to `ev.income` before the `onIncome` dispatch in `player/round.js`; prices by tier; refresh 1; freeze toggles all, and a successful manual refresh (paid or free) cancels it — the new cards are not frozen (DESIGN §32.14.7); sell +1; items not sellable; upgrade prices per mode with −1/round; single-player pool copies 12/14/18/16/8/5 plus measured exceptions; co-op shared operators use twice those counts, while equipment has separate shared stock (DESIGN §29.8), and so does each player's private 自选 stock (8 / 5 solo, 16 / 10 co-op — §32.14.31); elite = 3 copies; odds = copy-weighted draw over unbanned visible chess with tier ≤ level; merge 3 (风丸 2) → elite onto the consumed deployed copy's tile, else to the hand (§20.11) + reward offer of 3 **different** free chess of tier `min(level+1, 6)` (copy-weighted, including the player's stocked 自选 of that tier — one shop level before the ordinary shop, §30.23; a tier short of different chess tops up from the tier below [ASSUMED], §20.6); full hand blocks every buy / reward pick, a merge-completing one too (PRTS 卫戍协议/帮助 §手牌区, GitHub #82); overflow to temp; a free hand slot pulls the temp pieces back in at once, right → left (`PlayerState._fillHandFromTemp`); temp blocks ready).
 
-**Advisor economy (§35.13–§35.14).** With a nonempty advisor plan, `economy.level` is a minimum: complete
-merges, meet an affordable floor before fill purchases, then resume legacy leveling. `holdLevel:true` requires
-an explicit level and nonblank `economy.why`; it caps only this prep, including one-round deferrals. `keep`/`sell`
-match exact forms; `buy` and bond priority stop wanting normal copies once that elite is owned. Non-carry seats
-spend expiring funds on useful targets, freeze only unaffordable explicit buys or merge completions, search while
-a purchase remains affordable, then bank spare operators. Opt-in `freezeSearch` also searches without purchase
-funds within the prep's `maxRefreshes`, to freeze a target for next round. `items.buy` requests up to eight items.
-Advisor cleanup protects elites, tier ≥4, exact keeps, targets bought this prep and active plan-bond threshold
-members; sell unprotected clutter first, destroy cheap unequipped hand items second, fall back last. Incidental
-unequippable items must leave two hand slots; explicit requests keep one. Carry bands retain interest behavior.
-Absent/empty plans and AI takeover without an advisor retain legacy behavior (maintainer **2026-10-20**).
+Economy/shop/pool/merge/hand rules: exactly as research 00-INDEX §3–§4 (income `min(3+r,12)`; prices by tier; refresh 1; freeze toggles all, and a successful manual refresh (paid or free) cancels it — the new cards are not frozen (DESIGN §32.14.7); sell +1; items not sellable; upgrade prices per mode with −1/round; single-player pool copies 12/14/18/16/8/5 plus measured exceptions; co-op shared operators use twice those counts, while equipment has separate shared stock (DESIGN §29.8), and so does each player's private 自选 stock (8 / 5 solo, 16 / 10 co-op — §32.14.31); elite = 3 copies; odds = copy-weighted draw over unbanned visible chess with tier ≤ level; merge 3 (风丸 2) → elite onto the consumed deployed copy's tile, else to the hand (§20.11) + reward offer of 3 **different** free chess of tier `min(level+1, 6)` (copy-weighted, including the player's stocked 自选 of that tier — one shop level before the ordinary shop, §30.23; a tier short of different chess tops up from the tier below [ASSUMED], §20.6); full hand blocks every buy / reward pick, a merge-completing one too (PRTS 卫戍协议/帮助 §手牌区, GitHub #82); overflow to temp; a free hand slot pulls the temp pieces back in at once, right → left (`PlayerState._fillHandFromTemp`); temp blocks ready in Covenant — 规程 readies after a confirmation, §37.356).
+
+Fusion equipment (规程; official playtests reported 2026-11-14): acquiring a matching component consumes the two owned
+components wherever they are, including an equipped partner, and returns the combination to the equipment row
+unequipped. A full carrier keeps its unrelated equipment. Fusion sends one item `onMerge`, so Mechanist's 精巧设计
+recognizes it and shares the same per-round reward allowance as a same-name promotion. Both component stocks/debts
+are released before callbacks; no `onEquip` fires for the result. `[ASSUMED]` Existing stash overflow and result-stock
+gates apply, multiple partners use the normal merge preference, and fusion is immediate during prep-end grants too;
+ordinary same-name upgrades retain their deferred timing. Full-row purchase/pick restrictions remain unchanged.
+
+**Advisor economy (§35.13–§35.14, §37.71).** Each plan field changes only what it names; an absent or empty field
+keeps the legacy rule (a plan of empty fields plays exactly like none). `economy.level` is a minimum for this prep, at
+most the bots' L5 cap: complete merges, meet an affordable floor before fill purchases, then resume legacy leveling.
+`holdLevel:true` requires an explicit level and nonblank `economy.why`; it caps only this prep, including one-round
+deferrals. `keep`/`sell` match exact forms; `buy` and bond priority stop wanting normal copies once that elite is owned.
+Expiring funds go to the plan's own fields (`items.buy`, explicit `buy` targets, `freezeSearch`), then to the bot's
+`spendDown`, which also buys an explicit target a refresh shows; unaffordable explicit buys or merge completions are
+frozen. Opt-in `freezeSearch` also searches without purchase funds within the prep's `maxRefreshes` (which caps only
+the ordinary refresh search), to freeze a target for next round. `items.buy` requests up to eight items, each needing
+an immediate carrier or two free hand slots. Protection comes only from fields: exact keeps (not a crowded R9+ bench's
+tier ≤4 normal keep that completes no merge), explicit targets bought this prep and members whose removal lowers an
+active plan-bond tier; when such a piece must leave the board or the temp row, a bot's own seat destroys a cheap unkept
+hand item. Every bot rule holds for plan seats; a bot's own seat plays its focus as a priority-5 plan main
+(§37.75). Carry bands retain interest behavior.
 This is **[ASSUMED] AI policy**, not an official economy change. Bounds and sources:
 [EXTERNAL_AI](../EXTERNAL_AI.md#advisor-mode-and-readable-observations-359).
 
@@ -112,18 +138,41 @@ Ready requires no pending offer as well as an empty temp area. The co-op prep de
 before resolving temp and setting Ready; untimed solo / single-human prep does not schedule a separate choice timer.
 The offer is recipient-private, including after reconnect, and never enters `m.public.sp` or a teammate's scout view.
 
+**规程 equipment row.** With `config.version.rules.equipHand === true`, the 10-slot hand accepts only operators
+and summons. The former five visible temp cells are a permanent equipment row (all item cards, including Arts),
+with no expiry and no Ready block. The season specifies 10 character slots and 5 equipment slots, with distinct
+`CHAR_HAND` / `EQUIP_HAND` client map areas and `tile_acbag` cells.
+[ASSUMED] Owner decision 2026-11-09: the equipment row fills right-to-left; normal actions require space in their
+card's row; forced overflow enters a hidden stash, automatically refills each row in arrival order, allows Ready only after the
+cleanup confirmation (§37.356; it blocked Ready before), and expires at the existing temp deadline. Entry notifies only the owner. Private views reveal the stash count,
+not its contents. Voluntary unequip (`unequip=allow`) requires equipment-row space. Equipment may move within
+that row or be equipped on a unit; operators/summons cannot occupy it. Covenant rules above stay unchanged.
+Implementation and protocol details: [META.md](../META.md#regulation-equipment-row-and-overflow).
+
 ### 6.3 Bonds & layers (bondsMeta.js)
 
 - `count` = number of **distinct base chess** on the board carrying the bond (`BOARD`); `BOARD_AND_DECK` bonds also count the hand; 绝技 counts elites on board; 调和 adds `maniShip.bb.count` (1 in the official data, 2 in 炸惊模拟 where the `zj` overlay raises it) to each core bond count that has a real member on the board (the views mark such an entry `harmony: <bonus>`, §21.26), etc. (research 02).
 - 变形同构体: an operator wearing it together with an item that has a `giveBondId` is a member of that bond — counted like any member (BOARD: on the board only; once per operator), in the battle, and in the client's member list (tagged 同构) and bond chips (§21.11). A mode whose record sets `morphEquipSlot` (炸惊模拟) gives **every `canGiveBond` item** — 变形同构体, 谜の假面 and “S.E.E.S”袖章 — a **third equip slot of its own** (it does not count toward `equipPerChess`, at most one such item per operator), while the pairing it grants stays the official one (every worn item's `giveBondId` counts; `morphPairing: 'plus'` remains the separate room-rule option that narrows the grant to the leftmost item). The client reads the same fact (`mode.morphEquipSlot` → the slot mode in `player/items.js`, `invariants.js`, `bot.js` and the UI's equip dialog/card), and 谜の假面 / “S.E.E.S”袖章 grant their own bond while worn alone through the mode's equip-combo table (`bonds.json zj.equipCombo`).
 - `tier` from thresholds; `active = tier ≥ 1`.
-- `layers[bondId]` persist all match; gains come from garrisons/bands/items/choices/bond effects; IN_BATTLE gains are collected from `BattleResult.layerGains` at SETTLE (disabled in unite/boss/hidden).
+- `layers[bondId]` persist all match; gains come from garrisons/bands/items/choices/bond effects; IN_BATTLE gains are collected from `BattleResult.layerGains` at SETTLE, and on a boss or hidden field in `_finishFinal`, with the same 999 cap and `onLayers` reason `battle`. 联防 stays disabled. Boss and hidden fields follow `config.finalAssault.layerGainsEnabled` (false for 盟约, true for 规程). The hidden-core layer sum stays the snapshot taken at the end of the boss round's prep.
 - Content plugins may attach operator-owned declarative traits (0.3.1, [§34.26](../history/0.3.1.md#3426-custom-operator-traits-671)). [ASSUMED] Gain is once per acquired copy, not merge output; deploy is hand/temp-to-board. Other prep hooks run once per owned character for its owner, elite preferred; self-sale uses the sold copy/form once, including the final copy. Forced SERVER_GAIN remains separate from acquisition and supports official retrigger/copy interactions. [ASSUMED] Fields with participating battle-layer traits and enabled gains use server simulation for authoritative settlement even with verification off; caps do not prove earned layers. Traits add unless the record explicitly overrides the operator's official mode trait; removing the plugin restores vanilla. See [PLUGIN-DSL §10](../PLUGIN-DSL.md#10-干员特质031671) for events, limits and examples.
 - Layer milestones (维多利亚's 维式重锤 every 25, 远见's funds every 10 and its 80 / 150 discounts, 奇迹's funds every 100) pay only while the bond is active; those owed for layers gained while it was off pay as soon as it lights up — `PlayerState.recompute` dispatches `onActiveBonds` whenever the set of active bonds changes, so placing the third 维多利亚 member in prep grants the hammer at once (the maintainer's report of the official game, 2026-10-15; §32.14.31). Each milestone pays once, however often the bond goes off and on.
 - A bond holds at most `BOND_LAYER_CAP` = 999 layers (the client's `MAX_GARRISON_STACK`, §20.12): every writer — `PlayerState.addLayers`, the SETTLE merge, `Battle.addLayers`, the dev tools — adds `layerGainRoom(before, n)` = min(n, 999 − before); a gain at the cap adds 0 and dispatches nothing (no onLayers, no `layerGain` hook, no 'layer' event), so the per-N milestones stop with the count. A mode that configures its own cap (`GameData.bondLayerCap`: 炸惊模拟 规则1 and 超限模拟 = 9999) replaces that bound in every one of those writers — the battle reads it from its spec's `flags.bondLayerCap`, the client from `b.start.bondLayerCap` (`shared/constants.js bondLayerCapOf` for the HUD) — so the cap climbs to 9999 in those modes and stays 999 everywhere else.
+
+- A bond holds at most `BOND_LAYER_CAP` = 999 layers (the client's `MAX_GARRISON_STACK`, §20.12): every writer — `PlayerState.addLayers`, the SETTLE merge, `Battle.addLayers`, the dev tools — adds `layerGainRoom(before, n)` = min(n, 999 − before); a gain at the cap adds 0 and dispatches nothing (no onLayers, no `layerGain` hook, no 'layer' event), so the per-N milestones stop with the count.
+- In 规程 (`config.version.family === 'regulation'`), `noStack` bonds have zero permanent and temporary layers. Common grant and settlement paths skip them; recompute removes obsolete balances. Highest-layer selection and helper layer ranking exclude them, while active-bond counts retain them. Covenant versions retain their hidden layer counts and ranking; covenant 余 keeps its existing noStack exclusion. The rule uses each content set’s metadata; [recordings and historical scope](../research/no-hidden-bond-layers-20261125.md).
 - Σ activated layers (hidden-core check) = Σ layers over bonds that are active at the moment of the check (end of R14 prep, per research).
 
 ### 6.4 Prep-phase effect dispatcher (effectsMeta.js)
+
+Regulation rewards use the season profile's equipment pools (DATA section 8): normal Catherine grants an ordinary
+or special hammer, elite Catherine a special or ultimate hammer, Victoria a special including electric, Passenger
+a coin/tea/mimic, and Kjerag ice. Members follow the pinned official trait/bond descriptions; unpublished small-chance
+weights remain [ASSUMED] 10% total. Other versions' pools and existing gift-stock semantics are unchanged.
+
+人事部记录的特殊刷新包含干员和装备（维护者核对官方录屏，2026-11-11）。干员栏保留第一盟约优先，装备栏重新抽取当前等级内普通装备并遵守库存；空、已购买和冻结栏同样刷新。保留特殊刷新不支付主动刷新费用、不增加主动刷新计数的行为。装备抽样复用已有指令换装池；录屏仅确认刷新范围，没有新增概率权重证据。
+
+SERVER_MOST_BOND uses the triggering garrison event to distinguish its sale variant from the prep-start variant. Sale rewards exclude BOARD_ALL_CHESS counting-only bonds (绝技 has no member operators) before comparing member counts; official captures with 3 绝技 and 2 助力 show Ethan granting 罗比菈塔. Rewards are capped at the current shop level and cannot return the source operator in either form, including copies just returned by the sale. Prep-start grants retain the upstream bond selection, row conditions and shop-level cap. Tied maxima and stock handling are unchanged; an out-of-stock member bond does not fall back to a smaller bond.
 
 A registry mapping **effect keys** → handler objects `{ onRoundStart, onPrepEnd, onGain(piece), onSold(piece), onRefresh, onPrice(slot), onBuy, onMerge, onLevelUp, onBattleResult }`. Sources: garrison `SERVER_*` keys (per chess on board or hand as the key requires), band effects, item meta effects, bond meta effects (助力, 远见, 奇迹, 投资人…), choice/team cards. Content owners register handlers; the dispatcher owns ordering and the 投资人 "获得时 ×2/×3" multiplier, and only while that bond is active (标准 lists `investShip` inactive; copies of one investor are one member — §32.14.8). 娜仁图亚 见者有份 draws `pool_equip_narant` with no tier cap: every shop-eligible equip, uniform [ASSUMED] (§32.14.8). `onBuy` = a shop purchase (`g.buy`) only: a free pick or a grant never counts as 购买 (休露丝, 玛恩纳, 升华, 整备; §21.21). Equipped items run from a snapshot — the owned chess and each holder's items as that step begins (every [holder, item] pair, taken before the first item runs) — each only while it is still equipped on its still-owned holder (handlers move and destroy pieces: 突变细胞, 博士投影; §21.25).
 
@@ -150,25 +199,60 @@ only lose their cell, as described above.
 
 Per match: pick stage (weighted among the mode's `config.modes[m].stages`, weight 50 each: 标准 FUNNY = 战场#01 `act1autochess_m01` only, 险境 NORMAL = 8 stages, 绝境 / 终极 = 7 without 战场#01 — `waves.js setupMatchWaves`, `test/match/stagepick.test.js`), 3 of 6 typed enemy factions, disabled bond set (3 core + 4 add-on for NORMAL+, per research), boss (weighted), hidden boss. Per round: wave template (by mode & round) → replace placeholders per research 05 §3.2 algorithm → apply stat multipliers (research 00-INDEX §5 `atk ×base×1.1^k`, `hp ×base×1.2^k`, ABYSS speed ×1.15 from R3) → `SpawnSpec[]` + routes resolved on the stage. *(Superseded by the official generator — §14 "Corrections from research 08/09" and the waves.js header.)* A player's normal battle (and the bot rehearsal) runs `withBounties(gd, round, wave, bounties, playerId)`: the bounty units inserted among their host action's own units, which are re-timed around them (client order); `previewOf` keeps one entry per action (`wave.spawns` + `bountySpawns`).
 
+规程序列Ⅰ同盟终极 uses the observed round-effect sequence (history §37.353). [ASSUMED] 同盟标准 (14 rounds), 险境 and
+绝境 use the same fold of the 路标档案馆 spawn preview's added-effect lists
+(https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js, key
+`seq1`). Those three add no attack speed and no move-speed effect; a round with no new effect keeps the previous
+cumulative scale. The preview's 第二期下半 co-op 终极 list matches research 01 A3. Solo 规程 stays on the 下半 stack
+table: the preview has no solo list, and a shared `level_event_*` does not give one (绝境 and 终极 both use
+`level_event_2` and still differ; solo 规程等级15–20 share `level_event_1` with co-op 险境/标准). The cumulative HP,
+ATK and movement multipliers and the additive ASPD bonus travel with eligible spawns. The leader's shared HP pool is
+set separately.
+
+规程 uses `config.version.rules.bondDraw = 'regulation'` (owner's official play, 2026-11-09;
+the regulation `mode_training_2` stage-info tutorial). Available cores have positive weight and are not in the mode's
+fixed inactive list. MULTI greys `config.bans[difficulty].core` cores (标准 0, 险境 / 绝境 / 终极 5 — the official co-op
+briefings, DESIGN §37.128); SINGLE shuffles two disjoint groups of `floor(n/2)`: the briefing opens with the first group
+activated and the player switches between the two as often as they like until 准备就绪 (`g.bondGroup { idx: 0|1,
+setupRevision }`), the other greyed and its operators listed under 本局禁用干员 for each switch (the owner's recording of
+2026-11-30, §37.408). Level 1 has 4 + 4. [ASSUMED] Levels 5–20 use 5 + 5, and an odd leftover stays active. A bot
+prefers its plan/strategy core, otherwise the seeded first group; a human who never switches keeps that first group. Add-ons greyed (`config.bans[difficulty].addon`): 2 below
+险境 (FUNNY / FAST), 5 from 险境 (NORMAL / HARD / ABYSS), TRAINING 0 (the recordings, DESIGN §37.119; the modes no
+recording showed [ASSUMED] alike).
+An operator with a core bond is excluded when all its core bonds are grey/inactive; one without a core bond when all its
+add-ons are. Grey add-ons never take out an operator of a lit core (owner's official play, 2026-11-13: a lit core bond
+never loses a member); one lit core keeps the six operators of two or three cores (owner, 2026-11-13). The same
+rule governs the shared pool, 自选 stock, shop, rewards and grants. INFO_CHECK rolls no shop; a pick rebuilds the
+provisional pool and 自选 stock before the draft, without drawing RNG. Reroll resets the groups/pick and stocks;
+public snapshots, reconnects and input replay retain the choice. Covenant draws and exclusion are unchanged.
+
 ### 6.6 AI players (bot.js)
 
 Match selects a trusted server-side implementation through `botStrategies.js`: `opts.botStrategy` (registered ID
-or definition object), then `SP_BOT_STRATEGY`, then `legacy`. The registry contains the unchanged
+or definition object), then `SP_BOT_STRATEGY`, then `legacy`. `opts.botStrategySeats`, then `SP_BOT_STRATEGY_SEATS`
+(`seat:id,…`, seats 0–3), override single seats; a seat without one plays the match's selection. The registry contains the unchanged
 `bot.js` adapter, the explicitly configured `external` adapter and the opt-in `ioleta`, `adaptive` and `ioleta-adaptive` strategies. `botStrategyContract.js` defines immutable strategy objects and pure registries; omitted hooks
 inherit an existing strategy (legacy by default). Invalid hooks, unknown IDs and duplicate registrations fail early.
 Registry additions do not reweight opening choices or consume RNG.
 An unset or empty `SP_BOT_STRATEGY` uses the original bot without a programmatic override. `startServer()` validates
-the environment selection before loading data or accepting connections; an unknown ID prevents startup with a
-diagnostic naming the variable, rejected value, available IDs and how to restore the default.
-Test input journals record the resolved strategy ID; replays use it explicitly, defaulting older records to `legacy`
-independently of the replay host's environment. Prep generators and rehearsal jobs retain journalled slice counts.
-The selected implementation does not change draft order or give any AI seat priority.
+both environment selections before loading data or accepting connections; an unknown ID or a malformed seat entry
+prevents startup with a diagnostic naming the variable, rejected value, available IDs and how to restore the default.
+A seat override applies to the seat number: an AI seat and a human under AI takeover there both play it. A match
+whose default or any seat selects `external` has one external host; only external seats ask it, still narrowed by
+`SP_EXTERNAL_AI_SEATS`, and they fall back to legacy as before.
+Test input journals record the resolved strategy ID and any seat overrides (`botStrategySeats`); replays use them
+explicitly, defaulting older records to `legacy` without overrides, independently of the replay host's environment. Prep generators and rehearsal jobs retain journalled slice counts.
+The selected implementations do not change draft order or give any AI seat priority.
 
-The selected implementation handles band/card drafts, personal bounty choices, sliced prep begin/end and benchmark
+A seat's implementation (its override, else the match's) handles that seat's band/card drafts, personal bounty choices, sliced prep begin/end and benchmark
 bounty estimates. Prep hooks return synchronous iterators and preserve the existing rehearsal job protocol,
 including host delegation, cancellation and error cleanup. Definitions do not hold mutable per-room/player state.
 This is a development interface, not a new gameplay policy or a client code/plugin loading mechanism.
 See [the strategy guide](../BOT_STRATEGIES.md) for the contract, registration and testing steps.
+
+The optional `botbench --layers` audit wraps only benchmark match instances and records actual banked layers,
+source hooks, spending and round snapshots ([META §6](../META.md#6-testing--tools)). It never feeds decisions or
+counts rehearsal gains. The three §37.24 procurement/refresh trials were withdrawn; legacy policy is unchanged.
 
 The opt-in `ioleta` strategy applies [ASSUMED] staged Russell procurement to Russell seats and legacy prep to other
 bands. Its seat-local plan, core-merge/reward ordering and affordable search rules are recorded in
@@ -179,12 +263,35 @@ Maintainer decision 2026-10-17, requested 2026-10-19 (§35.8): `external`, a str
 accepts human intents through the same schema and semantic validators, and falls back to legacy on failure.
 Requests run asynchronously within existing phase timers; default selection and golden results stay unchanged.
 [ASSUMED] Engineering policy: version `sp-ai/1`, 1000 ms total decision/request cap, half the remaining phase
-reserved for fallback, 64 intents, 64 KiB response, 3 consecutive failures to match-long legacy for that seat,
+reserved for fallback (plan mode since §37.72: only the built-in bot's per-round reserve, `BOT_PREP_RESERVE_MS`),
+64 intents, 64 KiB response, 3 consecutive failures to match-long legacy for that seat,
 1000 ms child restart backoff; limits configurable. One stdio child per match, no HTTP redirects, no client-set
 endpoint/command, gameplay actions only. Test journals record replies/failures; offline replay performs no IO.
 The complete policy and scope are in [External AI API](../EXTERNAL_AI.md).
 Maintainer decision 2026-10-23 (§35.66): a release package does not include this strategy. The zip, the update
 package and the Docker image omit the host, and a packaged server ignores external-AI settings.
+
+0.4.0 development adapter (§37.21): provider thinking mode is explicitly configurable, independent of the
+token cap. Opt-in local captures omit credentials/headers; debug usage may distinguish reasoning tokens.
+[ASSUMED] A normal-stop response with a complete final `plan.items.equip` and only its outer wrapper brace
+missing may recover that single brace before the unchanged validators. This changes neither match timers,
+the default provider controls, legacy behavior nor the release gate. See [adapter details](../EXTERNAL_AI.md).
+
+0.4.0 development adapter (§37.23): HTTP 429/503 can retry at most three times per decision, within the
+original deadline. [ASSUMED] Retry-After is capped at 30 s (missing/invalid: 10 s), and each retry reserves
+half the original request budget after waiting. Numeric status/delay diagnostics never include remote error
+bodies. Exhaustion retains the generic failure and existing fallback; host timers and release isolation stay fixed.
+The opt-in `SP_LLM_REASONING_EFFORT=adaptive` policy keeps provider defaults for solo/ample or unknown budgets,
+and selects low for known co-op budgets below 90 s ([ASSUMED], experimental). It uses the host clock pair,
+never wall time against virtual time; fixed settings, prompts and timers stay unchanged. Cycle 5 tested fixed
+default/low, not adaptive; the adaptive path has mock validation only. See §37.23 and the adapter instructions.
+
+0.4.0 development adapter (§37.25): `SP_LLM_API_FORMAT=anthropic` opts into Messages with a cacheable system
+block and explicit Bearer / `x-api-key` authentication. Text blocks use the same plan/choice validation, retries
+and fallback; usage includes cache reads and writes in input, reads in cached tokens, and writes separately in
+optional diagnostics. `SP_LLM_HEADERS` uses strict safe-header validation and cannot replace credentials or
+content/host/cookie/framing headers. OpenAI remains the default; no live Haiku probe was run. Provider controls,
+presets and subscription restrictions are documented in [External AI API](../EXTERNAL_AI.md).
 
 Maintainer request 2026-10-19 (§35.12): the example advisor's static knowledge includes a regenerable playbook
 from the active data and a sourced community overlay. [ASSUMED] Per-seat scoring uses only announced
@@ -235,7 +342,9 @@ enemy replacements, teammate effects and in-battle layer gains. A Final Assault 
 `startRound` already planned, an independent seed `deriveSeed(0xA11CE, fa:round:seat)` (not the match seed and not the
 live fight's seed), a fresh boss pool per candidate, the teammate's currently deployed board, and the visible
 countdown on the combat clock (`bossLevelTime` real seconds × `combatTimeScale`, 240 game seconds when the data
-says 120; §35.64). Counted leaks still rank first; leader damage breaks a leak tie (#315). Each candidate uses an independent copy of the current
+says 120; §35.64). Counted leaks still rank first; leader damage breaks a leak tie (#315), then kills and candidate
+order. The layer-gain tie-break trial was withdrawn after a solo NORMAL win-rate regression (§37.20).
+Each candidate uses an independent copy of the current
 meta RNG. Candidate boards and events are detached; preview contexts expose copied reads and no-op state writers,
 including contexts reached through teammates/player. A separate dispatcher owns the preview script budget and drops
 preview errors; no live script quota, diagnostics or settlement is affected. Actual starts retain the original RNG
@@ -326,19 +435,27 @@ Export remains available for non-default `ops` alone, including operators outsid
 adjusted count and reset scope stay limited to its own operators; the DIY export still carries picks only.
 
 **干员持有 (0.2.0 补位):** the overlay's second tab marks operators as not owned (the 55 NORMAL chess; per-browser `sp.pref.ownership` = `{ v, notOwned }`, synced as `room.ownership { notOwned }` by the same sync engine as the loadout, `ui/loadoutSync.js installPrefSync`; 导出 / 导入 as `{ kind: 'stronghold.ownership', v, exportedAt, count, notOwned }`). A not-owned chess fights as its official stand-in with the backup skill / module — the loadout never applies to it ("对于补位干员其技能不可更改") — and is shown as the stand-in wherever the player's copy appears (shop / reward cards, hand and 临时整备区, board, detail card, result lineup, a teammate's scouting and bond popups: portrait, name, model, with a small 「替补」 mark; the owner's recall of the official mode, 2026-10-06), while its bonds, 特质, tier, price and merge stay the chess's; the 0.2.0 补位 design subsections have the rules and sources.
-**自选编队 (0.2.0):** the overlay's third tab fills the four DIY slots (5阶 ×2, 6阶 ×2) with an owned 6★ outside the chess pool (any of its three skills, any module of its elite form but a 集成战略 one) or a prototype (its locked skill / module); only operators with a kit are offered (`welcome.diyKitted`). Per-browser `sp.pref.diy` = `{ v, picks }`, synced as `room.diy { picks }` by the same sync engine; 导出 / 导入 as `{ kind: 'stronghold.diy', v, exportedAt, count, picks }` (`ui/diyModel.js`, `screens/diy.js`). **UI:** the picker is the roster's own screen (the UI paragraph above) with the picker's own **draft** and its own filter row: the 原型 / 已持有 chips and the search it has always had, plus the roster's 职业 chips (`loadoutSections.js ProfFilter`, one markup for both screens — no 盟约 select and no 仅看已调整, neither of which means anything for a slot's pick). The row's quick skill / module choices write the draft (确认 saves it, 取消 / Esc drop it, a saved pick is never touched) while 潜能 / 练度 writes stay immediate; a taken option (another slot holds the operator) disables its row and names that slot, and a prototype's locked skill / module are static cells. Two 自选 facts differ from the roster's list: the modules come from `pickChoices().modules` (集成战略 / 生息演算 ones excluded, 不装备 first) with the 默认 badge suppressed (on a composed slot record `isDefault` marks the current pick, not an official default), and a 自选 record carries `garrisonIds: []`, so the pane has no 特质 section. Below 1000 px wide the pane slides over the list with a 「干员列表」 back button, and a row's first tap only selects it (the next tap opens the pane). Every row's choices are memoized per loaded backups.json (`pickChoices` behind `screens/diy.js rowChoices`): the tier-6 list holds ~81 operators, so a search keystroke never recomposes them all. In the match a slotted piece is the operator for its player (name, art, class, bonds from its factions, no 特质, the pick's skill and module; the slot's tier, price and merge), sold only in that player's shop from the slot's 调度中心 level with its own stock; the shop / reward / detail cards and the own pieces carry a 「自选」 badge (`ui/gameLogic/diy.js`); the 0.2.0 自选编队 design subsection has the rules and sources.
+**自选编队 (0.2.0):** the overlay's third tab fills the four DIY slots (5阶 ×2, 6阶 ×2) with an owned 6★ outside the chess pool (any of its three skills, any module of its elite form but a 集成战略 one) or a prototype (its locked skill / module); only operators with a kit are offered (`welcome.diyKitted`). Per-browser `sp.pref.diy` = `{ v, picks }`, synced as `room.diy { picks }` by the same sync engine; 导出 / 导入 as `{ kind: 'stronghold.diy', v, exportedAt, count, picks }` (`ui/diyModel.js`, `screens/diy.js`). **UI:** the picker is the roster's own screen (the UI paragraph above) with the picker's own **draft** and its own filter row: the 原型 / 已持有 chips and the search it has always had, plus the roster's 职业 chips (`loadoutSections.js ProfFilter`, one markup for both screens — no 盟约 select and no 仅看已调整, neither of which means anything for a slot's pick). The row's quick skill / module choices write the draft (确认 saves it, 取消 / Esc drop it, a saved pick is never touched) while 潜能 / 练度 writes stay immediate; a taken option (another slot holds the operator) disables its row and names that slot, and a prototype's locked skill / module are static cells. Two 自选 facts differ from the roster's list: the modules come from `pickChoices().modules` (集成战略 / 生息演算 ones excluded, 不装备 first) with the 默认 badge suppressed (on a composed slot record `isDefault` marks the current pick, not an official default), and a 自选 record carries `garrisonIds: []`, so the pane has no 特质 section. Below 1000 px wide the pane slides over the list with a 「干员列表」 back button, and a row's first tap only selects it (the next tap opens the pane). Every row's choices are memoized per loaded backups.json (`pickChoices` behind `screens/diy.js rowChoices`): the tier-6 list holds ~81 operators, so a search keystroke never recomposes them all. **The official look (§37.405):** when the data on screen is 规程's (`config.version.family` 'regulation') and 设置「经典界面」 is off, the tab is the official 选择自选编队 instead (`screens/diyDeck.js DiyOverview`): a row per tier behind the official tier tag, the tier's slots (`diySlotList`, six a tier in 规程) as the official cards or the official + card; a slot, the tag, or the 物资调配处's 甄选干员 card of that tier opens the tier's official picker over the whole overlay (`DiyDeckPicker`): the 物资调配处's white panel at the left (`screens/loadoutSections.js DeckPanelView`, NO INFO — `DeckPanelEmpty` — until a card is touched), the orange banner (自选编队, the tier badge, 可选择 n 名干员加入作战编队, 已选择 k/n, the roster's 职业 chips in a popover), the tier's operators as a sideways deck (`ui/diyModel.js tierDeck`: the same list as the classic picker, the tier's saved picks first, then the classic order, stable while ticking), each card with the official ✕ box — ticking fills the tier's next free slot (`nextFreeSlot`), unticking frees it, a full tier refuses with a toast, an owned operator held by the other tier is greyed (the server's rule) —, 清空选择 and the official 确认. A chosen owned operator's skill and module are set on the panel's 技能 / 分支+ tabs (a prototype's stay locked, an unchosen operator previews its default read-only), 潜能 / 练度 on 卫戍协议 (immediate, as before). Everything else is a draft of the saved picks: 确认 writes each changed slot through the tab's setter (`tierChanges` → `setPick`: the same pick shape and `room.diy` message), the back plate and Esc drop it. The official sprites (`pop_diy_level_5_tag_short` / `pop_diy_level_6_tag_short`, `pop_diy_item_add`, `diy_icon`, `image_empty_v2`, `operator_rhodes`) are drawn through `Img` with CSS fallbacks. In the same look the 物资调配处 deck (the card view) shows each legal saved pick as its own card instead of the combined 甄选干员 card (`diyDeckPicks` → `screens/loadout.js DeckCard` with `diy`: the slot's composed records, no `data-chess` but `data-diy-slot`, the official `operator_diy` frame laid over the portrait as a 9-slice, its skills written at once for the slot; a prototype locked) — at the end of its tier on 按等阶, in each of its bonds' groups on 按盟约 — and a tier with open slots ends with ONE official + card naming how many are open (`DiyAddCard`); a pick's card opens its white panel in the drawer (`DiyPickDetail`: skill / module written at once, 潜能 / 练度, and 「自选调整」 over `detail_diy_bg` / `detail_diy_button`, which opens the tier's picker on that pick). ←/→ go back to the roster, Esc closes the drawer, a picked 自选 card is brought beside it by its nearest copy; any filter but the index's own hides these cards, as it hid the 甄选干员 card. 盟约's versions and 经典界面 keep this classic tab and the combined 甄选干员 card. In the match a slotted piece is the operator for its player (name, art, class, bonds from its factions, no 特质, the pick's skill and module; the slot's tier, price and merge), sold only in that player's shop from the slot's 调度中心 level with its own stock; the shop / reward / detail cards and the own pieces carry a 「自选」 badge (`ui/gameLogic/diy.js`); the 0.2.0 自选编队 design subsection has the rules and sources.
 
 ---
 
 ### Cooperative buying, reactions and opening rerolls (§28.15–16, §28.21)
 
-[ASSUMED] Bot purchasing applies one soft 18-point penalty to non-elite, non-DIY tier V/VI shared-pool cards whose
-active bonds overlap another living teammate's opening strategy. Human and AI teammates are treated equally; it
-neither reserves stock nor prevents a stronger purchase. Existing strategy presets and rehearsal counts are unchanged.
+[ASSUMED] Bot purchasing applies one soft penalty to non-elite, non-DIY shared-pool cards whose bonds overlap what a
+living teammate needs — its opening strategy's bonds or its main core bond on its public bond strip (`teammateBonds`),
+minus the bonds the bot's own opening strategy needs: 18 points for tiers V/VI (PR #407), 12 for tiers I–IV (#121, a
+歌利亚 bot hoarding a 潘格尼尼 player's low-tier <拉特兰>). Human and AI teammates are treated equally and several
+teammates do not stack it; it neither reserves stock nor outweighs an own merge or a missing blocker / healer.
+Existing strategy presets and rehearsal counts are unchanged.
 A living teammate's selected strategy also soft-reserves its bonds for bot strategy selection and focus planning
-before any member is deployed (§30.28). The reservation ends when that teammate is eliminated. It does not hard-exclude
+before any member is deployed (§30.28). The reservation ends when that teammate is eliminated. [ASSUMED] Focus planning subtracts 30 for the union of
+public main-core and opening claims, excluding the bot's own opening bonds; changing that union invalidates the cached
+plan even within a prep (§37.15). An accepted advisor main still takes precedence. It does not hard-exclude
 a strategy, reserve stock, or stop an immediate merge. A reserved strategy keeps a quarter of its unreserved draw
 weight (`SOFT_BAND_RESERVE` = 0.25), so it can still be chosen. Mode-inactive bonds stay weight 0 (DESIGN §21.26).
+A strategy whose mechanic also changes the teammates' enemies (鸭爵 「神秘顾客」: from round 5 some enemies of the player
+and the teammates become 鸭爵 / 高普尼克 / 流泪小子 / 圆仔) keeps a tenth of its weight while a teammate lives
+(`MATE_BURDEN` = 0.1, #121); alone it is drawn as before.
 
 [ASSUMED] AI reactions are cosmetic social choices, enabled by default and disabled with `SP_BOT_EMOTES=0`. Only
 mixed human/AI matches emit them, through the existing whitelist and cooldown. A human emote gets at most one eligible
@@ -392,3 +509,36 @@ layout search inside the five-hook contract; `ioleta-adaptive` composes Russell-
 variants and contact repairs extend the list up to eight. Extension stops after a clean completed zero-leak result,
 or at a strict six-times-per-candidate total tick cap. Server and host Worker share RehearsalRun, limits and counters.
 Default legacy rules remain the baseline. See [BOT_STRATEGIES](../BOT_STRATEGIES.md).
+
+### Special communicator recruitment
+
+The profile's `recruitTierExempt` explicitly marks only Ironhide. A first-bond communicator used on that special carrier
+can recruit its normal form above shop level without placing it in ordinary stock. Ordinary candidates keep their level,
+stock and ban gates; exact-tier draws and the paging module do not inherit the exception.
+[Official recording BV1FVWN6VEAr](https://www.bilibili.com/video/BV1FVWN6VEAr/?t=74), 01:15–01:19, confirms a normal
+communicator at shop II produces a new normal Ironhide while retaining the carrier. [ASSUMED] Advanced / elite carrier
+cases follow the same handler, and mixed-candidate weights reuse the existing copy model; the recording does not establish those.
+
+### Stainless upgraded-equipment return
+
+`SERVER_UPGRADE_SELF_EQUIP` upgrades carried normal equipment at prep start and returns only successfully
+upgraded instances to equipment storage (existing overflow when full). Both forms and copied traits use the same
+handler; already-elite equipment, invalid upgrade targets and off-board carriers remain unchanged. This is an effect,
+not the manual unequip intent, so its return does not depend on manual-unequip settings or Ready.
+Source: official-game footage [BV1egWJ66Ejp](https://www.bilibili.com/video/BV1egWJ66Ejp/?t=1), opening 00:00–00:08,
+and pinned `garrison_84_a/b` (`SERVER_PREP_START`, `SERVER_UPGRADE_SELF_EQUIP`). The clip begins after the upgrade:
+it shows upgraded equipment in storage being re-equipped, with the player's explanation of automatic removal.
+[ASSUMED, existing] Upgrade target precedence (`upgradeChessId`, then `goldenId`) and no second stock copy are unchanged.
+
+### Garrison upgrade progression
+
+The official pinned regulation activity table (`6f63c14e`) gives Aurora `garrison_50_a/b` count=1, delta_count=1,
+max_count=11; Vulpisfoglia `garrison_74_a/b` count=1, n=2, delta_count=1, max_count=2. `max_count` caps each payout's increase,
+not a lifetime allowance: Aurora pays 1, 2, …, 12, 12, …; Vulpisfoglia 1, 1, 2, 2, 3, 3, … .
+
+Shared pure math lives in `shared/garrisonUpgrades.js`. Progress uses existing player counters keyed by original base chess
+and effect key; ordinary and elite copies, rebuy and later rounds share it, while players and matches are isolated.
+[ASSUMED: fork maintainer confirmation 2026-11-11, pending official recording] These sharing boundaries also include copied
+traits using the copied-from operator and investor repeats advancing once each. No official state-layout claim is made.
+Other garrison counters are unchanged. No persistence or replay infrastructure is introduced by this fix. Runtime text is handled separately by #926, which reads
+shared counters when present and otherwise keeps the legacy display path; this payout fix builds independently.
