@@ -165,15 +165,28 @@ export const welcomeVersion = (s, id) => (Array.isArray(s?.versions) ? s.version
 /**
  * The official period of each version (docs/DATA.md "Official versions (M0)"): the official half it is, its
  * versionInfoDict sub-version and its dates (Beijing time). Shown in the version picker.
+ *
+ * 规程 (act3autochess, `family: 'regulation'`; the owner's ruling of 2026-12-06 — fully wired in, our own interface
+ * language) is `activity.AUTOCHESS`: one entry per sub-version, V3_1 from 2026-11-08 16:00 and V3_1_1 from the
+ * 2026-12-02 update (shared/versions.js). Its rows carry `third` / `third-late` so the picker says 规程·上半 / 规程·下半
+ * instead of the 盟约 halves; the ids are only listed once the registry registers them, so a build that still keeps
+ * 规程 asleep shows nothing extra.
  */
 export const VERSION_PERIODS = Object.freeze({
   act2autochess: { half: 'second', sub: 'V2_2', from: '2026-03-27', to: '2026-04-25' },
   'act2autochess@V2_1': { half: 'second', sub: 'V2_1', from: '2026-03-14', to: '2026-03-27' },
   act1autochess: { half: 'first', sub: 'V1_2', from: '2025-11-25', to: '2025-12-12' },
   'act1autochess@V1_1': { half: 'first', sub: 'V1_1', from: '2025-11-14', to: '2025-11-25' },
+  'act3autochess@V3_1_1': { half: 'third-late', sub: 'V3_1_1', from: '2026-12-02', to: '' },
+  'act3autochess@V3_1': { half: 'third', sub: 'V3_1', from: '2026-11-08', to: '2026-12-02' },
 });
 
-const PERIOD_TEXT = { first: N_('官方「盟约·上半」{sub}（{from} – {to}）'), second: N_('官方「盟约·下半」{sub}（{from} – {to}）') };
+const PERIOD_TEXT = {
+  first: N_('官方「盟约·上半」{sub}（{from} – {to}）'),
+  second: N_('官方「盟约·下半」{sub}（{from} – {to}）'),
+  third: N_('官方「规程·上半」{sub}（{from} – {to}）'),
+  'third-late': N_('官方「规程·下半」{sub}（{from} 起）'),
+};
 
 /** The official period line of a version (VERSION_PERIODS), or '' for one the table lacks. @param {string} id */
 export function periodLine(id) {

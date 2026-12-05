@@ -88,7 +88,10 @@ import { NameCardLayer } from '../ui/namecards.js';
 import { CARD_KEY, cardStore, setCard, cardOperators, cardContext, seatOperator, seatCardSkin, seatArtSrc } from '../ui/seatArt.js';
 import { skinsStore, SKINS_KEY, ownerSkin } from '../ui/skins.js';
 import { settingsStore } from '../ui/settingsStore.js';
-import { difficultyInfo, ProtocolSelect, INFINITE_OPTION } from './lobby.js';
+import { difficultyInfo, ProtocolSelect, RegulationSelect, INFINITE_OPTION } from './lobby.js';
+// 规程 (act3autochess): a laddered room keeps its own official mode id (room.state.modeId; server/lobby.js ladderMode) —
+// ⚙'s row says which one it is. Our own row, no upstream 规程 lobby.
+import { isRegulationVersion, regulationModes, regulationModeById, regulationModeName, REGULATION_LABELS } from '../ui/regulation.js';
 // 炸惊模拟（拓展模式的第二个玩法包）：房内顶栏的「规则」按钮翻开它自己的规则速览（ui/zhajingRules.js）。
 // 难度的名字与颜色在 shared/constants.js 的 DIFFICULTY_NAMES / DIFFICULTY_COLORS 里（照 ANNIHILATION 的写法各加一项）。
 import { ZHAJING_DIFFICULTY } from './extensionModes.js';
@@ -688,7 +691,7 @@ function AiTakeoverToggle({ option, busy, onToggle }) {
  * and the 「AI 队友最后选择」 switch. Closes on a click outside it or Esc.
  * `locked` (炸惊房): the play set locks the difficulty — the row stays visible (it says what the room is) but is disabled.
  */
-function RoomOptions({ option, takeoverOption, onAiTakeover, soloOption = null, seatsOption = null, onSeats = null, room, isHost, busy, onAiLast, onSoloUnlimited, onDifficulty, onClose, version = null, locked = null }) {
+function RoomOptions({ option, takeoverOption, onAiTakeover, soloOption = null, seatsOption = null, onSeats = null, room, isHost, busy, onAiLast, onSoloUnlimited, onDifficulty, onClose, version = null, locked = null, regulationMode = null }) {
   // 超限房：这一行也读「超限模拟」+ INF-∞（与页脚那颗难度胶囊同一个判据，业主 2026-11-02）
   const infinite = isInfiniteMode(room.mode);
   const info = difficultyInfo(room.mode, infinite ? INFINITE_OPTION : room.difficulty);
@@ -755,6 +758,15 @@ function RoomOptions({ option, takeoverOption, onAiTakeover, soloOption = null, 
         </button>
       <//>
       ${version.editable ? null : html`<span class="t-dim">${t('由创建者发起')}</span>`}
+    </div>` : null}
+    ${regulationMode ? html`<div class="rs-opts__row" data-testid="room-opt-regulation">
+      <span class="rs-opts__k">${t(REGULATION_LABELS.modeLabel)}</span>
+      <button type="button" class="rs-opts__diff" disabled=${!regulationMode.editable || !!busy} onClick=${regulationMode.onOpen}
+          title=${regulationMode.editable ? t('更改{what}', { what: t(REGULATION_LABELS.modeLabel) }) : t('由创建者选择')}>
+        <${Icon} name="rook" />${regulationMode.label}<span class="num rs-pill__code">${regulationMode.code || ''}</span>
+        ${regulationMode.editable ? html`<em>${t('更改')}</em>` : null}
+      </button>
+      ${regulationMode.editable ? null : html`<span class="t-dim">${t('由创建者选择')}</span>`}
     </div>` : null}
     <${AiTakeoverToggle} option=${takeoverOption} busy=${busy} onToggle=${onAiTakeover} />
     ${soloOption
@@ -1135,6 +1147,18 @@ export function RoomScreen() {
     disabled: isPlaySetRoom ? true : (versionEditable ? !!versionWhy || !!busy : !Array.isArray(versions)),
     onOpen: () => { if (isPlaySetRoom) { toast(playSetLock, 'info'); return; } setOpts(false); setVersionOpen(true); },
   } : null;
+  // 规程 (act3autochess): the room's own official mode (room.state.modeId — 规程等级 1–20 / 极速模拟 on solo). Read off the
+  // loaded config of the room's version; nothing when that data is not on screen or the room is not laddered. The host
+  // switches it with room.setMode { modeId } (server/lobby.js setMode, the ladder branch), everybody else reads it.
+  const regModes = isRegulationVersion(curVersion) ? regulationModes(getConfig(), isSoloRoomMode(room.mode) ? 'solo' : 'coop') : [];
+  const regMode = typeof room.modeId === 'string' ? regulationModeById(regModes, room.modeId) : null;
+  const [regOpen, setRegOpen] = useState(false);
+  const regulationMode = regMode ? {
+    label: regulationModeName(regMode), name: regMode.name, code: regMode.code,
+    editable: facts.isHost && !facts.spectating && !room.inMatch && !isPlaySetRoom,
+    onOpen: () => { setOpts(false); setRegOpen(true); },
+  } : null;
+  const setRegulationMode = (modeId) => run('regmode', () => net.request('room.setMode', { modeId }));
   // (a switch makes every page send its settings again, which share the server's budget of heavy messages with
   // room.proposeVersion: a RATE right after one is tried once more a moment later; the server's own 5 s pause after a
   // declined or expired vote answers RATE again and is told)
@@ -1246,6 +1270,9 @@ export function RoomScreen() {
               title=${n === EROSION_MAX ? t('无尽湮灭') : t('由创建者设置')}
               disabled=${!facts.isHost || !!busy} onClick=${() => setErosion(n)}>${n === EROSION_MAX ? '∞' : n}</button>`)}
           </span>` : null}
+          ${regulationMode ? html`<span class="rs-pill__reg" data-testid="room-regulation" title=${t(REGULATION_LABELS.modeLabel)}>
+            <${Icon} name="rook" /><span class="rs-pill__vername">${regulationMode.label}</span>${regulationMode.code ? html`<span class="num rs-pill__code">${regulationMode.code}</span>` : null}
+          </span>` : null}
           ${versionCtl ? html`<${Tooltip} text=${versionCtl.why} class="rs-pill__version"><button type="button" class=${`rs-pill__ver${versionCtl.editable ? '' : ' is-ro'}${versionCtl.playSet ? ' is-playset' : ''}`} data-testid="room-version"
             data-locked=${versionCtl.playSet ? 'play-set' : null}
             disabled=${versionCtl.disabled} onClick=${versionCtl.onOpen}
@@ -1253,7 +1280,7 @@ export function RoomScreen() {
           ${aiLast || soloOpt || seatsOpt ? html`<button type="button" class=${`rs-pill__gear${opts ? ' is-on' : ''}`} onClick=${() => setOpts((v) => !v)} title=${aiLast ? t('同盟设置') : t('模拟设置')} aria-label=${aiLast ? t('同盟设置') : t('模拟设置')}
             aria-expanded=${opts ? 'true' : 'false'}><${GearGlyph} /></button>` : null}
           ${opts && (aiLast || soloOpt || seatsOpt) ? html`<${RoomOptions} takeoverOption=${aiTakeoverOption(room, me.playerId)} onAiTakeover=${setAiTakeover} option=${aiLast} soloOption=${soloOpt} seatsOption=${seatsOpt} onSeats=${setSeats} room=${room} isHost=${facts.isHost} busy=${busy} onAiLast=${setAiLast}
-            locked=${playSetLock} onDifficulty=${isPlaySetRoom ? () => toast(playSetLock, 'info') : openProto} onSoloUnlimited=${setSoloUnlimited} onClose=${() => setOpts(false)} version=${versionCtl} />` : null}
+            locked=${playSetLock} onDifficulty=${isPlaySetRoom ? () => toast(playSetLock, 'info') : openProto} onSoloUnlimited=${setSoloUnlimited} onClose=${() => setOpts(false)} version=${versionCtl} regulationMode=${regulationMode} />` : null}
         </div>
       </div>
       <div class="room-bar__right rs-foot__right">
@@ -1281,6 +1308,10 @@ export function RoomScreen() {
           allowInfinite=${!pluginMode} onCreate=${confirmDifficulty} busy=${busy === 'diff' || busy === 'infinite' ? 'create' : null} online=${online} action=${t('确认')} hint=${protoHint} difficulties=${protoDifficulties} />`
       : html`<${ProtocolSelect} roomMode=${room.mode} difficulty=${isInfiniteMode(room.mode) ? INFINITE_OPTION : room.difficulty} onDifficulty=${() => {}} onClose=${closeProto}
           online=${online} readOnly=${true} difficulties=${protoDifficulties} />` : null}
+    ${regOpen && regulationMode ? html`<${RegulationSelect} roomMode=${isSoloRoomMode(room.mode) ? 'solo' : 'coop'} modeId=${regMode.id}
+      onMode=${(id) => { if (id !== regMode.id) setRegulationMode(id); }}
+      onClose=${() => setRegOpen(false)} onCreate=${() => setRegOpen(false)} busy=${busy === 'regmode' ? 'create' : null} online=${online}
+      action=${t('确认')} hint=${facts.humans.length > 1 ? t('更改难度后，其他博士需要重新准备就绪') : ''} modes=${regModes} />` : null}
     ${versionOpen && versionCtl ? html`<${VersionPicker} mode="room" versions=${versions || [{ id: curVersion, roomModes: [room.mode] }]} current=${curVersion}
       serverDefault=${isPlaySetRoom ? null : serverDefault} roomMode=${room.mode} editable=${versionEditable && !versionWhy} busy=${busy === 'version'}
       note=${versionEditable ? versionWhy || (facts.humans.length > 1 ? t('其他博士同意后才会切换；切换后需要重新准备。') : null) : t('由创建者发起')}

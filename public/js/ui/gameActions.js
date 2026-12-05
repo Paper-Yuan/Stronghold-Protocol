@@ -113,6 +113,17 @@ export const actions = {
   // `playerId`: the player tapped in the team panel (a shared field shows two) — what an eliminated viewer follows
   watch: (fieldId, playerId = null) => act('g.watch', typeof playerId === 'string' && playerId ? { fieldId, playerId } : { fieldId }, { sfx: 'tab' }),
   autoplay: (on) => act('g.autoplay', { on }),
+  // 规程 · 选择自编 (CUSTOM_CHECK; shared/diyBring.js): the whole selection at once — the server refuses an illegal list
+  // (a banned slot, a tier over its cap, a duplicate), so nothing is sent optimistically.
+  diyBring: (slots) => act('g.diyBring', { slots: Array.isArray(slots) ? slots : [] }),
+  // 规程 solo · 核心盟约二选一 (INFO_CHECK; server/match/match/phases.js pickBondGroup): `idx` 0|1, switchable until
+  // 准备就绪; the server refuses a stale `setupRevision` (BAD_TARGET) and a confirmed briefing (WRONG_PHASE).
+  bondGroup: (idx, setupRevision = 0) => act('g.bondGroup', { idx, setupRevision }, { sfx: 'tab' }),
+  // 规程 · 指令链 (server/match/bandCommands.js useCommand / pickCommandDraft). `target` is one of the server's own
+  // legal targets (ui/commandModel.js commandMessage only passes a target the server listed); `choiceId` is the draft's
+  // own id (`command.<uid>`), not its skill_change_* kind.
+  command: (effectId, target) => act('g.command', { effectId, target: target && typeof target === 'object' ? target : {} }, { sfx: 'confirm' }),
+  commandChoice: (choiceId, idx) => act('g.commandChoice', { choiceId, idx }, { sfx: 'pick' }),
   // solo battles only (ui/matchStatus.js pauseAvailable): m.public.paused follows
   pause: (on) => act('g.pause', { on: !!on }, { sfx: on ? 'click' : 'confirm' }),
   // room-level intent (NOT g.*): the host frees a spectator seat while the match runs — the server takes room.removeSpectator at

@@ -971,7 +971,7 @@ Any `choice:` handler whose EffectRef reuses its own key must guard like this (o
   the boss field (board coordinates unchanged). `onMerge` carries `area` ('board' | 'hand' | 'temp').
 * **Board**: rows 9–12 × cols 2–10, legality from `stages[id].tiles` + devices (board.js); deploy cap 8 (+effects);
   summons don't use slots; legal chess board↔hand swaps in either direction reuse the occupied slots, even with a full
-  hand and at the deploy cap. This applies to all four official versions. **INTENTIONAL DEVIATION (有意偏差):**
+  hand and at the deploy cap. This applies to all four 盟约 periods (规程 has its own rules). **INTENTIONAL DEVIATION (有意偏差):**
   after reviewing [official news 5114](https://ak.hypergryph.com/news/5114), the maintainer decided on 2026-10-25
   that 第一期上／下半 also allow this swap; the official first period did not, and the second period added it
   ([§36.2](history/0.3.3.md)). Other phase/ready, terrain, summon,

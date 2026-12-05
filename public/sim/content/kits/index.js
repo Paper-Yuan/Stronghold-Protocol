@@ -180,6 +180,10 @@ export const OPERATOR_KIT_FILES = Object.freeze([
   // 他们不另写一套 kit —— `ops/op-makoto.js` / `ops/op-oblvns.js` 直接 import 炸惊那份 builder，两个键指向同一个函数。
   'op-makoto.js',   // 结城理 (char_4217_makoto) — the 炸惊 kit chess_zj_60_5_a
   'op-oblvns.js',   // 丰川祥子 (char_4182_oblvns) — the 炸惊 kit chess_zj_oblvns_a
+  // 莫菲丝 (char_4152_morphs, 第三期下半自选): the upstream v0.4.2 kit (round 96, c8cbb3d98). The 0.4.x merge dropped
+  // both the file and this entry (handoff/merge-0.4.2 — found by the 0.4.2 review), which left the operator out of
+  // KITTED_CHARS and therefore out of the 干员调配 自选 pool even though act3's backups.json lists her in diy.ownedPool.
+  'op-morphs.js',   // 莫菲丝 (char_4152_morphs) — the 第三期下半 自选 kit
 ]);
 
 /**

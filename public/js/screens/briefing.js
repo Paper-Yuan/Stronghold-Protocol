@@ -21,6 +21,8 @@ import { MatchEnemies } from '../ui/matchEnemies.js';
 import { LoadoutButton } from './loadout.js';
 import { UnofficialMark, VersionTag } from '../ui/pluginTag.js';
 import { SetupReroll } from '../ui/setupReroll.js';
+// 规程 solo · 核心盟约二选一 (g.bondGroup): draws nothing unless m.public.bondChoice is published.
+import { BondGroupPicker } from '../ui/bondGroupPicker.js';
 import { actions } from '../ui/gameActions.js';
 import { sortedPlayers, phaseTotalSeconds } from '../ui/gameLogic.js';
 // 炸惊模拟（ZHAJING）：简报里只写玩法包自己的名字/简介与**阶段名**，不写惊变卡面 —— 卡面要到惊变阶段当场才揭晓
@@ -77,6 +79,10 @@ export function BriefingScreen() {
       <section class="brief-sec brief-sec--enemy" style="--i:1">
         <${MatchEnemies} pub=${pub} gd=${gd} />
       </section>
+
+      ${/* 规程 solo · 核心盟约二选一 (g.bondGroup): only a match that publishes m.public.bondChoice draws it; the four
+            盟约 versions never do, so their briefing is byte-for-byte what it was. */ null}
+      <${BondGroupPicker} pub=${pub} bonds=${officialBonds(gd.list('bonds'), pub?.modeId ?? pub?.difficulty)} me=${me} />
 
       <section class="brief-sec brief-sec--core" style="--i:2"><${MatchBondRow} title=${t('核心盟约')} micro="CORE BONDS" bonds=${info.core} model=${info} /></section>
       <section class="brief-sec brief-sec--addon" style="--i:3">

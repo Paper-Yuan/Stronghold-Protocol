@@ -18,12 +18,15 @@ const PREP_PHASES = new Set([PHASE.PREP, PHASE.SP_DRAFT, PHASE.ROUND_START]);
 /**
  * Which screen family a phase belongs to.
  * @param {string} phase
- * @returns {'loading'|'briefing'|'draft'|'boot'|'prep'|'combat'|'settle'|'result'}
+ * @returns {'loading'|'briefing'|'draft'|'custom'|'boot'|'prep'|'combat'|'settle'|'result'}
  */
 export function phaseMode(phase) {
   if (!phase) return 'loading';
   if (phase === PHASE.INFO_CHECK) return 'briefing';
   if (phase === PHASE.BAND_DRAFT) return 'draft';
+  // 规程 · 选择自编 (act3autochess): its own pre-game step between the strategy draft and 协议启动
+  // (server/match/match/phases.js enterCustomCheck). The four 盟约 versions never reach this phase.
+  if (phase === PHASE.CUSTOM_CHECK) return 'custom';
   if (phase === PHASE.BATTLE_CHECK) return 'boot';
   if (phase === PHASE.RESULT) return 'result';
   if (phase === PHASE.SETTLE) return 'settle';
@@ -326,6 +329,16 @@ export function countdownState(deadline, now, total, warnAt = 10) {
 }
 
 /**
+ * The seconds of one pre-game enter step (`config.timers.enterSteps[].time`), or null when the data does not name it.
+ * @param {any} config data/config.json @param {string} step e.g. 'CUSTOM_CHECK'
+ */
+function enterStepSeconds(config, step) {
+  const steps = Array.isArray(config?.timers?.enterSteps) ? config.timers.enterSteps : [];
+  const row = steps.find((s) => s && s.step === step);
+  return Number.isFinite(row?.time) ? row.time : null;
+}
+
+/**
  * Nominal length (s) of the current timed phase from data/config.json, or null when unknown/untimed.
  * @param {any} pub m.public
  * @param {any} config data/config.json
@@ -340,6 +353,9 @@ export function phaseTotalSeconds(pub, config, myId = null) {
     case PHASE.INFO_CHECK: return num(timers.infoCheck) ?? 25;
     // one countdown: the current turn's (m.public.draft.turnSeconds = Match.BAND_TURN_SECONDS; user playtest #4 item 4)
     case PHASE.BAND_DRAFT: return num(pub.draft?.turnSeconds) ?? num(timers.bandTurn) ?? 30;
+    // 规程 · 选择自编: the enter step's own seconds (config.timers.enterSteps CUSTOM_CHECK `time`, 30 on 规程; the
+    // server's gamedata.customCheckSeconds) — null while untimed (solo / a lone human: m.public.diyCheck.untimed)
+    case PHASE.CUSTOM_CHECK: return pub.diyCheck?.untimed === true ? null : num(enterStepSeconds(config, 'CUSTOM_CHECK')) ?? 30;
     case PHASE.BATTLE_CHECK: return num(timers.battleCheck) ?? 3;
     case PHASE.SP_DRAFT: {
       const sp = normalizeSp(pub.sp, pub.players);

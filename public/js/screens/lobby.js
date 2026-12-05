@@ -73,6 +73,8 @@ import { NoticesButton } from '../ui/notices.js';
 import { VersionSwitch } from '../ui/versionPicker.js';
 import { contentSet, retryContentSet } from '../content.js';
 import { DEFAULT_VERSION, lobbyVersion, offeredDifficulties, fallbackDifficulty, seasonOf, soloTimedOf, soloTimeMsgid, versionLabel } from '../versions.js';
+// 规程 (act3autochess): its own official mode list for a laddered room mode, in our own 选择模拟协议 shell
+import { isRegulationVersion, regulationModes, ladderModeId, regulationModeName, REGULATION_LABELS } from '../ui/regulation.js';
 import { isSoloRoomMode, isInfiniteMode } from '../../../shared/infiniteMode.js';
 // 湮灭模拟's difficulty is not in DIFFICULTIES (that list draws the official four-card selector); the constant lives with
 // the play set's own values, so the client and the server name it the same way. EROSION_ENDLESS bounds its 蚀流 tiers.
@@ -663,6 +665,95 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
 }
 
 /**
+ * 选择规程模式 — the same full-screen shell as 选择模拟协议 above, for a 规程 version's own official modes (act3autochess:
+ * solo plays 规程等级 1–20 and 极速模拟, more modes than one per difficulty, so the room keeps its own mode id —
+ * `room.create { modeId }`; server/lobby.js ladderMode). Each card is the project's own `.pcard` (the difficulty card
+ * above, the 已选定 stamp included) reading the mode record of the loaded config; nothing here is upstream's 规程 lobby.
+ *
+ * The list is what the data lists for that room mode (`ui/regulation.js` regulationModes, the server's
+ * `versions.modesOf` order), so a version without a ladder falls back to the ordinary 选择模拟协议 and never opens this.
+ * `readOnly`: the cards shown, not chosen (a room's other doctors).
+ * @param {{ roomMode: 'solo'|'coop', modeId: string|null, onMode: (id: string) => void, onClose: () => void,
+ *   onCreate: () => void, busy?: string|null, online?: boolean, testMode?: boolean, asTest?: boolean,
+ *   onTest?: (on: boolean) => void, action?: string|null, hint?: string|null, readOnly?: boolean, loading?: boolean,
+ *   failed?: boolean, modes: ReturnType<typeof regulationModes> }} props
+ */
+export function RegulationSelect({ roomMode, modeId, onMode, onClose, onCreate, busy, online, testMode, asTest, onTest, action = null, hint = null,
+  readOnly = false, loading = false, failed = false, modes }) {
+  const card = MODE_CARDS.find((c) => c.id === roomMode) || MODE_CARDS[0];
+  const list = Array.isArray(modes) ? modes : [];
+  // No silent pick: a modeId this list does not carry leaves every card unselected (and 开始 disabled), so the screen
+  // never claims a mode the player did not choose. `list[0]` used to stand in here — on 规程's solo that is 极速模拟.
+  const cur = list.find((m) => m.id === modeId) || null;
+  const label = action || (roomMode === 'solo' ? t('开始独立模拟') : t('创建同盟'));
+  return html`<${Modal} open=${true} onClose=${onClose} class="proto" veilClass="proto-veil">
+    <div class="proto__body" style=${`--d-color:var(--mint-400)`} data-difficulty=${cur?.difficulty || ''} data-mode=${roomMode} data-testid="regulation-select">
+      <div class="proto__bg" aria-hidden="true"></div>
+      <${ProtoFit} />
+      <header class="proto-top">
+        <${BackPlate} onClick=${onClose} class="proto__back" />
+        <div class="proto-title">
+          <h2 class="modal__title">${t(REGULATION_LABELS.modeLabel)}</h2>
+          <span class="proto-title__mode"><${Icon} name=${card.icon} />${t(card.name)}<i>${card.en}</i></span>
+        </div>
+      </header>
+      <div class="proto-body">
+        <section class="proto-stage">
+          <div class="proto-brief">
+            <span class="proto-brief__code num">${cur?.code || ''}</span>
+            <b class="proto-brief__name">${cur ? regulationModeName(cur) : ''}</b>
+            <p>${cur?.desc ? t(cur.desc) : ''}</p>
+            <div class="proto-brief__more" data-testid="regulation-brief-more">
+              <span class="proto-brief__effects">${(cur?.effects || []).map((e) => html`<span key=${e}>${t(e)}</span>`)}</span>
+              ${Number.isFinite(cur?.lastRound) ? html`<span class="proto-brief__meta"><span><b class="num">${cur.lastRound}</b> ${tc('rounds', '回合')}</span></span>` : null}
+            </div>
+          </div>
+        </section>
+        <section class="proto-side">
+          <div class="proto-list" role="group" aria-label=${t(REGULATION_LABELS.modeLabel)} aria-busy=${loading ? 'true' : 'false'}>
+            ${failed ? html`<p class="proto-list__wait is-failed" data-testid="regulation-failed"><${Icon} name="warn" />${t('版本数据校验失败')}
+                <${Button} size="sm" variant="secondary" data-testid="regulation-retry" onClick=${retryContentSet}>${t('重试')}<//></p>`
+              : loading ? html`<p class="proto-list__wait" data-testid="regulation-loading"><${Spinner} size="sm" />${t('正在载入版本数据…')}</p>` : null}
+            ${list.map((m) => html`<button key=${m.id} type="button" class=${`pcard diff-card${cur?.id === m.id ? ' is-on is-selected' : ''}`}
+                style=${`--d-color:var(--mint-400)`} data-mode-id=${m.id} data-difficulty=${m.difficulty}
+                disabled=${readOnly || loading} onClick=${() => onMode(m.id)} aria-pressed=${cur?.id === m.id ? 'true' : 'false'}>
+              <span class="pcard__glow" aria-hidden="true"></span>
+              <span class="pcard__head"><span class="pcard__name">${regulationModeName(m)}</span></span>
+              <span class="pcard__desc">${m.desc ? t(m.desc) : ''}</span>
+              <span class="pcard__effects">${(m.effects || []).map((e) => html`<span key=${e}>${t(e)}</span>`)}</span>
+              <span class="pcard__meta">
+                ${m.code ? html`<span class="num">${m.code}</span>` : null}
+                ${Number.isFinite(m.lastRound) ? html`<span><b class="num">${m.lastRound}</b> ${tc('rounds', '回合')}</span>` : null}
+              </span>
+              <span class="pcard__stamp" aria-hidden="true"><${StampRing} /><span class="pcard__tick"><${Icon} name="check" /></span><span class="pcard__ok">${t('已选定')}</span></span>
+            </button>`)}
+          </div>
+          ${readOnly ? html`<div class="proto-foot proto-foot--ro">
+            <p class="proto-hint proto-hint--ro"><${Icon} name="info" />${hint || t('由创建者选择')}</p>
+          </div>` : html`<div class="proto-foot create-box">
+            ${testMode ? html`<label class="create-box__test" data-testid="regulation-create-test">
+              <input type="checkbox" checked=${asTest} onChange=${(e) => onTest(e.target.checked)} />
+              <span>${t('测试房间')}</span>
+              <em class="t-dim">${t('不计入战绩。房间会标明「测试」，只有房主能使用测试指令。')}</em>
+            </label>` : null}
+            <p class="proto-hint">
+              ${online
+                ? hint ?? (roomMode === 'solo' ? t('创建后即可开始模拟') : t('创建后可邀请好友或添加 AI 队友'))
+                : html`<${Spinner} size="sm" label="CONNECTING" /> ${t('正在连接服务器…')}`}
+            </p>
+            <button type="button" class="proto-start" data-testid="regulation-create" disabled=${!online || busy === 'create' || loading || !cur} aria-busy=${busy === 'create' ? 'true' : 'false'} onClick=${onCreate}>
+              <span class="proto-start__mark" aria-hidden="true"><span class="proto-start__rook"><i>[</i><${Icon} name="rook" /><i>]</i></span><small>STRONGHOLD<br />PROTOCOL</small></span>
+              <span class="proto-start__label">${busy === 'create' ? html`<${Spinner} size="sm" />` : null}${label}</span>
+              <span class="proto-start__deco" aria-hidden="true"></span>
+            </button>
+          </div>`}
+        </section>
+      </div>
+    </div>
+  <//>`;
+}
+
+/**
  * 选择同盟方式 (laid out after the event's screen after 同盟模拟, research 06 §3.2): full screen — a radar at the left with
  * 玩法说明 under it, at the right the 创建同盟 card (creates the room at once at `difficulty`, the remembered one, which the
  * host changes in the room; the test-room box under it while the server runs in test mode; AI teammates are added in the
@@ -812,6 +903,16 @@ export function LobbyScreen() {
   const shownSolo = difficulty === INFINITE_OPTION ? INFINITE_OPTION : fallbackDifficulty(solo, difficulty);
   const shownCoop = difficulty === INFINITE_OPTION ? INFINITE_OPTION : fallbackDifficulty(coop, difficulty);
 
+  // 规程 (act3autochess): a version whose room mode plays more official modes than one per difficulty keeps its own
+  // mode id (server/lobby.js ladderMode). While its data is not on screen the list is empty and the ordinary
+  // 选择模拟协议 stands — nothing here invents a mode.
+  const regulation = isRegulationVersion(version);
+  const regSolo = regulation && !versionLoading ? regulationModes(cfg, 'solo') : [];
+  const regCoop = regulation && !versionLoading ? regulationModes(cfg, 'coop') : [];
+  const [regModeId, setRegModeId] = useState(null);
+  const regSoloId = regSolo.length ? ladderModeId(regSolo, difficulty, regModeId) : null;
+  const regCoopId = regCoop.length ? ladderModeId(regCoop, difficulty, regModeId) : null;
+
   // 超限模拟：作为难度列表最下方的特殊项，选中后建房用 solo_infinite / coop_infinite，难度字段仍传 ABYSS
   const INFINITE_DIFFICULTY = 'ABYSS';
   // 拓展模式：第三张卡开的不是「选择同盟方式」，而是拓展玩法大厅 —— 这个分支必须显式写出来，
@@ -846,8 +947,13 @@ export function LobbyScreen() {
     const infinite = chosen === INFINITE_OPTION;
     const roomMode = infinite ? (mode === 'solo' ? 'solo_infinite' : 'coop_infinite') : mode;
     const difficulty = infinite ? INFINITE_DIFFICULTY : chosen;
+    // a laddered version (规程's solo: 规程等级 1–20 and 极速模拟) names its official mode; the server keeps it as the
+    // room's modeId and lets the difficulty follow (Lobby.create). Omitted anywhere else, so a normal create is the
+    // message it always was.
+    const modeId = roomMode === 'solo' ? regSoloId : roomMode === 'coop' ? regCoopId : null;
     return net.request('room.create', {
       mode: roomMode, difficulty, ...(testMode && asTest ? { test: true } : {}), ...(versions ? { version } : {}),
+      ...(modeId ? { modeId } : {}),
       ...(roomMode === 'solo' && soloFree && soloTimed === true ? { soloUnlimited: true } : {}),
     });
   });
@@ -951,10 +1057,16 @@ export function LobbyScreen() {
       code=${code} onCode=${(v) => setCode(normalizeCode(v))} codeOk=${codeOk} online=${online} busy=${busy}
       onJoin=${join} onSpectate=${spectate} recent=${recent} marks=${marks} focusKey=${!coarse}
       testMode=${testMode} asTest=${asTest} onTest=${setAsTest} short=${shortScreen} />` : null}
-    ${soloOpen ? html`<${ProtocolSelect} roomMode="solo" difficulty=${shownSolo} onDifficulty=${pickDifficulty} allowInfinite=${true}
-      onClose=${() => setSoloOpen(false)} onCreate=${() => create('solo')} busy=${busy} online=${online}
-      testMode=${testMode} asTest=${asTest} onTest=${setAsTest} difficulties=${solo} loading=${versionLoading} failed=${versionFailed}
-      soloTime=${soloTimed === true ? { on: soloFree, onToggle: setSoloFreePref } : null} />` : null}
+    ${soloOpen ? (regSolo.length
+      // 规程 (act3autochess) solo: its own official modes (规程等级 1–20 / 极速模拟) in the same shell, and the room
+      // keeps the mode id it was created with
+      ? html`<${RegulationSelect} roomMode="solo" modeId=${regSoloId} onMode=${setRegModeId}
+        onClose=${() => setSoloOpen(false)} onCreate=${() => create('solo')} busy=${busy} online=${online}
+        testMode=${testMode} asTest=${asTest} onTest=${setAsTest} modes=${regSolo} loading=${versionLoading} failed=${versionFailed} />`
+      : html`<${ProtocolSelect} roomMode="solo" difficulty=${shownSolo} onDifficulty=${pickDifficulty} allowInfinite=${true}
+        onClose=${() => setSoloOpen(false)} onCreate=${() => create('solo')} busy=${busy} online=${online}
+        testMode=${testMode} asTest=${asTest} onTest=${setAsTest} difficulties=${solo} loading=${versionLoading} failed=${versionFailed}
+        soloTime=${soloTimed === true ? { on: soloFree, onToggle: setSoloFreePref } : null} />`) : null}
     ${extOpen ? html`<${ExtensionHall} selected=${extPick} onSelect=${setExtPick}
       onClose=${() => { setExtEntered(false); setExtPick(null); setExtOpen(false); }}
       entered=${extEntered} enterKey=${extEnterCount}

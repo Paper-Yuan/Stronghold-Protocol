@@ -120,6 +120,9 @@ import { RelicOverlay, RelicCodex, RelicCodexButton, PositiveSlotOverlay, normal
 // 胶囊点开已有整合面板，左下不再留第二个入口（ui/forge.js 里那个徽标组件与它在 forge.css 的规则因此成了死代码）。
 import { forgeOf, ForgePanel, ForgedPanel, cardsOf, forgePick } from '../ui/forge.js';
 import { EnemyDrawer } from '../ui/enemyDrawer.js';
+// 规程 指令链的「选择指令」浮层（g.commandChoice）与瞄准横幅；指令入口在抽屉里（ui/commandPanel.js）。盟约局两者都不画。
+import { CommandDraftOverlay, CommandAimBanner } from '../ui/commandPanel.js';
+import { commandAimKind, commandAimTargets, commandAimOpen, commandAimMessage, COMMAND_LABELS } from '../ui/commandModel.js';
 import { Ticker } from '../ui/ticker.js';
 import { EmoteWheel } from '../ui/emotes.js';
 import { EffectsList } from '../ui/effectsList.js';
@@ -154,6 +157,9 @@ import { toast } from '../ui/toasts.js';
 import { LoadoutButton } from './loadout.js';
 import { BriefingScreen } from './briefing.js';
 import { BandDraftScreen } from './bandDraft.js';
+// 规程 · 选择自编 (CUSTOM_CHECK, act3autochess): the pre-game step between the strategy draft and 协议启动. The four
+// 盟约 versions never reach this phase, so nothing else changes (ui/regulation.js diyCheckOf gates it on the wire).
+import { CustomCheckScreen } from './customCheck.js';
 import { ResultScreen } from './settle.js';
 import { ProtocolBoot, preloadBootArt, bootArtReady, BOOT_LEAVE_MS } from '../ui/protocolBoot.js';
 import { net } from '../net.js';
@@ -253,6 +259,7 @@ export function GameScreen() {
   if (hasResult || mode === 'result') body = html`<${ResultScreen} />`;
   else if (mode === 'briefing') body = html`<${BriefingScreen} />`;
   else if (mode === 'draft' || held) body = html`<${BandDraftScreen} held=${held} />`;
+  else if (mode === 'custom') body = html`<${CustomCheckScreen} />`;
   else body = html`<${MatchScreen} />`;
   return html`${body}
     ${voteRoom && (hasResult || mode === 'result') ? html`<${VersionVote} room=${voteRoom} class="vervote--float" />` : null}
@@ -356,6 +363,9 @@ function MatchScreen() {
   const [facing, setFacing] = useState(null);            // direction step: { uid, piece, row, col, grid, name }
   const [sel, setSel] = useState(null);                  // tapped own piece: { uid }
   const [selBusy, setSelBusy] = useState(false);
+  // 规程 指令链 · 瞄准（ui/commandModel.js）：armed = 正在为一条需要目标的指令选目标。目标白名单是服务端的
+  // （m.private.command.targets），这里只高亮 + 点选 + 回传；不合法就不发消息。
+  const [aim, setAim] = useState(null);                  // { effectId, kind: 'piece'|'slot'|'tile' } | null
   const pieceActionBusy = useRef(false);
   const buyPending = useRef(new Set());
   const [holdSeq, setHoldSeq] = useState(0);             // bumped when a held piece is released (re-apply the prep state)
@@ -1295,6 +1305,9 @@ function MatchScreen() {
 
   // ---- actions ----------------------------------------------------------------------------------------------
   const buy = useCallback(async (i) => {
+    // 规程 指令瞄准中：a tap on a shop slot is the target of a SHOP_SLOT command (the server's whitelist decides), and
+    // nothing is bought. A slot that is not in the whitelist is refused, never sent.
+    if (live.current.aim && live.current.aimPick?.({ slot: i })) return false;
     // Clicks and hotkeys share this guard while the same slot's purchase is awaiting a reply.
     if (buyPending.current.has(i)) return false;
     buyPending.current.add(i);
@@ -1521,6 +1534,9 @@ function MatchScreen() {
       view.on('pieceClick', (e) => {
         if (!e) return;
         audio.sfx('click', { volume: 0.4 });
+        // 规程 指令瞄准中：a tap on a legal piece is the target (the server's whitelist decides), and nothing else of
+        // this tap happens — no detail card, no selection.
+        if (live.current.aim && Number.isInteger(e.uid) && live.current.aimPick?.({ uid: e.uid })) return;
         // an enemy of the preview pen (research 09 §2.2 "Intel": tap it for its detail card)
         const penKey = previewEnemyKey(e);
         if (penKey) { setDetail({ kind: 'enemy', id: penKey }); return; }
@@ -1544,6 +1560,8 @@ function MatchScreen() {
       view.on('tileClick', (t) => {
         if (!t || !Number.isInteger(t.row) || !Number.isInteger(t.col)) return;
         const L = live.current;
+        // 规程 指令瞄准中：a tap on a legal tile is the target; a tap anywhere else is refused, never sent.
+        if (L.aim && L.aimPick?.({ row: t.row, col: t.col })) return;
         const [row, col] = L.terrainTile(t.row, t.col);
         const device = L.deviceBattle
           ? deviceTipAt(L.terrainStage, row, col, { units: [...deviceUnitsRef.current.values()], snap: snapUnitsRef.current })
@@ -1716,6 +1734,38 @@ function MatchScreen() {
   const selEntry = sel ? placeCtx.pieces.get(sel.uid) || null : null;
   live.current.showPrep = showPrep;
   useEffect(() => { if (sel && (!selEntry || !editable || !showPrep)) setSel(null); }, [sel, selEntry, editable, showPrep]);
+
+  // ---- 规程 指令链 · 瞄准（g.command 的目标）---------------------------------------------------------------
+  // The whitelist is the server's (m.private.command.targets); the page highlights exactly those and sends only a pick
+  // that is in it. A command that no longer asks for a target, or stopped being usable, disarms on its own.
+  const aimKind = aim ? commandAimKind(priv) : null;
+  const aimTargets = aim ? commandAimTargets(priv) : [];
+  const aimLive = !!aim && !!aimKind && commandAimOpen(priv) && aim.effectId === priv?.command?.effectId;
+  useEffect(() => { if (aim && !aimLive) setAim(null); }, [aim, aimLive]);
+  const cancelAim = useCallback(() => setAim(null), []);
+  /** A pick of the aiming kind: legal → g.command; illegal → nothing is sent (the server would refuse it too). */
+  const aimPick = useCallback((pick) => {
+    const L = live.current;
+    if (!L.aim) return false;
+    const msg = commandAimMessage(L.priv, pick);
+    if (!msg) { toast(t(COMMAND_LABELS.aimRefused), 'warn'); audio.sfx('error', { volume: 0.5 }); return true; }
+    setAim(null);
+    actions.command(msg.effectId, msg.target);
+    return true;
+  }, []);
+  live.current.aim = aimLive ? { kind: aimKind, targets: aimTargets } : null;
+  live.current.aimPick = aimPick;
+  // Highlight the legal targets through the renderer's own channel (`highlightTiles(tiles, 'target')`): a piece target
+  // lights the tile it stands on, a tile target lights itself; a shop slot is not a board tile and is marked in the bar.
+  useEffect(() => {
+    if (!view || !aimLive || aimKind === 'slot') return undefined;
+    const tiles = aimKind === 'piece'
+      ? aimTargets.map((t) => placeCtx.pieces.get(t.uid)).filter(Boolean).map((e) => pieceTile(e, placeCtx.handSize)).filter(Boolean)
+      : aimTargets.map((t) => ({ row: t.row, col: t.col }));
+    view.highlightTiles(tiles, 'target');
+    return () => { try { view.highlightTiles(null); } catch { /* ignore */ } };
+  }, [view, aimLive, aimKind, priv?.command?.effectId, placeCtx]);
+  useEffect(() => () => { try { view?.highlightTiles(null); } catch { /* ignore */ } }, [view]);
   // the selected piece's underframe on screen: the detail card docks on the side away from it (user playtest #2
   // item 8 — at some aspect ratios a bench unit's 出售 sat under the left card); the underframe is drawn above every
   // panel anyway (css z-index), this keeps it visible too
@@ -1859,6 +1909,8 @@ function MatchScreen() {
         return; // ChoiceOverlay handles Escape without cancelling the server's pending choice.
       }
       if (act === 'escape') {
+        // 规程 指令瞄准中：Esc backs out of the aim first (a target must always be refusable)
+        if (L.aim) { setAim(null); e.preventDefault(); return; }
         if (L.emoteOpen) setEmoteOpen(false);
         else if (L.pen && !L.detail) togglePenRef.current(false);
         else if (L.bondOpen) setBondOpen(null);
@@ -2113,6 +2165,9 @@ function MatchScreen() {
         ${spectator ? null : html`<${Button} size="sm" variant="primary" icon="back" onClick=${() => watchPlayer({ playerId: myId })}>${t('返回自己')}<//>`}
       </div>` : null}
 
+      ${/* 规程 指令瞄准（g.command 的目标）：只在一条例程对局、一条需要目标的指令、且服务端给了合法目标时出现。 */ null}
+      ${aimLive ? html`<${CommandAimBanner} kind=${aimKind} count=${aimTargets.length} onCancel=${cancelAim} />` : null}
+
       ${showShop ? html`<${ShopBar} priv=${priv} editable=${editable} collapsed=${barCollapsed} refreshBusy=${refreshBusy} onCollapse=${setCollapsed}
         barRef=${barRef} offBonds=${offBonds}
         onBuy=${buy} onLevel=${() => actions.levelUp()} onRefresh=${() => actions.refresh()} onFreeze=${() => actions.freeze()}
@@ -2185,6 +2240,7 @@ function MatchScreen() {
 
       ${drawer ? html`<${EnemyDrawer} tab=${drawer} onTab=${setDrawer} pub=${pub} priv=${priv} onClose=${() => setDrawer(null)}
         bandId=${scoutBandId} bandOwner=${scoutBandOwner}
+        onAim=${() => { if (commandAimOpen(priv)) { setDrawer(null); setSel(null); setDetail(null); setAim({ effectId: priv.command.effectId, kind: commandAimKind(priv) }); } }}
         onEnemy=${(k, n) => setDetail({ kind: 'enemy', id: k, count: n })} onChess=${(id) => setDetail({ kind: 'chess', id, foreign: true })} />` : null}
 
       ${bondPop ? html`<${BondPopup} bondId=${bondPop.bondId} entry=${bondPop.entry} priv=${bondPop.priv} banned=${pub?.bannedChess || []} owner=${bondPop.name} ownerId=${bondPop.ownerId}
@@ -2233,6 +2289,13 @@ function MatchScreen() {
       covered=${!!positiveReveal}
       onPick=${async (i) => { setRelicBusy(i); await actions.relic(i); setRelicBusy(null); }}
       onStart=${() => { net.request('g.relic', { start: true }).catch(() => {}); }} />` : null}
+    ${/* 规程 · 策略指令链（g.command / g.commandChoice）。
+          线上的形状（server/match/player/views.js:137）：m.private.command = commandView(ps)（当前指令）与
+          m.private.commandDraft = commandDraftView(ps)（待选的一项，g.commandChoice { choiceId, idx }）；C2S 是
+          g.command { effectId, target }。规程以外的对局这两个键都不存在（`...(this.command ? …)`），所以下面两项在
+          盟约局一个元素都不画。指令入口本身在本局信息抽屉里（ui/enemyDrawer.js → ui/commandPanel.js CommandEntry），
+          这里只接「选择指令」浮层：它与 personalChoice 同一层，挂在 ChoiceOverlay 之后。 */ null}
+    ${priv && !spectator ? html`<${CommandDraftOverlay} priv=${priv} />` : null}
     ${!hasOffers && turnPop ? html`<${TurnPopup} key=${turnPop} onDone=${() => setTurnPop(0)} />` : null}
 
     ${boot && !hasOffers ? html`<${ProtocolBoot} key=${boot.key} players=${players} myId=${myId} leaving=${bootLeaving} />` : null}

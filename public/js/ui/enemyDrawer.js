@@ -11,6 +11,8 @@ import { html, Icon, Tabs, MicroLabel } from './components.js';
 import { Img, UnitThumb, BondGlyph, BandIcon, RichText, GIcon } from './gameComponents.js';
 import { groupEnemies, factionTypes, briefingBondTip } from './gameLogic.js';
 import { matchInfoModel, DiyBannedLine } from './matchInfo.js';
+// 规程 指令链 (g.command): the command entry beside 我的策略; a 盟约 match publishes no m.private.command and draws nothing.
+import { CommandEntry } from './commandPanel.js';
 import { factionIconUrl } from './assetUrls.js';
 import { data } from '../data.js';
 import { officialBonds } from './zjView.js';
@@ -68,7 +70,7 @@ function EnemiesTab({ pub, priv, onEnemy }) {
   </div>`;
 }
 
-function InfoTab({ pub, priv, onChess, bandId = null, bandOwner = null }) {
+function InfoTab({ pub, priv, onChess, bandId = null, bandOwner = null, onAim = null }) {
   const model = matchInfoModel(pub, {
     bonds: officialBonds(data.list('bonds'), pub?.modeId ?? pub?.difficulty), chess: (id) => data.lookup('chess', id), mode: data.get('config')?.modes?.[pub?.modeId],
     // the own 自选 pieces this match leaves out of the shop (m.private.diyBanned) — not while scouting a teammate
@@ -87,6 +89,9 @@ function InfoTab({ pub, priv, onChess, bandId = null, bandOwner = null }) {
       <div><${MicroLabel} tone="mint">STRATEGY // ${bandOwner ? t('{bandOwner} 的策略', { bandOwner }) : t('我的策略')}</${MicroLabel}><b>${band.name} <small class="t-lo">${band.effectName}</small></b>
         <${RichText} text=${band.descRaw || band.desc} class="iband__desc" /></div>
     </div>` : null}
+    ${/* 规程 指令链 (g.command): only a match that publishes m.private.command draws it — while scouting a teammate the
+          drawer shows THEIR strategy, and a command is the viewer's own, so it is left out there. */ null}
+    ${bandOwner ? null : html`<${CommandEntry} priv=${priv} onAim=${onAim} />`}
     ${stage ? html`<p class="istage"><${Icon} name="rook" />${t('战场：')}<b>${stage.name || stage.id}</b></p>` : null}
     <h4 class="ihead">${t('本局禁用干员情况')} <small class="num">${banned.length}</small></h4>
     <div class="ibonds">
@@ -103,16 +108,17 @@ function InfoTab({ pub, priv, onChess, bandId = null, bandOwner = null }) {
 
 /**
  * @param {{ tab:'enemies'|'info', onTab:(t:string)=>void, pub:any, priv:any, onClose:Function, onEnemy:(key:string, count:number)=>void, onChess:(id:string)=>void,
- *   bandId?: string|null, bandOwner?: string|null }} props
+ *   bandId?: string|null, bandOwner?: string|null, onAim?: (() => void)|null }} props
  *   bandId / bandOwner: while scouting a teammate's prep board, the watched player's 策略 (m.public players[].bandId)
  *   replaces one's own in the 本局信息 tab (game.js scoutBandId; user playtest #2 item 2)
+ *   onAim: 规程 指令瞄准 — the entry's 「选择目标」 asks the screen to arm the picker (ui/commandPanel.js CommandEntry)
  */
-export function EnemyDrawer({ tab, onTab, pub, priv, onClose, onEnemy, onChess, bandId = null, bandOwner = null }) {
+export function EnemyDrawer({ tab, onTab, pub, priv, onClose, onEnemy, onChess, bandId = null, bandOwner = null, onAim = null }) {
   return html`<div class="edrawer brackets" role="dialog" aria-label=${tab === 'info' ? t('本局信息') : t('敌方情报')}>
     <div class="edrawer__top">
       <${Tabs} size="sm" value=${tab} onChange=${onTab} items=${[{ id: 'info', label: t('本局信息') }, { id: 'enemies', label: t('敌方情报') }]} />
       <button type="button" class="edrawer__close tapx" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
     </div>
-    ${tab === 'info' ? html`<${InfoTab} pub=${pub} priv=${priv} onChess=${onChess} bandId=${bandId} bandOwner=${bandOwner} />` : html`<${EnemiesTab} pub=${pub} priv=${priv} onEnemy=${onEnemy} />`}
+    ${tab === 'info' ? html`<${InfoTab} pub=${pub} priv=${priv} onChess=${onChess} bandId=${bandId} bandOwner=${bandOwner} onAim=${onAim} />` : html`<${EnemiesTab} pub=${pub} priv=${priv} onEnemy=${onEnemy} />`}
   </div>`;
 }

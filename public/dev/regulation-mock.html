@@ -1,0 +1,141 @@
+<!doctype html>
+<!-- public/dev/regulation-mock.html — 规程 (act3autochess) 界面的离线验收页：数据/版本未就绪时，用协议字段的假帧把
+     选择规程模式 / 选择自编 / 核心盟约二选一 三块画出来。全部走真实的 ui/regulation.js 与真实的屏幕组件，
+     只有 config / m.public / m.private 是手写的（字段名与 server/match/match/views.js、player/views.js 一致）。
+     不是游戏入口，不进 index.html。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>规程界面验收（mock 帧）</title>
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/compat84.css" />
+<link rel="stylesheet" href="/css/components.css" />
+<link rel="stylesheet" href="/css/screens/lobby.css" />
+<link rel="stylesheet" href="/css/screens/briefing.css" />
+<link rel="stylesheet" href="/css/screens/game-panels.css" />
+<link rel="stylesheet" href="/css/screens/custom-check.css" />
+<link rel="stylesheet" href="/css/devices.css" />
+<script type="importmap">
+  { "imports": { "preact": "/vendor/preact.module.js", "preact/hooks": "/vendor/hooks.module.js", "htm": "/vendor/htm.module.js" } }
+</script>
+<style>
+  body { margin: 0; background: #090a0a; color: #e9eceb; font-family: system-ui, sans-serif; }
+  .mock-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: #141816; border-bottom: 1px solid #2a302d; }
+  .mock-bar b { font-size: 13px; color: #17f9b7; margin-right: 6px; }
+  .mock-bar button { padding: 6px 12px; border: 1px solid #58675f; background: #1a201d; color: #c3cbc7; font: inherit; font-size: 13px; cursor: pointer; }
+  .mock-bar button.is-on { border-color: #17f9b7; color: #17f9b7; }
+  .mock-note { padding: 8px 14px; font-size: 12px; color: #8a948f; }
+  .mock-stage { position: relative; height: calc(100vh - 90px); min-height: 480px; }
+</style>
+</head>
+<body>
+<div class="mock-bar" id="bar"></div>
+<div class="mock-note" id="note"></div>
+<div class="mock-stage" id="stage"></div>
+<script type="module">
+import { render } from '/vendor/preact.module.js';
+import { html } from '/js/ui/components.js';
+import { regulationModes, ladderModeId } from '/js/ui/regulation.js';
+
+// 规程 V3_1_1 的 25 条模式（integration 的契约清单）：1–4 FUNNY、5–8 NORMAL、9–14 HARD、15–20 ABYSS，mode_single_funny 是极速。
+const modes = { mode_multi_funny: { modeId: 'mode_multi_funny', type: 'MULTI', difficulty: 'FUNNY', name: '标准模拟', code: 'AC-1', sortId: 1, lastRound: 14, desc: '联合的标准模拟' } };
+for (const lv of [1, 5, 9, 15]) {
+  modes[`mode_single_${lv}`] = { modeId: `mode_single_${lv}`, type: 'SINGLE', difficulty: ['FUNNY', 'NORMAL', 'HARD', 'ABYSS'][[1, 5, 9, 15].indexOf(lv)], name: `规程等级${lv}`, code: `RG-${String(lv).padStart(2, '0')}`, sortId: lv, lastRound: 10 + lv, desc: `规程等级 ${lv} 的模拟`, effectDescList: ['·核心盟约二选一', '·选择自编'] };
+}
+modes.mode_single_funny = { modeId: 'mode_single_funny', type: 'SINGLE', difficulty: 'FAST', name: '极速模拟', code: 'RG-FAST', sortId: 21, lastRound: 8, desc: '节奏更快的规程模拟' };
+const CONFIG = { modes, timers: { enterSteps: [{ step: 'CUSTOM_CHECK', time: 30, hint: 10 }] }, diyBringLimits: { 5: 2, 6: 2 } };
+
+const bar = document.getElementById('bar');
+const note = document.getElementById('note');
+const stage = document.getElementById('stage');
+let view = 'lobby';
+const setView = (v) => { view = v; draw(); };
+for (const [id, label] of [['lobby', '① 选择规程模式'], ['custom', '② 选择自编 CUSTOM_CHECK'], ['bond', '③ 核心盟约二选一']]) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.dataset.view = id;
+  b.onclick = () => setView(id);
+  bar.appendChild(b);
+}
+const head = document.createElement('b');
+head.textContent = '规程界面验收（mock 帧）';
+bar.prepend(head);
+
+function draw() {
+  for (const b of bar.querySelectorAll('button')) b.classList.toggle('is-on', b.dataset.view === view);
+  note.textContent = view === 'lobby' ? '大厅选中规程版本时的模式/难度选择（我方 .pcard 卡 + 选择模拟协议 外壳）'
+    : view === 'custom' ? 'CUSTOM_CHECK：6+6 池，每阶 0–2，禁选置灰，可确认（超时 30s；solo 不限时）'
+      : 'INFO_CHECK 的核心盟约二选一（g.bondGroup {idx, setupRevision}）';
+  stage.innerHTML = '';
+  if (view === 'lobby') drawLobby();
+  else if (view === 'custom') drawCustom();
+  else drawBond();
+}
+
+async function drawLobby() {
+  const { RegulationSelect } = await import('/js/screens/lobby.js');
+  const solo = regulationModes(CONFIG, 'solo');
+  let modeId = ladderModeId(solo, 'FUNNY');
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;inset:0';
+  stage.appendChild(host);
+  const rerender = () => render(html`<${RegulationSelect} roomMode="solo" modeId=${modeId} onMode=${(id) => { modeId = id; rerender(); }}
+    onClose=${() => {}} onCreate=${() => { note.textContent = `room.create { mode:'solo', difficulty, version:'act3autochess@V3_1_1', modeId:'${modeId}' }`; }}
+    busy=${null} online=${true} testMode=${false} asTest=${false} onTest=${() => {}} modes=${solo} />`, host);
+  rerender();
+}
+
+async function drawCustom() {
+  const { CustomCheckScreen } = await import('/js/screens/customCheck.js');
+  const { data } = await import('/js/data.js');
+  const { store } = await import('/js/store.js');
+  // 6+6 池：tier 5 六位、tier 6 六位；s5b 的核心盟约被禁（m.private.diyBanned）
+  const chess = {}, diy = {}, ids = [];
+  for (const [tier, names] of [[5, ['甲', '乙', '丙', '丁', '戊', '己']], [6, ['庚', '辛', '壬', '癸', '子', '丑']]]) {
+    names.forEach((n, i) => {
+      const id = `chess_mock_${tier}_${i}`;
+      ids.push(id);
+      chess[id] = { chessId: id, tier, name: `${n}（${tier}阶）`, isDiy: true, status: { equipLevel: 0 } };
+      diy[id] = { charId: `char_mock_${tier}_${i}` };
+    });
+  }
+  data.setContent({ id: '0'.repeat(64), values: { chess, backups: { units: {}, diy: { slots: {}, ownedPool: [], operators: {} } }, config: CONFIG, assets: {}, bonds: [], items: [], tokens: [], enemies: [] } });
+  store.set({
+    me: { playerId: 'p0', name: '规程测试' },
+    room: { mode: 'solo', code: 'MOCK01', seats: [{ seat: 0, playerId: 'p0', name: '规程测试', isBot: false }] },
+    match: {
+      public: { phase: 'CUSTOM_CHECK', round: 1, modeId: 'mode_single_1', difficulty: 'FUNNY', deadline: Date.now() + 30000, setupRevision: 3,
+        players: [{ playerId: 'p0', seat: 0, name: '规程测试', alive: true, ready: false, lp: 3, bonds: [] }],
+        fields: [], diyCheck: { limits: { 5: 2, 6: 2 }, picks: { p0: null }, untimed: false } },
+      private: { playerId: 'p0', alive: true, ready: false, diy, diyBanned: [ids[1]], diyBring: null, bonds: [], effects: [] },
+    },
+  });
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;inset:0';
+  stage.appendChild(host);
+  render(html`<${CustomCheckScreen} />`, host);
+}
+
+async function drawBond() {
+  const { BondGroupPicker } = await import('/js/ui/bondGroupPicker.js');
+  const { data } = await import('/js/data.js');
+  data.setContent({ id: '0'.repeat(64), values: { assets: {}, bonds: [
+    { bondId: 'yanShip', name: '炎国', isCore: true, thresholds: [2, 4, 6] },
+    { bondId: 'sargonShip', name: '萨尔贡', isCore: true, thresholds: [2, 4, 6] },
+    { bondId: 'kjeragShip', name: '谢拉格', isCore: true, thresholds: [2, 4, 6] },
+    { bondId: 'lateranoShip', name: '拉特兰', isCore: true, thresholds: [2, 4, 6] },
+  ] } });
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;inset:0;overflow:auto';
+  stage.appendChild(host);
+  let picked = 0;
+  const rerender = () => render(html`<div class="screen brief"><div class="brief__bg"></div>
+    <main class="brief__main"><${BondGroupPicker} pub=${{ phase: 'INFO_CHECK', setupRevision: 3, bondChoice: { groups: [['yanShip', 'sargonShip'], ['kjeragShip', 'lateranoShip']], picked } }}
+      bonds=${data.get('bonds')} me=${{ playerId: 'p0' }} /></main></div>`, host);
+  rerender();
+}
+draw();
+</script>
+</body>
+</html>

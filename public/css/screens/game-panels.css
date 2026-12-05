@@ -378,6 +378,46 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .idiybanned .diybanned__tag { display: inline-block; margin-right: .05rem; padding: 0 .05rem; font-size: calc(.11 * var(--t)); font-weight: 700;
   background: var(--mint-500); color: var(--text-on-mint); }
 
+/* ---- 规程 指令链 (ui/commandPanel.js) ----
+   The entry is one more box beside 我的策略 in the 本局信息 drawer: the same frame as .iband (1px mint-800, the faint
+   mint wash), the same MicroLabel head and the same .14rem description. Only a 规程 match publishes m.private.command,
+   so nothing here ever matches in a 盟约 match. */
+.icmd { display: flex; flex-direction: column; gap: .06rem; padding: .1rem; background: rgba(78, 216, 175, .05); border: 1px solid var(--mint-800); }
+.icmd__head { display: flex; align-items: center; gap: .08rem; min-width: 0; }
+.icmd__head .bandicon { --bi: .34rem; }
+.icmd__meta { margin-left: auto; font-size: calc(.13 * var(--t)); color: var(--text-lo); white-space: nowrap; }
+.icmd__desc { font-size: calc(.14 * var(--t)); line-height: 1.6; color: var(--text-md); }
+.icmd__foot { display: flex; flex-wrap: wrap; align-items: center; gap: .08rem; }
+.icmd__cost { margin-left: .06rem; font-size: calc(.13 * var(--t)); opacity: .85; }
+.icmd__reason { display: inline-flex; align-items: center; gap: .05rem; font-size: calc(.14 * var(--t)); color: var(--text-lo); }
+.icmd__reason .icon { width: .16rem; height: .16rem; color: var(--amber); }
+/* not usable (被动 / 冷却 / 次数用完 / 资金不足): the box reads as information, not as a button */
+.icmd[data-usable="false"] { border-color: var(--line-2); background: rgba(255, 255, 255, .02); }
+.icmd[data-usable="false"] .icmd__head .micro { opacity: .5; }
+
+/* 「选择指令」浮层 (投机骰子 三张 / 追随者们 两张): the project's Modal with the 选择模拟协议 .pcard cards. */
+.cmdraft__lead { margin: 0 0 .12rem; font-size: calc(.15 * var(--t)); line-height: 1.6; color: var(--text-md); }
+.cmdraft__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.2rem, 1fr)); gap: .14rem; }
+.cmdraft__card { min-width: 0; }
+.cmdraft__card .pcard__name { display: inline-flex; align-items: baseline; gap: .08rem; }
+.cmdraft__card .pcard__name i { font-style: normal; font-family: var(--font-num); color: var(--mint-400); }
+.cmdraft__card .pcard__desc { white-space: pre-line; }
+.cmdraft__card:hover:not(:disabled), .cmdraft__card:focus-visible:not(:disabled) { border-color: var(--line-3); }
+.cmdraft__card:disabled { cursor: default; opacity: .6; }
+
+/* 指令瞄准横幅（ui/commandPanel.js CommandAimBanner）：the watching pill's own place and frame (game.css .gm__watching),
+   in the command's mint — it sits above the board while a target is being picked, with 取消 beside it. */
+.gm__aim {
+  position: absolute; left: 50%; bottom: 3.1rem; transform: translateX(-50%); z-index: 131;
+  display: flex; align-items: center; gap: .14rem; padding: .06rem .08rem .06rem .18rem;
+  background: rgba(4, 26, 21, .92); border: 1px solid var(--mint-700); color: var(--text-hi); font-size: .17rem;
+}
+.gm__aim > .icon { width: .24rem; height: .24rem; color: var(--mint-400); flex: none; }
+.gm__aim__text { display: flex; flex-direction: column; gap: .02rem; min-width: 0; }
+.gm__aim__text b { color: var(--mint-400); font-size: .18rem; }
+.gm__aim__text small { font-size: .13rem; color: var(--text-lo); }
+.gm__aim__n { padding: 0 .08rem; font-size: .14rem; color: var(--text-on-mint); background: var(--mint-400); }
+
 /* ---- 机变 overlay ---- */
 .spov { position: absolute; inset: 0 0 0 2.8rem; z-index: 20; }
 /* 左下角在 < 768px 会照 0.3.1 折成两行（css/devices.css 的 wrap-reverse），宽屏就是一行 —— 这里不再钉 flex-wrap：

@@ -220,7 +220,8 @@ for byte what they were; everything below appears only in a room whose host swit
 ### 8.5 Official version messages (M1, §35.23)
 
 A server offers the official versions its owner enables (docs/DATA.md "Serving the versions (M1)"). Nothing set enables
-all four, so `welcome.versions` lists them and the default version stays 第二期下半 / `act2autochess` (§35.23.11).
+every registered version — the four 盟约 periods and 规程·下半 (`act3autochess@V3_1_1`) — so `welcome.versions` lists
+them and the default version stays 第二期下半 / `act2autochess` (§35.23.11).
 `welcome.versions` is omitted only when the live list is exactly that one version (`SP_VERSIONS=act2autochess`). A room
 plays one version; `act2autochess` is a code constant: a message or a record without a version means it, whatever the
 server's default.

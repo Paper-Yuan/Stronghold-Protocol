@@ -284,3 +284,24 @@
 .brief-zj__phases li .num { color: #17d9a0; letter-spacing: .08em; }
 .brief-zj__phases li[data-kind="jibian"] { border-color: rgba(23, 217, 160, .45); }
 .brief-zj__phases li[data-kind="bountyHigh"] { border-color: rgba(242, 189, 62, .4); }
+
+/* 规程 solo · 核心盟约二选一（ui/bondGroupPicker.js，g.bondGroup）：一节里两张卡，卡是 选择模拟协议 的 .pcard（同一个
+   滑出 / 光晕 / 已选定 印章），盟约是简报「核心盟约」那排同一颗 BondDisc。规程房以外这一节不画。 */
+.brief-sec--bondgroup { --sec-icon: none; }
+.bgroup__hint { margin: .16rem .4rem .06rem .78rem; font-size: calc(.16 * var(--t)); line-height: 1.5; color: var(--text-dim); }
+.bgroup__cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .2rem; padding: .12rem .4rem .26rem .78rem; }
+.bgroup__card { min-width: 0; gap: .08rem; }
+.bgroup__card .pcard__name { display: inline-flex; align-items: baseline; gap: .08rem; }
+.bgroup__card .pcard__name i { font-style: normal; font-family: var(--font-num); color: var(--mint-400); }
+.bgroup__state { margin-left: auto; font-size: calc(.14 * var(--t)); font-weight: 700; color: var(--text-lo); white-space: nowrap; }
+.bgroup__state.is-on { color: var(--mint-400); }
+.bgroup__bonds { position: relative; display: flex; flex-wrap: wrap; gap: .16rem .2rem; padding-top: .06rem; }
+.bgroup__bond { display: flex; justify-content: center; min-width: 1.3rem; }
+.bgroup__bond .bond { --disc: 1.1rem; }
+.bgroup__bond .bond__name { font-size: calc(.22 * var(--t)); color: var(--text-md); text-align: center; }
+@media (max-width: 900px) {
+  .bgroup__cards { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-left: 22px; }
+  .bgroup__bond .bond { --disc: .9rem; }
+  .bgroup__bond .bond__name { font-size: clamp(11px, calc(.26 * var(--t)), 13px); }
+  .bgroup__state { font-size: clamp(10px, calc(.22 * var(--t)), 12px); }
+}
