@@ -4,6 +4,64 @@ Part of [DESIGN.md](../DESIGN.md) (the index; section numbers are global).
 
 ## 9. Client rendering contract (public/js/render)
 
+**Opt-in in-match skin 「傀影与猩红孤钻」 (2026-11-05, visual only).** 设置 →「局内皮肤」stores `uiSkin` locally,
+default `neutral`; `crimson-troupe` activates `body[data-ui-skin="crimson-troupe"]` and the scoped
+`public/css/screens/crimson-troupe.css` layer (`INMATCH_THEMES` in `public/js/screens/game.js`, `UI_SKINS` in
+`public/js/ui/gameLogic/settings.js`; any other saved value falls back to `neutral`). `data-ui-quality`
+follows the real `quality` / `compatMode` preference to drop decorative textures on low, never the unrelated,
+unused `deviceTier.js` probe. Body scope lets modals and non-`.gm` stages inherit the theme; the attributes
+are removed when `MatchScreen` unmounts. The setting uses the standard `.set-row` / `.set-seg` two-option
+radio row (`默认` / `傀影与猩红孤钻`). [ASSUMED] This is an owner-requested fan-remake cosmetic, not an
+official game feature or an engine palette API.
+
+`public/css/screens/crimson-troupe.css` paints the actual
+HUD, bond cores, team information, shop and funds with crimson / deep wine / night black, a bone LEVEL
+ticket, thin antique-gold rules and restrained ticket perforations. The header is a borderless theatre
+proscenium: no visible brackets, plates, capsule outlines or ready-key frame, only wine-coloured stage
+light and fine gold marks; native border widths stay transparent so no box or hit area moves. It never replaces the demo DOM with a
+second shop: real `.bond__core`, `.hex--discount/.hex--premium`, `.scard__pips`, `.funds__hex` and frozen /
+sold states keep their native structure and semantics. Team portraits use an outer theatre-nameplate frame;
+their green image cast becomes muted wine with a hue-only filter, without scaling or moving the art. The engine battlefield is untouched.
+The countdown is a warm marquee clock (seven-segment digits in bone with a gold halo, the block gauge in
+crimson) while `is-warn` keeps its semantic orange, because the skin's selectors deliberately lose to the
+native warn rule. The right-edge effect markers are crimson tiles with antique-gold hairlines, and their
+glyphs are de-greened (grey + warm sepia) without changing the shapes. Freezing is redrawn as 谢幕, a curtain
+call: the ice wash becomes a falling velvet curtain — a row of swags with a soft gold hem, each swag lit from
+above and shaded to its edge, over side drapes, a stage light from above and a floor spotlight — and no card
+draws a rule between its portrait and its info plate any more (the v1 ticket-perforation line is gone, so the
+art fades into the text), while the frozen card lifts its tier chip and price hex above the curtain so the
+tags stay readable. The frozen price hex turns crimson. The two scallop layers are tiled from `50%`, so one
+swag sits on the card axis and the two edge fragments are equally wide — the curtain reads symmetric instead
+of being cut off at the right edge — and the snowflake badge at the card's foot is no longer drawn at all:
+it is hidden with `visibility` (a `display:none` would collapse its `.3rem` slot and move nodes), so the
+curtain, the crimson price hex, the dimmed art and the 返场 key carry the frozen state.
+The first tap of a purchase turns the card into a symmetric close-up: inside this skin only, the portrait
+slides onto the card axis (`right: -.14rem → 50%` plus `translateX(50%)`, so it glides rather than jumps)
+and the info block centres its children, with a warm spotlight fading in behind the portrait — the resting
+card, which is what the geometry gate measures, does not move at all. Inside this skin's
+opt-in scope the shop's freeze toggle also reads 谢幕 / 返场: `ui/shopBar.js` keys its wording off
+`body[data-ui-skin]`, so `neutral` keeps 冻结 / 解冻 byte for byte, and the class names,
+`frozen` flags and the hotkey are untouched (the toggle measures 144.1 × 52 px). The two
+stage-hand keys above the bar — 谢幕 and 刷新 — are composed as one pair of prompt boards: the same wine
+plate, one antique-gold 2px frame, a warm disc behind the icon slot and ink keycap, so neither the ice-blue
+snowflake frame nor the amber refresh frame survives. The freeze key drops the snowflake entirely and draws
+its own mark in the icon slot (the official `<img>` stays in layout at `opacity: 0`): a pleated crimson
+curtain with a gold rail and a scalloped hem when the shop is open (谢幕 = the curtain falls), the same
+drapery parted left and right with warm light between when it is frozen (返场 = the curtain rises); the
+refresh key keeps its official arrows, recoloured from amber to antique gold. Colour, border colour and
+free-pseudo paint only. The bond
+popup behind a click (`.bpop`) is a crimson programme too — wine-glass panel, antique-gold section titles and
+counters, the activated disc a crimson velvet with a gold ring, the current-effect plate a gold bar over a
+wine wash — while the operator rarity chips (`tier--N`) keep their semantic colours. Opening it plays a
+placard drop (260 ms, settled without a transform) plus one gold afterglow on the disc, both cut by reduced
+motion. Colour, background, shadow and radius only: a border, padding or type change would move the panel, so
+its dividers are pseudo-elements and inset shadows, and the open popup measures zero ON/OFF rect drift.
+The real production-linked mock passed six viewports with zero ON/OFF geometry and semantic-token diffs;
+representative text contrast stayed at 11.5:1, and the frozen variant measured 520 nodes at zero geometry
+and token diffs. Freeze / unfreeze, purchase confirmation, shop folding, ready funds confirmation, the bond
+popup, keyboard focus, reduced motion, the countdown / marker assertions, the symmetric curtain, the hidden
+badge and the armed close-up were exercised in `crimson-troupe/inmatch/verify-real.mjs` (31 assertions).
+
 **Operator skins (§34.23, [SKINS.md](../SKINS.md)).** [ASSUMED] Retain received skin IDs separately from displayed
 skins so the other-player switch restores loaded units when re-enabled, including boss prep partners. Any-phase
 `room.skins` refreshes owner/private and existing scout views; public seat choices update current battle rendering

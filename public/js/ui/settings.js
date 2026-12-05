@@ -358,6 +358,26 @@ function OtherSkinsRow({ value, onSet }) {
 }
 
 /**
+ * 局内皮肤 (opt-in, local only): 默认 and 傀影与猩红孤钻 (`css/screens/crimson-troupe.css`). Switching it can
+ * never change HUD geometry, hit areas or a battle's palette.
+ */
+const INMATCH_SKIN_OPTIONS = Object.freeze([
+  { id: 'neutral', label: '默认' },
+  { id: 'crimson-troupe', label: '傀影与猩红孤钻' },
+]);
+
+function InmatchSkinRow({ value, onSet }) {
+  return html`<div class="set-row" data-testid="inmatch-skin">
+    <span class="set-row__label">${t('局内皮肤')}<${MicroLabel}>IN-MATCH THEME<//></span>
+    <div class="set-seg" role="radiogroup" aria-label=${t('局内皮肤')}>
+      ${INMATCH_SKIN_OPTIONS.map((o) => html`<button key=${o.id} type="button" role="radio"
+        aria-checked=${value === o.id ? 'true' : 'false'}
+        class=${value === o.id ? 'is-on' : ''} onClick=${() => onSet(o.id)}>${t(o.label)}<//>`)}
+    </div>
+  </div>`;
+}
+
+/**
  * 界面插件 (DESIGN §32.8): each loaded ui plugin of scope `personal`, switched on in this browser only
  * (`sp.pref.ui-plugins`). It cannot play the match and it does not change what anyone else sees.
  */
@@ -562,6 +582,8 @@ export function SettingsModal({ open, onClose }) {
       <p class="set-hint set-textsize-note">${t('调整界面文字大小，棋盘保持原比例。')}</p>
       <${ScreenFitSection} />
       <${HotkeySection} keys=${s.keys} touchUi=${touchUi} />
+      <${InmatchSkinRow} value=${s.uiSkin} onSet=${(v) => updateSettings({ uiSkin: v })} />
+      <p class="set-hint">${t('仅更换局内界面材质，所有元素的大小、位置、字号与点击区域保持不变；战场保留引擎原色。')}</p>
       <${CosmeticSection} />
       <${UiPluginSection} />
       <${StorageSection} />

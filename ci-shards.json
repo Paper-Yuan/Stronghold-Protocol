@@ -298,7 +298,6 @@
     "test/match/bond-light-up.test.js": 104,
     "test/match/bond-timers.test.js": 800,
     "test/match/bonds.test.js": 10,
-    "test/match/boss-affix.test.js": 800,
     "test/match/boss-ai-grace.test.js": 31,
     "test/match/boss-hp-scaling.test.js": 241,
     "test/match/bosshit-ticker.test.js": 426,

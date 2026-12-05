@@ -114,6 +114,30 @@ function tv(id, tier, key) {
 }
 
 /**
+ * 全队负面词条 → **敌方生命倍率**（`1 + Σ hp`，D02 / D04 / D05 / D06 的 `hp` 加算）。
+ *
+ * 为什么匹配层也要这一份：首领的**共享血池**由 `server/match/match/bossRounds.js` 的 `startFinalAssault` 用
+ * `bossPoolHp` 建，血量根本不经过 sim 的敌方入场属性 —— 所以「敌方生命值 +X%」这类负面词条在血池上会全部失效
+ * （首领本体那条 `hpPct` 被血池覆盖）。建池时按同一份并集乘一次，血条 / 伤害预算才与文案一致（业主 2026-11-03）。
+ *
+ * 并集口径与 `install()` 的 `negativeOf` 一致：同一 id 取**第一个**持有它的人（一局敌人是共享的，队伍里有人中了
+ * 这条就算中）。只读 `hp`，不碰攻击 / 防御 / 法抗 / 减伤（那些都在战斗侧按敌人进场生效）。
+ * @param {Array<{ id?: string, tier?: number|null }>} list 全队已选的负面词条（可含重复 id、可含别的 id）
+ * @returns {number} ≥ 1
+ */
+export function enemyHpMulOf(list) {
+  const seen = new Map();
+  for (const it of Array.isArray(list) ? list : []) {
+    const id = it && typeof it.id === 'string' ? it.id : null;
+    if (!id || seen.has(id)) continue;
+    seen.set(id, Number.isInteger(it.tier) ? it.tier : null);
+  }
+  let mul = 1;
+  for (const [id, tier] of seen) mul += tv(id, tier, 'hp');
+  return mul;
+}
+
+/**
  * 本局全部负面词条 → `Map<id, tier>`（各玩家 input 取并集；一局全队共享，所以只装一次）。
  * @param {any} battle
  * @returns {Map<string, number|null>}

@@ -183,6 +183,10 @@
   "需要环境支持": "Requires a supported environment",
   "需要 HTTPS 或可信的本地地址（如 localhost），浏览器支持 Screen Wake Lock API，且页面保持在前台。系统设置仍可能限制生效。": "Requires HTTPS or a trustworthy local address (such as localhost), a browser that supports the Screen Wake Lock API, and the page to remain in the foreground. System settings may still limit whether it works.",
   "画面质量": "Graphics Quality",
+  "局内皮肤": "In-match theme",
+  "默认": "Default",
+  "傀影与猩红孤钻": "Phantom & Crimson Solitaire",
+  "仅更换局内界面材质，所有元素的大小、位置、字号与点击区域保持不变；战场保留引擎原色。": "Changes interface materials only. Every element's size, position, font size and hit area is unchanged; the engine battlefield keeps its original palette.",
   "触屏操作：点击单位选中（撤退 / 出售）· 长按单位或卡牌查看详情 · 拖动部署后滑动选择朝向": "Touch controls: tap a unit to select it (Retreat / Sell) · long-press a unit or card for details · after dragging to deploy, swipe to choose a direction",
   "快捷键": "Hotkeys",
   "发生未知错误": "An unknown error occurred",
@@ -281,7 +285,6 @@
   "已调整": "Customized",
   "不装备模组": "No Module",
   "未知技能": "Unknown Skill",
-  "默认": "Default",
   "已装备": "Equipped",
   "初始": "Initial",
   "消耗": "Cost",
@@ -2743,5 +2746,9 @@
   "差分": "Variant",
   "已选饰品": "Selected relics",
   "还没有选过词条": "No relic picked yet",
-  "饰品": "Relics"
+  "饰品": "Relics",
+  "返场商店 · {key}": "Shop encore · {key}",
+  "谢幕商店（下回合保留） · {key}": "Curtain call for the shop (kept next round) · {key}",
+  "返场": "Encore",
+  "谢幕": "Curtain call"
 }

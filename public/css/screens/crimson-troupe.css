@@ -1,0 +1,692 @@
+/* ==========================================================================================
+   傀影与猩红孤钻 · crimson-troupe — opt-in 实机局内皮肤
+   绯红 / 深红 / 夜帷黑 / 西方剧场。只换画，不换 DOM、几何、字号、命中区与语义色。
+   战场引擎原样保留；皮肤只作用于 HUD（含倒计时与右侧效果标记）、盟约、玩家栏与商店。
+   冻结态按用户要求改绘为「谢幕」：幕幔 + 金穗 + 聚光，语义仍是冻结（下回合保留）。
+   ========================================================================================== */
+
+body[data-ui-skin="crimson-troupe"] {
+  --sk-bg-0: #090507;
+  --sk-bg-1: #14070d;
+  --sk-bg-2: #260914;
+  --sk-bg-3: #3b0d1d;
+  --sk-glass: linear-gradient(145deg, rgba(55,10,23,.96), rgba(20,5,12,.97) 48%, rgba(10,4,8,.98));
+  --sk-glass-soft: linear-gradient(100deg, rgba(62,11,26,.92), rgba(15,5,11,.74) 64%, rgba(10,4,8,0));
+  --sk-line: rgba(200,162,74,.32);
+  --sk-line-2: #8f2038;
+  --sk-accent: #c8a24a;
+  --sk-accent-2: #8f2038;
+  --sk-metal: #e8c97e;
+  --sk-metal-2: #8a682c;
+  --sk-ink: #f6ead2;
+  --sk-ink-dim: #d5bfb2;
+  --sk-bone: #f2e3c4;
+  --sk-bone-dim: #dcc7a0;
+  --sk-paper-ink: #2b070c;
+  --sk-veil: rgba(6,2,5,.88);
+  --sk-field-dim: rgba(4,1,3,.58);
+  --sk-corner: .08rem;
+  --sk-glow: 0 0 .22rem rgba(126,22,40,.18);
+  --sk-motion: 200ms ease-out;
+  --sk-tex-panel: repeating-linear-gradient(112deg, rgba(242,227,196,.018) 0 1px, transparent 1px 5px);
+  --sk-motif-a: radial-gradient(circle at 1px 50%, rgba(200,162,74,.52) .8px, transparent 1.3px) 0 0 / .06rem 1px repeat-x;
+  background: var(--sk-bg-0);
+}
+
+/* L0 · 夜帷与暗角。画布、地块、单位、血条与相机留白均不修改。 */
+body[data-ui-skin="crimson-troupe"] .app-bg,
+body[data-ui-skin="crimson-troupe"] .gm { background: var(--sk-bg-0); color: var(--sk-ink); }
+body[data-ui-skin="crimson-troupe"] .app-bg::before { background: none; }
+body[data-ui-skin="crimson-troupe"] .gm__vignette {
+  background:
+    linear-gradient(180deg, rgba(8,3,7,.86) 0%, transparent 18%, transparent 78%, rgba(8,3,7,.82) 100%),
+    linear-gradient(90deg, rgba(54,7,20,.44) 0%, transparent 15%, transparent 87%, rgba(42,6,17,.34) 100%),
+    radial-gradient(90% 82% at 48% 44%, transparent 50%, var(--sk-field-dim) 100%);
+}
+
+/* L1 · 无边框剧院台口：没有括号、硬边板或胶囊外框，只有幕光、文字与细金垂线。 */
+body[data-ui-skin="crimson-troupe"] .gtop__band {
+  background: radial-gradient(70% 160% at 50% 0%, rgba(91,15,36,.7), rgba(34,7,18,.44) 52%, transparent 82%);
+  filter: drop-shadow(0 .1rem .2rem rgba(4,1,4,.44));
+}
+body[data-ui-skin="crimson-troupe"] .gtop__band::before {
+  content: ''; position: absolute; left: 8%; right: 8%; bottom: -.04rem; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200,162,74,.48) 28% 72%, transparent);
+  pointer-events: none;
+}
+body[data-ui-skin="crimson-troupe"] .gtop__frame { background: none; }
+body[data-ui-skin="crimson-troupe"] .gtop__frame::before,
+body[data-ui-skin="crimson-troupe"] .gtop__frame::after { content: none; }
+body[data-ui-skin="crimson-troupe"] .gtop__half::before { content: none; }
+body[data-ui-skin="crimson-troupe"] .gtop__half::after {
+  background: none;
+  box-shadow: none;
+}
+body[data-ui-skin="crimson-troupe"] .gtop__half--l::after {
+  background: linear-gradient(90deg, transparent, rgba(143,32,56,.2) 54%, transparent);
+}
+body[data-ui-skin="crimson-troupe"] .gtop__half--r::after {
+  background: linear-gradient(-90deg, transparent, rgba(143,32,56,.2) 54%, transparent);
+}
+body[data-ui-skin="crimson-troupe"] .gtop__cap::before,
+body[data-ui-skin="crimson-troupe"] .gtop__cap::after { content: none; }
+body[data-ui-skin="crimson-troupe"] .gtop__cap .capsule {
+  background: none;
+  clip-path: none;
+  box-shadow: none;
+}
+body[data-ui-skin="crimson-troupe"] .gtop__cap .capsule::before {
+  background: radial-gradient(80% 140% at 50% 50%, rgba(116,20,43,.46), transparent 78%);
+  clip-path: none;
+}
+body[data-ui-skin="crimson-troupe"] .gtop__cap .capsule__label {
+  color: var(--sk-ink);
+  text-shadow: 0 1px .08rem #12050c;
+}
+body[data-ui-skin="crimson-troupe"] .gtop__cap .capsule__icon {
+  filter: sepia(.9) saturate(.62) brightness(.94);
+}
+body[data-ui-skin="crimson-troupe"] .gtop__half .roundbox__label { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .gtop__half .roundbox__num {
+  background: none;
+  box-shadow: inset 0 0 0 1px transparent;
+  color: var(--sk-bone);
+  text-shadow: 0 1px .06rem #12050c;
+}
+body[data-ui-skin="crimson-troupe"] .gtop__half .lp--lg:not(.lp--danger):not(.lp--team):not(.is-pending) .lp__val { color: var(--sk-ink); }
+body[data-ui-skin="crimson-troupe"] .gtop__half .lp__icon {
+  filter: sepia(.85) saturate(.58) brightness(.94);
+}
+body[data-ui-skin="crimson-troupe"] .gtop__plus {
+  background: linear-gradient(var(--sk-accent),var(--sk-accent)) center / 1px 100% no-repeat;
+  opacity: .34;
+}
+body[data-ui-skin="crimson-troupe"] .gtop__decoimg { filter: sepia(.7) saturate(.7) brightness(.82); }
+body[data-ui-skin="crimson-troupe"] .gtop__decotxt { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn) {
+  border-color: transparent;
+  color: var(--sk-metal);
+}
+body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn):not(.has-sprite) {
+  background: radial-gradient(60% 90% at 50% 50%, rgba(92,15,36,.46), transparent 82%);
+}
+body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn).has-sprite {
+  filter: sepia(1) hue-rotate(-32deg) saturate(1.2) brightness(.88);
+}
+body[data-ui-skin="crimson-troupe"] .gm__gear,
+body[data-ui-skin="crimson-troupe"] .gm__corner .btn {
+  background-color: var(--sk-bg-1);
+  border-color: var(--sk-line);
+  color: var(--sk-metal);
+}
+body[data-ui-skin="crimson-troupe"] .gtop__exit {
+  border-color: transparent;
+  background: none;
+  box-shadow: inset 0 0 0 1px transparent;
+  filter: sepia(.5) saturate(.72) brightness(.84);
+}
+body[data-ui-skin="crimson-troupe"] .readywrap__count { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .readybtn:not(.is-on):not(:disabled) {
+  background: linear-gradient(90deg, transparent, rgba(92,15,36,.42) 28% 72%, transparent);
+  border-color: transparent;
+  color: var(--sk-ink);
+  box-shadow: none;
+}
+body[data-ui-skin="crimson-troupe"] .readybtn:not(.is-on):not(:disabled) .readybtn__box {
+  border-color: transparent;
+  box-shadow: inset 0 -1px 0 var(--sk-accent);
+}
+body[data-ui-skin="crimson-troupe"] .readybtn:not(.is-on):not(:disabled) .readybtn__key {
+  color: var(--sk-ink-dim);
+  border-color: transparent;
+  box-shadow: inset 0 -1px 0 rgba(200,162,74,.32);
+}
+body[data-ui-skin="crimson-troupe"] .readybtn:not(.is-on):hover:not(:disabled) {
+  background: linear-gradient(90deg, transparent, rgba(116,20,43,.54) 28% 72%, transparent);
+  box-shadow: none;
+}
+
+/* L4 · 玩家主图保持原尺寸与原位置，仅给外围框和信息承托换色。 */
+body[data-ui-skin="crimson-troupe"] .team__info {
+  background: var(--sk-glass-soft);
+  border-left-color: var(--sk-accent-2);
+}
+body[data-ui-skin="crimson-troupe"] .team__row.is-self .pavatar { box-shadow: 0 0 0 2px var(--sk-accent), 0 0 .16rem rgba(143,32,56,.32); }
+
+
+/* 无边框收口：贴图按钮的原生 border:0 保留，准备键与退出键用同等级选择器清除原生 2px。 */
+body[data-ui-skin="crimson-troupe"] .readybtn:not(.is-on):not(:disabled) {
+  border-color: transparent;
+  background: linear-gradient(90deg, transparent, rgba(92,15,36,.42) 28% 72%, transparent);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+body[data-ui-skin="crimson-troupe"] .readybtn:not(.is-on):not(:disabled) .readybtn__box {
+  border-color: transparent;
+  box-shadow: inset 0 -1px 0 var(--sk-accent);
+}
+body[data-ui-skin="crimson-troupe"] .readybtn:not(.is-on):not(:disabled) .readybtn__key {
+  border-color: transparent;
+  box-shadow: inset 0 -1px 0 rgba(200,162,74,.32);
+}
+body[data-ui-skin="crimson-troupe"] .gtop__exit {
+  border-color: transparent;
+  background: none;
+  box-shadow: inset 0 0 0 1px transparent;
+}
+body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn):not(.has-sprite) {
+  border: 0;
+}
+body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn):not(.has-sprite):hover {
+  border: 0;
+  background: radial-gradient(60% 90% at 50% 50%, rgba(116,20,43,.52), transparent 82%);
+}
+body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn).has-sprite:hover {
+  border: 0;
+  box-shadow: none;
+  filter: sepia(1) hue-rotate(-32deg) saturate(1.2) brightness(1.02);
+}
+body[data-ui-skin="crimson-troupe"] .readybtn.is-on {
+  border-color: transparent;
+  background: linear-gradient(90deg, transparent, rgba(57,255,176,.28) 28% 72%, transparent); /* fallback: no color-mix() */
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mint-500) 48%, transparent) 28% 72%, transparent);
+  box-shadow: none;
+}
+body[data-ui-skin="crimson-troupe"] .readybtn.is-on .readybtn__box,
+body[data-ui-skin="crimson-troupe"] .readybtn.is-on .readybtn__key {
+  border-color: transparent;
+  box-shadow: none;
+}
+body[data-ui-skin="crimson-troupe"] .readybtn:disabled {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+body[data-ui-skin="crimson-troupe"] .team__row.is-open .team__info { background: linear-gradient(90deg, rgba(94,16,37,.94) 58%, rgba(15,5,11,0)); }
+body[data-ui-skin="crimson-troupe"] .team__name { color: var(--sk-ink); }
+body[data-ui-skin="crimson-troupe"] .team__seat { background: var(--sk-bg-1); border-color: var(--sk-line); }
+
+/* 演员名牌：圆润扁六边形只画在外围，主图完整保留，不被边框缩进、遮住或套色。 */
+body[data-ui-skin="crimson-troupe"] .team .pavatar {
+  background: linear-gradient(145deg, #5c142a, #260a17 64%, #12060d);
+  border-color: var(--sk-line);
+  border-radius: .1rem;
+  clip-path: none;
+  box-shadow: 0 .03rem .12rem rgba(0,0,0,.56);
+}
+body[data-ui-skin="crimson-troupe"] .team .pavatar::before {
+  content: ''; position: absolute; top: -.05rem; right: -.05rem; bottom: -.05rem; left: -.05rem; z-index: 2; pointer-events: none;
+  background: linear-gradient(145deg, var(--sk-metal), var(--sk-accent-2) 62%, var(--sk-accent));
+  clip-path: polygon(26% 0, 74% 0, 92% 22%, 92% 78%, 74% 100%, 26% 100%, 8% 78%, 8% 22%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  padding: 1px;
+}
+body[data-ui-skin="crimson-troupe"] .team .pavatar::after {
+  content: ''; position: absolute; right: -.09rem; bottom: -.09rem; z-index: 3;
+  width: .1rem; height: .1rem; pointer-events: none;
+  background: var(--sk-bg-1); border: 1px solid var(--sk-accent);
+  transform: rotate(45deg);
+}
+body[data-ui-skin="crimson-troupe"] .team__row.is-self .pavatar {
+  background: linear-gradient(145deg, #7a1b36, #340c1d 64%, #170711);
+  box-shadow: 0 0 0 1px var(--sk-accent), 0 0 .16rem rgba(143,32,56,.32);
+}
+/* 图片内的绿色也换为低饱和酒红；只旋转色相，主图尺寸与透明度不动。 */
+body[data-ui-skin="crimson-troupe"] .team__row:not(.is-dead):not(.is-offline):not(.is-left) .pavatar__img img {
+  filter: hue-rotate(225deg) saturate(.58) brightness(.88);
+}
+body[data-ui-skin="crimson-troupe"] .team__row.is-watched .pavatar {
+  background: linear-gradient(145deg, #65421c, #28150d 68%, #13080a);
+}
+body[data-ui-skin="crimson-troupe"] .team__row:is(.is-dead,.is-offline) .pavatar {
+  background: linear-gradient(145deg, #383034, #171215 70%);
+  border-color: rgba(213,191,178,.32);
+}
+body[data-ui-skin="crimson-troupe"] .team__row:is(.is-dead,.is-offline) .pavatar::after { border-color: #8d8580; }
+body[data-ui-skin="crimson-troupe"] .team__info {
+  box-shadow: inset 2px 0 0 var(--sk-accent-2), inset 0 1px 0 rgba(200,162,74,.12), inset 0 -1px 0 rgba(200,162,74,.08);
+}
+body[data-ui-skin="crimson-troupe"] .team__seat {
+  background: linear-gradient(135deg, #521126, #190711);
+  border-color: var(--sk-line);
+  color: var(--sk-metal);
+}
+body[data-ui-skin="crimson-troupe"] .team__status { background: rgba(19,5,12,.84); }
+body[data-ui-skin="crimson-troupe"] .gm__effects :is(.effectbtn,.gear,.btn),
+body[data-ui-skin="crimson-troupe"] .gm__cost { background: var(--sk-glass); border-color: var(--sk-line); color: var(--sk-ink); }
+
+/* L4 · 盟约 = 剧场节目单上的七枚章，圆盘真实子层全部覆盖。 */
+body[data-ui-skin="crimson-troupe"] .bstrip-scroll { position: relative; isolation: isolate; }
+body[data-ui-skin="crimson-troupe"] .bstrip-scroll::before {
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(33,7,17,.72) 18% 82%, transparent);
+  border-top: 1px solid var(--sk-line);
+  border-bottom: 1px solid rgba(200,162,74,.14);
+}
+body[data-ui-skin="crimson-troupe"] .bslot { background: none; }
+body[data-ui-skin="crimson-troupe"] .bslot .bond__core {
+  background: radial-gradient(circle at 44% 28%, #541328, #210813 70%, #10050b);
+  box-shadow: inset 0 0 0 1px var(--sk-line), inset 0 0 0 .04rem rgba(9,5,7,.86), 0 .02rem .08rem rgba(0,0,0,.62);
+}
+body[data-ui-skin="crimson-troupe"] .bslot .bond.is-active .bond__core {
+  background: radial-gradient(circle at 44% 28%, #a12b47, #64142b 54%, #2a0a16 100%);
+  box-shadow: inset 0 0 0 1px rgba(232,201,126,.64), inset 0 0 0 .04rem rgba(26,6,14,.72), 0 0 .16rem rgba(143,32,56,.32);
+}
+body[data-ui-skin="crimson-troupe"] .bslot .bond__icon { filter: brightness(0) invert(.9) sepia(.22) opacity(.82); }
+body[data-ui-skin="crimson-troupe"] .bslot .bond.is-active .bond__icon { filter: brightness(0) invert(.94) sepia(.26) opacity(.92); }
+body[data-ui-skin="crimson-troupe"] .bslot .bond__ring circle { stroke: rgba(200,162,74,.28); filter: none; }
+body[data-ui-skin="crimson-troupe"] .bslot .bond__ring circle.on { stroke: var(--sk-metal); filter: none; }
+body[data-ui-skin="crimson-troupe"] .bslot .bond__name { color: var(--sk-ink-dim); text-shadow: 0 1px 3px #000; }
+body[data-ui-skin="crimson-troupe"] .bslot.is-active .bond__name { color: var(--sk-ink); }
+body[data-ui-skin="crimson-troupe"] .bslot__count { background: var(--sk-bg-1); border-color: var(--sk-line); color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .bslot__count small { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] :is(.bslot__count.is-max,.bslot.is-active .bslot__count) { border-color: var(--sk-accent); color: var(--sk-ink); }
+body[data-ui-skin="crimson-troupe"] .bslot.is-open .bond__core { box-shadow: 0 0 0 2px var(--sk-bone), 0 0 .18rem rgba(143,32,56,.4); }
+body[data-ui-skin="crimson-troupe"] :is(.bstrip--empty,.bstrip__more) { background: var(--sk-glass); border-color: var(--sk-line); color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bonds-toggle { color: var(--sk-metal); }
+
+/* L4 · 后台票房：一块深红台面，一道绯红台口，齿孔只留在主容器与票根。 */
+body[data-ui-skin="crimson-troupe"] .shopbar__remain {
+  background: linear-gradient(90deg, rgba(69,12,28,.94), rgba(16,5,11,.94));
+  border-left-color: var(--sk-accent-2);
+  color: var(--sk-ink-dim);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar__remain b { color: var(--sk-metal); }
+/* L3 · 后台指令牌：谢幕 / 刷新这两枚按钮共用一套「舞台监督提示牌」构成——
+   同一块酒红台面、同一道古金细框、同一枚暖光徽记、同一种墨底键帽；
+   分工只靠色温：谢幕走绯红（落下的是幕），刷新走古金（换一场节目）。
+   只改颜色、边框色与伪元素绘制；高度、内边距、字号与命中区一个都不动。 */
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn {
+  position: relative;
+  --tb: var(--sk-accent);
+  background: linear-gradient(180deg, rgba(58,12,26,.97), rgba(14,4,9,.99));
+  border-color: rgba(200,162,74,.42);
+  color: var(--sk-bone-dim);
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.16), inset 0 -.06rem .1rem rgba(0,0,0,.42), 0 .03rem .12rem rgba(0,0,0,.55);
+}
+/* 图标槽下的暖光徽记：官方图标自带一块深色菱形，单摆着像补丁；徽记把它托成一块台面铭牌 */
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn::before {
+  content: ''; position: absolute; left: .05rem; top: 50%; width: .44rem; height: .44rem;
+  transform: translateY(-50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 50% 46%, rgba(232,201,126,.22), rgba(232,201,126,.07) 52%, transparent 74%);
+}
+/* 官方图标只暖化不换形：雪花与箭头的青 / 琥珀统一落到古金 */
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn .toolbtn__img {
+  filter: grayscale(1) sepia(.66) saturate(1.85) brightness(1.12) drop-shadow(0 .01rem .03rem rgba(0,0,0,.6));
+}
+/* 键帽：墨底、金框、骨纸字，和右侧价签同一种印刷语言 */
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn kbd {
+  color: var(--sk-bone-dim); border-color: rgba(200,162,74,.42); background: rgba(0,0,0,.34);
+}
+/* 免费票根：薄荷底换成古金票面，字形仍是纸墨 */
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn__free { background: var(--sk-metal); color: var(--sk-paper-ink); }
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(82,18,36,.98), rgba(22,6,12,.99));
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.22), 0 0 .18rem rgba(200,162,74,.26);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn:disabled {
+  color: var(--text-dim);
+  border-color: rgba(141,133,120,.42);
+  background: linear-gradient(180deg, rgba(30,10,16,.96), rgba(10,4,7,.98));
+  box-shadow: none;
+}
+/* 谢幕键不放雪花：图标槽换成一块落下的幕。谢幕 = 幕落（左右两片合拢、下沿垂褶），
+   返场 = 幕开（两片收到两侧，中间透出暖光）。官方图标 opacity 归零留位，盒子仍是 .34rem，
+   几何与命中区不变。 */
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn--ice .toolbtn__img { opacity: 0; }
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn--ice::after {
+  content: ''; position: absolute; left: .12rem; top: 50%; width: .30rem; height: .28rem;
+  transform: translateY(-50%); pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255,236,204,.22), rgba(255,236,204,0) 38%, rgba(0,0,0,.34)),
+    repeating-linear-gradient(90deg, #b02a49 0 .03rem, #74162c .03rem .06rem, #9c2440 .06rem .09rem);
+  clip-path: polygon(0 0, 100% 0, 100% 76%, 87.5% 90%, 75% 76%, 62.5% 90%, 50% 76%, 37.5% 90%, 25% 76%, 12.5% 90%, 0 76%);
+  box-shadow: inset 0 .03rem 0 rgba(232,201,126,.9);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn:disabled::after { opacity: .4; }
+body[data-ui-skin="crimson-troupe"] .shopbar__row {
+  background:
+    radial-gradient(80% 130% at 50% -40%, rgba(143,32,56,.38), transparent 62%),
+    linear-gradient(180deg, rgba(39,8,18,.97), rgba(12,4,9,.98));
+  border-color: var(--sk-line);
+  border-top-color: var(--sk-line-2);
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.12), 0 -.04rem .3rem rgba(0,0,0,.6), var(--sk-glow);
+  isolation: isolate;
+}
+body[data-ui-skin="crimson-troupe"] .shopbar__row::before {
+  background: linear-gradient(90deg, var(--sk-metal), var(--sk-accent-2) 18% 82%, var(--sk-metal));
+}
+body[data-ui-skin="crimson-troupe"] .shopbar__row::after {
+  content: ''; position: absolute; left: .08rem; right: .08rem; top: 0; height: 1px;
+  background: var(--sk-motif-a); pointer-events: none; z-index: 0;
+}
+body[data-ui-skin="crimson-troupe"] .shopbar__item { border-left-color: var(--sk-line); }
+
+/* 骨纸只给 LEVEL 这一张票，避免整屏亮面。 */
+body[data-ui-skin="crimson-troupe"] .lvcard:not(.is-disabled):not(.is-max):not(.is-armed) {
+  background-color: var(--sk-bone);
+  background: linear-gradient(115deg, #faf0db 0%, var(--sk-bone) 34%, var(--sk-bone-dim) 100%);
+  color: var(--sk-paper-ink);
+  box-shadow: inset 0 0 0 1px rgba(122,90,34,.42), inset 0 -.03rem .07rem rgba(122,90,34,.28);
+}
+body[data-ui-skin="crimson-troupe"] .lvcard:not(.is-disabled):not(.is-max):not(.is-armed)::before {
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none;
+  background: repeating-linear-gradient(112deg, rgba(43,7,12,.028) 0 1px, transparent 1px 4px);
+}
+body[data-ui-skin="crimson-troupe"] .lvcard__frame,
+body[data-ui-skin="crimson-troupe"] .lvcard__frame::before,
+body[data-ui-skin="crimson-troupe"] .lvcard__frame::after { border-color: rgba(43,7,12,.76); }
+body[data-ui-skin="crimson-troupe"] .lvcard__key { color: var(--sk-paper-ink) !important; border-color: rgba(43,7,12,.5) !important; }
+body[data-ui-skin="crimson-troupe"] :is(.lvcard__num,.lvcard__label,.lvcard__micro) { background-color: var(--sk-bone); }
+
+/* 卡面不遮立绘：染色只在 art 之下，姓名票根保持近黑。 */
+body[data-ui-skin="crimson-troupe"] .scard {
+  background: linear-gradient(160deg, #3a0c1c, #180711 58%, #0d050a);
+  border-color: var(--sk-line);
+  box-shadow: inset 0 2px 0 rgba(143,32,56,.38);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--sk-corner)), calc(100% - var(--sk-corner)) 100%, 0 100%);
+}
+body[data-ui-skin="crimson-troupe"] .scard__bg {
+  background: linear-gradient(160deg, rgba(89,16,36,.74), rgba(20,6,13,.94) 66%, #0d050a); /* fallback: no color-mix() */
+  background:
+    radial-gradient(120% 70% at 80% 28%, color-mix(in srgb, var(--tc) 14%, transparent), transparent 70%),
+    linear-gradient(160deg, rgba(89,16,36,.74), rgba(20,6,13,.94) 66%, #0d050a);
+}
+body[data-ui-skin="crimson-troupe"] .scard__water { opacity: .12; filter: sepia(1) saturate(1.5); }
+/* 一体式卡面：信息区只用一层渐隐接住立绘，**不在中间画任何横线**。
+   v1 那道「票根齿孔」点金线已按业主指示删除（其它主题也提过同一条：信息区顶部不要亮线）。 */
+body[data-ui-skin="crimson-troupe"] .scard__body {
+  background: linear-gradient(0deg, rgba(10,3,8,.99) 62%, rgba(18,5,12,.82) 84%, transparent);
+}
+body[data-ui-skin="crimson-troupe"] .scard__body::before { content: none; }
+body[data-ui-skin="crimson-troupe"] .scard__name { color: var(--sk-ink); text-shadow: 0 1px 3px #000; }
+body[data-ui-skin="crimson-troupe"] :is(.scard__class,.scard__idesc) { color: var(--sk-ink-dim); }
+/* 卡面最后两处薄荷绿：盟约纹章与职业图标。只做暖化去绿，形状（也就是语义）不变。 */
+body[data-ui-skin="crimson-troupe"] :is(.scard__bond .bglyph,.scard__class .scard__prof) {
+  filter: grayscale(1) sepia(.42) saturate(1.3) brightness(1.06);
+}
+body[data-ui-skin="crimson-troupe"] .scard__skill { background: var(--sk-bg-1); border-color: var(--sk-line); }
+body[data-ui-skin="crimson-troupe"] .scard__pips { background: rgba(12,4,9,.82); }
+body[data-ui-skin="crimson-troupe"] .scard__pips i { border-color: var(--sk-accent); }
+body[data-ui-skin="crimson-troupe"] .scard__pips i.on { background: var(--sk-accent); }
+body[data-ui-skin="crimson-troupe"] .scard__itemart { background: radial-gradient(circle, rgba(102,20,40,.5), transparent 70%); }
+
+/* 选中态（第一次点击 = 这条已选中、等第二次确认）：业主 2026-11-06 要求「头图和名字移到中间对称」。
+   只画在 .scard.is-armed 这一瞬态上——静置态一个像素都不动（皮肤门槛比对的就是静置态）。
+   立绘靠 right 从 -.14rem 过渡到 50%、再 translateX(50%) 收中轴，所以是滑过去而不是跳过去；
+   文案区改成居中排列，名字、盟约与职业行都落在同一条中轴上，和居中的立绘组成一张对称的「台口特写」。
+   背后补一层暖白聚光（画在 .scard__bg 上，仍在立绘之下），选中时淡入。 */
+body[data-ui-skin="crimson-troupe"] .scard__art {
+  transition: right var(--sk-motion), transform var(--sk-motion), filter var(--sk-motion);
+}
+body[data-ui-skin="crimson-troupe"] .scard.is-armed .scard__art {
+  right: 50%;
+  transform: translateX(50%);
+}
+body[data-ui-skin="crimson-troupe"] .scard.is-armed .scard__body { align-items: center; text-align: center; }
+body[data-ui-skin="crimson-troupe"] .scard.is-armed .scard__name { max-width: 100%; }
+body[data-ui-skin="crimson-troupe"] .scard.is-armed .scard__bg {
+  background:
+    radial-gradient(60% 46% at 50% 26%, rgba(242,227,196,.2), transparent 70%),
+    linear-gradient(160deg, rgba(89,16,36,.74), rgba(20,6,13,.94) 66%, #0d050a); /* fallback: no color-mix() */
+  background:
+    radial-gradient(60% 46% at 50% 26%, rgba(242,227,196,.2), transparent 70%),
+    radial-gradient(120% 70% at 80% 28%, color-mix(in srgb, var(--tc) 14%, transparent), transparent 70%),
+    linear-gradient(160deg, rgba(89,16,36,.74), rgba(20,6,13,.94) 66%, #0d050a);
+  animation: sk-spot-in 220ms ease-out;
+}
+@keyframes sk-spot-in { from { opacity: .3; } }
+
+/* 语义折扣/加价价签原样保留；普通金色票只换金属工艺。 */
+body[data-ui-skin="crimson-troupe"] .hex--gold { --hex-c: var(--sk-metal); --hex-bg: #3a2410; --hex-fg: var(--sk-bone); }
+
+/* 冻结即「谢幕」：幕幔从台口落下，帘头带垂褶、扇贝形下沿带金穗，两侧垂幕收边，
+   上方一道台口顶光、下方一道地面聚光。全部只画在卡片自身的 ::after 上
+   （inset:0 / z-index:2 / pointer-events:none 沿用），尺寸、命中区、立绘与文案不变。
+   旧版那条横穿立绘的金线已去掉——它把「幕布」读成了一道划痕。 */
+body[data-ui-skin="crimson-troupe"] .scard.is-frozen::after {
+  background:
+    /* 帘头垂幔：每片自带受光到压暗的竖向渐变，读成一块块丝绒，而不是一条条码。
+       平铺从 0 改成 50%：让一片垂幔正好压在卡面中轴上，左右两端的半片等宽——幕帘因此左右对称
+       （业主 2026-11-06：原来从左边起铺，右端截出半片，读起来是歪的）。 */
+    radial-gradient(circle .31rem at 50% 0, #7c1b35 0 30%, #5c1024 64%, #3a0a17 94%, transparent 100%) 50% 0 / .62rem .5rem repeat-x,
+    /* 垂幔下沿外扩 1px 的柔金细边（不抢价签），与垂幔同一相位 */
+    radial-gradient(circle .313rem at 50% 0, rgba(196,156,84,.72) 0 95%, transparent 100%) 50% 1px / .62rem .5rem repeat-x,
+    /* 帘下投影，把幕布从画面上托起 */
+    linear-gradient(180deg, rgba(8,2,5,.5) 0, rgba(8,2,5,.2) .31rem, transparent .5rem),
+    /* 两侧垂幕：只贴边压暗、向内侧化开，不做竖向金线（避免「两条竖线」凑装饰） */
+    linear-gradient(90deg, rgba(96,14,34,.9) 0, rgba(74,11,27,.42) 6%, transparent 14% 86%, rgba(74,11,27,.42) 94%, rgba(96,14,34,.9) 100%),
+    /* 台口顶光 */
+    radial-gradient(90% 38% at 50% 0, rgba(242,227,196,.16), transparent 72%),
+    /* 地面聚光 */
+    radial-gradient(120% 46% at 50% 108%, rgba(242,227,196,.13), transparent 62%);
+  box-shadow: inset 0 0 0 2px rgba(143,32,56,.78), inset 0 0 .34rem rgba(143,32,56,.42);
+}
+/* 价签与品阶票要浮在幕布之前，否则帘头会把它们压暗。 */
+body[data-ui-skin="crimson-troupe"] .scard.is-frozen .scard__top { z-index: 3; }
+body[data-ui-skin="crimson-troupe"] .scard.is-frozen:not(.is-disabled) .scard__art { filter: saturate(.62) brightness(.82); }
+body[data-ui-skin="crimson-troupe"] .scard.is-frozen .hex--gold { --hex-c: #cf3b55; --hex-bg: #2a0812; --hex-fg: var(--sk-bone); }
+/* 谢幕印不再显示（业主 2026-11-06：底下那个标识不要）。
+   保留盒子、只做 visibility 隐藏：几何门槛比对的是「全部节点 ON/OFF 零位移」，
+   display:none 会把 .3rem 的占位塌成 0 而被判为位移，visibility 既看不见也不动版面。
+   冻结态仍由幕帘、绯红价签、压暗立绘与「返场」键共同表达，语义不丢。 */
+body[data-ui-skin="crimson-troupe"] .scard__ice { visibility: hidden; }
+/* 整条后台也随冻结转红：原生冰蓝边框与冰蓝 on 态底色压回主题。 */
+body[data-ui-skin="crimson-troupe"] .shopbar.is-frozen .shopbar__row {
+  border-color: rgba(143,32,56,.5);
+  border-top-color: var(--sk-accent-2);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn--ice.is-on {
+  background: linear-gradient(180deg, #8f2038, #4a0f20);
+  border-color: rgba(232,201,126,.62);
+  color: var(--sk-bone);
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.2), 0 .03rem .12rem rgba(0,0,0,.5);
+}
+/* 返场 = 幕开：两片带受光与背光的幕收到左右，中间透出一柱暖光，下摆仍是同一道垂褶。 */
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn--ice.is-on::after {
+  background:
+    radial-gradient(22% 32% at 50% 62%, rgba(246,234,210,.8), rgba(246,234,210,.28) 58%, transparent 76%),
+    linear-gradient(90deg,
+      #9c6d2c 0, #ecd08f 20%, #8f4a1c 27%,
+      rgba(0,0,0,0) 27% 73%,
+      #8f4a1c 73%, #ecd08f 80%, #9c6d2c 100%),
+    repeating-linear-gradient(90deg, #a87c33 0 .014rem, #826027 .014rem .03rem);
+  box-shadow: inset 0 .03rem 0 rgba(232,201,126,.95);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn--ice.is-on kbd {
+  color: var(--sk-bone);
+  border-color: rgba(200,162,74,.5);
+  background: rgba(0,0,0,.28) !important;
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn--ice.is-on:hover:not(:disabled) {
+  background: linear-gradient(180deg, #a52a45, #5a1226);
+  box-shadow: 0 0 .22rem rgba(143,32,56,.5);
+}
+body[data-ui-skin="crimson-troupe"] .scard--sold:not(.scard--empty) {
+  background: repeating-linear-gradient(135deg, rgba(246,234,210,.025) 0 .06rem, transparent .06rem .14rem), #130a0e;
+  border-color: rgba(141,133,120,.38);
+  box-shadow: none;
+}
+body[data-ui-skin="crimson-troupe"] .scard__soldtxt { position: relative; color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .scard--sold:not(.scard--empty) .scard__soldtxt { isolation: isolate; }
+body[data-ui-skin="crimson-troupe"] .scard--sold:not(.scard--empty) .scard__soldtxt::before {
+  content: ''; position: absolute; left: 50%; top: -.18rem; transform: translateX(-50%) rotate(-8deg);
+  width: .72rem; height: .48rem; border: 1px solid #5a0f18; border-radius: 47% 53% 51% 49% / 52% 46% 54% 48%;
+  background: radial-gradient(circle at 36% 28%, rgba(168,34,51,.08), transparent 60%), #26080f;
+  box-shadow: 0 .02rem .06rem rgba(0,0,0,.7); pointer-events: none; z-index: -1;
+}
+
+/* 卡面盟约行的文字色：薄荷 → 暖灰（图标另有暖化滤镜）。
+   :not(.is-off) 是为了不盖掉「本模式不激活」那条划线灰。 */
+body[data-ui-skin="crimson-troupe"] .scard__bond:not(.is-off) { color: var(--sk-ink-dim); }
+
+/* L4 · 盟约弹栏：整块面板从薄荷换成一张剧场节目单。
+   只动颜色 / 背景 / 阴影 / 圆角 / 过渡——不改 border 宽度、padding、字号与尺寸，
+   否则几何门禁（全部节点 ON/OFF ±0.5px）会红。分隔线一律用伪元素或 inset 阴影。 */
+body[data-ui-skin="crimson-troupe"] .bpop {
+  background: var(--sk-glass);
+  border-color: var(--sk-line);
+  border-radius: .03rem;
+  box-shadow: 0 .14rem .4rem rgba(0,0,0,.7), inset 0 0 0 1px rgba(232,201,126,.1);
+  color: var(--sk-ink);
+}
+body[data-ui-skin="crimson-troupe"] .bpop.is-over { background: var(--sk-bg-1); }
+/* 标题区下方一道渐隐金线（伪元素，不参与布局）。 */
+body[data-ui-skin="crimson-troupe"] .bpop__head { position: relative; }
+body[data-ui-skin="crimson-troupe"] .bpop__head::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -.1rem; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(200,162,74,.55), rgba(200,162,74,.1) 68%, transparent);
+}
+/* 演员圆盘：未激活是暗酒红台面，激活是绯红丝绒 + 古金圈。 */
+body[data-ui-skin="crimson-troupe"] .bpop__disc {
+  background: radial-gradient(circle at 44% 28%, #4a1024, #1a0710 78%);
+  border-color: var(--sk-line);
+}
+body[data-ui-skin="crimson-troupe"] .bpop__disc .bglyph img { filter: brightness(0) invert(.86) sepia(.3); }
+body[data-ui-skin="crimson-troupe"] .bpop__disc.is-active {
+  background: radial-gradient(circle at 44% 28%, #a12b47, #64142b 56%, #2a0a16 100%);
+  border-color: var(--sk-metal);
+  box-shadow: inset 0 0 0 1px rgba(26,6,14,.62), 0 0 .24rem rgba(143,32,56,.5);
+}
+body[data-ui-skin="crimson-troupe"] .bpop__disc.is-active .bglyph img { filter: brightness(0) invert(.94) sepia(.26); }
+body[data-ui-skin="crimson-troupe"] .bpop__name { color: var(--sk-ink); }
+body[data-ui-skin="crimson-troupe"] .bpop__facts { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .bpop__facts b { color: var(--sk-bone); }
+body[data-ui-skin="crimson-troupe"] .bpop__facts small { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .bpop__off { color: var(--sk-ink-dim); border-left-color: var(--sk-line); }
+/* 名次牌：未达是古金细框，达到是绯红实心 + 骨纸字（与商店激活圆盘同一套语言）。 */
+body[data-ui-skin="crimson-troupe"] .bpop__tier {
+  border-color: var(--sk-line);
+  color: var(--sk-ink-dim);
+}
+body[data-ui-skin="crimson-troupe"] .bpop__tier.is-on {
+  background: linear-gradient(180deg, #8f2038, #4a0f20);
+  border-color: var(--sk-accent);
+  color: var(--sk-bone);
+}
+/* 小节标题走古金，像节目单上的栏目名。 */
+body[data-ui-skin="crimson-troupe"] .bpop__sec h4 { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .bpop__sec h4 small { color: var(--sk-ink-dim); }
+/* 「当前效果」这块：酒红薄底 + 古金左条（宽度沿用原生的 3px，只换色）。 */
+body[data-ui-skin="crimson-troupe"] .bpop__sec--now {
+  background: linear-gradient(90deg, rgba(94,16,37,.5), rgba(20,7,13,0) 88%);
+  border-left-color: var(--sk-metal);
+}
+body[data-ui-skin="crimson-troupe"] .bpop__desc { color: var(--sk-ink-dim); }
+/* 正文里的术语高亮（RichText 的 rt-mint）改成古金，与「金线做强调」的母题一致。 */
+body[data-ui-skin="crimson-troupe"] .bpop .rt-mint { color: var(--sk-metal); }
+/* 标题上方的小字（CORE BOND // 核心盟约）与「层数 / 已激活」这类强调色：
+   薄荷 → 古金。干员星级牌（tier--N）的薄荷是稀有度语义色，保持不动。 */
+body[data-ui-skin="crimson-troupe"] .bpop .micro--mint { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .bpop .t-mint { color: var(--sk-metal); }
+/* 成员格：悬停古金细框，选中古金圈 + 骨纸名。 */
+body[data-ui-skin="crimson-troupe"] .bpop__member:hover {
+  border-color: var(--sk-line);
+  background: rgba(120,20,40,.28);
+}
+body[data-ui-skin="crimson-troupe"] .bpop__member.is-on .uthumb__art {
+  border-color: var(--sk-metal);
+  box-shadow: 0 0 .12rem rgba(200,162,74,.45);
+}
+body[data-ui-skin="crimson-troupe"] .bpop__mname { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .bpop__member.is-on .bpop__mname { color: var(--sk-bone); }
+body[data-ui-skin="crimson-troupe"] .bpop__close {
+  border-color: var(--sk-line);
+  color: var(--sk-metal);
+}
+body[data-ui-skin="crimson-troupe"] .bpop__close:hover { border-color: var(--sk-accent); color: var(--sk-bone); }
+
+/* 点开盟约的动效：节目单从台口上方落下（transform 只在动画期间存在，落定后不留位移），
+   演员圆盘亮起一次古金余光。两段都只作用于本皮肤，且被 reduced-motion 的全局 !important 关掉。 */
+@keyframes sk-placard-in {
+  from { opacity: 0; transform: translateY(-.12rem) scaleY(.972); }
+  55% { opacity: 1; }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+@keyframes sk-disc-glow {
+  from { filter: drop-shadow(0 0 .26rem rgba(232,201,126,.85)); }
+  to { filter: drop-shadow(0 0 0 rgba(232,201,126,0)); }
+}
+body[data-ui-skin="crimson-troupe"] .bpop {
+  transform-origin: 50% 0;
+  animation: sk-placard-in 260ms cubic-bezier(.2,.8,.3,1) both;
+}
+body[data-ui-skin="crimson-troupe"] .bpop__disc.is-active { animation: sk-disc-glow 620ms ease-out; }
+
+/* 资金与收起仍用真实 DOM。 */
+body[data-ui-skin="crimson-troupe"] .funds { border-left-color: var(--sk-line); }
+body[data-ui-skin="crimson-troupe"] .funds__hex { background: linear-gradient(150deg, #4b1022, #170710 72%); color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .funds__hex::before { box-shadow: inset 0 0 0 2px var(--sk-accent); }
+body[data-ui-skin="crimson-troupe"] .funds__coin,
+body[data-ui-skin="crimson-troupe"] .coin-glyph { fill: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .funds__num { color: var(--sk-ink); }
+body[data-ui-skin="crimson-troupe"] :is(.funds__label,.funds__collapse) { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .funds__collapse { border-color: var(--sk-line); }
+body[data-ui-skin="crimson-troupe"] .shopbar-tab { background: var(--sk-glass); border-color: var(--sk-line); border-top-color: var(--sk-line-2); }
+body[data-ui-skin="crimson-troupe"] .shopbar-tab__funds b { color: var(--sk-ink); }
+
+/* 真实交互态：不改位移与确认态，只换焦点/亮度/边色。 */
+body[data-ui-skin="crimson-troupe"] :is(button,.scard,[tabindex="0"]):focus-visible { outline: 2px solid var(--sk-bone); outline-offset: 3px; }
+body[data-ui-skin="crimson-troupe"] .scard:not(.is-disabled):not(.scard--sold):not(.is-armed):hover { border-color: var(--sk-metal); box-shadow: 0 0 0 1px var(--sk-line), 0 .1rem .24rem rgba(70,10,27,.46); }
+body[data-ui-skin="crimson-troupe"] :is(.toolbtn,.readybtn,.gm__gear,.gtop__iconbtn,.funds__collapse):active:not(:disabled) { filter: brightness(.84); }
+body[data-ui-skin="crimson-troupe"] :is(.scard,.lvcard,.toolbtn,.readybtn,.bond__core) { transition: filter var(--sk-motion), border-color var(--sk-motion), box-shadow var(--sk-motion); }
+body[data-ui-skin="crimson-troupe"] button:disabled { cursor: not-allowed; }
+
+/* L1 · 台口报时灯：倒计时是顶栏唯一还带薄荷冷光的地方。
+   数码管走暖金（SevenSeg 仍是 .seg--mint，未换组件），右侧块状量表改为绯红；
+   is-warn 的橙色是语义色，选择器权重低于原生 warn 规则，因此超时仍照常转橙。 */
+body[data-ui-skin="crimson-troupe"] .countdown .seg--mint {
+  --seg-on: var(--sk-bone);
+  --seg-glow: rgba(232,201,126,.44);
+}
+body[data-ui-skin="crimson-troupe"] .countdown__label { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .gtop__clock .micro { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .countdown__gauge i { background: rgba(143,32,56,.24); }
+body[data-ui-skin="crimson-troupe"] .countdown__gauge i.on {
+  background: #cf3b55;
+  box-shadow: 0 0 6px rgba(207,59,85,.5);
+}
+
+/* L1 · 右侧标记（生效中的效果）= 后台提示牌：绯红台面、古金细边、暖化图标。
+   容器、.effect 尺寸、计数徽记位置和 tooltip 结构都不动。 */
+body[data-ui-skin="crimson-troupe"] .gm__effects .effects .micro { color: var(--sk-ink-dim); }
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect {
+  background: var(--sk-glass);
+  border-color: var(--sk-line);
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.12);
+  color: var(--sk-ink-dim);
+}
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect .icon { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect--band { border-color: var(--sk-accent-2); }
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect--team { border-color: rgba(200,162,74,.62); }
+/* 通用图标只做暖化，保持可辨识；.effect--band 里是干员头像，跟左侧名牌同一档酒红旋转。 */
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect img {
+  filter: grayscale(1) sepia(.5) saturate(1.35) hue-rotate(-12deg) brightness(1.02);
+}
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect--band img {
+  filter: hue-rotate(225deg) saturate(.58) brightness(.88);
+}
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect__n {
+  background: var(--sk-metal);
+  color: var(--sk-paper-ink);
+}
+body[data-ui-skin="crimson-troupe"] .efftip b { color: var(--sk-metal); }
+
+/* 局部面板沿用同一材料；不声称改动战场引擎。 */
+body[data-ui-skin="crimson-troupe"] :is(.dpanel,.bpop,.edrawer,.pauseov__plate,.mpop__panel,.modal__box) {
+  background-color: var(--sk-bg-1);
+  border-color: var(--sk-line);
+  color: var(--sk-ink);
+}
+body[data-ui-skin="crimson-troupe"] :is(.pauseov,.modal,.rlov) { background-color: var(--sk-veil); }
+body[data-ui-quality="low"][data-ui-skin="crimson-troupe"] .shopbar__row::after { display: none; }
+/* 低画质丢掉幕幔纹理，但冻结仍靠 ::after 的绯红描边与压暗立绘表达，不丢状态。 */
+body[data-ui-quality="low"][data-ui-skin="crimson-troupe"] .scard.is-frozen::after { background: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-ui-skin="crimson-troupe"] *,
+  body[data-ui-skin="crimson-troupe"] *::before,
+  body[data-ui-skin="crimson-troupe"] *::after { animation: none !important; transition: none !important; }
+}
