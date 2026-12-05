@@ -1,7 +1,8 @@
 // server/match/match/infra.js — Match methods: infrastructure — error isolation (guard, reportError), timers tracked
 // for dispose (later, cancel, scaled) and the phase deadline (setDeadline), soloUntimed, uids, the player lists
-// (alivePlayers, humans), the bonds this match's pool holds (bondInPool, bondLive), a player's boss-round group, deploy
-// field and deploy map, and the guarded meta dispatch (dispatch, dispatchItem → effectsMeta.js EffectDispatcher).
+// (alivePlayers, humans), a seat's bot strategy (botFor), the bonds this match's pool holds (bondInPool, bondLive), a
+// player's boss-round group, deploy field and deploy map, and the guarded meta dispatch (dispatch, dispatchItem →
+// effectsMeta.js EffectDispatcher).
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
 import { buildDeployMap } from '../board.js';
@@ -115,6 +116,14 @@ export class MatchInfra {
    */
   allPools() { return this.teamPools ? this.teamPools : [this.pool]; }
 
+  /** The strategy that plays a bot-controlled seat: its SP_BOT_STRATEGY_SEATS override, else the match's (#816 P1). */
+  botFor(ps) { return this.seatBots[ps.seat] ?? this.bot; }
+
+  /** All acquisition paths share the regulation ban, including named rewards and grants outside the pool. */
+  chessExcluded(rec) {
+    return this.gd.regulationBondDraw && this.gd.bondsExclude(rec, new Set([...this.disabledBonds, ...this.staticInactiveBonds]));
+  }
+
   /**
    * Whether any chess of a bond is in this match's pool (a 驰援 card of a fully banned bond is never offered).
    * 湮灭模拟: 罗德岛 / 卡兹戴尔 members exist ONLY as `chess[].annBonds` (no record carries them in `bonds`), so without
@@ -139,6 +148,15 @@ export class MatchInfra {
    */
   bondLive(bondId) {
     return !this.gd.modeInactiveBonds.has(bondId) && this.bondInPool(bondId);
+  }
+
+  /**
+   * Whether a bot should build towards a bond: live, and in regulation not a core bond the draw greyed. A grey core keeps
+   * only the operators that also belong to another lit core bond (gamedata bondsExclude, core first — §37.211);
+   * bots plan as when it had none.
+   */
+  bondPlayable(bondId) {
+    return this.bondLive(bondId) && !(this.gd.regulationBondDraw && this.gd.bond(bondId)?.isCore && this.disabledBonds.includes(bondId));
   }
   humans() { return this.order.filter((p) => !p.isBot && !p.left); }
 

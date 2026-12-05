@@ -25,11 +25,11 @@ import { equipComboBonds } from '../../../../shared/zjBonds.js';
 import { annModOn as annModOnShared } from '../../../../shared/annihilation-constants.js';
 import { COLS, DIRECT_BONUS_STACKING } from '../../constants.js';
 import { frontOf, offsetTile } from '../../dir.js';
-import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRange } from '../../body.js';
+import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRange, bodyInRangeTile } from '../../body.js';
 
 export { COLS };
 /** Where an enemy can be hit (a huge enemy's whole hit rectangle, sim/body.js) — for every range test on enemies. */
-export { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach };
+export { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRangeTile };
 
 // =====================================================================================================================
 // numbers & data
@@ -74,6 +74,14 @@ export function withZjView(view, fn) {
 }
 
 export const bondRecord = (id) => own((ZJ && ZJ.bonds) || gameData().bonds, id);
+/** Per-player 规程 strategy replacement. The map is effect-id → effect-id, never a reused bond id. */
+export function playerBondRecord(battle, playerId, bondId) {
+  // bondRecord first, so a 炸惊 view (ZJ) still wins: the two mechanisms never coexist (规程 rooms have no ZJ view).
+  const record = bondRecord(bondId);
+  const effectId = battle.getPlayer(playerId)?.input?.bondEffectOverrides?.[record?.effectId];
+  const effect = effectId && battle.data.raw.effects?.[effectId];
+  return effect ? { ...record, effectId, buffs: effect.buffs, params: effect.params, effectDesc: effect.desc, effectDescRaw: effect.descRaw } : record;
+}
 export const itemRecord = (id) => own(gameData().items, id);
 export const garrisonRecord = (id) => own(gameData().garrisons, id);
 export const bandRecord = (id) => own(gameData().bands, id);
@@ -211,8 +219,9 @@ export function bondTier(battle, pid, bondId) {
   return b && b.active ? Math.max(1, Math.floor(num(b.tier, 1))) : 0;
 }
 export const bondActive = (battle, pid, bondId, minTier = 1) => bondTier(battle, pid, bondId) >= minTier;
-/** Live layers (also while the bond is inactive). */
-export const bondLayers = (battle, pid, bondId) => Math.max(0, num(bondState(battle, pid, bondId)?.layers, 0));
+/** Effective battle layers (permanent + temporary, also while inactive). */
+export const bondLayers = (battle, pid, bondId) => typeof battle.effectiveBondLayers === 'function'
+  ? battle.effectiveBondLayers(pid, bondId) : Math.max(0, num(bondState(battle, pid, bondId)?.layers, 0));
 /** Ids of the player's active bonds. */
 export function activeBondIds(battle, pid) {
   const out = [];
@@ -223,8 +232,8 @@ export function activeBondIds(battle, pid) {
 /** Active bond with the most layers (ties → data order); null when none is active. */
 export function topActiveBond(battle, pid) {
   let best = null, bl = -1;
-  for (const id of Object.keys(gameData().bonds || {})) {
-    if (!bondActive(battle, pid, id)) continue;
+  for (const id of battle.data.bondIds) {
+    if (!bondActive(battle, pid, id) || (battle.data.regulationLayers && battle.data.rawBond(id)?.noStack)) continue;
     const l = bondLayers(battle, pid, id);
     if (l > bl) { bl = l; best = id; }
   }
@@ -529,7 +538,8 @@ export function battleStore(battle, ns, init = () => ({})) {
 // battle: IN_BATTLE layer gains
 
 /**
- * Add IN_BATTLE layers (no-op in 联防 / boss / hidden fields: `battle.flags.layerGainsEnabled`).
+ * Add IN_BATTLE layers. No-op unless `battle.flags.layerGainsEnabled` (联防 always off; boss / hidden follow
+ * config.finalAssault.layerGainsEnabled — 规程 on, 盟约 off).
  *   playerId       receiving player
  *   bonds          bond id or array of ids (each gets `n`)
  *   n              layers per bond (floored)

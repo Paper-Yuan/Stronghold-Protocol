@@ -9,7 +9,7 @@
 
 > **本文的位置（已收口，2026-10-28 晚）**
 > `docs/design/` 是 `docs/DESIGN.md` 的分卷目录，`test/docs-paths.test.js` 要求该目录下**每一个** `.md` 的标题都是
-> `# DESIGN §N — …` + `Part of [DESIGN.md](DESIGN.md)`，章节号且须全局唯一、0 连续、被索引表登名（§0–§37 已占满）。
+> `# DESIGN §N — …` + `Part of [DESIGN.md](DESIGN.md)`，章节号且须全局唯一、0 连续、被索引表登名（§0–§38 已占满）。
 > 本文不是 DESIGN 的某一节，所以**不用数字编号标题**（否则 `test/helpers/designDocs.js` 会抛 `§N appears twice`），
 > 也因此**已经搬到 `docs/ANNIHILATION-MODS.md`**（与 `EXTENSION_MODE.md` / `INFINITE_MODE.md` 并列，零测试代价），
 > 与 `docs/ZHAJING.md` 同批处置完毕。将来若要升格成新的 DESIGN 分卷，再补 `docs/DESIGN.md` 的索引表那一行。

@@ -16,9 +16,10 @@
 //     @qingjingshenghuo, which replaces the fixed pool of 「保持固定血量」 (config bossHpScale perPlayer false / solo 0.25
 //     restores it); × the tuning bossHpMul when data/tuning.json still has one (docs/BALANCE.md); bosses are never scaled
 //     by enemyScale and their parts / escorts keep their own HP.
-//   * Overtime: bossTurnHpReduceTime counts REAL seconds like the level's 120 s maxPlayTime (which runs out first; the
-//     battle goes on): from 150 real s (300 game s on the 2× field clock) the team loses bossOvertimeDrainPerSec (1) LP
-//     per real second (gamedata.js bossOvertimeDue); m.public.deadline = the 120 s countdown, m.public.overtimeAt = the
+//   * Overtime: REAL seconds. Without AI teammates (solo bots included), drain starts at the visible 120 s deadline;
+//     teams with AI teammates retain the official bossTurnHpReduceTime grace to 150 s (history §29.1, maintainer
+//     decision). The team loses bossOvertimeDrainPerSec (1) LP per real second (gamedata.js bossOvertimeDue);
+//     m.public.deadline = the 120 s countdown, m.public.overtimeAt = the
 //     drain start. Minion / boss leaks cost their `lpr`; team LP 0 ⇒ defeat (all fields force-ended; PRTS 卫戍协议：盟约 下半
 //     "…使目标生命值扣除至0，则无视倒计时直接失败"); pool 0 ⇒ victory. The first of the two the server registers decides
 //     (Match._finalEnding): a report that arrives after the team LP ran out credits nothing (user playtest #6 item 5).
@@ -26,7 +27,10 @@
 //     rest, so the pool is 0 or ≥ 1 and a leader shown at 0 HP is down (sim/constants.js; the browser's LocalBossPool
 //     follows the same rule, server/sim/spec.js). Before, the per-player crediting of a report could leave 3.6e-12 that
 //     the browser could never deal (user playtest #6 item 5).
-//   * No IN_BATTLE layer gains (flags.layerGainsEnabled = false).
+//   * IN_BATTLE layer gains follow config.finalAssault.layerGainsEnabled (bossLayerGainsEnabled): 盟约 false, 规程
+//     true for both the Final Assault and the Hidden Core. 联防 is a different switch and stays off. Gains the battle
+//     reports are kept in _finishFinal with the same 999 cap as SETTLE. Hidden-core eligibility stays the layer sum
+//     frozen at the end of the boss round's prep; it is not recomputed from layers gained during the fight.
 //   * BOSS_HIT tickers (BOSS_HIT_STEPS 20 / 50 / 80 %): a player's damage to the round's pool (SharedBossPool.byPlayer)
 //     over its size, each threshold once per boss round — the Hidden Core never counts the Final Assault's damage
 //     (player report after 0.1.0: "隐藏boss还没打就出了造成50%伤害播报").
@@ -46,6 +50,15 @@ import { bossPoolShareOf } from './gamedata.js';
  * (SharedBossPool.byPlayer — one pool per boss round, so the Final Assault and the Hidden Core count apart).
  */
 export const BOSS_HIT_STEPS = [0.2, 0.5, 0.8];
+
+/**
+ * Whether this version's Final Assault and Hidden Core keep permanent IN_BATTLE layer gains.
+ * Reads config.finalAssault.layerGainsEnabled (true only on the 规程 profile). Never a family name check.
+ * @param {{ config?: { finalAssault?: { layerGainsEnabled?: boolean } } }} gd
+ */
+export function bossLayerGainsEnabled(gd) {
+  return gd?.config?.finalAssault?.layerGainsEnabled === true;
+}
 
 /**
  * Where a board piece (board row / col / dir) stands on a boss field for side 'L' | 'R' — the same mapping as the
@@ -89,7 +102,9 @@ export function pairPlayers(alive, rng, previous = null) {
 export function bossPoolHp(gd, bossId, aliveCount, round) {
   const boss = gd.boss(bossId);
   const diff = gd.difficulty;
-  let base = boss && boss.bloodPoint && Number.isFinite(boss.bloodPoint[diff]) ? boss.bloodPoint[diff] : null;
+  // 规程's per-mode pool first (GameData.bossPoolHp)
+  let base = Number.isFinite(boss?.bloodByMode?.[gd.modeId]) ? boss.bloodByMode[gd.modeId] : null;
+  if (base == null && boss && boss.bloodPoint && Number.isFinite(boss.bloodPoint[diff])) base = boss.bloodPoint[diff];
   if (base == null && boss && boss.bloodPoint) base = Object.values(boss.bloodPoint).find((v) => Number.isFinite(v)) ?? null;
   if (base == null) base = 500000;
   const tune = typeof gd.bossHpMul === 'function' ? gd.bossHpMul(bossId) : 1;

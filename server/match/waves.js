@@ -7,7 +7,9 @@
 //     标准 (FUNNY) / 入门 = 战场#01 only, 险境 = 8 stages, 绝境 / 终极 = 7 (no 战场#01), weight 50 each, so the match seed
 //     picks uniformly (test/match/stagepick.test.js)
 //   * factions: `specialEnemyNum` (3) distinct types among the involveRandom ones (FLY/TIMES/ELEMENT/DOT/INVISIBLE/
-//     REFLECTION), uniform (shuffle, take 3)
+//     REFLECTION), uniform (shuffle, take 3). Solo (GameData.isSolo) with a positive `specialEnemyNumSingle` keeps
+//     that many types instead, and a positive `types[t].countSingle` is that type's slot count (规程). Multi, and any
+//     version without those fields, keeps `specialEnemyNum` and `count`.
 //   * type schedule: each chosen type owns `count` (3) of the `maxLevelCnt` (15) round slots, SPECIAL fills the other 6;
 //     the slots are shuffled — typeSlots[r-1] = the ONE type of round r (the briefing shows the 3 types, the order
 //     stays hidden)
@@ -38,6 +40,7 @@
 import { createRng, deriveSeed } from '../sim/rng.js';
 import { cardsOf, heavenTimeLimit } from '../sim/content/ejibian.js';
 import { PLUGIN_ACTION_UNITS } from '../../shared/plugins/limits.js';
+import { gateOf } from '../../shared/constants.js';
 
 const ACLOON = 'enemy_9012_acloon';
 const DEFAULT_PLACEHOLDERS = Object.freeze({
@@ -77,6 +80,21 @@ export function roundHalfEven(x) {
 const gen = (gd) => (gd.generation && typeof gd.generation === 'object' ? gd.generation
   : (gd.factions.generation && typeof gd.factions.generation === 'object' ? gd.factions.generation : {}));
 const intOr = (v, d) => (Number.isInteger(v) && v > 0 ? v : d);
+
+/** Slot count of one chosen type. Solo uses a positive `countSingle` when the row has one; otherwise `count`. */
+function typeCount(gd, type) {
+  const types = gd.factions.types && typeof gd.factions.types === 'object' ? gd.factions.types : {};
+  const row = types[type] || {};
+  if (gd.isSolo) { const solo = intOr(row.countSingle, 0); if (solo > 0) return solo; }
+  return intOr(row.count, 3);
+}
+
+/** How many involveRandom types the match keeps. Solo uses a positive `specialEnemyNumSingle` when present. */
+function specialTypeCount(gd) {
+  const g = gen(gd);
+  if (gd.isSolo) { const solo = intOr(g.specialEnemyNumSingle, 0); if (solo > 0) return solo; }
+  return Number.isInteger(g.specialEnemyNum) ? g.specialEnemyNum : 3;
+}
 
 /** Official movement class of an enemy key (randomEnemyAttributeDict.isFlyEnemy, else its motion). */
 export function isFlyKey(gd, key) {
@@ -166,10 +184,9 @@ export function makeTypeSchedule(gd, rng, factions) {
   const g = gen(gd);
   const max = Math.min(256, Math.max(0, intOr(g.maxLevelCnt, 15))); // loop-cap: schedule length [ASSUMED] DESIGN §32.5
   const fill = typeof g.fillType === 'string' ? g.fillType : (typeof g.alwaysIncludedType === 'string' ? g.alwaysIncludedType : 'SPECIAL');
-  const types = gd.factions.types && typeof gd.factions.types === 'object' ? gd.factions.types : {};
   const slots = [];
   for (const t of factions) {
-    const n = intOr(types[t]?.count, 3);
+    const n = typeCount(gd, t);
     for (let i = 0; i < n && slots.length < max; i++) slots.push(t);
   }
   while (slots.length < max) slots.push(fill); // loop-cap: schedule length
@@ -200,7 +217,7 @@ export function setupMatchWaves(gd, rng) {
   }
   // factions
   const types = gd.factions.types && typeof gd.factions.types === 'object' ? gd.factions.types : {};
-  const n = Number.isInteger(gen(gd).specialEnemyNum) ? gen(gd).specialEnemyNum : 3;
+  const n = specialTypeCount(gd);
   const random = Object.values(types).filter((t) => t && t.involveRandom).map((t) => t.type).sort();
   const shuffled = random.slice();
   rng.shuffle(shuffled);
@@ -235,9 +252,8 @@ export function roundPick(gd, rng, factionsOrSetup, round) {
   if (picks && !gd.endless) return null;
   const factions = Array.isArray(src) ? src : (src && Array.isArray(src.factions) ? src.factions : []);
   const g = gen(gd);
-  const types = gd.factions.types && typeof gd.factions.types === 'object' ? gd.factions.types : {};
   const max = intOr(g.maxLevelCnt, 15);
-  const pairs = factions.map((t) => [t, intOr(types[t]?.count, 3)]);
+  const pairs = factions.map((t) => [t, typeCount(gd, t)]);
   const used = pairs.reduce((s, [, w]) => s + w, 0);
   pairs.push([typeof g.fillType === 'string' ? g.fillType : 'SPECIAL', Math.max(1, max - used)]);
   return pickRoundEntry(gd, rng, weightedPick(rng, pairs), round);
@@ -248,15 +264,16 @@ export function scaleFor(gd, r) {
   return gd.enemyScale(r);
 }
 
-/** The spawn mods of a round's scale for a non-leader enemy: HP / ATK / speed, plus `supplyHpMul` when the round has one. */
-export function roundMods(scale) {
-  const m = { hpMul: scale.hpMul, atkMul: scale.atkMul, speedMul: scale.speedMul };
-  if (scale.supplyHpMul != null) m.supplyHpMul = scale.supplyHpMul;
+/** The round effects travel with a spawn. The leader's shared HP pool is set separately. */
+export function roundMods(scale, isBoss = false) {
+  const { hpMul, supplyHpMul, defMul, resMul, ...mods } = scale;
   // 超限的 def / res 成长（业主 2026-10-19：「防御和法抗都长，但根据结算逻辑不同分别做」）。
-  // 普通模式的 scale 里没有这两个键 → 不写入，行为完全不变。
-  if (Number.isFinite(scale.defMul) && scale.defMul !== 1) m.defMul = scale.defMul;
-  if (Number.isFinite(scale.resMul) && scale.resMul !== 1) m.resMul = scale.resMul;
-  return m;
+  // 普通模式的 scale 里没有这两个键 → 不写入，行为完全不变；leader 的防御/法抗来自首领记录，不吃波次成长。
+  if (!isBoss) {
+    if (Number.isFinite(defMul) && defMul !== 1) mods.defMul = defMul;
+    if (Number.isFinite(resMul) && resMul !== 1) mods.resMul = resMul;
+  }
+  return isBoss ? mods : { hpMul, ...mods, ...(supplyHpMul != null ? { supplyHpMul } : {}) };
 }
 
 /** Slot class of an enemy that has no placeholder slot (literal template keys, bounty adds). */
@@ -268,28 +285,8 @@ export function classOf(gd, enemyKey) {
   return elite ? 'E' : 'N';
 }
 
-/** Preview pen upper zone anchor row ((18,7); the lower anchor is (15,7)) and the client's row offsets. */
-const PEN_UPPER_ROW = 18;
-const PREVIEW_ROW_OFFSET = 6;
-const PREVIEW_ROW_OFFSET_LEADER = 13;
-
-/**
- * 'upper' | 'lower' preview zone of a route start (client `AutoChessEnemyPreviewManager`, research 08 §4.2): target row =
- * start row + 6 (leader rounds: + 13); the zone is the Manhattan-nearest anchor among those with anchor row ≤ target
- * row — (18,7) upper, (15,7) lower — so only a target row ≥ 18 reaches the upper zone: normal fields row 12 (upper
- * gate (12,10); rows 9–11 lower), boss fields row 5 (rows 2–4 lower: the leaders at (3,x)/(4,x) and the (2,10) gate).
- * A target below row 15 has no zone (the client picks a random pen tile) and is reported 'lower'.
- * @param {number[]|null} start [row, col]
- * @param {boolean} [leader] leader / hidden round (default: a boss-field row, ≤ 8)
- */
-export function gateOf(start, leader) {
-  const r = Array.isArray(start) ? start[0] : null;
-  if (!Number.isFinite(r)) return 'lower';
-  const lead = typeof leader === 'boolean' ? leader : r <= 8;
-  const target = r + (lead ? PREVIEW_ROW_OFFSET_LEADER : PREVIEW_ROW_OFFSET);
-  // both anchors share col 7, so with target ≥ 18 the upper one is always the nearer; below it only (15,7) qualifies
-  return target >= PEN_UPPER_ROW ? 'upper' : 'lower';
-}
+/** 'upper' | 'lower' preview zone of a route start: shared/constants.js gateOf (鸭爵's lane rule reads it too, GitHub #839). */
+export { gateOf };
 
 const isLeaderTemplate = (tpl) => !!tpl && (tpl.kind === 'boss' || tpl.kind === 'hidden');
 
@@ -354,7 +351,7 @@ function templateSpawns(gd, tpl, round, pick) {
       // enemy_exclude = enemy_9012_acloon): leader parts take them all; the leader takes ATK / speed but not HP — its HP
       // is the server pool, "领袖单位于服务器的生命值加成不受上述加成影响" (PRTS 下半). `supplyHpMul` (roundMods) rides along for
       // the 器物 hit-count units, which 补给线 / 补给线II leave out (archetypes.js `times`; also a 频次 enemy's death spawn)
-      mods: isBoss ? { atkMul: scale.atkMul, speedMul: scale.speedMul, slot } : { ...roundMods(scale), slot },
+      mods: { ...roundMods(scale, isBoss), slot },
       actionIndex: i,
       preview: previewInfo(gd, key, routes[routeIndex], isBoss, leader),
     };

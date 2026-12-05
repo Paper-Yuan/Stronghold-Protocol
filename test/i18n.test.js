@@ -127,7 +127,7 @@ test('public/i18n/en.json: valid, English values, placeholders kept, the pilot s
   }
   for (const k of ['开始', '博士代号', '设置', '语言', '同盟模拟', '创建同盟', '加入同盟', '开始模拟', 'toggle::关闭', '整备区已满',
     '第 {r} 回合 · 最终攻势', '本局禁用{names}盟约，此策略效果可能无法发挥', 'bond-threshold::名', 'list::、', '干员持有', '先锋', '开心',
-    '{names}只能部署在召唤者攻击范围内，已退回整备区', '{name}博士的目标生命值已耗尽', '联防阶段：{names} 迎战突破防线的敌人', '【维多利亚】获得{n}件维式重锤']) {
+    '{names}只能部署在召唤者攻击范围内，已退回整备区', '{names}不能部署在该地块，已退回整备区', '{names}不能部署在该地块，整备区已满，下回合返还', '{name}博士的目标生命值已耗尽', '联防阶段：{names} 迎战突破防线的敌人', '【维多利亚】获得{n}件维式重锤']) {
     assert.ok(EN[k], `en.json lacks ${k}`);
   }
 });
@@ -163,11 +163,25 @@ test('the whole client, shared and the server messages: no Chinese literal left 
   assert.deepEqual(missing, []);
 });
 
-// GitHub #849 (docs: PR #850): a computed msgid — t(flag ? '甲' : '乙'), t(table[k] || '默认') — is invisible to extract and
-// check, so its strings could go untranslated silently. The ternary goes around the calls instead (DESIGN §35.49).
-test('tools/i18n.mjs: a ternary inside t() is not extracted; the 0.3.2 call sites put it around literal t() calls', async () => {
+// GitHub #849 (docs: PR #850): a computed msgid — t(flag ? '甲' : '乙'), t(table[k] || '默认'), t(`第 ${x} 回合`) — is
+// invisible to extract and check. The 0.3.2 call sites put the ternary around literal t() calls instead (DESIGN §35.49);
+// until they do, extract lists the Chinese literals inside the computed argument as unwrapped, so the whole-repo scan
+// below fails rather than letting the strings go untranslated silently.
+test('tools/i18n.mjs: a computed msgid is not extracted; its Chinese literals are listed as unwrapped', async () => {
+  const unwrapped = async (src) => (await scanSource(src, 'x.js')).literals.filter((l) => !l.reason).map((l) => l.msgid);
   const inside = await scanSource("export const f = (x) => t(x ? '参数甲' : '参数乙');", 'x.js');
   assert.deepEqual(inside.msgids.map((m) => m.msgid), [], 'the rule docs/I18N.md §1 states: neither string is seen');
+  assert.deepEqual(inside.literals.filter((l) => !l.reason).map((l) => l.msgid), ['参数甲', '参数乙'], 'extract --list shows both: the guard is not silent');
+  const logical = await scanSource("export const f = (x) => t(TABLE[x] || '默认');", 'x.js');
+  assert.deepEqual(logical.msgids.map((m) => m.msgid), []);
+  assert.deepEqual(logical.literals.filter((l) => !l.reason).map((l) => l.msgid), ['默认']);
+  const tpl = await scanSource("export const f = (x) => t(`第 ${x} 回合`);", 'x.js');
+  assert.deepEqual(tpl.msgids.map((m) => m.msgid), []);
+  assert.deepEqual(tpl.literals.filter((l) => !l.reason).map((l) => l.msgid), ['第 {x} 回合']);
+  // a params value, an empty fallback and a string-method argument are data, not msgids
+  assert.deepEqual(await unwrapped("export const f = (x) => t('模式：{m}', { m: '单人' });"), []);
+  assert.deepEqual(await unwrapped("export const f = (x) => t(TABLE[x] || '');"), []);
+  assert.deepEqual(await unwrapped("export const f = (x) => t(DIFF[x].replace('模拟', ''));"), []);
   const around = await scanSource("export const f = (x) => (x ? t('参数甲') : t('参数乙'));", 'x.js');
   assert.deepEqual(around.msgids.map((m) => m.msgid), ['参数甲', '参数乙']);
   // the msgids found on the line of a call site (located by a marker on that line)

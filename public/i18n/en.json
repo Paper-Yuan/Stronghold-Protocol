@@ -2750,5 +2750,20 @@
   "返场商店 · {key}": "Shop encore · {key}",
   "谢幕商店（下回合保留） · {key}": "Curtain call for the shop (kept next round) · {key}",
   "返场": "Encore",
-  "谢幕": "Curtain call"
+  "谢幕": "Curtain call",
+  "选择自编": "Choose Custom Squad",
+  "该版本不能用于当前房间，请检查模拟方式与插件支持的版本": "This version cannot be used in this room. Check the mode and the versions supported by its plugins.",
+  "装备区已满，{name}进入暂存": "Equipment area full: {name} moved to the stash",
+  "手牌已满，{name}进入暂存": "Hand full: {name} moved to the stash",
+  "有空位时自动移入；休整期结束时仍在暂存的单位将被销毁": "Automatically moved when a slot opens; units still in the stash at the end of preparation will be destroyed",
+  "{names}不能部署在该地块，已退回整备区": "{names} cannot be deployed on that tile and returned to the Bench",
+  "{names}不能部署在该地块，整备区已满，下回合返还": "{names} cannot be deployed on that tile; the Bench is full, so they come back next round",
+  "卫戍协议终端（官方贴图）": "Protocol Terminal (official art)",
+  "一切模拟都从此开始。": "Every simulation starts here.",
+  "乌萨斯齐心团": "Ursus United Workers",
+  "卫戍协议模拟中的乌萨斯工人团体，每个人都是大嗓门。": "The Ursus workers in the Protocol simulation. Every one of them is loud.",
+  "“全能的”可露希尔": "\"Almighty\" Closure",
+  "管理着整个卫戍协议模拟系统的罗德岛大开发者。": "The Rhodes Island lead developer who runs the whole Protocol simulation.",
+  "【远见】远见干员购买价格再次永久降低": "[Foresight] [Foresight] Operators' purchase price is permanently reduced again",
+  "【谢拉格】获得{n}件谢拉格不融冰": "[Kjerag] Obtained {n} {n|Kjerag Unmelting Ice|Kjerag Unmelting Ices}"
 }

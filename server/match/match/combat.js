@@ -9,9 +9,11 @@ import { withBounties } from '../waves.js';
 import { planUnite } from '../unite.js';
 import { planTeamUnite } from '../teams.js';
 import { FieldRunner, DeadBattle , GAME_SPEED } from '../fields.js';
-import { DELAYS, FLOW_TICKER_PRIORITY } from './common.js';
+import { DELAYS, FLOW_TICKER_PRIORITY, applyTempLayers } from './common.js';
 import { previewPlayer } from '../preview.js';
 import { installInfiniteRule } from '../../sim/infiniteRule.js';
+import { reconcileCommandChests } from '../bandCommands.js';
+import { battleProgress } from '../../sim/spec.js';
 
 /** 兜底时限：最后一只出场时间 + 走完全程的余量（60 秒太短，超限会误判漏怪）。 */
 function estimateTimeLimit(wave) {
@@ -20,11 +22,10 @@ function estimateTimeLimit(wave) {
   return Math.max(60, Math.ceil(last + 60));
 }
 
-
 export class MatchCombat {
   /** Construct a battle; a constructor failure yields a finished stand-in (clean result) and is logged. */
   newBattle(opts, { preview = false } = {}) {
-    const full = { data: this.ds, content: this.battleContent, logger: this.log, ...opts,
+    const full = { resourceNumbers: !preview, data: this.ds, content: this.battleContent, logger: this.log, ...opts,
       // the room's morphPairing for a SERVER-run battle (the spec path adds it in _ccField; this one never goes through a
       // spec). {} unless the room chose plus, so an official battle keeps exactly the options it had.
       ...this._morphBattleOpt(),
@@ -92,9 +93,9 @@ export class MatchCombat {
     const spawns = withBounties(this.gd, this.round, wave, ps.bounties, ps.playerId).map((s) => ({ ...s, ownerPlayerId: ps.playerId }));
     // 鸭爵「神秘顾客」(#839) draws from the round's OWN wave, never from the re-timed list above: a bounty split moves the
     // units' times, and a per-player order would give each player a different draw. The bot rehearsal passes the same copy
-    // (bot.js bossCandidateOpts), so the live field must too (GitHub #839, DESIGN §35.26).
+    // (bot.js bossCandidateOpts), so the live field must too (GitHub #839, DESIGN §35.26). `routes`: their lanes.
     const waveSpawns = (Array.isArray(wave.spawns) ? wave.spawns : []).map((s) => ({ ...s, mods: s.mods ? { ...s.mods } : undefined }));
-    const ev = { input, kind: 'normal', round: this.round, spawns, waveSpawns, ...(preview ? { preview: true } : {}) };
+    const ev = { input, kind: 'normal', round: this.round, spawns, waveSpawns, routes: wave.routes, ...(preview ? { preview: true } : {}) };
     // Preview construction failures go to the rehearsal's discard path, never Match.dispatch's live error sink.
     if (preview) this.dispatcher.dispatch(ps, 'onBattleStart', ev);
     else this.dispatch(ps, 'onBattleStart', ev);
@@ -174,7 +175,23 @@ export class MatchCombat {
     this.deadline = this.sched.instant ? 0 : this._combatStartAt + Math.round((limit / this.gameSpeed) * 1000);
     this._defaultWatch();
     this.markPublic();
-    this.runner = new FieldRunner(this, this.fields, { onDone: (runner) => this.combatDone(runner) });
+    // Live pending LP is min(cap, counted leaks), the same number _pendingLpView publishes. A client-combat
+    // field (f.cc) has no server battle to read; the client's b.progress is the authority there.
+    const pending = new Map();
+    this.runner = new FieldRunner(this, this.fields, {
+      onTick: (runner) => {
+        let changed = false;
+        for (const f of runner.fields) {
+          if (!f.live || f.cc) continue;
+          const loss = Math.min(this.gd.lpCapPerRound, battleProgress(f.battle).leaks);
+          if (loss === (pending.get(f.fieldId) ?? 0)) continue;
+          pending.set(f.fieldId, loss);
+          changed = true;
+        }
+        if (changed) this.markPublic();
+      },
+      onDone: (runner) => this.combatDone(runner),
+    });
     this.runner.start();
     this._annihilationFogNotice();
   }
@@ -265,6 +282,11 @@ export class MatchCombat {
         this.lastResults.set(pid, pp || { killed: 0, total: 0, leaked: [], perfect: true, layerGains: {}, coins: 0, damageDealt: 0, unitsEnd: [], unitStats: [] });
         // the views show the layers the battle reached until settle() makes them persistent (DESIGN §20.15)
         const ps = this.players.get(pid);
+        if (ps) {
+          reconcileCommandChests(ps, pp);
+          applyTempLayers(this.gd, ps, pp);
+          ps.dirty();
+        }
         const gains = pp && pp.layerGains && typeof pp.layerGains === 'object' ? pp.layerGains : null;
         if (ps && gains && Object.keys(gains).length) { ps.pendingLayerGains = { ...gains }; ps.dirty(); }
       }

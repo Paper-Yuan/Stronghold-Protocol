@@ -134,6 +134,37 @@ describe('reading an overlay', () => {
     assert.deepEqual(read({ chars: { char_4058_pepe: { skins: {} } } }).problems, [], 'no skins is no write');
   });
 
+  test('an operator\'s skin may carry the outfit\'s own lines: one tree per dub, the voice slots, audio files of the folder (#733, §37.330)', () => {
+    const key = 'char_102_texas@epoque#7';
+    const r = read({ chars: { char_102_texas: { skins: { [key]: { name: '意志', avatar: 'art/a.png',
+      voice: { select: ['v/s1.mp3', 'v/s2.ogg'], skill1: 'v/s1.mp3' }, voiceJp: { select: 'v/s2.ogg' }, voiceEn: { start: 'v/s1.mp3' },
+      voiceKr: { place: 'v/s1.mp3' }, voiceNative: { faceEnemy: 'v/s2.ogg' } } } } } });
+    assert.deepEqual([r.problems, r.warnings], [[], []]);
+    const skin = `chars.char_102_texas.skins.${key}`;
+    assert.deepEqual(r.ops.map((o) => o.at.join('.')), [`${skin}.name`, `${skin}.avatar`, `${skin}.voice.select`, `${skin}.voice.skill1`,
+      `${skin}.voiceJp.select`, `${skin}.voiceEn.start`, `${skin}.voiceKr.place`, `${skin}.voiceNative.faceEnemy`]);
+    assert.deepEqual(r.ops[2].files, ['v/s1.mp3', 'v/s2.ogg'], 'a slot of several lines: a list, as audio.voice takes it');
+    assert.deepEqual(r.files, ['art/a.png', 'v/s1.mp3', 'v/s2.ogg'], 'its files are served (and packed) like any other sound');
+    for (const tree of ['voice', 'voiceJp', 'voiceEn', 'voiceKr', 'voiceNative']) {
+      assert.equal(locateAssetPath(['chars', 'char_102_texas', 'skins', key, tree, 'select']).kind, 'audioList', tree);
+    }
+    assert.equal(locateAssetPath(['chars', 'char_102_texas', 'skins', key, 'voice', '1bad']), null, 'a slot name is the voice slots\' shape');
+    assert.equal(locateAssetPath(['tokens', 'token_x', 'skins', key, 'voice', 'select']), null, 'a summon\'s skin has no lines');
+    const bad = (assets) => read(assets).problems.join('\n');
+    const warn = (assets) => read(assets).warnings.join('\n');
+    const skinOf = (s) => ({ chars: { char_102_texas: { skins: { [key]: s } } } });
+    assert.match(bad(skinOf({ voice: { select: 'v/missing.mp3' } })), /skins\.char_102_texas@epoque#7\.voice\.select: v\/missing\.mp3 is missing/, 'a file the folder lacks');
+    assert.match(bad(skinOf({ voice: { select: 'art/a.png' } })), /voice\.select/, 'a picture is no line');
+    assert.match(bad(skinOf({ voice: { select: [] } })), /not an audio file or a list of 1–16/, 'an empty list is no write (the composed manifest may still end up with one: voiceLine falls back)');
+    assert.match(bad(skinOf({ voice: { select: Array.from({ length: 17 }, () => 'v/s1.mp3') } })), /not an audio file or a list of 1–16/);
+    assert.match(warn(skinOf({ voice: { '1bad': 'v/s1.mp3' } })), /voice\.1bad is not a field a cosmetic plugin changes/, 'a slot of the wrong shape: ignored, as in audio.voice');
+    assert.match(warn(skinOf({ voiceDe: { select: 'v/s1.mp3' } })), /voiceDe is not a field a cosmetic plugin changes/, 'only the dubs the manifest has');
+    assert.match(warn({ tokens: { token_x: { skins: { [key]: { voice: { select: 'v/s1.mp3' } } } } } }), /skins\.char_102_texas@epoque#7\.voice is not a field/, 'a summon says nothing');
+    // a reference from a skin reads the entry's own skin of the same key (the header): the committed manifest has no skins
+    assert.match(bad(skinOf({ voice: { select: { ref: 'char_112_siege' } } })), /has no chars\.char_112_siege\.skins\.char_102_texas@epoque#7\.voice\.select/);
+    assert.match(bad(skinOf({ voice: { ref: 'char_112_siege' } })), /PLUGIN_REF|has no chars\.char_112_siege\.skins/);
+  });
+
   test('files: plain paths inside the folder, of the field\'s kind, present; Spine models side by side; no clip data by hand', () => {
     const bad = (assets) => read(assets).problems.join('\n');
     assert.match(bad({ chars: { char_102_texas: { avatar: '../a.png' } } }), /"\.\.\/a\.png" is not a path inside the plugin folder/);
@@ -182,6 +213,35 @@ describe('reading an overlay', () => {
     const twice = mergePluginOps([{ id: 'a', ops: r.ops.slice(2, 4) }, { id: 'b', ops: r.ops.slice(2, 4) }]);
     assert.deepEqual(twice.warnings, [{ code: 'override', params: { path: 'enemies.enemy_1305_mhslim.spine', plugins: ['a', 'b'] } }]);
     assert.equal(twice.ops.length, 4);
+  });
+
+  test('a plugin\'s track replaces that music in every season, whose own tables would outrank the top level', () => {
+    const vanilla = { ...VANILLA, audio: { ...VANILLA.audio, bossBgm: { boss_1: { loop: '/assets/b1.mp3' } },
+      seasons: {
+        act3autochess: { bgm: { lobby: { loop: '/assets/s3.mp3' }, combatAlts: [{ loop: '/assets/c0.mp3' }] }, bossBgm: { boss_1: { loop: '/assets/b1.mp3' }, boss_11: { loop: '/assets/s3b.mp3' } } },
+        act1autochess: { bgm: { unite: null }, bossBgm: { boss_1: { loop: '/assets/b1.mp3' } } },
+        'act3autochess@V3_1_1': { bgm: { lobby: { loop: '/assets/s3b-lobby.mp3' }, combatAlts: [{ loop: '/assets/c3b.mp3' }], unite: { loop: '/assets/u3b.mp3' } }, bossBgm: { boss_1: { loop: '/assets/b1.mp3' } } },
+      } } };
+    const r = readAssetOverlay({ audio: { bgm: { lobby: { loop: 'v/s1.mp3' }, unite: { loop: 'v/s2.ogg' } }, bossBgm: { boss_1: { loop: 'v/s1.mp3' } } } },
+      { vanilla, permissions: ['assets.override', 'assets.add'], has });
+    assert.deepEqual(r.problems, []);
+    const out = compose(vanilla, setDoc([{ id: 'p', ops: r.ops }]));
+    const s3 = out.audio.seasons.act3autochess, s1 = out.audio.seasons.act1autochess;
+    assert.equal('lobby' in s3.bgm, false, '规程\'s own lobby track gives way to the plugin\'s');
+    assert.deepEqual(s3.bgm.combatAlts, [{ loop: '/assets/c0.mp3' }], 'the 开战 tracks stay');
+    assert.equal('boss_1' in s3.bossBgm, false);
+    assert.deepEqual(s3.bossBgm.boss_11, { loop: '/assets/s3b.mp3' }, 'a leader the plugin left keeps its season track');
+    assert.equal('unite' in s1.bgm, false, '第一期\'s unite: null gives way to the plugin\'s 联防 track');
+    assert.equal('boss_1' in s1.bossBgm, false);
+    const lower = out.audio.seasons['act3autochess@V3_1_1'];
+    assert.equal('lobby' in lower.bgm, false, 'a version-id table gives its lobby up too');
+    assert.equal('unite' in lower.bgm, false);
+    assert.equal('boss_1' in lower.bossBgm, false);
+    assert.deepEqual(lower.bgm.combatAlts, [{ loop: '/assets/c3b.mp3' }], '开战 tracks stay on the id key');
+    assert.deepEqual(vanilla.audio.seasons.act3autochess.bgm.lobby, { loop: '/assets/s3.mp3' }, 'the base untouched');
+    assert.deepEqual(vanilla.audio.seasons['act3autochess@V3_1_1'].bgm.lobby, { loop: '/assets/s3b-lobby.mp3' });
+    // a manifest without seasons: nothing added
+    assert.equal('seasons' in compose(VANILLA, setDoc([{ id: 'p', ops: r.ops.slice(0, 1) }])).audio, false);
   });
 
   test('what a cosmetic plugin does not change is a warning and left out', () => {

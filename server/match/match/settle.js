@@ -3,11 +3,11 @@
 // view carries) and RESULT (finish: m.result to every human still here, onEnd).
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
-import { PHASE, layerGainRoom } from '../../../shared/constants.js';
+import { PHASE } from '../../../shared/constants.js';
 import { uniteSurvivors } from '../unite.js';
 import { splitLeakDamage } from '../teams.js';
 import { buildResult } from '../results.js';
-import { FLOW_TICKER_PRIORITY, DELAYS } from './common.js';
+import { FLOW_TICKER_PRIORITY, DELAYS, applyTempLayers, commitBattleLayerGains } from './common.js';
 import { msg } from '../../../shared/i18n.js';
 import { onSettle, resetRoundCounters } from '../botEmotes.js';
 import { creditedKillsOf } from '../../sim/spec.js';
@@ -35,7 +35,7 @@ export class MatchSettle {
       : (uniteRan ? uniteSurvivors(plan, uniteResult) : null);
     // The 联防's outcome as data for the SETTLE view (m.public.uniteResult, views.js; GitHub #235, PR #112 by @Convey123):
     // each client pops the official result box from it (ui/gameLogic/phases.js uniteResultBox) — `through` = the leakers'
-    // enemies that still got through (uncapped; only decides whether 「全员无伤！」 is true), `losses` = every alive
+    // enemies that still got through (uncapped; only decides whether 「完美作战！」 is true), `losses` = every alive
     // player's own LP charge of this round, the same `loss` deducted below, so the box and the LP bar never disagree. A
     // leaker's own battle leaks are not its charge in a 联防 round, which is why the client cannot work the number out
     // itself. No ticker line: the official reports the outcome in the one dialog. null when no 联防 resolved.
@@ -75,6 +75,10 @@ export class MatchSettle {
       ps.stats.dmgDealt += Number(r.damageDealt) || 0;
       ps.stats.healing += Number(r.healingDone) || 0;
       if (r.perfect !== false && counted === 0) ps.stats.perfectRounds++;
+      // 完美连胜 (§37.148): a round that cost no LP (the official 完美作战: AUTOCHESS_REST_NO_HP_LOSS) adds to the streak.
+      // A leaker whose counted leaks a teammate's 联防 stopped (loss 0) still ends it: its own battle let enemies through
+      // (the owner, 2026-11-14 「自己漏了但是队友成功联防漏怪的人的完美连胜也该中断」, §37.201)
+      ps.stats.perfectStreak = loss > 0 || counted > 0 ? 0 : (ps.stats.perfectStreak || 0) + 1;
       // bounty coins (own battle + unite kills) are credited to the next prep
       let coins = Math.max(0, Math.trunc(Number(r.coins) || 0));
       const up = uniteResult && uniteResult.perPlayer && uniteResult.perPlayer[ps.playerId];
@@ -100,23 +104,13 @@ export class MatchSettle {
       if (this.gd.annihilation) relicBountyIncome(ps, coins);
       for (const b of ps.bounties) b.roundsLeft--;
       ps.bounties = ps.bounties.filter((b) => b.roundsLeft > 0);
-      // IN_BATTLE layer gains (normal battles only), at most the room left under the bond's cap (BOND_LAYER_CAP 999, as
-      // the battle's live copy: Battle.addLayers; 炸惊模拟 规则1: the mode's own `gd.bondLayerCap`, 9999); a bond at the
-      // cap gains nothing and dispatches nothing
-      for (const [bondId, n] of Object.entries(r.layerGains || {})) {
-        if (!this.gd.bond(bondId) || !(n > 0)) continue;
-        const before = ps.layers[bondId] || 0;
-        // 炸惊模拟 规则1: a mode that configures its own per-bond cap (9999) bounds the gain with it instead of the official
-        // 999 that `layerGainRoom` enforces process-wide (null in every other mode ⇒ the old line, unchanged)
-        const cap = this.gd.bondLayerCap;
-        // 无尽湮灭: 盟约叠层无层限制 — the in-battle gains are taken whole, not clamped at BOND_LAYER_CAP
-        const add = this.gd.annihilation && this.gd.unlimitedLayers ? Math.floor(n)
-          : cap ? Math.max(0, Math.min(Math.floor(n), cap - before)) : layerGainRoom(before, Math.floor(n));
-        if (!(add > 0)) continue;
-        ps.layers[bondId] = before + add;
-        this.dispatch(ps, 'onLayers', { bondId, from: before, to: ps.layers[bondId], reason: 'battle' });
-      }
+      // IN_BATTLE layer gains, at most the room left under the mode's cap (`commitBattleLayerGains`: official 999,
+      // 炸惊模拟 规则1 / 超限 9999, 无尽湮灭 unlimited). A bond at the cap gains nothing and dispatches nothing. Boss /
+      // hidden fields commit the same way in _finishFinal; 盟约 leaves those maps empty because the field flag is off.
+      commitBattleLayerGains(this.gd, ps, r.layerGains, (p, ev, ctx) => this.dispatch(p, ev, ctx));
       this._charDamageTickers(ps, r);
+      // Preserve the own-battle pool through SETTLE. Conversion runs when the next prep actually opens.
+      applyTempLayers(this.gd, ps, r);
       // 湮灭藏品的计数器走这条派发链（server/sim/content/relics.js 的全局 onBattleResult）：p12 生还者合约、
       // p34 铿金征鼓、p39 仇名录、乌萨斯。bountyDone = 本场是否完成悬赏（0/1），别在别处再记一遍。
       this.dispatch(ps, 'onBattleResult', { result: r, lpLoss: loss, perfect: counted === 0 && r.perfect !== false, bountyDone, unite: uniteResult || null });

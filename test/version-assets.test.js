@@ -5,7 +5,11 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assetCoverage } from '../tools/assets/coverage.mjs';
-import { addManifestEntries, presentationUnion, versionAssetData } from '../tools/assets/versions.mjs';
+import { addManifestEntries, presentationUnion, versionAssetData, versionAssetJobs, versionAudioData } from '../tools/assets/versions.mjs';
+import { localFxIndexPath } from '../tools/assets/cache.mjs';
+import { VERSIONS } from '../shared/versions.js';
+import { loadProfile, pinnedShaOf } from '../tools/versions/profiles.mjs';
+import { sourceOfProfile } from '../tools/versions/sources.mjs';
 import { fxFixture } from './helpers/fxFixtures.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -45,8 +49,9 @@ function pyJson(py, script) {
 
 test('every official version declares comparable pictures, models, clips, icons and scenes without installed art', () => {
   const result = assetCoverage({ root, local: { groups: {} } });
-  assert.equal(result.versions.length, 4);
-  assert.deepEqual(result.missing.map((r) => `${r.version} ${r.id}: ${r.missing}`), []);
+  assert.equal(result.versions.length, VERSIONS.length);
+  // 我方（PLAN §2.3 规程休眠）: no act3autochess version is registered, so every declared gap must belong to a 盟约 period.
+  assert.deepEqual(result.missing, []);
 });
 
 test('coverage fails for missing earlier-version pictures, model, skill icon, enemy and strategy art', () => {
@@ -114,6 +119,8 @@ test('add-only FX extraction retains shared metadata and old files while crawlin
   const f = fxFixture(t);
   const script = `import sys,json,pathlib
 from unittest.mock import patch
+# This metadata-only fixture must also run on CI without Pillow installed (#881).
+sys.modules['PIL'] = None
 sys.path.insert(0,${JSON.stringify(path.join(root, 'tools/local-extract'))})
 import fx
 root=pathlib.Path(${JSON.stringify(f.root)})
@@ -142,7 +149,7 @@ with patch.object(fx,'scan_cabs',return_value={}), \\
  patch.object(fx,'client_version',return_value='fixture'), \\
  patch.object(fx,'game_data',return_value={'chars':['char_old','char_new'],'enemies':[],'tokens':[]}), \\
  patch.object(fx,'crawl_units',side_effect=crawl), patch.object(fx,'_export_worker',side_effect=worker):
- fx.export_fx(root,out,{},lambda line:None,selection='used',jobs=1,root=root,fx_manifest=manifest,add_only=True)
+ fx.export_fx(root,out,{},lambda line:None,selection='used',jobs=1,root=root,fx_manifest=manifest,add_only=True,texture_format='png')
 new=json.loads((dest/'index.json').read_text())
 for group in ['units','projectiles','skills','skins','prefabs']:
  for key,value in old[group].items(): assert new[group][key]==value,(group,key)

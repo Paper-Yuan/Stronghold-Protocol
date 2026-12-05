@@ -58,6 +58,7 @@ b.on(event, fn, { priority=0, owner } ) / b.off(...)   // hook bus (§5.4)
              items: [itemId...],                  // equipped items (golden ids when merged)
              carryState?: { hpPct, sp } | { sp } | { down: true } } ],   // unite: an operator keeps its end-of-combat HP ratio + SP, a summon its SP (no running skill);
                                                   // { down: true } = knocked out at its end: deployed, then forced out (§19.3)
+  tempLayers?: { [bondId]: n }, // unite only: frozen balance inherited from own combat
   bonds: { [bondId]: { count, active, tier, layers } },   // snapshot from bondsMeta at combat start (联防: with the layers the
                                                           // helper's own combat reached, PlayerState.bondsView — §20.15)
   bandId, playerEffects: [ EffectRef ],                   // active band/choice/team effects with battle parts
@@ -74,7 +75,8 @@ b.on(event, fn, { priority=0, owner } ) / b.off(...)   // hook bus (§5.4)
      leaked: [ { enemyKey, mods, lpr, sourcePlayerId } ],   // for unite aggregation & LP
      perfect: bool,                       // no leaks
      layerGains: { [bondId]: n },         // IN_BATTLE gains (0 if flags.layerGainsEnabled false); what was added — capped at
-                                          // the bond's room under BOND_LAYER_CAP 999 (§6.3, §20.12)
+                                          // the bond's room under BOND_LAYER_CAP 999 (§6.3, §20.12). 规程 boss/hidden set the flag true;
+                                          // SETTLE and _finishFinal both keep the map. 盟约 boss/hidden and every 联防 leave it empty.
      coins: n,                            // bounty coins earned
      damageDealt: n, bossDamage: n, healingDone: n, deaths: n,
      unitsEnd: [ { uid, hpPct, sp, alive } ] } },   // operators + board summon pieces; sp = 技力 incl. stored charges
@@ -88,7 +90,7 @@ b.on(event, fn, { priority=0, owner } ) / b.off(...)   // hook bus (§5.4)
 Base stats (from data): `maxHp, atk, def, res` (0–100), `aspd` (100 base), `bat` (base attack time, s), `blockCnt`, `rangeGrid` (ops) / `rangeRadius` (enemies, 0 = melee), `moveSpeed`, `massLevel`, `weight`, `lpr` (enemies), `dmgType` ('phys'|'arts'|'heal'|'true'), `motion` ('WALK'|'FLY'), `cost`, `respawnTime`, `spRecovery`.
 
 **Aggregation** (`units.js`, recomputed lazily when buffs change):
-- `ATK = ((base + Σflat) × (1 + Σpct) + ΣatkFinal) × Πmul` — `atkFinal` is the 最终加算 (阿戈尔's devoured base ATK, §24.7); the same shape without it for `maxHp`, `def`; the 卫戍 systems' "+X%" ATK / DEF / max HP (盟约, 策略, 装备, 机变 cards, per-layer 特质) are 直接乘算 and go into `Σpct` with the skills' "+X%" (`sim/constants.js DIRECT_BONUS_STACKING 'add'`, content/support `directMods`; PRTS 盟约记录 / 游戏数据基础, §20.10) — "提升至X%" effects (炎佑 ×1.5) and the char_attribute_mul 特质 stay in `Πmul`; `res = clamp((base + Σflat) × Πmul, 0, 100)`; `aspd = clamp(100 + Σaspd + base-100, 20, 600)` (`constants.js ASPD_MIN` 20: PRTS 数值范围 "ATTACK_SPEED 默认下限 20", §20.3).
+- `ATK = ((base + Σflat) × (1 + Σpct) + ΣatkFinal) × Πmul` — `atkFinal` is the 最终加算 (阿戈尔's devoured base ATK, §24.7); the same shape without it for `maxHp`, `def`; the 卫戍 systems' "+X%" ATK / DEF / max HP (盟约, 策略, 装备, 机变 cards, per-layer 特质) are 直接乘算 and go into `Σpct` with the skills' "+X%" (`sim/constants.js DIRECT_BONUS_STACKING 'add'`, content/support `directMods`; PRTS 盟约记录 / 游戏数据基础, §20.10) — "提升至X%" effects (炎佑 ×1.5) and the char_attribute_mul 特质 stay in `Πmul`; `res = clamp((base + Σflat) × Πmul, 0, 100)`; `aspd = clamp(100 + Σaspd + base-100, 20, 600)` (`constants.js ASPD_MIN` 20: PRTS 数值范围 "ATTACK_SPEED 默认下限 20", §20.3). A 规程 co-op round may add `aspdAdd` onto the data attack speed before this clamp (`spawns.js`). Skill-driven leaders whose data attack speed is 0 (铳 / 管 / 弦) keep that bonus on top of the floor of 20 (`bosses.js` `aspdFloor`, §37.353). [ASSUMED] 同盟标准 / 险境 / 绝境 take their added effects from the 路标档案馆 spawn preview (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js); those lists add 0 attack speed. 同盟终极 remains the recorded list. Solo stays on the 下半 stack table.
 - `interval = bat × (1 + ΣbatPct) × 100 / aspd` (blackboard `base_attack_time` is treated as `batPct`, e.g. −0.3 → 70%).
 - Changing `maxHp` keeps the HP **ratio**.
 - Stats are rounded only for display; the sim keeps floats.
@@ -160,6 +162,8 @@ rear-only effect classification. Other weights and unrecorded rear angles use th
 
 ### 5.5 Combat rules (engine)
 
+- **莱塔尼亚's enemy-shaped summons** (`content/bonds/lethania.js`, §37.140): NOTE and CHORUS are allied tokens with explicit adapters, since `normalizeToken` would give these enemy records generic token defaults. A killed enemy creates one summon at the center of its death tile: NOTE normally, or CHORUS in place of NOTE at the six-operator tier according to the bond probability. At that tier, a qualifying own operator's knock-out also triggers one summon, using the same NOTE-or-CHORUS probability. The version bond blackboard supplies the probability and summon caps. The summoned owner is the bond's player, independent of the death position. [ASSUMED] On a shared field, every installed player's bond observes every enemy knock-out; the local rules do not filter by killer or field owner. These marked tokens are continuous entities: they may overlap another unit or non-deployable road, never own an `_occ` deployment slot, and are scanned separately by the blocker using their actual coordinates. A NOTE born with attackable enemies on its birth tile enters a local mode: candidates must occupy that tile and be within the selector's 0.5 raw radius plus the target collider. A target blocked by another ally remains attackable and is never stolen. If an unblocked local target is in contact and NOTE has capacity, NOTE takes the nearest eligible one through the normal block-capacity check [ASSUMED nearest tie]; without capacity it still attacks. `acquireTargets` and the attack-commit snapshot use only current birth-tile candidates until that set empties, after which NOTE returns permanently to global selection. A NOTE with no local birth candidate starts globally; CHORUS always uses global selection. CHORUS uses a strict 2.4 raw radius plus the target collider, so its blocked-target exception does not extend that range. They use four-neighbour ground BFS through terrain only, with real movement speed; friends, other pursuers and downed bodies do not block the route. Both pause while unable to act, under `noMove`, during their attack clip, or while holding an enemy. The shortest route to a selectable target and its fixed direction tie order are [ASSUMED]. When no living deployed enemy remains, each summon captures its own current tile center at the first empty-field tick (or when the field transitions from enemies present to none) and returns there. A new enemy clears that per-unit idle target. Capture happens before movement-state gates, while movement itself still respects them; both summon types are created at the death tile center before any empty-field tick. A living but unselectable enemy is not an empty field. Spawns on a non-ground death tile remain at its center, but the helper does not infer how to walk off it. The ranged record lacks an anti-air selector field, so CHORUS is allowed to select flying enemies [ASSUMED]. Each living CHORUS grants every owned 莱塔尼亚 operator +20 ASPD across the field (stacking per CHORUS; §37.257), not to itself. After 3 attacks (`Sk1`, `spCost: 3`), CHORUS's next attack strikes twice (two 100% ATK arts hits sharing `attackId`), then resets; [ASSUMED] both hits resolve back-to-back on projectile impact and silence does not block the cadence (§37.350). Both NOTE and CHORUS hold 禁疗 (`abnormal: ['healFree']`, permanent `noHeal` + `healFree` flags per PRTS): healing abilities cannot select or directly heal them, while HP regeneration (`hpRegen`) still restores their HP.
+
 - **Prepared 外勤医疗 slot**: 预备干员-医疗 is visible on the field during preparation. At `battleStart`, the elite count
   chooses either that medic or its Touch replacement for the same slot. [ASSUMED] This replacement does not move the
   slot behind the ordinary starting operators in effective deployment priority: both variants receive an earlier
@@ -171,7 +175,7 @@ rear-only effect classification. Other weights and unrecorded rear angles use th
 - **Blocking** (contact radius, PRTS 游戏数据基础 §阻挡半径 / 作战机制 "中点判定…案例：阻挡"; `constants.js BLOCK_RADIUS`, `Battle._checkBlock`, §19.2): an operator with free capacity blocks an unblocked, blockable enemy whose position lies within its block radius of its centre — ground 0.7071 (squared 0.49999037), 0.8944 × the blocker's 阻挡半径倍率 for blockFly units vs flyers (起飞; mod `blockRadiusScale` = 倍率 − 1 — PRTS 游戏数据基础 "飞行阻挡半径 = 0.8944 × 阻挡半径倍率", 凯尔希·思衡托 +0.23), devices 0.4472 (阻隔工事 / 障碍物); air units (FLY, 近地悬浮, 浮空) only by blockFly units. A ground enemy is never blocked by a unit standing on a tile ground units cannot pass (围墙 / 围栏: PRTS 地形机制 "部署在其中的单位，若当前阻挡类型为'地面阻挡'则无法阻挡敌人" — an enemy pushed or pulled against the fence walks on; air blocking there stays [ASSUMED], §21.23) nor by an airborne (起飞) unit, which blocks flyers only (§21.22). An enemy holding 不可阻挡 (PRTS 异常效果 BLOCK_FREE 「无法阻挡/被阻挡，自动解除阻挡」) — `unblockable` (恐惧, 诱导, enemy abilities), 浮空, and 沉睡 (SLEEPING = 无法行动+无敌+不可阻挡) — is never blocked and is released at once: a sleeping enemy frees its blocker's slot, stays where it is and, once awake, is blocked again only by a blocker with room (§24.9). The nearest such operator wins (ties: scan order [ASSUMED]). It is re-checked every tick, moving or not, so another operator in contact with room takes the enemy over when its blocker dies, is withdrawn or is stunned, and an operator whose capacity frees up grabs an overlapping enemy; one that finds no room walks on. A stunned or frozen enemy is checked too — 晕眩 / 冻结 hold no 不可阻挡 (PRTS 异常效果: the STUN / FROZEN state machines stop its moves and attacks) —, so an operator redeployed beside a held enemy blocks it where it stands and lifts its 隐匿; one held short of contact is blocked once it walks in after the status (GitHub #232; until 0.2.0 the check waited for the status to end). A head-on enemy stops at contact (≈ 0.71 tile), outside the blocker's tile. Enemy uses `blockCnt` capacity (default 1). Blocked enemies stop moving and attack their blocker if melee (or anyone in range if ranged, blocker first). **Every blocker** — melee units (重装要塞 / 领主 / 哨戒铁卫 included), summons and a ranged operator on a melee tile alike — whose attack hits enemies may always target the enemies it blocks, in range or not, whatever its facing, and targets them first — a 速射手's air priority (优先攻击空中单位) excepted, which comes before the enemy it blocks (the owner's decision of 2026-10-08, GitHub #220) — ("可以选择且优先选择阻挡单位", PRTS 选择器; the user's rule after playtest #6, "阻挡了就一定要能打到", where the enemy stands; `Battle.blockedTargets`, `targeting.js sortEnemyTargets`; §20.3 — it replaces the playtest #5 QA's melee-only restriction of §19.2). A healer (dmgType `heal`, or a skill attack turned into a heal) selects injured allies only and keeps healing while it blocks (PRTS 卫戍协议/帮助 "对于医疗干员（咒愈师分支除外），攻击目标为需要治疗的单位"; §21.17); 咒愈师 follow the blocker rule. The huge leaders are 自缚 + unblockable (§7).
 - **Operator attacks**: every `interval` s if a valid target exists; targets = up to `maxTargets` (default 1) from `unitsInGrid(rangeGrid)` (a `rangeAoe` profile — 阵法术师, 轰击术师 — takes every selectable enemy in range, §21.18; 「同时攻击阻挡的所有敌人」 — 强攻手 / 重剑手 / 推击手 and the skills worded so, `hitAllBlocked` — up to the block count, never fewer than 1, since 0.2.0: PRTS 分支特性信息 "普通攻击最大目标数等于阻挡数（不会低于1）"), priority: (1) the enemies it blocks (every blocker, in range or not, §20.3), (2) profession/trait priorities (e.g. fly-first snipers, `trait` text parsed by build-data into `targetPriority`), (3) enemy with the **least remaining path distance** to its goal, ties → earliest spawned. Melee (no ranged trait) and ground-only attacks cannot hit air units (`Unit.isFlying`: FLY, or a 近地悬浮 / 浮空 enemy — PRTS "算作空中单位", §19.1). Stealthed enemies can't be targeted unless blocked or revealed — or within 3 s of a block's end (§22.8). Ranged ops fire projectiles (speed ~12 tiles/s, instant for melee/arts-beam classes as data indicates); damage applies on impact; a 锁定攻击范围 AoE (`rangeAoe`) strikes every selectable enemy on its range at once with instant hits (§21.18). An attack whose cooldown reaches 0 on this tick is committed before enemies move (`noteAttackCommit`, §32.14.9): if the search after that move is empty, the attack still fires at the committed target and the projectile chases. Operators have no multi-tick wind-up (§30.7). `rangeAoe`, `allInRange` and heals still select at the strike. A target that died or became unselectable is dropped.
 - **Healers** (`dmgType heal`): target the ally in range with the lowest HP% below 100%, never a 禁疗 / 孤立 unit (tokens.json `abnormal`, `noHeal`; §20.3; 史尔特尔 during 余烬, §22.7), and never the enemies they block — also while blocking (§21.17); do nothing otherwise (SP still regenerates).
-- **Enemy AI**: follow the route (checkpoints; WALK paths recomputed on the grid when devices change); when blocked stop & fight (`dmgType 'none'` enemies never attack unless content arms them through `e.profile` — 转译基底's armed forms, §21.4); ranged enemies (`rangeRadius > 0`) attack ops whose 0.25 collider touches their radius (centre distance ≤ `rangeRadius` + 0.25, §3, §20.4): the enemy's own target rule filters the candidates first (`profile.canTarget`: 只攻击地面单位 …), then priority blocker → special priority → highest taunt → **latest deployed** (`aggroSeq`) — PRTS 索敌 "阻挡→特殊优先级→仇恨值→最早出现"; a stealthed ally is attacked only by the enemy it blocks (§19.1) — and not even by that one when its 索敌不受阻挡影响 (自制投石机, `profile.blockFree`: it selects as if unblocked, §25.18) —, and an enemy's area effects — splash, blasts, area skills, zones, jumps — and buff auras skip it unless it blocks that enemy, while 迷彩 does not protect from splash and the other area effects (`targeting.js areaSelectable` / `auraSelectable`, §22.12); an airborne (起飞) ally is never a ground enemy's selection — picks, area damage, zones and statuses skip it, while 无视无法选择 abilities, direct picks, debuff ticks and flying units still reach it (§21.22); unblocked, they stand for each attack's clip (enemies.json `attackAnim`: its wind-up before the strike and the rest of the clip after it, shortened when the attacks come quicker than the clip; `ATTACK_PAUSE = 0.35 s` after the strike when no clip is known; a 「不停止移动」 attacker never stops; §22.14); any enemy whose block ends after its strike (its blocker stunned by it, knocked out, retreated) stands for the rest of that clip too — PRTS 状态机: the enemy's COMBAT state ends with its attack — and a displacement ends a stand (0.2.0) and holds the enemy in its 失衡 state (0.2.2: no walking, no attack started, no skill — PRTS 失衡位移机制). Every enemy attack strikes at its clip's damage frame after its swing starts — the first one of a contact too —, and a stun / freeze / sleep / 浮空, hiding, 缴械, 恐惧 or 战栗 (blocked) before that frame cuts the swing: no strike, the next swing starts from its wind-up (0.2.0, `ai.js attackWindup`; PRTS 状态机 / 异常效果 STUNNED; no clip known: no wind-up). The swing locks the allies it had when it started (PRTS 作战机制 §AOE伤害判定: a locked attack still hits them when the wind-up ends, §32.14.9). Leaving range does not cut it: melee settles on the locked ally, a ranged shot chases. A dead or unselectable target (隐匿, 沉睡, 无法选择) is skipped and the cooldown still elapses. FLY enemies ignore ground obstacles (only blockFly units block them) and follow their checkpoint route. A feared enemy runs between random 恐惧可达地块 away from the source (PRTS 诱发移动; `fear.js`); 恐惧 outranks 诱导; the 恐惧 / 诱导 walks re-plan from where the enemy stands after a push or an obstacle change, and the route re-plans when they end (§20.4).
+- **Enemy AI**: follow the route (checkpoints; WALK paths recomputed on the grid when devices change); when blocked stop & fight (`dmgType 'none'` enemies never attack unless content arms them through `e.profile` — 转译基底's armed forms, §21.4); ranged enemies (`rangeRadius > 0`) attack ops whose 0.25 collider touches their radius (centre distance ≤ `rangeRadius` + 0.25, §3, §20.4): the enemy's own target rule filters the candidates first (`profile.canTarget`: 只攻击地面单位 …), then priority blocker → special priority → highest taunt → **latest deployed** (`aggroSeq`) — PRTS 索敌 "阻挡→特殊优先级→仇恨值→最早出现"; a stealthed ally is attacked only by the enemy it blocks (§19.1) — and not even by that one when its 索敌不受阻挡影响 (自制投石机, `profile.blockFree`: it selects as if unblocked, §25.18) —, and an enemy's area effects — splash, blasts, area skills, zones, jumps — and buff auras skip it unless it blocks that enemy, while 迷彩 does not protect from splash and the other area effects (`targeting.js areaSelectable` / `auraSelectable`, §22.12); an airborne (起飞) ally is never a ground enemy's selection — picks, area damage, zones and statuses skip it, while 无视无法选择 abilities, direct picks, debuff ticks and flying units still reach it (§21.22); unblocked, they stand for each attack's clip (enemies.json `attackAnim`: its wind-up before the strike and the rest of the clip after it, shortened when the attacks come quicker than the clip; `ATTACK_PAUSE = 0.35 s` after the strike when no clip is known; a 「不停止移动」 attacker never stops; §22.14); any enemy whose block ends after its strike (its blocker stunned by it, knocked out, retreated) stands for the rest of that clip too — PRTS 状态机: the enemy's COMBAT state ends with its attack — and a displacement ends a stand (0.2.0) and holds the enemy in its 失衡 state (0.2.2: no walking, no attack started, no skill — PRTS 失衡位移机制). A 持续施法 (狂欢式演奏, 死亡之眼: the `ab:channel` buff) holds only the walking for the whole channel, like an attack clip's stand — route waits, the leak and a 恐惧 go on — and the skill's cooldown restarts at the channel's end (§37.56). Every enemy attack strikes at its clip's damage frame after its swing starts — the first one of a contact too —, and a stun / freeze / sleep / 浮空, hiding, 缴械, 恐惧 or 战栗 (blocked) before that frame cuts the swing: no strike, the next swing starts from its wind-up (0.2.0, `ai.js attackWindup`; PRTS 状态机 / 异常效果 STUNNED; no clip known: no wind-up). The swing locks the allies it had when it started (PRTS 作战机制 §AOE伤害判定: a locked attack still hits them when the wind-up ends, §32.14.9). Leaving range does not cut it: melee settles on the locked ally, a ranged shot chases. A dead or unselectable target (隐匿, 沉睡, 无法选择) is skipped and the cooldown still elapses. FLY enemies ignore ground obstacles (only blockFly units block them) and follow their checkpoint route. A feared enemy runs between random 恐惧可达地块 away from the source (PRTS 诱发移动; `fear.js`); 恐惧 outranks 诱导; the 恐惧 / 诱导 walks re-plan from where the enemy stands after a push or an obstacle change, and the route re-plans when they end (§20.4).
 - **枯朽之种 self-destruct** (`enemy_1269_nhfly`): within its data range of 2 tiles it locks an operator and becomes an enemy projectile moving at 10 tiles/s (PRTS 枯朽之种). Its model follows the projectile and is not selectable, blockable or damageable during that flight. The hit deals its cached physical ATK and removes the seed. 逻各斯 S3 slows the projectile to 5% while it is in his attack range and clears it when the skill ends (PRTS 逻各斯 S3). [ASSUMED] If the locked operator leaves before impact, the seed bursts harmlessly at the last position.
 - **Damage** (the ordered settlement, 0.3.2: §35.30–§35.32; SIM §4): phys `max(A − (1 − defIgnorePct)·max(0, D − defIgnoreFlat), 0.05·A)`; arts `max(A × (1 − R′/100), 0.05·A)` with `R′ = min(100, (1 − resIgnorePct)·max(0, R − resIgnoreFlat))` — fixed penetration before the percentage (PRTS 游戏数据基础 伤害公式); true = A; 元素伤害 ('elemental') `max(A × (1 − 元素抗性/100), 0.05·A)`; `A` already carries the caller's attack scale and, for arts, the target's 法术攻击加算 (`artsAttackAddition`, target calculation). The stages: `hit` → the source's calculation (`damageCalculate`; not for `calculation: 'precomputed'` / `'resolved'` requests) → the target's (`damageCalculateTarget`) → the formula × `dmg.mul` × the source's `dmgDealtMul` (× phys / artsDealtMul) → `damageOutput` → `damageBeforeApply` (source) → `damageApplying` (target) → **限伤** → the target's injury effects in priority, then acquisition order (PRTS 伤判效果: 脆弱 / 庇护 and the other damage-taken multipliers — 元素伤害 takes 元素脆弱 (`elementalTakenMul`) alone, not `dmgTakenMul`, 脆弱 = "受到的物理、法术、真实伤害提升" —, fixed reductions — the strongest per name and HP type; differently named ones stack (name = `reductionGroup`, else the buff key) —, barriers and count shields (a typed one only its types), held dodge / block effects; a cancellation stops the later defences, observers still run) → `hpDamage` and transfer reservations → the HP step (special HP maps only the HP delta). **限伤**: on a leader (`isBoss` — the 10 bossInfoDict enemyIds and their mirrored copies; never parts, drones or escorts) in a `'boss'` / `'hidden'` battle a hit whose estimate (after the source multipliers and the target's damage-taken multipliers) has `ceil(estimate) ≥ 300000` is cancelled — no HP or pool loss, no credit, no damage number, no `damaged` / kill (`shared/constants.js BOSS_HIT_LIMIT`, `attack/health.js leaderHitCancelled`, before the injury effects, its exact position [ASSUMED]; `dealHPLose` too — a part's 传递, but not 胄's drone link, a share of the pool that is no hit (`noHitLimit`, §25.13.4); the client's `MAX_BATTLE_DAMAGE`, §20.12). Typed HP loss applies its mitigation once and skips the injury effects. The red number compares that final damage, after barriers and `hpDamage`, with the expected damage (PRTS 作战机制 「伤害红字」). Element damage fills a gauge (1000; enemy leaders 2000) × `elemTakenMul` × max(0.05, 1 − 损伤抵抗/100), 损伤抵抗 = data `epResistance` (PRTS 元素; the 5 % floor of DMG_e, PRTS 游戏数据基础). An element fill on a target with no HP left is refused (attack.js `hasHp`: no burst on a corpse). A full gauge bursts with the official effects of the unit's entity class — enemy-class allies keep the enemy burst and the leader capacity, independent of the current side (§35.32) —, as **无来源** damage (no damage-dealt multiplier or penetration of the unit that filled the gauge, which keeps the kill and the stats; §19.5) of the ordinary kind — on an operator a phys / arts dodge or an injury dodge cancels the burst's HP damage while the burst status and cooldown stay (native `ep_break_*` NoSourceDamage without a cancellation mask; v0.3.1 made it undodgeable, §35.32) (sim/constants.js `ELEMENT`; operators: 灼燃 1200 arts + RES −20, 神经 stun 10 s then 1000 true, 凋亡 15 s of 阻回 (`noSp`: no SP gain of any kind) + 静默 with −1 SP/s and 100 arts/s, 侵蚀 DEF −100 then 800 phys; enemies: the "·我方" terms). Every burst starts a **爆发冷却** = its duration (灼燃 / 神经 / 侵蚀 10 s — enemies' 侵蚀 8 s — 凋亡 15 s) during which NO element of the unit fills or can be recovered; when it ends every gauge of the unit resets (§18.3).
 - **Leak**: an enemy reaching its goal is removed, counted as leaked for its field owner (`sourcePlayerId` for unite). LP accounting is done by the match, not the battle.
@@ -262,12 +266,13 @@ does not pause the released drone.
 
 Each domain file `server/sim/content/{tokens,bonds,garrisons,items,bands,enemies,bosses,devices,choices}.js` exports `install(battle)` (battle side; called once per Battle by `content/index.js → installContent`) and `registerMeta(registry)` (prep side; called once at server boot by `match/effectsMeta.js`, API documented in `docs/META.md`). Kits live one per file in `content/kits/ops/` (`export default { [baseChessId]: (bb, chess, def) => Kit }`), listed in `content/kits/index.js` (guide: `content/kits/README.md`). Content must be **data-driven from blackboards** (numbers never hard-coded when a blackboard key exists). Every effect gets at least one unit test in `test/content/*.test.js` using the `test/helpers/battleHarness.js` harness (provided by sim-core).
 
-- kits: all 112 visible chess + hidden ones used by effects (盟约·辅助干员), default skill + talents + trait specifics; tokens. The 72 non-collaboration 6★ DIY operators include 克莱门莎 (§28.1); her launch-day provisional mechanics are local to her kit. 黍 GUA-Y and 乌尔比安 CRU-Y follow the generated module blackboards and existing module-level rules (§28.2).
+- kits: all 112 visible chess + hidden ones used by effects (盟约·辅助干员), default skill + talents + trait specifics; tokens. The 75 non-collaboration 6★ DIY operators include 克莱门莎 (§28.1) and, from CN 2.7.91, 冻河, 国度 and 塔露拉 (§37.91); their launch-day provisional mechanics are local to their kits. 黍 GUA-Y and 乌尔比安 CRU-Y (§28.2), and 号角 ISW-A, 凛御银灰 CSR-X, 缪尔赛思 TAC-D and 溯光星源 DEC-X (§37.91) follow the generated module blackboards and existing module-level rules.
   忍冬's 追凶 adds arts damage on the first qualifying instance too; the per-enemy window starts on that instance,
   and repeated hits do not extend it. The addition keeps its own tag and re-entrancy guard (§30.3).
   克莱门莎 S2 removes dead, hidden, self-bound / teleport-immune and unreachable passengers before checking new
-  boarding in the same tick. Each released passenger returns its current weight to the cabin's remaining budget
-  and frees its slot (§28.27); neither corpses nor failed carries reserve capacity.
+  boarding in the same tick. Each released passenger gives back the load it took at boarding and frees its slot
+  (§28.27); neither corpses nor failed carries reserve capacity. Per the PRTS 备注 (history §37.435): no 巨型单位
+  boards, riders are 放逐 (无法行动 + 无敌 + 不可阻挡) and only a rider behind the cabin is moved onto it.
 - bonds: 23 (battle + meta), exact per-layer formulas from research 02.
 - garrisons: 43 effect keys (IN_BATTLE via hooks; SERVER_* via meta registry).
   远牙's granted `garrison_108_a/b` additionally gains on both directions of `dollSwap`, sharing its deployment
@@ -277,6 +282,19 @@ Each domain file `server/sim/content/{tokens,bonds,garrisons,items,bands,enemies
 - **假想敌：镜膜** (#481): 折射 gives +70 RES while not silenced and returns after silence ends. Its +100% max HP bonus is permanently removed by the first silence; current HP keeps its ratio. The fan permanently switches to the stopped B animation set, including for late observers. Source: [PRTS 假想敌：镜膜](https://prts.wiki/w/假想敌：镜膜), which corrects the game text: the HP bonus cannot recover.
 - enemies: special-type behaviours (FLY, TIMES, ELEMENT, DOT, INVISIBLE, REFLECTION, SPECIAL) and notable individual abilities from `data/enemies.json`; 血珀 (`enemy_1367_dseed`) is 自缚, 失衡免疫, 不攻击 and 无法被阻挡, and with no 唤血祭坛 or 沥血王座 in this mode it loses `Passive.hp_ratio` (10%) of max HP each second as true 流失 until it dies — the torturer still leaves the two uncounted, and the altar rebirth is not modelled (`Passive.damage_resistance` 0 is unused) (#720, §35.107); 心虚设计师 (`enemy_10097_crshd`) while blocked faces its blocker, otherwise its walk, and that sign is also `b.snap` `face` so the model turns with the front cut (display only, outside the golden tuple; a blocker on the same column keeps the last sign [ASSUMED]) (#869, §35.108); bosses 1–10 scripted — the huge leaders (假想敌：胄 ×2, 假想敌：管 ×2, 盐风主教昆图斯, 阿利斯泰尔, “萨米的意志”) are 自缚 + 无法被阻挡 (PRTS 天赋; `content/bosses.js SELF_BOUND`: a persistent noMove + unblockable buff from spawn) with their hit area (§19.4); 圆仔 and 鸭爵 are 无法被阻挡 (PRTS 天赋, §21.5); the knock-out forms follow PRTS — 深池逐火 余烬 (5 / 10 hits, 隐匿, blockable, back after 10 s), 转译基底·α (damage cancelled until its 2 s change into 寻仇者 / 特战术师 / 幽灵), the leaders' 重生, 守墓石像's statue and flight — and every 重生 clears what operators put on the enemy and restarts its skills from their initial cooldown (§21.4, §21.19); the mode's air units are 静态刚体, never moved (§21.9); leader parts (斩胄之剑 / 破胄之锤 / 碎铳之簧) pass every damage they take to their leader 1:1 as 无来源 HP loss (`PART_TRANSFER` 1, PRTS "等量"), a 假想敌：胄 drone that dies costs it 2 % of the pool (`DRONE_LINK_BASE 'pool'`) (§20.10, §20.13); 盐风主教昆图斯's attack-class 大潮 / 崩坍 take the place of a normal attack, 断裂生殖 / 物种爆发 also take an attack turn with their own no-target trigger (§35.55), every one of its skills is ready again its cooldown after its clip's end (the clip not stretched by a slow [ASSUMED]: past a 5.167 s attack interval — 寒冷 plus any further cut — the third-form tide takes every turn), and 断裂生殖 stops once its level branch's 7 squad actions are used (§35.19); devices/terrain.
 - choices: 机变 families (悬赏决策 bounties, 道具补给, 机密商店, 战术决策 team/personal buffs). 悬赏决策 = the official structure of its round (choices.json `bountyDrafts`, 86 drafted cards: R3 a fixed set of six 两场 cards, R9 6 of a boss group's list, R11 6 of a seen 7-card list; §21.2); 机密商店 (R11 the official composition) and 战术决策 can offer the same card twice (`shopDraft` / `tacticDraft`); bounty cards carry `descRaw`; no draft offers a multi-round card, and 教鞭's lasts two battles (`choices.js MULTI_ROUND_BOUNTY_BATTLES`, §20.6). Pointing Stick (教鞭) offers up to three private Tactical Training cards during PREP; the owner confirms one through `g.choice` with its `choiceId`, with Ready blocked until confirmation or the existing prep deadline's auto-pick. “神秘顾客” remains random (META §2.5).
+
+假想敌：茧's normal / hidden-core HP-ranked attacks and 淤困捕食 first exclude unselectable allies through
+`allTargets`, then apply HP order and the unchanged per-player / total target caps. 裁度's six-member 叙拉古
+stealth therefore prevents selection. The official Attack / Net selectors keep `_ignoreTargetFree:0` and
+`_forceIgnoreCamouflage:0`; AcidRain's separate damage / debuff uses `ignoreTargetFree:1`, and existing poison
+continues ticking without a fresh selection (SIM.md targeting rules; `test/sim/cocoon-targeting.test.js`).
+
+Both 茧 forms and both 械 forms use the official prefab's 4.95×2.95 hit rectangle, offset one row upward, generated by
+`HIT_AREAS`. Every one of the 15 tiles participates in attacks and body queries; preparation preview uses the same
+data. 后兽 has a centred 2.95×2.95 body (nine tiles) and still moves; a rectangle does not imply `SELF_BOUND`.
+Attack origins / model anchors, movement, blocking and centre-based splash remain unchanged. All 39 shipped Boss
+prefabs were checked against root colliders in the official client; 28 retain ordinary bodies, including 矩兽 and 鳍.
+See [audit](../research/boss-hit-areas-20261112.md), `test/sim/cocoon-body.test.js` and `test/sim/boss-hit-areas.test.js`.
 
 假想敌：淤困 (`enemy_9007_acelem`) is an exception to the usual block-contact position: on attachment it blinks to
 the blocker's tile centre and holds 自缚 until the block ends (PRTS 假想敌：淤困). Its content kit clears the cached
@@ -288,6 +306,10 @@ attachment blink instead of sliding it.
 蕾缪安's wanted tiles extend both attacks and the existing content skill-trigger range (§28.4). New detection
 requires selectability; an attached timer needs continuous detection range, and each on-field source owns its timers
 and marks. Leaving clears that source's state without clearing another still-deployed source's marks.
+With DEA-X 胜算 at stage 3, detection includes operators of the Laterano faction. At full potential an elite or leader
+becomes Wanted after 4 s. Laterano hits then deal ×1.25 damage and the module holder's own hits deal ×1.35. Below
+data rank 4 (潜能 1–4), these values are 6 s, ×1.22 and ×1.32. With multiple sources each hit uses the strongest
+applicable multiplier, with the personal bonus belonging to its source.
 
 凯尔希·思衡托 S2 uses its mixed attack/heal target condition for automatic activation: either an injured, healable ally
 or a selectable enemy in its expanded running range; operation cooldown and other controls still apply (§28.10).
@@ -364,7 +386,7 @@ rectangle either way), and an anchor-relative window lost the landings on the fa
 Hidden Core's 管 from being jumped to at all (community report of 2026-10-13). The landing preference, the block
 preference and their tie-breaks stay relative to the position's tile.
 
-香槟炸弹 also rejects ordinary allied auras and inspiration as a device, through its shared internal selection barrier (§29.11). This does not isolate other unhealable summons or alter its detonation.
+香槟炸弹 also rejects ordinary allied auras and inspiration as a device, through its shared internal selection barrier (§29.11). This does not isolate other unhealable summons or alter its detonation. When 琳琅诗怀雅 leaves, her bombs withdraw with `expired` (`champagneLeavesWithOwner`). Detonation and `champagneHold` stay as they are. [ASSUMED] the token has no owner-exit field.
 
 §30.3 corrections: fortress targeting is blocked → ordinary range → own tile (selectable ground targets only).
 Automatic skill checks include that extra tile. Melee attacks are single-target unless the skill explicitly gives
@@ -408,6 +430,8 @@ Sources: [伤判效果](https://prts.wiki/w/伤判效果), [伤害分类](https:
 | [逻各斯](https://prts.wiki/w/逻各斯) | Source calculation, target arts addition and successful arts-damage riders use separate stages; HP loss does not generate the damage rider. S1 checks execution death before the talent and inherited-HP follow-up. Templates: `logos_t_2/core`, `logos_s_1`. |
 | [娜仁图亚](https://prts.wiki/w/娜仁图亚) | Attribute theft follows calculation but precedes target injury; it does not recalculate this instance's already computed base damage. |
 | Lord additions | Use each operator's template inputs and eligibility; precomputed ADDITION skips the source calculation event, retains target calculation and DEF/RES, and remains distinct from attack behavior. No profession-wide guess replaces per-template filters. |
+| 予愿安洁莉娜 T1 | Each eligible hit, including 伊比利亚骨刺刀's arts hit, produces one arts ADDITION. Incoming ADDITION cannot trigger T1. The knife hit stays NORMAL, so 卡西米尔 still follows it (§37.427). [PRTS talent notes](https://prts.wiki/w/予愿安洁莉娜#天赋) |
+| 遥 S2 | [ASSUMED] 汲取者之喙 and 汲取者之镰 return HP to 遥 when her splash deals damage. Their lifesteal cannot trigger S2. Other eligible self-heals splash around 遥 (§37.427). |
 | [棘刺](https://prts.wiki/w/棘刺) | Fixed BUFF poison is precomputed and ordinarily dodgeable; S2 filters native type and counters after 0.5 s; Delta derives gauge intake from source output. |
 | [仇白](https://prts.wiki/w/仇白) | Check control after the authored 0.1 s delay, then issue precomputed ADDITION; first-hit marks are deployment-local. |
 | Weakness selection | The 混乱 trait (`garrisons/battle.js weaknessType`): at each source calculation of phys / arts damage (not precomputed or source-less damage), compare the theoretical phys and arts damage from attack input/scales, the target's arts input addition, penetration and DEF/RES only — no damage multiplier or injury effect, no speculative event; near-equal keeps the type. 双模机械臂, 以己之长 and 赤刃明霄陈 still decide in `hit` with the mitigation-only comparison (`items/battle.js weaknessRetype`). Sources: [术语释义 弱点伤害](https://prts.wiki/w/术语释义), [下半盟约记录](https://prts.wiki/w/卫戍协议：盟约_下半/PRTS盟约记录) (混乱 备注). |
@@ -450,3 +474,115 @@ the ZHAJING mode reaches it, so every engine rule below is gated on that mode al
   `zhajingAliasKitKey`). The by-id lookup stays first, and every other mode keeps only it: the official content audits
   field those records synthetically and must keep describing the official set. Without the two tiers the whole 炸惊
   roster ran the generic kit — no talents, no authored skills, none of the operator's own targeting.
+
+“暴躁铁皮” S1 大丑的愤怒 (规程, `ver-acrbot.js`) is the same exception for a 重装 skill (§37.393): DEFAULT, with an enemy in
+her attack range, not the data's TAKE_DAMAGE row (kept as rawRule). Sources: an official 规程 screenshot on PR #1007 (every
+enemy melee, the 大丑 nobody could reach had cast) and the owner's playtest of 2026-11-30 (in 联防 her full bar never
+dropped). Other 重装 skills keep the class rule, but the six of §21.29.
+
+### Regulation MAP09 concealment tiles
+
+The existing four-tile L on each normal/joint half and both Boss groups uses `tile_duel_grassland`, not plain floor.
+Both sides' ground units gain Stealth while on it. Blocking suppresses the enemy's terrain Stealth; release restores it
+after `special.duelGrass.enemyStealthRestoreSec` seconds (fallback 0; the official value 0 is immediate). Leaving removes only this terrain's buff. Existing reveal, targeting and other Stealth sources retain
+their rules; flying units receive no ground terrain buff. No coordinates, routes or deployment masks change.
+Source: pinned levels `6f63c14e` and official client `26-11-06-12-42-25-70182449` tiles/buff-template prefabs;
+[field receipt](../research/regulation-map09-20261112.json). Basic 2D/3D/fallback markers are remake presentation,
+not a claim of native particles or map-model fidelity.
+
+### Regulation Sarkaz death replacements
+
+Child soldiers / mechanics and both bombardiers now register their data-defined death summons; the bone defender
+leaves two stationary Blood Ambers using the existing torturer path (the 新生血裔 leaves one the same way). Chain
+casters and hatred collectors retain existing handlers. Delayed replacement callbacks explicitly hold battle completion
+until they fire; immediate punisher replacement has no artificial one-second delay. A leak does not count as a kill and
+silence does not suppress these death talents. Sources, exact ids and retained placement assumptions:
+[Regulation death-summon investigation](../research/sarkaz-death-spawns-20261113.md).
+
+### Regulation death-spawn accounting
+
+Sarkaz, sand-beast, rock-spider and giant rock-spider death spawns use their spawned enemy record for `counted`.
+During normal rounds each counted leak costs 1 LP if it survives 联防 or nobody intercepts it. Leader rounds use
+the enemy's `lpr`. The giant rock spider's recurring SummonToken skill creates uncounted children. The wave counter
+uses the original spawn schedule, and 联防 bills surviving leaks brought in from the normal field.
+See [§37.444](../history/0.4.0.md#37444-规程亡语子体计入漏怪pr-1035).
+
+### Regulation companion abilities
+
+The companions the round-83 audit left on their stats follow their PRTS pages and buff templates
+(`server/sim/content/enemies/regulation.js`, 规程 keys only): 速射轻弩手 / 劲弩手 直击 (an attack-class skill: three bolts
+0.1 s apart at the first ally in its row or column), 无畏掷弹兵 (once, its first damage while unsilenced and unblocked:
+four line bombs, then speed +0.7 and weight −2), 补给车 / 改装补给车 (per kind, one ATK +10 % stack and one 10 % 凋亡
+share per living unsilenced cart, at most 5, on every 重生造物 — 大君之触, 仁慈之触, 大君之赐, 慷慨之赐), 新生血裔 (attack
+scale 1 + 0.2 × the enemies its target blocks, 220 % lifesteal), the bombardiers' shell (it blows up 4 s after landing),
+骸骨卫士长 (its damager loses 40 ASPD for 5 s, not stacked or restarted), 狂暴凶豕兽 (weight 2, rush layers, crash and
+first-hit damage from its current move speed, precomputed), 乌萨斯突击者队长 (`enemy_1111_ucommd_2`, weight 2 [ASSUMED] from the
+handbook line 「只能被阻挡数大于等于2的单位阻挡」; the pinned row has no blackboard and `blockCnt` stays 1; the line that
+names 乌萨斯平民 and 斗士塔露拉 has no such unit in this mode), 神勇的帕拉杜利斯 (the initial mode's mark and charge; the 入戏
+branch needs a field state 规程 has not) and 诡核 / 异光体集养者 (one split below half HP). The kits mark their
+assumptions.
+
+### Regulation 引星棘刺 ALC-Y
+
+In 第三期下半, 引星棘刺's “边界感” module scales the ATK cached by each alchemical throw to 115%.
+On deployment, 视界 places a special unit on the farthest tile straight ahead in his current attack range.
+While he is on the field, 视界 grants allies +10 ASPD and enemies −10. The effect doubles once on the
+landing tile and its eight neighbours or on a straight road of at least five tiles. An active S3 includes
+the special unit in its boundary until that cast expires, even if 引星棘刺 leaves.
+A caster facing out of the field lands the unit on his own tile (tested in-game). [ASSUMED] After an early
+redeployment, a special unit retained by the previous cast counts for 视界 until that cast expires.
+[PRTS skill and module notes](https://m.prts.wiki/w/引星棘刺)
+
+### Regulation Nymph fear garrison
+
+The enemy-status garrison event reads `check_ab_flag`: 16 means freeze, 33 means fear. Regulation Nymph's
+`garrison_99_a/b` grants active Swift 4/8 layers on a new fear entry inside her attack range, capped at 20/40
+per battle. Refreshing an existing fear, freezing an enemy, or fearing an enemy outside her range grants nothing.
+
+### Bonds without layers
+
+`DataSource.rawBond(id)` resolves the active content set’s bond metadata. In 规程 (`config.version.family ===
+'regulation'`), `noStack` input layers are
+zeroed and inherited temporary balances are omitted. Permanent and temporary grants return 0 before hooks or
+receipts; effective layers stay 0. This applies to normal, boss, hidden and unite battles.
+
+Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
+ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.
+
+### Temporary bond layers
+
+Battle owns a temporary-layer ledger keyed by player and bond, separate from the permanent count in
+`getPlayer(pid).bonds[id].layers`. Permanent layers retain their 999 cap; temporary layers have a separate
+10000 cap per player/bond. Bond, garrison and equipment sources use the same ledger. Each equipment effect tracks
+its data-defined per-battle limit across repeated borrowing. Expiring a borrowed effect stops future grants while
+earned layers remain in the round pool until the next prep.
+
+`addTempLayers` and `removeTempLayers` return the actual positive amount added or removed. `tempLayers` reads one
+temporary count; `tempLayersSnapshot()` returns a detached copy of the whole ledger for hosts and Workers.
+`effectiveBondLayers` and the content helper `bondLayers` read permanent + temporary layers. A committed gain emits
+`tempLayerGain`; gains and removals emit `tempLayerChange`. Both permanent and temporary writes emit `bondLayersChanged` with `{ playerId, bondId, n }` after a nonzero committed change. Standing bond and garrison modifiers coalesce refreshes
+after these changes; periodic effects, equipment and devices read the effective count. Temporary changes neither
+consume permanent cap room nor invoke permanent `layerGain` modifiers.
+
+The ledger lasts from the end of prep until entry into the next prep. Normal, boss and hidden-core battles may gain
+temporary layers and report their remaining balance through `tempLayerGains`. Ending the player's own battle or
+entering SETTLE preserves that balance. Boss and hidden-core battles do not enter unite.
+
+Unite copies each helper's own-battle balance into `PlayerBattleInput.tempLayers` and restores it before content
+installation. This carried ledger is frozen: kills, garrisons, equipment and effect disposal cannot change it.
+Unite results do not report the inherited balance as a new gain.
+
+At the next `enterPrep`, `onPrepStart` converters consume a shared pool containing all temporary sources; any
+unconverted remainder is then discarded. Each new personal battle starts with an empty ledger. Only unite restores
+a carried ledger.
+
+### Salt cannon boarding and landing
+
+MAP10's fixed enemy-side cannon retains its stage stats and −1 taunt. It holds at most one selectable ground
+enemy of weight ≤3 within 1.1 tiles (Eat radius 1.0 plus enemy collision radius 0.1). A speed-5 point projectile
+hits the landing tile's 3×3 grid and releases the passenger within a ±0.2 square onto the device's original
+extraRoute; reboarding is blocked for 0.1 seconds. The first lethal hit leaves 1 HP. The next hit destroys an empty
+cannon without operator kill credit, or fires a final shot and waits for that final shot to land or be removed.
+Only final-projectile cancellation kills the passenger. [ASSUMED] An ordinary cancelled shot leaves the passenger
+inside Eat for the next shot. Excluding sleeping enemies from boarding and clearing displacement unbalance on
+release are also [ASSUMED]. See the [source notes](../research/cannon-projectile-20261120.md).

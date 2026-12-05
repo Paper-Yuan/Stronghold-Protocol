@@ -1,0 +1,598 @@
+﻿CHANGELOG.md
+README.md
+ci-shards.json
+data/assets.json
+data/backups.json
+data/chess.json
+data/items.json
+data/versions/act1autochess-v1_1/bonds.json
+data/versions/act1autochess-v1_1/items.json
+data/versions/act1autochess/bonds.json
+data/versions/act1autochess/items.json
+data/versions/act2autochess-v2_1/bonds.json
+data/versions/act2autochess-v2_1/items.json
+docs/ARCHITECTURE.md
+docs/ASSETS.md
+docs/BALANCE.md
+docs/DATA.md
+docs/DEPLOY.md
+docs/DESIGN.md
+docs/META.md
+docs/PLAYING.md
+docs/SKINS.md
+docs/design/client.md
+docs/design/engine.md
+docs/design/match.md
+docs/design/network.md
+docs/research/02-bonds.md
+package-lock.json
+package.json
+public/css/components.css
+public/css/devices.css
+public/css/emotes.css
+public/css/screens/briefing.css
+public/css/screens/game-panels.css
+public/css/screens/game-shop.css
+public/css/screens/game.css
+public/css/screens/loadout.css
+public/css/screens/lobby.css
+public/css/screens/room.css
+public/css/screens/sweep.css
+public/css/screens/title.css
+public/dev/game-mock.html
+public/dev/game-mock.js
+public/i18n/en.json
+public/i18n/ja.json
+public/i18n/ko.json
+public/i18n/zh-TW.json
+public/js/audio.js
+public/js/battle/runner.js
+public/js/main.js
+public/js/render/app.js
+public/js/render/board3d/scene.js
+public/js/render/drag.js
+public/js/render/fx/kinds.js
+public/js/render/tiles.js
+public/js/render/vfx/system.js
+public/js/render/vfx/wiring.js
+public/js/screens/bandDraft.js
+public/js/screens/briefing.js
+public/js/screens/game.js
+public/js/screens/loadout.js
+public/js/screens/lobby.js
+public/js/screens/room.js
+public/js/screens/settle.js
+public/js/screens/sweep.js
+public/js/screens/title.js
+public/js/ui/bondStrip.js
+public/js/ui/components.js
+public/js/ui/detailPanel.js
+public/js/ui/enemyDrawer.js
+public/js/ui/fallbackField.js
+public/js/ui/fieldHost.js
+public/js/ui/gameComponents.js
+public/js/ui/gameLogic.js
+public/js/ui/gameLogic/phases.js
+public/js/ui/gameLogic/placement.js
+public/js/ui/gameLogic/settings.js
+public/js/ui/gameLogic/shop.js
+public/js/ui/hud.js
+public/js/ui/matchChrome.js
+public/js/ui/richText.js
+public/js/ui/settings.js
+public/js/ui/underframe.js
+public/js/ui/versionPicker.js
+public/js/ui/watchBonds.js
+public/js/versions.js
+server/ai/knowledge.js
+server/lobby.js
+server/match/Match.js
+server/match/PlayerState.js
+server/match/audit.js
+server/match/bondsMeta.js
+server/match/bot.js
+server/match/effectsMeta.js
+server/match/gamedata.js
+server/match/invariants.js
+server/match/match/bossRounds.js
+server/match/match/combat.js
+server/match/match/infra.js
+server/match/match/intents.js
+server/match/match/phases.js
+server/match/match/platform.js
+server/match/match/prep.js
+server/match/match/settle.js
+server/match/match/spDraft.js
+server/match/match/views.js
+server/match/player/basics.js
+server/match/player/diy.js
+server/match/player/pieces.js
+server/match/player/prep.js
+server/match/player/round.js
+server/match/player/views.js
+server/match/waves.js
+server/sim/battle/blocking.js
+server/sim/content/bands/battle.js
+server/sim/content/bonds/core.js
+server/sim/content/devices.js
+server/sim/content/garrisons/battle.js
+server/sim/content/garrisons/meta.js
+server/sim/content/kits/README.md
+server/sim/content/kits/index.js
+server/sim/content/kits/ops/op-chen3.js
+server/sim/content/kits/ops/op-dminon.js
+server/sim/content/kits/ops/op-oxi.js
+server/sim/content/kits/ops/op-tocka.js
+server/sim/content/support/index.js
+shared/constants.js
+shared/protocol.js
+shared/standIn.js
+shared/versions.js
+test/backups.test.js
+test/content/kits_layout.test.js
+test/data-versions.test.js
+test/data.test.js
+test/diy.test.js
+test/docs-consistency.test.js
+test/feedback7-voices.test.js
+test/golden/diy.json
+test/golden/matches.json
+test/lobby-versions.test.js
+test/match/feedback1-gaps.test.js
+test/match/harness.js
+test/ui/bond-scroll.e2e.test.js
+test/ui/devices.e2e.test.js
+test/ui/gameLogic.test.js
+test/ui/issue5-fold-camera.test.js
+test/ui/match-info.test.js
+test/ui/playtest3.test.js
+test/ui/playtest5-ui.test.js
+test/ui/sweep.test.js
+test/ui/text-scale.test.js
+test/ui/turn-popup.test.js
+test/version-assets.test.js
+test/versions-keying.test.js
+tools/ai/llm-knowledge.mjs
+tools/assets/audio.mjs
+tools/assets/coverage.mjs
+tools/assets/versions.mjs
+tools/balance.mjs
+tools/build-data.mjs
+tools/local-extract/scenes.py
+tools/package.mjs
+Auto-merging .gitignore
+Auto-merging CHANGELOG.md
+CONFLICT (content): Merge conflict in CHANGELOG.md
+Auto-merging README.md
+CONFLICT (content): Merge conflict in README.md
+Auto-merging ci-shards.json
+CONFLICT (content): Merge conflict in ci-shards.json
+Auto-merging data/assets.json
+CONFLICT (content): Merge conflict in data/assets.json
+Auto-merging data/backups.json
+CONFLICT (content): Merge conflict in data/backups.json
+Auto-merging data/chess.json
+CONFLICT (content): Merge conflict in data/chess.json
+Auto-merging data/items.json
+CONFLICT (content): Merge conflict in data/items.json
+Auto-merging data/versions/act1autochess-v1_1/bonds.json
+CONFLICT (content): Merge conflict in data/versions/act1autochess-v1_1/bonds.json
+Auto-merging data/versions/act1autochess-v1_1/items.json
+CONFLICT (content): Merge conflict in data/versions/act1autochess-v1_1/items.json
+Auto-merging data/versions/act1autochess/bonds.json
+CONFLICT (content): Merge conflict in data/versions/act1autochess/bonds.json
+Auto-merging data/versions/act1autochess/items.json
+CONFLICT (content): Merge conflict in data/versions/act1autochess/items.json
+Auto-merging data/versions/act2autochess-v2_1/bonds.json
+CONFLICT (content): Merge conflict in data/versions/act2autochess-v2_1/bonds.json
+Auto-merging data/versions/act2autochess-v2_1/items.json
+CONFLICT (content): Merge conflict in data/versions/act2autochess-v2_1/items.json
+Auto-merging docs/AI-STRATEGY.md
+Auto-merging docs/ARCHITECTURE.md
+CONFLICT (content): Merge conflict in docs/ARCHITECTURE.md
+Auto-merging docs/ASSETS.md
+CONFLICT (content): Merge conflict in docs/ASSETS.md
+Auto-merging docs/BALANCE.md
+CONFLICT (content): Merge conflict in docs/BALANCE.md
+Auto-merging docs/DATA.md
+CONFLICT (content): Merge conflict in docs/DATA.md
+Auto-merging docs/DEPLOY.md
+CONFLICT (content): Merge conflict in docs/DEPLOY.md
+Auto-merging docs/DESIGN.md
+CONFLICT (content): Merge conflict in docs/DESIGN.md
+Auto-merging docs/META.md
+CONFLICT (content): Merge conflict in docs/META.md
+Auto-merging docs/PLAYING.md
+CONFLICT (content): Merge conflict in docs/PLAYING.md
+Auto-merging docs/SKINS.md
+CONFLICT (content): Merge conflict in docs/SKINS.md
+Auto-merging docs/design/client.md
+CONFLICT (content): Merge conflict in docs/design/client.md
+Auto-merging docs/design/engine.md
+CONFLICT (content): Merge conflict in docs/design/engine.md
+Auto-merging docs/design/match.md
+CONFLICT (content): Merge conflict in docs/design/match.md
+Auto-merging docs/design/network.md
+CONFLICT (content): Merge conflict in docs/design/network.md
+Auto-merging docs/design/vfx-format.md
+Auto-merging docs/history/0.3.3.md
+Auto-merging docs/research/00-INDEX.md
+Auto-merging docs/research/02-bonds.md
+CONFLICT (content): Merge conflict in docs/research/02-bonds.md
+Auto-merging docs/research/09-ux-official.md
+Auto-merging docs/research/versions/blackboard-review.json
+Auto-merging package-lock.json
+CONFLICT (content): Merge conflict in package-lock.json
+Auto-merging package.json
+CONFLICT (content): Merge conflict in package.json
+Auto-merging public/css/components.css
+CONFLICT (content): Merge conflict in public/css/components.css
+Auto-merging public/css/devices.css
+CONFLICT (content): Merge conflict in public/css/devices.css
+Auto-merging public/css/emotes.css
+CONFLICT (content): Merge conflict in public/css/emotes.css
+Auto-merging public/css/screens/briefing.css
+CONFLICT (content): Merge conflict in public/css/screens/briefing.css
+Auto-merging public/css/screens/draft.css
+Auto-merging public/css/screens/game-panels.css
+CONFLICT (content): Merge conflict in public/css/screens/game-panels.css
+Auto-merging public/css/screens/game-shop.css
+CONFLICT (content): Merge conflict in public/css/screens/game-shop.css
+Auto-merging public/css/screens/game.css
+CONFLICT (content): Merge conflict in public/css/screens/game.css
+Auto-merging public/css/screens/loadout.css
+CONFLICT (content): Merge conflict in public/css/screens/loadout.css
+Auto-merging public/css/screens/lobby.css
+CONFLICT (content): Merge conflict in public/css/screens/lobby.css
+Auto-merging public/css/screens/protocol-boot.css
+Auto-merging public/css/screens/result.css
+Auto-merging public/css/screens/room.css
+CONFLICT (content): Merge conflict in public/css/screens/room.css
+Auto-merging public/css/screens/sweep.css
+CONFLICT (content): Merge conflict in public/css/screens/sweep.css
+Auto-merging public/css/screens/title.css
+CONFLICT (content): Merge conflict in public/css/screens/title.css
+Auto-merging public/css/theme.css
+Auto-merging public/dev/game-mock.html
+CONFLICT (content): Merge conflict in public/dev/game-mock.html
+Auto-merging public/dev/game-mock.js
+CONFLICT (content): Merge conflict in public/dev/game-mock.js
+Auto-merging public/dev/render-demo.js
+Auto-merging public/i18n/en.json
+CONFLICT (content): Merge conflict in public/i18n/en.json
+Auto-merging public/i18n/ja.json
+CONFLICT (content): Merge conflict in public/i18n/ja.json
+Auto-merging public/i18n/ko.json
+CONFLICT (content): Merge conflict in public/i18n/ko.json
+Auto-merging public/i18n/zh-TW.json
+CONFLICT (content): Merge conflict in public/i18n/zh-TW.json
+Auto-merging public/index.html
+Auto-merging public/js/assets.js
+Auto-merging public/js/audio.js
+CONFLICT (content): Merge conflict in public/js/audio.js
+Auto-merging public/js/battle/runner.js
+CONFLICT (content): Merge conflict in public/js/battle/runner.js
+Auto-merging public/js/battle/simHost.js
+Auto-merging public/js/battle/simWorkerRuntime.js
+Auto-merging public/js/data.js
+Auto-merging public/js/main.js
+CONFLICT (content): Merge conflict in public/js/main.js
+Auto-merging public/js/render/app.js
+CONFLICT (content): Merge conflict in public/js/render/app.js
+Auto-merging public/js/render/app/info.js
+Auto-merging public/js/render/board3d/layout.js
+Auto-merging public/js/render/board3d/load.js
+Auto-merging public/js/render/board3d/scene.js
+CONFLICT (content): Merge conflict in public/js/render/board3d/scene.js
+Auto-merging public/js/render/drag.js
+CONFLICT (content): Merge conflict in public/js/render/drag.js
+Auto-merging public/js/render/fx/kinds.js
+CONFLICT (content): Merge conflict in public/js/render/fx/kinds.js
+Auto-merging public/js/render/impostor.js
+Auto-merging public/js/render/projection.js
+Auto-merging public/js/render/spine.js
+Auto-merging public/js/render/tiles.js
+CONFLICT (content): Merge conflict in public/js/render/tiles.js
+Auto-merging public/js/render/vfx/effect.js
+Auto-merging public/js/render/vfx/glsl.js
+Auto-merging public/js/render/vfx/skills.js
+Auto-merging public/js/render/vfx/system.js
+CONFLICT (content): Merge conflict in public/js/render/vfx/system.js
+Auto-merging public/js/render/vfx/wiring.js
+CONFLICT (content): Merge conflict in public/js/render/vfx/wiring.js
+Auto-merging public/js/screens/bandDraft.js
+CONFLICT (content): Merge conflict in public/js/screens/bandDraft.js
+Auto-merging public/js/screens/briefing.js
+CONFLICT (content): Merge conflict in public/js/screens/briefing.js
+Auto-merging public/js/screens/diy.js
+Auto-merging public/js/screens/game.js
+CONFLICT (content): Merge conflict in public/js/screens/game.js
+Auto-merging public/js/screens/loadout.js
+CONFLICT (content): Merge conflict in public/js/screens/loadout.js
+Auto-merging public/js/screens/lobby.js
+CONFLICT (content): Merge conflict in public/js/screens/lobby.js
+Auto-merging public/js/screens/room.js
+CONFLICT (content): Merge conflict in public/js/screens/room.js
+Auto-merging public/js/screens/settle.js
+CONFLICT (content): Merge conflict in public/js/screens/settle.js
+Auto-merging public/js/screens/stats.js
+Auto-merging public/js/screens/sweep.js
+CONFLICT (content): Merge conflict in public/js/screens/sweep.js
+Auto-merging public/js/screens/title.js
+CONFLICT (content): Merge conflict in public/js/screens/title.js
+Auto-merging public/js/store.js
+Auto-merging public/js/ui/bondStrip.js
+CONFLICT (content): Merge conflict in public/js/ui/bondStrip.js
+Auto-merging public/js/ui/components.js
+CONFLICT (content): Merge conflict in public/js/ui/components.js
+Auto-merging public/js/ui/detailPanel.js
+CONFLICT (content): Merge conflict in public/js/ui/detailPanel.js
+Auto-merging public/js/ui/enemyDrawer.js
+CONFLICT (content): Merge conflict in public/js/ui/enemyDrawer.js
+Auto-merging public/js/ui/equipReplace.js
+Auto-merging public/js/ui/facing.js
+Auto-merging public/js/ui/fallbackField.js
+CONFLICT (content): Merge conflict in public/js/ui/fallbackField.js
+Auto-merging public/js/ui/fieldHost.js
+CONFLICT (content): Merge conflict in public/js/ui/fieldHost.js
+Auto-merging public/js/ui/gameActions.js
+Auto-merging public/js/ui/gameComponents.js
+CONFLICT (content): Merge conflict in public/js/ui/gameComponents.js
+Auto-merging public/js/ui/gameLogic.js
+CONFLICT (content): Merge conflict in public/js/ui/gameLogic.js
+Auto-merging public/js/ui/gameLogic/bonds.js
+Auto-merging public/js/ui/gameLogic/camera.js
+Auto-merging public/js/ui/gameLogic/phases.js
+CONFLICT (content): Merge conflict in public/js/ui/gameLogic/phases.js
+Auto-merging public/js/ui/gameLogic/placement.js
+CONFLICT (content): Merge conflict in public/js/ui/gameLogic/placement.js
+Auto-merging public/js/ui/gameLogic/settings.js
+CONFLICT (content): Merge conflict in public/js/ui/gameLogic/settings.js
+Auto-merging public/js/ui/gameLogic/shop.js
+CONFLICT (content): Merge conflict in public/js/ui/gameLogic/shop.js
+Auto-merging public/js/ui/guide.js
+Auto-merging public/js/ui/hud.js
+CONFLICT (content): Merge conflict in public/js/ui/hud.js
+Auto-merging public/js/ui/loadoutSync.js
+Auto-merging public/js/ui/matchChrome.js
+CONFLICT (content): Merge conflict in public/js/ui/matchChrome.js
+Auto-merging public/js/ui/matchEnemies.js
+Auto-merging public/js/ui/operatorVoice.js
+Auto-merging public/js/ui/pluginPanel.js
+Auto-merging public/js/ui/richText.js
+CONFLICT (content): Merge conflict in public/js/ui/richText.js
+Auto-merging public/js/ui/settings.js
+CONFLICT (content): Merge conflict in public/js/ui/settings.js
+Auto-merging public/js/ui/shopBar.js
+Auto-merging public/js/ui/teamPanel.js
+Auto-merging public/js/ui/underframe.js
+CONFLICT (content): Merge conflict in public/js/ui/underframe.js
+Auto-merging public/js/ui/versionPicker.js
+CONFLICT (content): Merge conflict in public/js/ui/versionPicker.js
+Auto-merging public/js/ui/watchBonds.js
+CONFLICT (content): Merge conflict in public/js/ui/watchBonds.js
+Auto-merging public/js/versions.js
+CONFLICT (content): Merge conflict in public/js/versions.js
+Auto-merging server/ai/knowledge.js
+CONFLICT (content): Merge conflict in server/ai/knowledge.js
+Auto-merging server/http/routes.js
+Auto-merging server/lobby.js
+CONFLICT (content): Merge conflict in server/lobby.js
+Auto-merging server/match/Match.js
+CONFLICT (content): Merge conflict in server/match/Match.js
+Auto-merging server/match/PlayerState.js
+CONFLICT (content): Merge conflict in server/match/PlayerState.js
+Auto-merging server/match/audit.js
+CONFLICT (content): Merge conflict in server/match/audit.js
+Auto-merging server/match/bondsMeta.js
+CONFLICT (content): Merge conflict in server/match/bondsMeta.js
+Auto-merging server/match/bot.js
+CONFLICT (content): Merge conflict in server/match/bot.js
+Auto-merging server/match/builtinMeta.js
+Auto-merging server/match/effectsMeta.js
+CONFLICT (content): Merge conflict in server/match/effectsMeta.js
+Auto-merging server/match/fields.js
+Auto-merging server/match/finalAssault.js
+Auto-merging server/match/gamedata.js
+CONFLICT (content): Merge conflict in server/match/gamedata.js
+Auto-merging server/match/invariants.js
+CONFLICT (content): Merge conflict in server/match/invariants.js
+Auto-merging server/match/match/bossRounds.js
+CONFLICT (content): Merge conflict in server/match/match/bossRounds.js
+Auto-merging server/match/match/clientCombat.js
+Auto-merging server/match/match/combat.js
+CONFLICT (content): Merge conflict in server/match/match/combat.js
+Auto-merging server/match/match/infra.js
+CONFLICT (content): Merge conflict in server/match/match/infra.js
+Auto-merging server/match/match/intents.js
+CONFLICT (content): Merge conflict in server/match/match/intents.js
+Auto-merging server/match/match/phases.js
+CONFLICT (content): Merge conflict in server/match/match/phases.js
+Auto-merging server/match/match/platform.js
+CONFLICT (content): Merge conflict in server/match/match/platform.js
+Auto-merging server/match/match/prep.js
+CONFLICT (content): Merge conflict in server/match/match/prep.js
+Auto-merging server/match/match/settle.js
+CONFLICT (content): Merge conflict in server/match/match/settle.js
+Auto-merging server/match/match/spDraft.js
+CONFLICT (content): Merge conflict in server/match/match/spDraft.js
+Auto-merging server/match/match/testCommands.js
+Auto-merging server/match/match/views.js
+CONFLICT (content): Merge conflict in server/match/match/views.js
+Auto-merging server/match/match/watch.js
+Auto-merging server/match/player/acquire.js
+Auto-merging server/match/player/basics.js
+CONFLICT (content): Merge conflict in server/match/player/basics.js
+Auto-merging server/match/player/diy.js
+CONFLICT (content): Merge conflict in server/match/player/diy.js
+Auto-merging server/match/player/economy.js
+Auto-merging server/match/player/items.js
+Auto-merging server/match/player/pieces.js
+CONFLICT (content): Merge conflict in server/match/player/pieces.js
+Auto-merging server/match/player/placement.js
+Auto-merging server/match/player/prep.js
+CONFLICT (content): Merge conflict in server/match/player/prep.js
+Auto-merging server/match/player/round.js
+CONFLICT (content): Merge conflict in server/match/player/round.js
+Auto-merging server/match/player/views.js
+CONFLICT (content): Merge conflict in server/match/player/views.js
+Auto-merging server/match/unite.js
+Auto-merging server/match/waves.js
+CONFLICT (content): Merge conflict in server/match/waves.js
+Auto-merging server/sim/Battle.js
+Auto-merging server/sim/ai.js
+Auto-merging server/sim/battle/blocking.js
+CONFLICT (content): Merge conflict in server/sim/battle/blocking.js
+Auto-merging server/sim/battle/deploy.js
+Auto-merging server/sim/battle/economy.js
+Auto-merging server/sim/battle/lifecycle.js
+Auto-merging server/sim/battle/players.js
+Auto-merging server/sim/content/bands/battle.js
+CONFLICT (content): Merge conflict in server/sim/content/bands/battle.js
+Auto-merging server/sim/content/bands/meta.js
+Auto-merging server/sim/content/bonds/addon/battle.js
+Auto-merging server/sim/content/bonds/addon/meta.js
+Auto-merging server/sim/content/bonds/core.js
+CONFLICT (content): Merge conflict in server/sim/content/bonds/core.js
+Auto-merging server/sim/content/bosses.js
+Auto-merging server/sim/content/devices.js
+CONFLICT (content): Merge conflict in server/sim/content/devices.js
+Auto-merging server/sim/content/enemies/archetypes.js
+Auto-merging server/sim/content/garrisons/battle.js
+CONFLICT (content): Merge conflict in server/sim/content/garrisons/battle.js
+Auto-merging server/sim/content/garrisons/meta.js
+CONFLICT (content): Merge conflict in server/sim/content/garrisons/meta.js
+Auto-merging server/sim/content/kits/README.md
+CONFLICT (content): Merge conflict in server/sim/content/kits/README.md
+Auto-merging server/sim/content/kits/index.js
+CONFLICT (content): Merge conflict in server/sim/content/kits/index.js
+Auto-merging server/sim/content/kits/ops/op-chen3.js
+CONFLICT (content): Merge conflict in server/sim/content/kits/ops/op-chen3.js
+Auto-merging server/sim/content/kits/ops/op-dminon.js
+CONFLICT (add/add): Merge conflict in server/sim/content/kits/ops/op-dminon.js
+Auto-merging server/sim/content/kits/ops/op-oxi.js
+CONFLICT (add/add): Merge conflict in server/sim/content/kits/ops/op-oxi.js
+Auto-merging server/sim/content/kits/ops/op-tocka.js
+CONFLICT (add/add): Merge conflict in server/sim/content/kits/ops/op-tocka.js
+Auto-merging server/sim/content/support/index.js
+CONFLICT (content): Merge conflict in server/sim/content/support/index.js
+Auto-merging server/sim/content/support/meta.js
+Auto-merging server/sim/simdata.js
+Auto-merging server/sim/skills.js
+Auto-merging server/sim/snapshot.js
+Auto-merging server/sim/targeting.js
+Auto-merging server/sim/units.js
+Auto-merging shared/constants.js
+CONFLICT (content): Merge conflict in shared/constants.js
+Auto-merging shared/plugins/identity.js
+Auto-merging shared/plugins/rules.js
+Auto-merging shared/plugins/skillSpec.js
+Auto-merging shared/plugins/theme.js
+Auto-merging shared/protocol.js
+CONFLICT (content): Merge conflict in shared/protocol.js
+Auto-merging shared/standIn.js
+CONFLICT (content): Merge conflict in shared/standIn.js
+Auto-merging shared/versions.js
+CONFLICT (content): Merge conflict in shared/versions.js
+Auto-merging test/backups.test.js
+CONFLICT (content): Merge conflict in test/backups.test.js
+Auto-merging test/build-data-refresh.test.js
+Auto-merging test/content/bands.test.js
+Auto-merging test/content/bonds_core.test.js
+Auto-merging test/content/items.test.js
+Auto-merging test/content/kits_layout.test.js
+CONFLICT (content): Merge conflict in test/content/kits_layout.test.js
+Auto-merging test/data-versions.test.js
+CONFLICT (content): Merge conflict in test/data-versions.test.js
+Auto-merging test/data.test.js
+CONFLICT (content): Merge conflict in test/data.test.js
+Auto-merging test/diy.test.js
+CONFLICT (content): Merge conflict in test/diy.test.js
+Auto-merging test/docs-consistency.test.js
+CONFLICT (content): Merge conflict in test/docs-consistency.test.js
+Auto-merging test/feedback7-voices.test.js
+CONFLICT (content): Merge conflict in test/feedback7-voices.test.js
+Auto-merging test/golden/diy.json
+CONFLICT (content): Merge conflict in test/golden/diy.json
+Auto-merging test/golden/matches.json
+CONFLICT (content): Merge conflict in test/golden/matches.json
+Auto-merging test/i18n-packs.test.js
+Auto-merging test/lobby-versions.test.js
+CONFLICT (content): Merge conflict in test/lobby-versions.test.js
+Auto-merging test/lobby.test.js
+Auto-merging test/match/connection.test.js
+Auto-merging test/match/feedback1-gaps.test.js
+CONFLICT (content): Merge conflict in test/match/feedback1-gaps.test.js
+Auto-merging test/match/feedback1-placement.test.js
+Auto-merging test/match/fuzz.test.js
+Auto-merging test/match/harness.js
+CONFLICT (content): Merge conflict in test/match/harness.js
+Auto-merging test/package.test.js
+Auto-merging test/render/board3d-extract.test.js
+Auto-merging test/ui/audio.test.js
+Auto-merging test/ui/band-draft-badges.test.js
+Auto-merging test/ui/bandDraft.test.js
+Auto-merging test/ui/bond-scroll.e2e.test.js
+CONFLICT (content): Merge conflict in test/ui/bond-scroll.e2e.test.js
+Auto-merging test/ui/devices.e2e.test.js
+CONFLICT (content): Merge conflict in test/ui/devices.e2e.test.js
+Auto-merging test/ui/feedback1-gaps.test.js
+Auto-merging test/ui/gameLogic.test.js
+CONFLICT (content): Merge conflict in test/ui/gameLogic.test.js
+Auto-merging test/ui/issue5-fold-camera.test.js
+CONFLICT (content): Merge conflict in test/ui/issue5-fold-camera.test.js
+Auto-merging test/ui/issue602-deploy-fold.test.js
+Auto-merging test/ui/loadout-cards.test.js
+Auto-merging test/ui/lobby-hub.e2e.test.js
+Auto-merging test/ui/lobby-hub.test.js
+Auto-merging test/ui/localArt.test.js
+Auto-merging test/ui/match-info.test.js
+CONFLICT (content): Merge conflict in test/ui/match-info.test.js
+Auto-merging test/ui/match-topbar.test.js
+Auto-merging test/ui/morph-bonds.test.js
+Auto-merging test/ui/playtest3.test.js
+CONFLICT (content): Merge conflict in test/ui/playtest3.test.js
+Auto-merging test/ui/playtest5-ui.test.js
+CONFLICT (content): Merge conflict in test/ui/playtest5-ui.test.js
+Auto-merging test/ui/plugins-sandbox.e2e.test.js
+Auto-merging test/ui/protocol-boot.test.js
+Auto-merging test/ui/room-cards.e2e.test.js
+Auto-merging test/ui/seat-art.test.js
+Auto-merging test/ui/settle.test.js
+Auto-merging test/ui/standin-ui.test.js
+Auto-merging test/ui/sweep.test.js
+CONFLICT (content): Merge conflict in test/ui/sweep.test.js
+Auto-merging test/ui/text-scale.test.js
+CONFLICT (content): Merge conflict in test/ui/text-scale.test.js
+Auto-merging test/ui/turn-popup.test.js
+CONFLICT (content): Merge conflict in test/ui/turn-popup.test.js
+Auto-merging test/ui/ui-leftovers-3533.test.js
+Auto-merging test/ui/version-icon-lookups.test.js
+Auto-merging test/ui/version-vote.test.js
+Auto-merging test/ui/versions.test.js
+Auto-merging test/ui/watch-bonds.test.js
+Auto-merging test/version-assets.test.js
+CONFLICT (content): Merge conflict in test/version-assets.test.js
+Auto-merging test/versions-bb-audit.test.js
+Auto-merging test/versions-keying.test.js
+CONFLICT (content): Merge conflict in test/versions-keying.test.js
+Auto-merging tools/ai/llm-knowledge.mjs
+CONFLICT (content): Merge conflict in tools/ai/llm-knowledge.mjs
+Auto-merging tools/assets/audio.mjs
+CONFLICT (content): Merge conflict in tools/assets/audio.mjs
+Auto-merging tools/assets/coverage.mjs
+CONFLICT (content): Merge conflict in tools/assets/coverage.mjs
+Auto-merging tools/assets/plan.mjs
+Auto-merging tools/assets/versions.mjs
+CONFLICT (content): Merge conflict in tools/assets/versions.mjs
+Auto-merging tools/balance.mjs
+CONFLICT (content): Merge conflict in tools/balance.mjs
+Auto-merging tools/build-data.mjs
+CONFLICT (content): Merge conflict in tools/build-data.mjs
+Auto-merging tools/fetch-assets.mjs
+Auto-merging tools/golden.mjs
+Auto-merging tools/local-extract/scenes.py
+CONFLICT (content): Merge conflict in tools/local-extract/scenes.py
+Auto-merging tools/package.mjs
+CONFLICT (content): Merge conflict in tools/package.mjs
+Auto-merging tools/versions/act2autochess.mjs

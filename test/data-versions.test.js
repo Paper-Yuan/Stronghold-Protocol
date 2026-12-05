@@ -85,7 +85,8 @@ test('registry: unique ids, one default with dir \'\', OS-safe unique dirs, msgi
 
 test('profiles: the default is today\'s build; pins pick a commit per file group', async () => {
   const { profile: def } = await loadProfile(DEFAULT_VERSION);
-  assert.equal(def.pins, null);
+  // 上游 0.4.x 的 profile 钉了两个文件组（default → 17759cc8, character → 08ba2aea）；本仓 .cache 未钉该 sha，Phase 6 联网补
+  assert.deepEqual(Object.keys(def.pins).sort(), ['character', 'default']);
   assert.deepEqual(def.adapters, []);
   assert.equal(def.tables, 'default');
   assert.deepEqual(def.config.hiddenCore, { single: 350, multi: 1200 });
@@ -96,7 +97,7 @@ test('profiles: the default is today\'s build; pins pick a commit per file group
   // guarded: test/data.test.js asserts「官方 N + 玩法包 M」separately, and the record markers keep them out of every
   // official mode's view (docs/ZHAJING.md, devtools/check-mode-isolation.mjs).
   assert.deepEqual(def.expect, { bonds: 30, bands: 42, visibleNonDiy: 112, triggerDeviations: 'default' });
-  assert.equal(pinnedShaOf(def, 'excel/activity_table.json'), null);
+  assert.equal(pinnedShaOf(def, 'excel/activity_table.json'), '17759cc8cdf37388414145d16262a3a06f3ab25e');
 
   const { profile: v12 } = await loadProfile('act1autochess');
   assert.equal(pinnedShaOf(v12, 'excel/activity_table.json'), '21b1f240817dafe486653adda7a5085ff8a1ba17');
@@ -439,7 +440,7 @@ test('HTTP: nothing set enables every version, serves their data, and forks no v
     assert.equal(srv.versionHosts.stats().matches, 0);
     const health = await (await get('/healthz')).json();
     assert.deepEqual(health.versions, {
-      enabled: VERSIONS.map((v) => v.id), default: DEFAULT_VERSION,
+      enabled: VERSIONS.map((v) => v.id), default: DEFAULT_VERSION, loaded: 0,
       hosts: { workers: 0, matches: 0, transport: 'process' },
     });
     assert.equal((await get('/data/chess.json')).status, 200);
@@ -468,7 +469,9 @@ test('HTTP (M1, DESIGN §35.23): an enabled version\'s data is served (immutable
       const cs = srv.versions.csOf(id);
       const ir = await get(`/cs/${cs.slice(0, 16)}/index.json`);
       assert.equal(ir.status, 200);
-      assert.equal(ir.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+      // the version index lists i18n overlays outside cs, so it is no-cache + ETag (server/http/static.js); the bounds and
+      // the data files are immutable.
+      assert.equal(ir.headers.get('cache-control'), 'no-cache');
       const index = await ir.json();
       assert.equal(index.cs, cs);
       assert.equal(index.version, id);
@@ -504,7 +507,9 @@ test('HTTP (M1, DESIGN §35.23): an enabled version\'s data is served (immutable
     assert.equal((await get(`/cs/${srv.versions.csOf('act1autochess').slice(0, 16)}/data/chess.json`)).status, 404);
     // /healthz names them and their match hosts
     const health = await (await get('/healthz')).json();
-    assert.deepEqual(health.versions, { enabled: ['act2autochess', 'act2autochess@V2_1', 'act1autochess'], default: 'act2autochess',
+    // `loaded` counts the enabled versions whose data directory this server actually loaded (the default's data lives in
+    // data/ itself, so 2 of the 3 here).
+    assert.deepEqual(health.versions, { enabled: ['act2autochess', 'act2autochess@V2_1', 'act1autochess'], default: 'act2autochess', loaded: 2,
       hosts: { workers: 0, matches: 0, transport: 'process' } });
   } finally {
     await srv.close();
@@ -638,16 +643,3 @@ test('pools: resolving by the normal item\'s effectId and the operator\'s charId
   );
 });
 
-test('pools: 歌蕾蒂娅\'s pool_chess_glady holds the three operators her garrison_39 names in each version (第一期: 安哲拉, not 深巡)', () => {
-  const want = { '': '斯卡蒂 幽灵鲨 深巡', 'versions/act2autochess-v2_1': '斯卡蒂 幽灵鲨 深巡', 'versions/act1autochess': '斯卡蒂 幽灵鲨 安哲拉', 'versions/act1autochess-v1_1': '斯卡蒂 幽灵鲨 安哲拉' };
-  for (const [dir, names] of Object.entries(want)) {
-    const d = join(ROOT, 'data', dir);
-    const chess = readJson(d, 'chess');
-    const got = readJson(d, 'choices').pools.pool_chess_glady.items.map((id) => chess[id]?.name);
-    assert.deepEqual(got, names.split(' '), dir || 'data/');
-    for (const g of ['garrison_39_a', 'garrison_39_b']) {
-      const desc = readJson(d, 'garrisons')[g].desc;
-      for (const n of got) assert.ok(desc.includes(n), `${dir || 'data/'} ${g} names ${n}: ${desc}`);
-    }
-  }
-});

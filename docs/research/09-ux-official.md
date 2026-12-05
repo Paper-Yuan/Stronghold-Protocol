@@ -73,7 +73,7 @@ Evidence was extracted to the scratchpad `research2/`: guide pages, video frames
 | Equipment | Dragged onto a unit (board or bench). No direction step. A third item opens the equip-replace dialog (`UseEquipUp { charChessInstId, equipChessInstId, isChangeEquip, unloadInstId }`). | DATA |
 | Arts (画卷 / 教鞭 / 神秘顾客) | Dragged onto a map tile. `UseMagicUp` carries `unitPositionInfo` including `direction`, so an Art also gets the direction step. For 画卷 (range `1-1`) the direction picks **which neighbouring tile** is "in front" and copied. | DATA + ASSUMED (wheel shown for Arts) |
 | Range preview elsewhere | The shop card and detail panel "攻击范围" show a mini-grid (facing RIGHT). On the board the rotated range appears only in the wheel and on the selected unit. | DATA + VIDEO |
-| Facing indicator | While not selected, an orange wedge "›" on the unit's ground ring points in the facing direction (prep and combat). The model is Front for RIGHT and DOWN, Front mirrored for LEFT, and Back for UP when a Back model exists. | VIDEO + DATA (ASSETS.md) |
+| Facing indicator | While not selected, an orange wedge "›" on the unit's ground ring points in the facing direction (prep and combat). The model is Front for RIGHT and DOWN, Front mirrored for LEFT, and Back for UP when a Back model exists. In combat the **model** also turns toward the target of each attack when that attack starts (mirror, and Front ⇄ Back for a target above / below, over `FaceSwitcher._switchTime` 0.15 game s) and keeps that facing until the next attack starts — not when the attack ends or the target dies; the deploy direction, its range and the wedge do not move (display only; DESIGN §37.329, PR #730). | VIDEO + DATA (ASSETS.md); turn: the maintainer's recordings (PR #730, 2026-10-21) + client data (research 10) |
 | Final Assault, right side | The right-hand player's board is **mirrored left↔right**: `ConvertChessPositionInfoToBossMap` [DATA]; "分到右边只是把你的场地镜像翻转了过来，本来的蓝门方向和接敌方向并不会变" [COMM NGA t45645958]. Mapping: col `c → 20−c`, RIGHT↔LEFT, UP and DOWN unchanged. FA prep takes place on your own half of the shared field (camera `right_boss_prepare_camera_param (5.93,−6.68,−2.46,1)`), with the same wheel. | DATA + COMM |
 
 ---
@@ -152,7 +152,7 @@ Evidence was extracted to the scratchpad `research2/`: guide pages, video frames
 **Waiting and phases [DATA][VIDEO]:**
 - Bottom tips (`panel_bottom_tips`): `TIP_WAIT_FINISH` = **"⌛ 作战结束，等待队友完成作战"**, plus `TIP_READY`, `TIP_HAND_FULL` and `TIP_HAND_OVERFLOW`.
 - Bahamut screenshots after combat show only that pill, with **no** view switcher. Finished teammates show ✓ and fighting ones show •••.
-- Round result dialog: "作战结束" + "全员无伤！" (perfect), or "生命值减少" plus an LP loss.
+- Round result dialog: "作战结束" + "完美作战！" (perfect), or "生命值减少" plus an LP loss. (Corrected 2026-11-30, DESIGN §37.404: this line first read "全员无伤！", which no official recording shows — every period's result box reads 完美作战！.)
 - HUD phase capsule: 休息一下 / 开始作战 / 联防开始.
 - `battle_waiting_dialog` reads "模拟即将继续 / 正在等待当前阶段结束……" (reconnect or late join).
 - Elimination: `self_dead_dialog` has KEEP_WATCH and QUIT_GAME options, and auto-observe via `DeadAutoObUp`/`DeadAutoObDn { obIndex, state, preparation }`.

@@ -21,7 +21,8 @@ export class PlayerPrep {
   /**
    * g.reward {idx}: the pick of the first queued offer (promotion reward, a strategy's special refresh, an item offer).
    * A pick is a 招募 like a purchase: a full regular hand refuses it, also when it would complete a merge (PRTS
-   * 卫戍协议/帮助 §手牌区, see buy; GitHub #82).
+   * 卫戍协议/帮助 §手牌区, see buy; GitHub #82). Refused once the player is ready; an offer left unpicked lapses at its
+   * due prep's end (PlayerState.lapseOffers, DESIGN §37.339).
    */
   pickReward(idx) {
     const g = this._gate(); if (g) return g;
@@ -30,14 +31,14 @@ export class PlayerPrep {
     if (!Number.isInteger(idx) || idx < 0 || idx >= offer.slots.length) return fail(ERR.BAD_TARGET);
     const slot = offer.slots[idx];
     if (!slot || slot.sold) return fail(ERR.SOLD_OUT);
-    const handFull = freeSlot(this.hand) < 0;
+    const handFull = this.equipHand ? this.handSlot(slot.kind) < 0 : freeSlot(this.hand) < 0;
     if (slot.kind === 'item') {
       if (!this.gd.item(slot.id)) return fail(ERR.BAD_TARGET);
       // Already displayed equipment rewards survive stock exhaustion (#624, maintainer 2026-10-14).
       if (handFull) return fail(ERR.HAND_FULL);
     } else if (slot.kind === 'chess') {
       const rec = this.gd.chess(slot.id);
-      if (!rec || (rec.isDiy && !rec.diyFor)) return fail(ERR.BAD_TARGET);
+      if (!rec || (rec.isDiy && !rec.diyFor) || this.m.chessExcluded(rec)) return fail(ERR.BAD_TARGET);
       // Owner decision 2026-10-11 (#498): already displayed operator rewards survive stock exhaustion.
       // acquireChess records the deficit. Displayed item rewards do the same (acquireItem displayed).
       if (handFull) return fail(ERR.HAND_FULL);
@@ -45,7 +46,15 @@ export class PlayerPrep {
     const price = Number.isFinite(slot.price) && slot.price > 0 ? Math.trunc(slot.price) : 0;
     if (price > this.funds) return fail(ERR.NO_FUNDS);
     slot.sold = true;
-    this.offers.shift();
+    // A pick-one offer closes immediately (every existing caller). `picks` > 1 (规程 促销券 golden: 2 of 6) stays
+    // until that many slots are taken. Absent `picks` keeps today's shift-before-acquire order.
+    const multi = Number.isInteger(offer.picks) && offer.picks > 1;
+    if (multi) {
+      offer.taken = (offer.taken || 0) + 1;
+      if (offer.taken >= offer.picks || offer.slots.every((s) => s.sold)) this.offers.shift();
+    } else {
+      this.offers.shift();
+    }
     if (price > 0) this.spend(price);
     if (slot.kind === 'item') {
       const gained = this.acquireItem(slot.id, { source: 'reward', displayed: true });
@@ -70,11 +79,16 @@ export class PlayerPrep {
     if (this.m.phase !== PHASE.PREP) return fail(ERR.WRONG_PHASE);
     if (on && this.personalChoice) return fail(ERR.BAD_TARGET, '请先完成教鞭选择'); // i18n-ignore: developer error detail
     if (on && this.gd.annihilation && relicDraft(this)) return fail(ERR.BAD_TARGET, '请先完成藏品选择'); // i18n-ignore: developer error detail
-    if (on && !this.tempEmpty) return fail(ERR.TEMP_NOT_EMPTY);
+    if (on && this.commandDrafts?.length) return fail(ERR.BAD_TARGET, 'command choice pending');
+    if (on && this.tempBlocksReady) return fail(ERR.TEMP_NOT_EMPTY);
     if (this.ready === !!on) return OK;
     this.ready = !!on;
-    // un-ready: the player can act again, so what overflowed while it was ready is due at this prep's deadline
-    if (!on) for (const p of this.temp) if (p && this.tempDue(p) > this.prepsEnded) this._tempDue.set(p.uid, this.prepsEnded);
+    // un-ready: the player can act again, so what overflowed — or was offered — while it was ready is due at this
+    // prep's deadline (tempDue, offerDue)
+    if (!on) {
+      for (const p of this.tempPieces()) if (this.tempDue(p) > this.prepsEnded) this._tempDue.set(p.uid, this.prepsEnded);
+      for (const o of this.offers) if (this.offerDue(o) > this.prepsEnded) o.due = this.prepsEnded;
+    }
     this.dirty();
     this.m.onReadyChanged(this);
     return OK;
@@ -88,6 +102,7 @@ export class PlayerPrep {
    * for the next prep.
    */
   resolveTemp() {
+    if (this.equipHand) return this._resolveStash();
     let changed = false;
     for (let i = 0; i < this.temp.length; i++) {
       const p = this.temp[i];

@@ -3,7 +3,11 @@
 //   助力 deputShip  onPrepEnd: every currently active bond +`layer` (tier 2 = 3 助力 by name or elite state:
 //                  +`more_layer`) — buff bond_activated_add_layer
 //   远见 visiShip   every `layer` layers +`count` funds (bond_layer_gain_coin); first time at `layer1`: 远见 chess cost
-//                  −`discount`; first time at `layer2`: every chess costs −`discount` instead (latched, permanent)
+//                  −`discount`; first time at `layer2`: every chess costs −`discount` instead (latched, permanent; 第二期下半
+//                  bond_multi_layer_…, 「以上效果改为」). 第一期 has the all-chess key alone (100 layers). 第二期上半 has two
+//                  keys and no 「改为」: 80 layers 远见 chess −1, 150 layers every chess a further −1, so 远见 chess cost −2
+//                  (PRTS 3月27日更新#2调整 turned that into the replace rule, after V2_1 closed). 规程 bond_goods_disc_tier2:
+//                  each layer_list tier one more −`discount` on 远见 chess only
 //   奇迹 miraShip   manual refresh with no free refresh pending → p = min(1, baseprob + prob·L) the next refresh is free;
 //                  every 100 layers +20 funds (bond_layer_gain_coin). `probk` has no known meaning and is unused.
 //   投资人          ×2 / ×3 "获得时" garrisons: EffectDispatcher.investRepeat (server/match/effectsMeta.js).
@@ -88,6 +92,18 @@ function latchVisiDiscount(ctx) {
   const p = visiDiscount(ctx);
   const L = ctx.layers('visiShip');
   const cur = ctx.counter(C_VISI_DISC);
+  if (p.mode === 'tier2') {
+    // [ASSUMED] each reached tier in layer_list stacks another −discount, and only on 远见 operators.
+    // layer_list is a comma-separated string in the season tables ("80,150"); n() only accepts numbers.
+    const tiers = String(p.list).split(',').map((s) => Number(String(s).trim())).filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+    let reached = 0;
+    for (const layer of tiers) if (L >= layer) reached++;
+    if (reached > cur) {
+      ctx.setCounter(C_VISI_DISC, reached);
+      ctx.toast(reached >= 2 ? '【远见】远见干员购买价格再次永久降低' : '【远见】远见干员购买价格永久降低', 'info');
+    }
+    return;
+  }
   const t = L >= n(p.layer2, Infinity) ? 2 : L >= n(p.layer1, Infinity) ? 1 : 0;
   if (t > cur) {
     ctx.setCounter(C_VISI_DISC, t);
@@ -96,10 +112,17 @@ function latchVisiDiscount(ctx) {
 }
 
 function visiDiscount(ctx) {
+  const tier2 = buff(ctx, 'visiShip', 'bond_goods_disc_tier2');
+  if (tier2.layer_list != null) return { mode: 'tier2', list: tier2.layer_list, discount: tier2.discount, bond: tier2.bond || 'visiShip' };
   const modern = buff(ctx, 'visiShip', 'bond_multi_layer_char_goods_price_bond_discount');
   if (modern.layer1 != null) return modern;
   const own = buff(ctx, 'visiShip', 'bond_layer_char_goods_price_bond_discount');
   const all = buff(ctx, 'visiShip', 'bond_layer_char_goods_price_discount');
+  // 第二期上半: both keys, two clauses that stack (its text has no 「以上效果改为」; PRTS 3月27日更新#2调整 made it V2_2's
+  // replace rule after V2_1 closed) — counter 1: −own on 远见 chess, counter 2: a further −all on every chess.
+  if (own.layer != null && all.layer != null) {
+    return { mode: 'stack', layer1: own.layer, layer2: all.layer, own: own.discount, all: all.discount, bond: own.bond };
+  }
   return { layer1: own.layer, layer2: all.layer, discount: all.discount ?? own.discount, bond: own.bond };
 }
 
@@ -108,6 +131,26 @@ function visiSettle(ctx) {
   latchVisiDiscount(ctx);
 }
 const miraSettle = (ctx) => { settleCoins(ctx, 'miraShip', C_MIRA_PAID, '奇迹'); };
+
+/** 规程 奇迹: once layers reach bond_layer_shop_same_tier, every manual refresh forces the first unsold chess slot. */
+function forceShopTier(ctx) {
+  const p = buff(ctx, 'miraShip', 'bond_layer_shop_same_tier');
+  if (p.layer == null || !ctx.bondActive('miraShip')) return;
+  if (ctx.layers('miraShip') < n(p.layer, Infinity)) return;
+  if (typeof ctx.rollChess !== 'function' || typeof ctx.shopSlots !== 'function' || typeof ctx.setShopSlot !== 'function') return;
+  const tier = typeof ctx.shopLevel === 'function' ? ctx.shopLevel() : null;
+  if (tier == null) return;
+  const slots = ctx.shopSlots();
+  // [ASSUMED] the first unsold chess slot, every refresh after the threshold, via rollChess({ tier: shopLevel }).
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    if (slot && slot.kind === 'chess' && !slot.sold) {
+      const id = ctx.rollChess({ tier });
+      if (id) ctx.setShopSlot(i, { ...slot, id, kind: 'chess' });
+      return;
+    }
+  }
+}
 
 /** A handler object running `fn(ctx)` on every catch-up hook and on the bond's own layer gains. */
 function settler(bondId, fn) {
@@ -140,8 +183,21 @@ export function registerMeta(registry) {
       const t = ctx.counter(C_VISI_DISC);
       if (t <= 0) return;
       const p = visiDiscount(ctx);
+      if (p.mode === 'stack') {
+        const rec = ctx.chessRecord(ev.id);
+        const mine = !!rec && Array.isArray(rec.bonds) && rec.bonds.includes(p.bond || 'visiShip');
+        const cut = (mine ? n(p.own) : 0) + (t >= 2 ? n(p.all) : 0);
+        if (cut > 0) ctx.modifyPrice(-cut); // never below 0, as below
+        return;
+      }
       const disc = n(p.discount);
       if (!(disc > 0)) return;
+      if (p.mode === 'tier2') {
+        const rec = ctx.chessRecord(ev.id);
+        if (!rec || !Array.isArray(rec.bonds) || !rec.bonds.includes(p.bond || 'visiShip')) return;
+        ctx.modifyPrice(-disc * t);
+        return;
+      }
       if (t < 2) {
         const rec = ctx.chessRecord(ev.id);
         if (!rec || !Array.isArray(rec.bonds) || !rec.bonds.includes(p.bond || 'visiShip')) return;
@@ -154,6 +210,7 @@ export function registerMeta(registry) {
     ...settler('miraShip', miraSettle),
     onRefresh(ctx, ev) {
       if (!ev || ev.trigger || !ctx.bondActive('miraShip')) return;
+      forceShopTier(ctx);
       if (ctx.grantFreeRefresh(0) > 0) return;
       const p = buff(ctx, 'miraShip', 'bond_refresh_shop_next_free');
       const chance = Math.max(0, Math.min(1, n(p.baseprob) + n(p.prob) * ctx.layers('miraShip')));

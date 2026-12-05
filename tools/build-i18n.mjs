@@ -21,6 +21,9 @@
 //      tools/i18n/fallback-pr70.json (PR #70's translations by @YuriRestia, reused with credit) and the UI table
 //      public/i18n/en.json (a data text that is also a UI msgid); anything else stays Chinese.
 //   Ties between several English sources prefer the one whose path shares the record's ids, then the most frequent.
+//   The record-level names also fill the overlay's `names` map (server messages name operators and items in Chinese);
+//   the cross-period 名片 roster data/card-roster.json adds its operators' names to it at the lowest priority, no file
+//   overlay of its own (#877, DESIGN §37.325).
 //   Rich-text tags and placeholders of the official EN texts are the same as in zh_CN, so the client's rich-text
 //   formatting (ui/richText.js) works unchanged; `desc` / `text` (plain) are the stripped `descRaw` / `textRaw`.
 //
@@ -38,7 +41,9 @@
 //               Kengxxiao/ArknightsGameData_YoStar en_US (archived in 2025-11: no 盟约 season, only the 2025 test event
 //               act1vautochess)
 //   --refresh   re-download the target tables;  --offline  never download (fail when a table is missing)
-//   --cache     zh_CN cache (default <repo>/.cache/gamedata, shared with build-data; missing tables are downloaded)
+//   --cache     zh_CN cache (default <repo>/.cache/gamedata, shared with build-data; missing tables are downloaded). A table
+//               is read at the commit the default build pins its group to, from <cache>@<sha> (tools/versions/act2autochess.mjs,
+//               as tools/build-data.mjs: the texts of data/*.json come from those tables, DESIGN §37.91)
 //   --cache-en  target cache (default <repo>/.cache/gamedata-en for en 'assets', .cache/gamedata-en-yostar for 'yostar',
 //               .cache/gamedata-<code> for the others)
 //   --data      the data/*.json to localize (default <repo>/data);  --out  default <repo>/data/i18n/<code>.json
@@ -53,6 +58,9 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildRecordOverlay, applyFileOverlay, OVERLAY_VERSION } from '../shared/i18nData.js';
+import { CARD_ROSTER, parseCardRoster } from '../shared/cardRoster.js';
+import defaultProfile from './versions/act2autochess.mjs';
+import { pinnedShaOf } from './versions/profiles.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE = 'usage: node tools/build-i18n.mjs [--lang en|ja|ko|zh-TW | --lang <code> --dict <file.json>] [--dict <file.json>] [--refresh | --offline] [--source assets|yostar] [--cache <dir>] [--cache-en <dir>] [--data <dir>] [--out <file>] [--report <file>] [--check] [--quiet]';
@@ -81,6 +89,13 @@ export const EN_SOURCES = Object.freeze({
   },
 });
 const ZH_URL = 'https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/';
+/** Where the zh_CN side reads a table: the default build's pinned commit for its group (master's activity_table has no 盟约
+ * season since CN 2.7.91), cached in <cache>@<sha> like tools/build-data.mjs sourceOf. */
+function zhSourceOf(cache, rel) {
+  const sha = pinnedShaOf(defaultProfile, rel);
+  return sha ? { dir: `${cache}@${sha}`, url: `https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/${sha}/zh_CN/gamedata/` }
+    : { dir: cache, url: ZH_URL };
+}
 
 /**
  * The official clients by target language, each with its table sources. `untranslated`: how a target text that is not
@@ -652,10 +667,12 @@ const dictMap = (d, untranslated = (zh, t) => hasCjk(t)) => new Map(Object.entri
 
 /**
  * Build the overlay. Exported for tests (they pass in-memory tables).
- * @param {{ zh: object[], en: object[], data: Record<string, any>, fallback?: { remake?: object, pr70?: object, ui?: object }, corrections?: object, source?: object }} input
- *   zh / en: the picked sub-trees of TABLES, in order; corrections: { zh: en } tried before the official texts
+ * @param {{ zh: object[], en: object[], data: Record<string, any>, fallback?: { remake?: object, pr70?: object, ui?: object }, corrections?: object, source?: object,
+ *   nameSources?: Record<string, any> }} input
+ *   zh / en: the picked sub-trees of TABLES, in order; corrections: { zh: en } tried before the official texts;
+ *   nameSources: files that only add names (data/card-roster.json as `card-roster`, #877) — no file overlay, no coverage
  */
-export function buildOverlay({ zh, en, data, fallback = {}, corrections = {}, source = null, lang = 'en' }) {
+export function buildOverlay({ zh, en, data, fallback = {}, corrections = {}, source = null, lang = 'en', nameSources = {} }) {
   const untranslated = untranslatedTest(lang, LANG_SOURCES[lang]?.untranslated === 'native' ? nativeCharset(zh, en) : null);
   const index = new PairIndex(untranslated);
   for (let i = 0; i < zh.length; i++) index.walk(zh[i], en[i], []);
@@ -690,6 +707,23 @@ export function buildOverlay({ zh, en, data, fallback = {}, corrections = {}, so
       }
     }
     if (Object.keys(out).length) files[file] = out;
+  }
+  // the cross-period 名片 roster's operator names (#877, DESIGN §37.325): the picker names an operator of another period
+  // through `names` (public/js/ui/seatArt.js cardName), so each Chinese name with a translation (by its charId's own
+  // pair first) votes at the lowest priority — a name a data file gives keeps that file's form. No file overlay (the
+  // client never localizes the roster as a file) and no coverage count.
+  for (const json of Object.values(nameSources || {})) {
+    const roster = parseCardRoster(json);
+    if (!roster) continue;
+    for (const row of roster.byChar.values()) {
+      if (!hasCjk(row.name)) continue;
+      const ids = new Set([row.charId]);
+      const res = tr.translate(row.name, { near: ids, record: ids, bb: null, bbStr: null });
+      if (!res || untranslated(row.name, res.en)) continue;
+      const list = nameVotes.get(row.name) || [];
+      list.push({ en: res.en, prio: NAME_PRIORITY.length });
+      nameVotes.set(row.name, list);
+    }
   }
   const names = {};
   const nameConflicts = [];
@@ -737,7 +771,8 @@ async function main() {
   const zh = [];
   const en = [];
   for (const t of client ? TABLES : []) {
-    const zj = await loadTable(opts.cache, ZH_URL, t.rel, { refresh: false, offline: opts.offline, log });
+    const zs = zhSourceOf(opts.cache, t.rel);
+    const zj = await loadTable(zs.dir, zs.url, t.rel, { refresh: false, offline: opts.offline, log });
     const ej = await loadTable(opts.cacheEn, src.url, t.rel, { refresh: opts.refresh, offline: opts.offline, log });
     zh.push(t.pick ? t.pick(zj) : zj);
     en.push(t.pick ? t.pick(ej) : ej);
@@ -757,6 +792,10 @@ async function main() {
     const abs = join(opts.data, `${f}.json`);
     if (existsSync(abs)) data[f] = JSON.parse(await readFile(abs, 'utf8'));
   }
+  // names only (#877): the cross-period 名片 roster
+  const nameSources = {};
+  const rosterFile = join(opts.data, `${CARD_ROSTER}.json`);
+  if (existsSync(rosterFile)) nameSources[CARD_ROSTER] = JSON.parse(await readFile(rosterFile, 'utf8'));
   const readDict = async (abs) => (existsSync(abs) ? JSON.parse(await readFile(abs, 'utf8')) : {});
   // the remake's own strings and PR #70's are English; another language falls back to its pack's UI strings only
   const fallback = opts.lang === 'en' ? {
@@ -767,7 +806,7 @@ async function main() {
   if (opts.dict) fallback.dict = JSON.parse(await readFile(opts.dict, 'utf8'));
   // corrections of the language's own official texts (none for a language without a file)
   const corrections = await readDict(join(ROOT, 'tools', 'i18n', `corrections-${opts.lang}.json`));
-  const { overlay, report } = buildOverlay({ zh, en, data, fallback, corrections, lang: opts.lang, source: client ? { id: opts.source, label: src.label, home: src.home, season: seasonEn } : { id: 'dict', label: src.label } });
+  const { overlay, report } = buildOverlay({ zh, en, data, fallback, corrections, lang: opts.lang, nameSources, source: client ? { id: opts.source, label: src.label, home: src.home, season: seasonEn } : { id: 'dict', label: src.label } });
 
   // self-check: applying the overlay keeps every record's shape (strings replace strings only)
   let applied = 0;

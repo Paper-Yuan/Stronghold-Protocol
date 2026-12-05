@@ -27,6 +27,77 @@ function py(code) {
 }
 
 describe('extract.py helpers (no UnityPy needed)', { skip: !PY && 'no python3' }, () => {
+  test('Windows hot updates select installed current bundles, retain base dependencies and exclude stale copies', () => {
+    const out = py(`
+import tempfile
+from pathlib import Path
+from bundles import client_bundles
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp) / 'Arknights_Data'
+    base = data / 'StreamingAssets/AB/Windows'
+    hot = data / 'PersistentData/Bundles'
+    def put(root, name, value):
+        p = root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(value)
+    def index(root, name, version, records):
+        put(root, name, json.dumps({'versionId': version, 'manifestName': 'current.idx', 'manifestVersion': 'V1',
+                                   'abInfos': [{'name': n, 'hash': h} for n,h in records]}))
+    old = [('ui/shared.ab','old'), ('refs/dependency.ab','same'), ('ui/missing.ab','old'), ('ui/removed.ab','old')]
+    new = [('ui/shared.ab','new'), ('refs/dependency.ab','same'), ('ui/missing.ab','new'), ('ui/new.ab','new')]
+    index(base, 'hot_update_list.json', '26-10-20', old)
+    index(hot, 'hot_update_list.json', '26-11-06', new)
+    index(hot, 'persistent_res_list.json', '26-11-06', [('ui/shared.ab','new'), ('ui/missing.ab','old'), ('ui/new.ab','new')])
+    for n,h in old: put(base, n, h)
+    for n,h in [('ui/shared.ab','new'), ('ui/missing.ab','old'), ('ui/new.ab','new')]: put(hot, n, h)
+    # Filesystem dates do not decide which release a bundle belongs to.
+    import os
+    os.utime(hot/'ui/shared.ab', (1,1))
+    with client_bundles(base, lambda line: None) as active:
+        result = {p.relative_to(active).as_posix(): p.read_text() for p in active.rglob('*.ab')}
+        assert json.loads((active/'hot_update_list.json').read_text())['versionId'] == '26-11-06'
+        temporary = active
+    assert not temporary.exists()
+    assert (base/'ui/shared.ab').read_text() == 'old'
+    assert (hot/'ui/shared.ab').read_text() == 'new'
+    index(base, 'hot_update_list.json', '26-12-01', old)
+    with client_bundles(base) as active: assert active == base.resolve()
+    with client_bundles(Path(tmp)/'archive') as active: assert active == (Path(tmp)/'archive').resolve()
+    print(json.dumps(result))
+`);
+    assert.deepEqual(out, { 'ui/shared.ab': 'new', 'ui/new.ab': 'new', 'refs/dependency.ab': 'same' });
+  });
+
+  test('local audio resolves packed WAV container names and publishes missing MP3s without replacing existing files', () => {
+    const out = py(`
+import tempfile, types
+from pathlib import Path
+from unittest.mock import patch
+import versions
+clip = NS(m_Name='P_Atk_Test', samples={'test.wav': b'decoded wave'})
+obj = NS(type=NS(name='AudioClip'), read=lambda: clip)
+env = NS(container={'dyn/audio/sound_beta_2/player/p_atk/p_atk_test.wav': obj}, objects=[obj])
+sys.modules['UnityPy'] = NS(load=lambda path: env)
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp); ab = root/'bundles'; stage=root/'stage'; stage.mkdir()
+    pack=ab/'audio/sound_beta_2/player/p_atk_1.ab'; pack.parent.mkdir(parents=True); pack.write_bytes(b'pack')
+    jobs=[{'bundle':'audio/sound_beta_2/player/p_atk/p_atk_test.ab','clip':'p_atk_test',
+           'source':'dyn/audio/sound_beta_2/player/p_atk/p_atk_test.ogg','path':'audio/sfx/test.mp3'}]
+    def encode(args, **kwargs):
+        assert kwargs['input'] == b'decoded wave'
+        Path(args[-1]).write_bytes(b'encoded mp3')
+    with patch.object(versions.shutil,'which',return_value='ffmpeg'), patch.object(versions.subprocess,'run',side_effect=encode):
+        count=versions.export_audio(ab,stage,root/'assets',jobs,lambda line:None)
+        target=root/'assets/audio/sfx/test.mp3'
+        assert target.read_bytes()==b'encoded mp3'
+        target.write_bytes(b'keep earlier audio')
+        assert versions.export_audio(ab,stage,root/'assets',jobs,lambda line:None)==0
+        assert target.read_bytes()==b'keep earlier audio'
+    print(json.dumps({'added':count}))
+`);
+    assert.deepEqual(out, { added: 1 });
+  });
+
   test('job table: map themes export Materials, the board meshes are exported with their prefab', () => {
     const r = spawnSync(PY, [path.join(TOOL, 'extract.py'), '--print-jobs'], { encoding: 'utf8', env: ENV });
     assert.equal(r.status, 0, r.stderr);
@@ -268,6 +339,89 @@ print(json.dumps({'code': code, 'paths': {k: v['path'] for k, v in g.items()}, '
       assert.deepEqual(out.relisted, { autochess_home_1: 'lossless', autochess_shop_2: 'lossless', autochess_handbook_9: null });
       assert.ok(out.same, 'lossless: the same pixels, alpha included');
     });
+
+  test('cursor client_data is case-insensitive, and a different cursor layout or unreadable bundle is a skip', () => {
+    const out = py(`
+import cursor
+from pathlib import Path
+import types
+official = Path('Install') / 'Arknights_Data' / 'StreamingAssets' / 'AB' / 'Windows'
+folded = Path('Install') / 'Arknights_Data' / 'streamingassets' / 'ab' / 'windows'
+short = Path('AB') / 'Windows'
+other = Path('Install') / 'Arknights_Data' / 'StreamingAssets' / 'AB' / 'Android'
+logs = []
+unity = types.ModuleType('UnityPy')
+unity.load = lambda path: (_ for _ in ()).throw(AssertionError('load should not run'))
+sys.modules['UnityPy'] = unity
+sys.modules['aklz4'] = types.ModuleType('aklz4')
+pil = types.ModuleType('PIL')
+pil.Image = object()
+sys.modules['PIL'] = pil
+src = Path('pc.bin')
+env = types.SimpleNamespace(objects=[])
+real_find = cursor.find_prefab
+cursor.find_prefab = lambda root, unity, log=None: (src, env)
+n = cursor.export(Path('.'), Path('.'), {}, logs.append)
+cursor.find_prefab = real_find
+import tempfile
+boom = types.SimpleNamespace(load=lambda path: (_ for _ in ()).throw(RuntimeError('bad bundle')))
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    anon = root / 'PersistentData' / 'Bundles' / 'anon'
+    anon.mkdir(parents=True)
+    (anon / 'x.bin').write_bytes(b'x')
+    (root / 'StreamingAssets' / 'AB' / 'Windows' / 'anon').mkdir(parents=True)
+    found = real_find(root, boom, logs.append)
+hit = cursor.client_data(official)
+print(json.dumps({
+  'official': hit is not None and hit.name == 'Arknights_Data' and hit == official.resolve().parents[2],
+  'folded': cursor.client_data(folded) is not None and cursor.client_data(folded).name == 'Arknights_Data',
+  'short': cursor.client_data(short) is None,
+  'other': cursor.client_data(other) is None,
+  'n': n,
+  'layout': any('expected PC cursor layout' in line for line in logs),
+  'bundleSkip': any(line.startswith('skip PC cursor bundle ') and 'RuntimeError' in line and 'bad bundle' in line for line in logs),
+  'traceback': any('Traceback' in line for line in logs),
+  'found': found == (None, None),
+}))`);
+    assert.equal(out.official, true);
+    assert.equal(out.folded, true);
+    assert.equal(out.short, true);
+    assert.equal(out.other, true);
+    assert.equal(out.n, 0);
+    assert.equal(out.layout, true);
+    assert.equal(out.bundleSkip, true);
+    assert.equal(out.traceback, false);
+    assert.equal(out.found, true);
+  });
+
+  test('face_switcher: a missing client or an unreadable bundle is a message, not a traceback', () => {
+    const missing = spawnSync(PY, ['-B', path.join(TOOL, 'face_switcher.py'), '--game', 'no-such-client'], { encoding: 'utf8', env: ENV });
+    assert.notEqual(missing.status, 0);
+    assert.match(missing.stderr, /face_switcher: no local client found/);
+    assert.doesNotMatch(`${missing.stdout}${missing.stderr}`, /Traceback/);
+    const bad = spawnSync(PY, ['-B', '-c', `
+import sys, types, tempfile
+from pathlib import Path
+sys.path.insert(0, ${JSON.stringify(TOOL)})
+unity = types.ModuleType('UnityPy')
+unity.load = lambda path: (_ for _ in ()).throw(RuntimeError('not a unity bundle'))
+sys.modules['UnityPy'] = unity
+sys.modules['aklz4'] = types.ModuleType('aklz4')
+import face_switcher
+with tempfile.TemporaryDirectory() as tmp:
+    ab = Path(tmp) / 'ab'
+    (ab / 'ui' / 'autochess').mkdir(parents=True)
+    (ab / 'chararts').mkdir()
+    (ab / 'chararts' / 'char_x.ab').write_bytes(b'nope')
+    sys.argv = ['face_switcher.py', '--game', str(ab), '--only', 'char_x', '--json']
+    face_switcher.main()
+`], { encoding: 'utf8', env: ENV });
+    assert.equal(bad.status, 0, bad.stderr);
+    assert.match(bad.stderr, /FAIL char_x\.ab: RuntimeError: not a unity bundle/);
+    assert.doesNotMatch(`${bad.stdout}${bad.stderr}`, /Traceback/);
+    assert.equal(bad.stdout.trim(), '{}');
+  });
 });
 
 describe('extracted board-scene files (when a local client was extracted)', { skip: !manifest && 'no data/local-assets.json' }, () => {

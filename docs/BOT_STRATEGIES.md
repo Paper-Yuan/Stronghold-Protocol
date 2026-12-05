@@ -106,10 +106,35 @@ Strategy selection does not grant an AI seat priority in the band draft: the exi
 existing AI-last option still apply. `legacy` is always registered. On a development checkout, operator-enabled
 `external` is registered too; it inherits all legacy hooks for fallback and requires transport configuration before
 startup. A release package does not register it (§35.66).
-The three opt-in local strategies are also registered. External fallback remains legacy; advisor plans apply only while external owns the match.
+The three opt-in local strategies are also registered. External fallback remains legacy; advisor plans apply only to seats that external plays.
+
+### Per-seat selection
+
+`SP_BOT_STRATEGY_SEATS` overrides the strategy of individual seats (#816 P1); `SP_BOT_STRATEGY` stays the
+match-wide default and accepts a single ID. The value is a comma-separated list of `seat:id` entries: room seats
+0–3, the numbering of `SP_EXTERNAL_AI_SEATS`, and registered IDs, e.g. `SP_BOT_STRATEGY_SEATS=1:ioleta,3:adaptive`.
+Spaces around entries are ignored. A seat that is not listed plays `SP_BOT_STRATEGY` (or `legacy`); unset or
+empty means no overrides. A seat outside 0–3, a seat listed twice, an entry without `:` or without an ID, more than
+four entries and an unknown ID all prevent startup: `startServer()` validates the variable next to
+`SP_BOT_STRATEGY`, and the error names `SP_BOT_STRATEGY_SEATS`, the rejected entry and the available IDs.
+Programmatic matches pass `opts.botStrategySeats` (`{ [seat]: id | definition }` or the same text), which takes
+precedence over the environment like `opts.botStrategy`.
+
+An override belongs to the seat number, not to who sits there: an AI teammate and a human under AI takeover on that
+seat both play it, as both play `SP_BOT_STRATEGY` on a seat without one. Every hook of a seat (band and card
+picks, private bounty choices, both prep stages, plugin offers and the bounty estimate shown to an advisor) comes
+from the same strategy. Without overrides, every seat uses the one match strategy object, as before.
+
+When the default or any seat selects `external`, the match creates one external host with the one `SP_EXTERNAL_AI_*`
+configuration, shared by every external seat. Only seats whose strategy is `external` ask it, and
+`SP_EXTERNAL_AI_SEATS`, when set, still narrows them: an external seat outside that list plays the legacy hooks
+`external` inherits. Startup validates the external configuration when any seat selects it. A release package maps
+`external` back to `legacy` for each seat and logs the one ignore line (§35.66).
 
 Test input journals record the resolved strategy ID as `init.options.botStrategy`, rather than serializing hooks.
 Replay uses that ID, or `legacy` for older journals without it, regardless of the replay host's environment.
+A match with seat overrides also records `init.options.botStrategySeats` (`{ "1": "ioleta" }`, resolved IDs); a
+journal without the field, including every older one, replays without overrides.
 An unavailable recorded ID fails explicitly. A custom definition must be registered under the same ID and run
 with the same code to be replayed. Prep generators and rehearsal jobs retain the journal's slice step counts.
 External journals additionally record replies / failure outcomes and non-secret adapter limits; replay disables
@@ -117,6 +142,7 @@ transport IO and feeds the recorded intents through the same validation path.
 
 ```powershell
 $env:SP_BOT_STRATEGY = 'my-bot'
+$env:SP_BOT_STRATEGY_SEATS = '1:ioleta'   # optional: seat 1 plays ioleta, the other seats my-bot
 npm start
 node tools/matchrun.mjs --bot my-bot --mode coop --players 4 --seed 7 --check
 node tools/botbench.mjs --bot legacy --configs solo:HARD --seed 7 --seeds 10 --json .cache/legacy.json
@@ -125,6 +151,7 @@ node tools/botbench.mjs --compare .cache/legacy.json .cache/my-bot.json
 ```
 
 Create `.cache/` first. The tools explicitly default to `legacy`; their `--bot` option chooses a registered ID.
+They read neither `SP_BOT_STRATEGY` nor `SP_BOT_STRATEGY_SEATS` and have no per-seat option.
 Botbench records the implementation ID and uses its bounty estimator. Its solo `--band ID` option overrides only
 the opening `pickBand` hook; it leaves `gd.bandIds()` and `gd.bandBondIds()` unchanged, including the bands available
 to later game effects. Previously, `--band` replaced `gd.bandIds()` with `[ID]` and `gd.bandBondIds()` with `[]`,
@@ -192,6 +219,32 @@ const combined = {
 
 The registered `ioleta` strategy selects procurement alone; measurements are in the
 [strategy summary](research/bot-strategies-summary.md).
+
+### Strength at 终极 (2026-11-21, GitHub #742)
+
+`ioleta` stays optional, and on the current measurement it is weaker than the default at 终极: dev `d675b81d`, version
+第二期下半 (`act2autochess`, the default), solo 终极 (`solo:ABYSS`), 伊奥莱塔 forced at the opening (`--band
+band_ioleta`), seeds 1–40.
+
+| | `legacy` | `ioleta` |
+|---|---:|---:|
+| Wins | 13 / 40 (33 %) | 2 / 40 (5 %) |
+| Leaks per match (bounty leaks included) | 19.9 | 31.9 |
+| Rounds passed / reached the boss | 12.90 / 33 | 12.85 / 34 |
+| Leader damage per seat (mean) | 2.67 M | 1.13 M |
+
+Paired by seed: 12 seeds won only by `legacy`, 1 only by `ioleta`, 1 by both, 26 by neither; no errors. `ioleta` leaks
+less in R5–R10 (0.1–0.8 against 1.0–2.2 per surviving bot and round) and collapses in R11–R13 (4.5 / 12.1 / 12.7
+against 2.2 / 2.7 / 5.5), which is why the summary's 2026-10-22 leak table — leaks summed up to R11, no win rates —
+reads the other way. Round 57 found the same gap ([AI-STRATEGY](AI-STRATEGY.md) Cycle 15). The default stays `legacy`;
+`ioleta` stays a community strategy that has to be selected explicitly. Only `ioleta` was rerun; `ioleta-adaptive`
+uses the same Russell procurement and was not measured here. Reproduce (deterministic per seed and head):
+
+```sh
+node tools/botbench.mjs --bot legacy --band band_ioleta --configs solo:ABYSS --seeds 40 --seed 1 --jobs 4 --json .cache/abyss-legacy.json
+node tools/botbench.mjs --bot ioleta --band band_ioleta --configs solo:ABYSS --seeds 40 --seed 1 --jobs 4 --json .cache/abyss-ioleta.json
+node tools/botbench.mjs --compare .cache/abyss-legacy.json .cache/abyss-ioleta.json
+```
 
 ## #673 compatibility audit (2026-10-18)
 

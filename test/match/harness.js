@@ -27,6 +27,8 @@ import { getData } from '../../server/data.js';
 import { FIELD, canPlace, placeClass, positionClass, tileKey } from '../../server/match/board.js';
 import { FakeBattle } from './fakeBattle.js';
 import { GEO } from '../../shared/constants.js';
+import { diySlot, diySlotIds } from '../../shared/diy.js';
+import { defaultDiyBring } from '../../shared/diyBring.js';
 import { collectViolations } from '../../server/match/invariants.js';
 import { attachSimClients } from './simClient.js';
 import { morphSlotPolicy, ruleOption } from '../../shared/plugins/rules.js';
@@ -60,7 +62,7 @@ export function makeMatch(o = {}) {
     if (o.script) FakeBattle.script = o.script;
   }
   h.m = new Match({
-    roomCode: 'TEST', mode, difficulty, seats, spectators: o.spectators, seed: o.seed ?? 1, matchNo: o.matchNo, data: o.data ?? DATA, log,
+    roomCode: 'TEST', mode, difficulty, modeId: o.modeId, seats, spectators: o.spectators, seed: o.seed ?? 1, matchNo: o.matchNo, data: o.data ?? DATA, log,
     // 房间人数 (room.setSeats, docs/TWELVE_PLAYER_MODE.md): the lobby hands `maxSeats` down only for a room above
     // MAX_SEATS. Omitted unless a test passes one, so a harness match's opts keep exactly the keys they had.
     ...(o.maxSeats !== undefined ? { maxSeats: o.maxSeats } : {}),
@@ -86,6 +88,7 @@ export function makeMatch(o = {}) {
     // simulation work of full-match suites; test/match/bot.test.js covers it
     botRehearsal: o.botRehearsal ?? 0,
     botStrategy: o.botStrategy,
+    botStrategySeats: o.botStrategySeats,
     externalAI: o.externalAI,
     externalReplay: o.externalReplay,
     botSliceMs: o.botSliceMs,
@@ -150,6 +153,20 @@ export function makeMatch(o = {}) {
         if (ps.isBot || ps.left) continue;
         if (m.phase === 'INFO_CHECK' && !ps.infoReady) m.handle(ps.playerId, { t: 'g.infoReady' });
         if (m.phase === 'BAND_DRAFT' && m.draftTurn() === ps.playerId) m.handle(ps.playerId, { t: 'g.band', bandId: band });
+        if (m.phase === 'CUSTOM_CHECK' && ps.diyBring == null) {
+          const bundle = m.gd.raw;
+          const off = new Set([...m.disabledBonds, ...m.staticInactiveBonds]);
+          const banned = [];
+          for (const slotId of Object.keys(ps.diy || {})) {
+            const rec = ps._diyRecords.get(slotId);
+            if (rec && m.gd.bondsExclude(rec, off)) banned.push(slotId);
+          }
+          const slots = defaultDiyBring(diySlotIds(bundle), {
+            roster: ps.diy || {}, banned, limits: m.gd.diyBringLimits,
+            tierOf: (id) => diySlot(id, bundle)?.tier ?? null,
+          });
+          m.handle(ps.playerId, { t: 'g.diyBring', slots });
+        }
         if (m.phase === 'SP_DRAFT' && m.sp && m.sp.family === 'overlimit') {
           // 超限「词条」三选一：每人一手（ps.relicDraft），没有 turn/taken —— 谁手上还有牌就替谁选第一张
           if (ps.alive && ps.relicDraft && m.sp.picks[ps.playerId] == null) m.handle(ps.playerId, { t: 'g.choice', idx: 0 });
@@ -241,7 +258,7 @@ function legacyInvariants(m) {
         const rec = m.gd.chess(p.id);
         assert.ok(rec, `unknown chess ${p.id}`);
         const slots = morphSlotPolicy(ruleOption(m.rules, 'morphPairing'), (it) => !!ps.gd.item(it?.id)?.canGiveBond);
-        assert.ok(Array.isArray(p.items) && slots.slotsUsed(p.items) <= slots.slotCap(m.gd.equipPerChess), `${p.id} carries ${p.items && p.items.length} items`);
+        assert.ok(Array.isArray(p.items) && slots.slotsUsed(p.items) <= slots.slotCap(ps.gd.equipSlots(p.id)), `${p.id} carries ${p.items && p.items.length} items`);
         for (const it of p.items) { note(it); assert.equal(it.kind, 'item'); assert.ok(m.gd.item(it.id), `unknown item ${it.id}`); }
         assert.ok(Number.isInteger(p.poolCopies) && p.poolCopies >= 0);
         const base = m.gd.baseIdOf(p.id);

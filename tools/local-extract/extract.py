@@ -5,6 +5,10 @@ The official CN client ships Unity AssetBundles compressed with a custom LZ4 var
 aklz4.py registers a decoder for it. This script pulls the art the web sources lack:
   - map_autochess / map_autochesssand textures (the real board tile atlas)
   - every Sprite of the three autochess UI bundles (HUD frames, badges, banners, icons)
+  - the shop's 91 item (equip) icons of [uc]autochesscommon (arts/shopitemicon/trap_*), padded to each sprite's m_Rect
+    (160×160: the tight art at m_RD.textureRectOffset on a transparent canvas) → item/. The shop card's equip node is a
+    93×93 Image with m_PreserveAspect 0 that draws the sprite rect, so the trimmed file would be stretched (+18 %
+    horizontally on a 137×157 icon); the padded file is what that node draws (render/shop stage, UV 0..1)
   - the 6 in-match emoticon themes of 盟约 (activity_table autoChessData.enabledEmoticonThemeIdList; only the
     *_battle sprites, keyed by display_meta_table picId: emoticon/<dir>/<picId>.png, see data/emotes.json)
   - the autochess guidebook pages and battle projectile sprites
@@ -40,12 +44,54 @@ aklz4.py registers a decoder for it. This script pulls the art the web sources l
     scene.json + scene.bin + lightmap pages and scene/tex/ (the materials' albedo textures). The scene bundles ship
     only while the season runs: they are read from the client when it has them, else from --scenes <dir> (default
     .cache/official-scenes/*, filled by tools/local-extract/fetch_scenes.py)
+  - optional PC PRTS cursor → ui/cursor (--only ui/cursor); not required on mobile
+  - 规程's ten battlefields (regulation_scenes.REGULATION_IDS). Their art is three piece prefabs, not the logic
+    scene bundle; the same --only scene / --scenes <dir> run writes scene/<stageId>/ with the rows layouts.mjs
+    borrows. Each stage's materials come from regulation_scenes.STAGE_DEPS (sand, Syracuse metro, icewild or
+    ltny2). Those groups are not in expected_local_groups, so a client without them keeps the metal board
   - the official battle effects (特效) of the mode's operators, enemies and tokens (fx.py, DESIGN §33)
     → fx/index.json, fx/textures.json, fx/prefabs/*.json, fx/tex/**.webp (or .png), fx/mesh/*.json, listed in their own
     data/local-fx.json (next to --manifest; data/local-assets.json has no fx group);
     only with an explicit --only fx (a plain run leaves them out): the Phase 1a sample by default, --fx-set used for
-    every effect the units reference, --fx-keys <k1,k2> for named prefabs; textures are WebP quality 90 by default,
-    --fx-texture-format png selects lossless PNG
+    every effect the units reference, --fx-keys <k1,k2> for named prefabs, --fx-units <id1,id2> to crawl named units
+    again into the current set (their records replace the earlier ones; only the prefabs the set lacks are exported);
+    textures are WebP quality 90 by default, --fx-texture-format png selects lossless PNG
+  - the three pinned official font faces the canvas shop's texts ask for (fonts.py FONT_SPECS)
+    → public/assets/local/fonts/ + manifest groups.fonts. Optional like the cursor: a plain run still attempts them,
+    but a missing install directory / face or a pinned-bytes mismatch only logs a skip, and --only font runs that
+    job alone. The bytes are never packaged
+  - the three official 卫戍协议 in-match UI themes (autochess_themes.py: ac_n_initial 卫戍协议终端, ac_n_iron 乌萨斯齐心团,
+    ac_s_closur 「全能的」可露希尔) → themes/<id>/theme.json (spTheme 1), layout.json, sprites/*.webp, voice/*.mp3.
+    Opt-in like fx: --only theme or --only theme/<id>, read from --themes <backup or AB root>. Not in
+    expected_local_groups. The packaging flow installs them into the local extraction
+    (--out public/assets/local --manifest data/local-assets.json); a scratch --out / --manifest is for review only
+  - the shop/card documents of the recovered 0.4.0 producer (autochess_themes.py's shopdocs=True path,
+    tools/local-extract/SHOPDOCS.md): --only shopdocs (all three themes) or --only shopdocs/<id> writes
+    prefabs.json, card.json and shop.json under the same themes/<id> groups, read from --themes. The documents are
+    the base producer's output: the mask fields are written with the base document (card_prefab.py's PNode /
+    autochess_themes.py), and only the pathId / particle fields come from the separate enrichment steps, which only
+    warn when they fail, so a produced card.json / shop.json may lack them and is not claimed to be byte-identical
+    to any earlier product file. The packaging flow installs them into the local extraction
+    (--out public/assets/local --manifest data/local-assets.json); a scratch root is for review only, and a plain
+    extract never runs it. Not in expected_local_groups
+  - 规程·序列Ⅰ's opening (season_entry.py): the season screen's entry (activity/[uc]act3autochess.ab prefab
+    panel_act3autochess_on_entry, clips autochess_entry_season_on and autochess_season_on_entry_loop) without the
+    screen's own controls → ui/season/act3autochess/entry/prefabs.json + sprites/*.webp, which the title screen plays
+    before a 规程 start (public/js/ui/regulationFilm.js)
+  - official outfits (时装), the summons (召唤物) their outfits dress, and the operator picture gallery (skins.py; ported
+    from PR #776 by @xcdoge, DESIGN §37.331): opt-in like fx and theme, never in a plain run and never listed in
+    data/local-assets.json. --only skins[/<charId>] → skins/local-skins/ (and local-skins-2 … past one plugin's
+    ceilings): cosmetic plugin source folders (plugin.json, skins.json with chars[<charId>].skins[<skinId>] and
+    tokens[<tokenId>].skins[<owner skinId>] from the official skin_table.json, --skin-table; avatar, portrait, 立绘 and
+    the Front / Back battle models of every alternative outfit, picture-only when its battleSkin keeps the operator's
+    own model, and the summon outfits its tokenSkinMap maps: the model of the summon's own pack
+    (skinpack/<tokenId>.ab), its 180×180 avatar, and no voice — a summon says nothing), packed with
+    `node tools/plugin.mjs pack`; the operators and summons of the installation's data/assets.json unless named.
+    --only library[/opillust|opportrait|opavatar] → library/<kind>/ + library/index.json: every 立绘, 半身像 and 头像 of
+    the client, each kind deduplicated on its own. --limit N samples N outfits (N pictures per kind), and the summons of
+    those N outfits only. Both write under --out when given, else under out/local-extract/ (git ignores it; the server
+    does not serve it, unlike public/assets/). Copy the part folders into plugins/ to use them; official art stays on
+    this machine
 
 Usage:
   python3 -m venv .venv && .venv/bin/pip install -r tools/local-extract/requirements.txt
@@ -56,12 +102,22 @@ Usage:
                                                           copied from a release bundle; needs Pillow)
   .venv/bin/python tools/local-extract/extract.py --only scene [--scenes <dir of in-season bundles>]
   .venv/bin/python tools/local-extract/extract.py --only fx [--fx-set sample|used] [--fx-keys k1,k2] [--fx-jobs N]
-                                                        [--fx-texture-format webp|png]
+                                                        [--fx-add-only | --fx-units id1,id2] [--fx-texture-format webp|png]
   .venv/bin/python tools/local-extract/extract.py --only plugin-art [--plugin-root <installation>]
+  .venv/bin/python tools/local-extract/extract.py --only theme [--themes <backup or AB root>] [--only theme/<id>]
+                                                        --out public/assets/local --manifest data/local-assets.json
+  .venv/bin/python tools/local-extract/extract.py --only shopdocs [--only shopdocs/<id>] [--themes <backup or AB root>]
+                                                       --out public/assets/local --manifest data/local-assets.json
+  .venv/bin/python tools/local-extract/extract.py --only skins [--only skins/<charId>] [--skin-table <skin_table.json>]
+                                                       [--limit N] [--out <dir>] (writes <out>/skins/local-skins*;
+                                                       <out> is out/local-extract without --out)
+  .venv/bin/python tools/local-extract/extract.py --only library [--only library/<kind>] [--limit N] [--out <dir>]
 
-Writes <out>/**.png|.webp|.skel|.atlas and data/local-assets.json (manifest of what was extracted). With --only, just
+Writes <out>/**.png|.webp|.skel|.atlas and data/local-assets.json (manifest of what was extracted). With --only, only
 the jobs whose output subdir one of the prefixes names run (`enemy` selects `spine/enemy` as `spine/enemy` does), and
-their groups replace those of the existing manifest (every other group is kept as is).
+their groups replace those of the existing manifest; every other group is kept as is (previous_groups). A full run
+also attempts the optional groups.fonts (like ui/cursor, its absence is not a failed extraction) and an earlier
+fonts group survives either way.
 Everything is (c) Hypergryph; for private, non-commercial fan use only.
 """
 import argparse
@@ -73,9 +129,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scenes  # noqa: E402  (the battlefield scene table and exporter; imports UnityPy only when it runs)
+import regulation_scenes  # noqa: E402  (规程 piece prefabs → the same scene/ group; no UnityPy at import)
 import fx  # noqa: E402  (the official battle effects, DESIGN §33; imports UnityPy only when it runs)
 import operators  # noqa: E402 (installed plugin operators' optional official art, §34.28)
+import cursor  # optional Windows-client PRTS hand
 import versions  # noqa: E402 (the official-version roster's missing presentation art)
+import autochess_themes  # noqa: E402 (official in-match UI themes; UnityPy only when a theme run executes)
+import fonts  # noqa: E402 (local-only Font bytes -> public/assets/local/fonts; ignored by git)
+import season_entry  # noqa: E402 (规程's opening for the title screen; UnityPy only when it runs)
+import skins  # noqa: E402 (official outfits and the picture gallery, opt-in; UnityPy only when they run)
+import bundle_paths  # noqa: E402 (plain and .<6 hex>.ab bundle names)
+from bundles import client_bundles  # noqa: E402 (Windows hot updates over the packaged client)
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME = Path.home()
@@ -256,8 +320,16 @@ JOBS = [
     ('arts/maps/map_autochess/res.ab', 'map/autochess', {'Texture2D', 'Material'}),
     ('arts/maps/map_autochesssand/res.ab', 'map/autochesssand', {'Texture2D', 'Material'}),
     ('ui/autochess/[uc]autochesscommon.ab', 'ui/common', {'Sprite'}),
+    # the 91 shop item (equip) icons of the same bundle: the card's 93×93 Image draws the sprite rect with UV 0..1,
+    # so export each padded to its m_Rect (padded_sprite); the trimmed file would be stretched across that quad
+    ('ui/autochess/[uc]autochesscommon.ab', 'item', {'Sprite'}, r'^trap_', {'padRect': True}),
     ('ui/autochess/[uc]autochessbattle.ab', 'ui/battle', {'Sprite', 'TextAsset'}),
     ('ui/autochess/[uc]autochessouter.ab', 'ui/outer', {'Sprite'}),
+    # 规程·序列Ⅰ's season art for the lobby's 规程 look (act3autochess): the red season ground and the skyline in front of
+    # it, the season emblem (plain and scan-lined), its wordmark texts, the key-art banner and the entry backgrounds
+    ('activity/[uc]act3autochess.ab', 'ui/season/act3autochess', {'Sprite'},
+     r'^(bkg_season_on|bg_front_season_on|bg_season_on|entry_bg_on|entry_bkg_0[12]|group_season_background'
+     r'|entry_anim_season_logo(_2)?|entry_anim_season_logo_text(_2)?|common_title)$'),
     *[(f'ui/emoticon/theme/[uc]{theme}.ab', f'emoticon/{sub}', {'Sprite'}, BATTLE_EMOTE) for theme, sub in EMOTE_THEMES],
     ('arts/guidebookpages/[pack]autochess.ab', 'guide', {'Sprite', 'Texture2D'}),
     ('battle/prefabs/[uc]projectiles.ab', 'projectiles', {'Sprite', 'Texture2D'}),
@@ -316,6 +388,12 @@ TOKEN_SPINES = [
 ]
 TOKEN_PACKS = 'pkgrps/btl_pfb_tokens_*.ab'
 TOKEN_SPINE_SUB = 'spine/token'
+
+# card.json and shop.json come from autochess_themes.export_themes(shopdocs=True), through card_prefab.py /
+# shop_prefab.py and the two enrichment steps (SHOPDOCS.md). It is not a JOBS entry (those copy bundle objects);
+# --only shopdocs calls that producer directly. Shopdocs is an --only prefix only; its output groups are themes/<id>.
+SHOPDOCS_SUB = 'shopdocs'
+SHOPDOC_FILES = ('prefabs.json', 'card.json', 'shop.json')
 
 # Derived three.js maps: (output subdir, source texture, kind, output name). 'normal_rg' rebuilds Z of a two-channel
 # (BC5 or DXT5nm) normal map into an RGB tangent-space map; 'rough_from_gloss' turns Unity's metallic/gloss map
@@ -382,15 +460,20 @@ def safe_name(name):
 
 
 def job_parts(job):
-    """(rel, sub, kinds, keep) of a JOBS entry; keep is a compiled name filter or None."""
+    """(rel, sub, kinds, keep, opts) of a JOBS entry; keep is a compiled name filter or None, opts its export flags:
+    `padRect` writes a Sprite padded to its m_Rect instead of to its trimmed pixels (padded_sprite)."""
     rel, sub, kinds = job[:3]
     keep = re.compile(job[3]) if len(job) > 3 and job[3] else None
-    return rel, sub, kinds, keep
+    opts = job[4] if len(job) > 4 and job[4] else {}
+    return rel, sub, kinds, keep, opts
 
 
 def only_prefix(prefix):
-    """Only the two documented Spine categories have short aliases."""
+    """Only the two documented Spine categories and the font group have short aliases."""
     prefix = prefix.rstrip('/')
+    head, sep, rest = prefix.partition('/')
+    if head == 'font':
+        return 'fonts' + sep + rest
     return {'enemy': 'spine/enemy', 'token': 'spine/token'}.get(prefix, prefix)
 
 
@@ -402,6 +485,29 @@ def names_sub(only, sub):
 def wants_sub(only, sub):
     """Include parent jobs when selecting an individual model below them."""
     return not only or names_sub(only, sub) or any(only_prefix(p).startswith(sub + '/') for p in only)
+
+
+def font_faces(only):
+    """The pinned face names `--only` asks for: `font/<face>` and `fonts/<face>` (the alias normalised).
+
+    Empty when the prefix names the job alone (`--only font`, `--only fonts`), which selects every pinned face.
+    An unknown face name is the caller's error, not a reason to silently extract all of them.
+    """
+    faces = []
+    for raw in only:
+        prefix = only_prefix(str(raw).strip())
+        if not prefix.startswith(fonts.SUB + '/'):
+            continue
+        name = prefix[len(fonts.SUB) + 1:].split('/')[0]
+        if name and name not in faces:
+            faces.append(name)
+    return faces
+
+
+def unknown_font_faces(faces):
+    """The requested face names that are not in `fonts.FONT_SPECS` (sorted; empty when all are pinned)."""
+    pinned = {spec['name'] for spec in fonts.FONT_SPECS}
+    return sorted(name for name in faces if name not in pinned)
 
 
 def select_jobs(only):
@@ -569,8 +675,9 @@ def dep_bundles(ab_root, kinds):
     if 'Material' not in kinds:
         return []
     root = Path(ab_root)
-    extra = [root / SHADER_DEPS_ROOT] if (root / SHADER_DEPS_ROOT).is_file() else []
-    return sorted(p for p in root.glob(SHADER_DEPS) if p.is_file()) + extra
+    extra = bundle_paths.resolve(root, SHADER_DEPS_ROOT)
+    shaders = bundle_paths.glob_bundles(root, SHADER_DEPS)
+    return shaders + ([extra] if extra is not None else [])
 
 
 _NORMAL_Z = None
@@ -697,6 +804,19 @@ def ran_groups(old_groups, new_groups, fx_ran=False):
     return ran
 
 
+def previous_groups(old_groups, only):
+    """Groups of the previous manifest a run keeps before the merge.
+
+    After --only every earlier group is kept (only the ones that re-ran are replaced). A full run writes the expected
+    groups, so it keeps the groups it does not write: the partial char packs merged below (`char/`, `spine/char/`),
+    the optional `fonts` group this run may not have written, and `cursor.SUB` (the optional Windows-client cursor
+    job). merge_manifest then drops only the subdirectories that re-ran.
+    """
+    if only:
+        return old_groups
+    return {g: v for g, v in old_groups.items() if g in ('fonts', cursor.SUB) or g.startswith(('char/', 'spine/char/'))}
+
+
 def merge_manifest(old_groups, new_groups, ran_subs):
     """Groups of the previous manifest minus the subdirs that were re-extracted, plus the new ones (sorted keys)."""
     out = {g: v for g, v in (old_groups or {}).items() if g not in ran_subs}
@@ -704,12 +824,45 @@ def merge_manifest(old_groups, new_groups, ran_subs):
     return {g: dict(sorted(out[g].items())) for g in sorted(out)}
 
 
+def padded_sprite(obj, image, log=None):
+    """`image` (the sprite's trimmed pixels) on a transparent canvas of the sprite's m_Rect, with the tight art pasted at
+    m_RD.textureRectOffset. Unity draws a sprite into its rect (m_Rect is the quad, the texture region is the trimmed
+    part), so a file trimmed to its opaque pixels loses that padding: the shop item icons are 160×160 rects whose ink is
+    e.g. 137×157, and the card's 93×93 equip node would stretch them. None when the sprite has no usable rect, when it is
+    already at rect size (nothing to pad), or when the trim does not fit the rect (a shifted or cropped file is wrong —
+    never write one silently).
+    m_RD.textureRectOffset is measured from the rect's bottom-left (Unity) while PIL pastes from the top-left, so the
+    row is `top = height - oy - image.height`."""
+    from PIL import Image
+    log = log or (lambda *_args, **_kwargs: None)
+    tree = obj.read_typetree()
+    rect = tree.get('m_Rect') or {}
+    width = int(round(rect.get('width') or 0))
+    height = int(round(rect.get('height') or 0))
+    if width <= 0 or height <= 0:
+        log(f'  warn sprite #{obj.path_id}: no usable m_Rect')
+        return None
+    if image.size == (width, height):  # UnityPy already returned the padded rect: pasting again would shift the art
+        return image
+    offset = (tree.get('m_RD') or {}).get('textureRectOffset') or {}
+    ox = int(round(offset.get('x') or 0))
+    oy = int(round(offset.get('y') or 0))
+    top = height - oy - image.height
+    if ox < 0 or top < 0 or ox + image.width > width or top + image.height > height:
+        log(f'  warn sprite #{obj.path_id}: rect {width}x{height} cannot hold the {image.width}x{image.height} art '
+            f'at ({ox}, {top})')
+        return None
+    canvas = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+    canvas.paste(image, (ox, top), image if image.mode == 'RGBA' else None)
+    return canvas
+
+
 def export_bundle(ab_root, job, out_root, manifest, log):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
-    rel, sub, kinds, keep = job_parts(job)
-    src = ab_root / rel
-    if not src.exists():
+    rel, sub, kinds, keep, opts = job_parts(job)
+    src = bundle_paths.resolve(ab_root, rel)
+    if src is None:
         log(f'skip (missing) {rel}')
         return 0
     try:
@@ -741,6 +894,10 @@ def export_bundle(ab_root, job, out_root, manifest, log):
                 img = data.image
                 if img is None or img.width < 2 or img.height < 2:
                     continue
+                if t == 'Sprite' and opts.get('padRect'):
+                    img = padded_sprite(obj, img, log)
+                    if img is None:  # no usable rect / the trim does not fit it: a trimmed file is wrong here, skip
+                        continue
                 fname = name + '.png'
                 if fname in seen:  # same name twice: a Sprite (true aspect) beats its padded Texture2D
                     if t == 'Texture2D' or manifest.get(sub, {}).get(name, {}).get('kind') == 'Sprite':
@@ -842,6 +999,12 @@ def atlas_pages(text):
     return [lines[i].strip() for i in range(len(lines)) if _is_page_line(lines, i)]
 
 
+def rename_atlas_pages(text, rename):
+    """Spine atlas text with every page name replaced by rename(page name); everything else is kept."""
+    lines = text.replace('\r\n', '\n').replace('\r', '\n').lstrip('\ufeff').split('\n')
+    return '\n'.join(rename(lines[i].strip()) if _is_page_line(lines, i) else lines[i] for i in range(len(lines)))
+
+
 def normalize_atlas(text, sizes):
     """Spine atlas text with every page header carrying its real `size: w,h` (`sizes`: page name → (w, h)) and no
     `pma`: merge_alpha writes straight pages, and a literal `pma: true` would stop pixi-spine from premultiplying them.
@@ -875,20 +1038,31 @@ def normalize_atlas(text, sizes):
     return '\n'.join(out)
 
 
-def write_spine(objects, sda, sub, name, out_root, manifest, log):
+def write_spine(objects, sda, sub, name, out_root, manifest, log, rename=None):
     """Write one Spine model of a SkeletonDataAsset type tree — its skeleton TextAsset, its atlas TextAsset(s) (straight
     pages, no `pma`: normalize_atlas) and the page textures of the atlas materials (_MainTex with its _AlphaTex merged
     in: merge_alpha) — to <out_root>/<sub>/ as <stem>.skel, <stem>.atlas (one stem: pixi-spine finds the atlas by the
     skeleton's name) and <page>.png, and list them in the manifest group `sub`. Returns the file count; 0 when a part is
     missing or the textures do not match the atlas pages (nothing is written then). `name` labels the log lines and
-    names a skeleton without a name."""
+    names a skeleton without a name.
+
+    `rename` (optional) names the files instead of safe_name: rename('skel', skeleton name) is the stem of the .skel
+    and the .atlas, rename('page', page name) the stem of a page image (the same name must give the same stem), and the
+    atlas's page lines are rewritten to those files — the outfits of skins.py, whose official names carry `#`, which a
+    plugin file name may not (docs/PLUGINS.md §5), and whose Front / Back models share one name."""
     get = lambda pptr: objects.get(pptr['m_PathID']) if pptr and not pptr.get('m_FileID') else None  # noqa: E731
     skel = get(sda.get('skeletonJSON'))
     if skel is None:
         log(f'  warn {name}: skeleton TextAsset not in this bundle')
         return 0
     ta = skel.read()
-    stem = safe_name(getattr(ta, 'm_Name', '') or name).removesuffix('.skel')
+    if rename is None:
+        raw_name = safe_name(getattr(ta, 'm_Name', '') or name)
+        # str.removesuffix is 3.9; the default spine path still has to run on 3.8.
+        stem = raw_name[:-5] if raw_name.endswith('.skel') else raw_name
+    else:
+        raw = str(getattr(ta, 'm_Name', '') or name)
+        stem = rename('skel', raw[:-5] if raw.endswith('.skel') else raw)
     texts, pages = [], {}
     for aref in sda.get('atlasAssets') or []:
         aa = get(aref)
@@ -908,11 +1082,14 @@ def write_spine(objects, sda, sub, name, out_root, manifest, log):
             if main is None:
                 continue
             mt = main.read()
-            pages[safe_name(mt.m_Name) + '.png'] = merge_alpha(mt.image, alpha.read().image if alpha is not None else None)
+            page = safe_name(mt.m_Name) if rename is None else rename('page', mt.m_Name)
+            pages[page + '.png'] = merge_alpha(mt.image, alpha.read().image if alpha is not None else None)
     if not texts or not pages:
         log(f'  warn {name}: atlas or page textures missing')
         return 0
     atlas = texts[0] if len(texts) == 1 else '\n\n'.join(t.strip('\n') for t in texts) + '\n'
+    if rename is not None:
+        atlas = rename_atlas_pages(atlas, lambda page: rename('page', page[:-4] if page.lower().endswith('.png') else page) + '.png')
     names = atlas_pages(atlas)
     if set(names) != set(pages):
         if len(names) != 1 or len(pages) != 1:
@@ -944,19 +1121,146 @@ def scene_ids(only):
     return spine_ids(only, scenes.SCENE_SUB, [sid for sid, _deps in scenes.SCENES])
 
 
+def regulation_ids(only):
+    """规程 stages selected like scene_ids, from regulation_scenes.REGULATION_IDS rather than scenes.SCENES.
+
+    Kept out of expected_local_groups: setup must not require them, and a missing group stays the metal board.
+    """
+    return spine_ids(only, scenes.SCENE_SUB, regulation_scenes.REGULATION_IDS)
+
+
+def shopdocs_ids(only):
+    """Theme ids of the shop/card producer selected by --only: `shopdocs` selects all three, `shopdocs/<id>` one.
+
+    Any other prefix selects none, like autochess_themes.selected_ids, so a plain extract never runs the shopdocs
+    producer. Kept out of expected_local_groups (its themes/<id> output is opt-in, as --only theme's is).
+    """
+    chosen = []
+    for raw in only:
+        prefix = str(raw).strip().strip('/').lower()
+        if prefix == SHOPDOCS_SUB:
+            return list(autochess_themes.THEME_IDS)
+        head = SHOPDOCS_SUB + '/'
+        if prefix.startswith(head):
+            theme_id = prefix[len(head):].split('/')[0]
+            if theme_id in autochess_themes.THEME_IDS and theme_id not in chosen:
+                chosen.append(theme_id)
+    return chosen
+
+
+def export_shopdocs(ab_root, out_root, manifest, log, ids, themes_dirs, game_data=None):
+    """--only shopdocs: the producer's prefabs.json / card.json / shop.json for `ids` (themes/<id> groups).
+
+    Calls autochess_themes.export_themes with `shopdocs=True`: the theme pack plus the card / shop documents and their
+    warn-only enrichment (SHOPDOCS.md). The enrichment steps read the installed client, so they get the resolved
+    Arknights_Data; a missing game_data falls back to ab_root (the producer tries PersistentData first, then
+    StreamingAssets/AB/Windows, then that root). A theme whose three documents are not all registered is named per id:
+    the theme pack alone is still a successful extraction (the exit code stays warn-only), but the canvas shop needs
+    all three documents and does not mount without them.
+    """
+    total = autochess_themes.export_themes(
+        themes_dirs, out_root, manifest, log, ids, ROOT, game_root=game_data or ab_root, shopdocs=True)
+    written = [f'{autochess_themes.THEME_SUB}/{theme_id}/{rel}' for theme_id in ids for rel in SHOPDOC_FILES
+               if rel in manifest.get(f'{autochess_themes.THEME_SUB}/{theme_id}', {})]
+    for rel in written:
+        log(f'shopdocs: {rel}')
+    for theme_id in ids:
+        group = f'{autochess_themes.THEME_SUB}/{theme_id}'
+        entries = manifest.get(group) or {}
+        missing = [rel for rel in SHOPDOC_FILES if rel not in entries]
+        if missing:
+            log(f'shopdocs: {group} lacks {", ".join(missing)} (the canvas shop needs prefabs.json + card.json + '
+                f'shop.json; the theme pack alone is not enough)')
+    if not written:
+        log('shopdocs: no prefabs.json / card.json / shop.json was registered (check --themes and the theme bundles)')
+    return total
+
+
+# Theme files a producer writes whose extension is not a document or an audio clip: sprites and text metadata.
+THEME_FILE_KINDS = {'.png': 'Sprite', '.webp': 'Sprite', '.jpg': 'Sprite', '.json': 'TextAsset',
+                    '.skel': 'TextAsset', '.atlas': 'TextAsset', '.mp3': 'AudioClip'}
+# Intermediate files of the producer's enrichment steps: theme_particles writes _particles.json (a dump naming the
+# client's absolute bundle paths) and .particle-backup/; a failed step can leave them behind, and neither is theme data.
+THEME_INTERMEDIATE_FILES = frozenset({'_particles.json'})
+
+
+def list_theme_files(out_root, manifest, log, theme_ids, shopdocs=False):
+    """Register every file of a theme directory that its producer wrote but did not list.
+
+    The client resolves a prefab's `sprites/<name>.webp` only through the theme group of data/local-assets.json
+    (docs/ASSETS.md: listed files only, a URL is never guessed; an entry's `path` must be `/assets/local/<group>/<rel>`
+    — the client validates that prefix in shared/uiTheme.js officialAssetUrl and returns null otherwise). The archived shop/card producer writes extra
+    files beside the three documents it registers — the external plates (`sprites/ext_cost_free.webp`, the
+    free-refresh plate the refresh button shows) and the material textures (`sprites/tex_*.webp`) — so without
+    them the prefab still loads and draws an untextured quad. Listing the leftovers keeps the group a superset
+    of the directory. A file the producer already listed keeps its entry (path, kind, w, h).
+
+    `shopdocs` is False on a `--only theme` run: card.json / shop.json are then left out even when an earlier
+    `--only shopdocs` left them in the directory, so a theme pack written without the shop documents does not carry a
+    stale pair. The enrichment intermediates (a dot-named directory, `_particles.json`) are never listed.
+    """
+    for theme_id in theme_ids:
+        group = f'{autochess_themes.THEME_SUB}/{theme_id}'
+        dest = Path(out_root) / autochess_themes.THEME_SUB / theme_id
+        if not dest.is_dir():
+            continue
+        listed = manifest.setdefault(group, {})
+        left_out = []
+        for path in sorted(dest.rglob('*')):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(dest).as_posix()
+            if rel in listed:
+                continue
+            if any(part.startswith('.') for part in rel.split('/')):
+                continue
+            if path.name in THEME_INTERMEDIATE_FILES:
+                continue
+            if not shopdocs and rel in SHOPDOC_FILES:
+                left_out.append(rel)
+                continue
+            # A shader porting page from an older extraction is a developer note, not theme data: never list it
+            # (card_prefab no longer writes one; this keeps a stale copy out of data/local-assets.json).
+            if path.suffix.lower() == '.md':
+                continue
+            kind = THEME_FILE_KINDS.get(path.suffix.lower(), 'TextAsset')
+            entry = {'path': f'/assets/local/{group}/{rel}', 'kind': kind}
+            if kind == 'Sprite':
+                try:
+                    from PIL import Image
+                    with Image.open(path) as image:
+                        entry['w'], entry['h'] = image.size
+                except Exception:
+                    pass
+            listed[rel] = entry
+            log(f'themes: listed {group}/{rel} (the producer left it out)')
+        if left_out:
+            log(f'themes: {group}: {", ".join(sorted(left_out))} left out of the group (--only theme); '
+                f'run --only shopdocs to register them again')
+
+
+# Output groups a full extract attempts but does not require: a client without the install's Arknights_Data and its
+# pinned faces writes no `fonts` key, and the `item` job's key only appears when at least one shop icon sprite matched.
+# Their absence must not make an extraction stale (setup's assessLocal); cursor.SUB is the same and has no JOBS entry.
+OPTIONAL_LOCAL_GROUPS = frozenset({fonts.SUB, 'item'})
+
+
 def expected_local_groups():
     """Group keys a full extract writes into data/local-assets.json (no --only; fx stays out — fx.py FX_GROUPS).
 
-    One key per JOBS output subdir, plus spine/enemy/<id>, spine/token/<id>, scene/<stageId> and scene/tex.
-    Derived maps and WebP copies are files inside those groups, not new keys. Sorted. setup's
-    tools/local-extract/expected.mjs is this list; test/setup-local-freshness.test.js keeps the copy honest.
-    `extract.py --print-jobs` prints it and needs no game client.
+    One key per JOBS output subdir except the optional ones (OPTIONAL_LOCAL_GROUPS), plus spine/enemy/<id>,
+    spine/token/<id>, scene/<stageId>, scene/tex and 规程's opening (season_entry.SUB). The pinned official font
+    faces are optional too (attempted by a full extract, never required; §37.240). Derived maps and WebP copies are
+    files inside those groups, not new keys. Sorted. setup's tools/local-extract/expected.mjs is this list;
+    test/setup-local-freshness.test.js keeps the copy honest. `extract.py --print-jobs` prints it and needs no game
+    client.
     """
-    keys = [job[1] for job in JOBS]
+    keys = [job[1] for job in JOBS if job[1] not in OPTIONAL_LOCAL_GROUPS]
     keys += [f'{ENEMY_SPINE_SUB}/{i}' for i in ENEMY_SPINES]
     keys += [f'{TOKEN_SPINE_SUB}/{i}' for i in TOKEN_SPINES]
     keys += [f'{scenes.SCENE_SUB}/{sid}' for sid, _deps in scenes.SCENES]
     keys.append(scenes.TEX_SUB)
+    keys.append(season_entry.SUB)
     if len(keys) != len(set(keys)):
         raise RuntimeError('expected local groups are not unique')
     return sorted(keys)
@@ -996,7 +1300,7 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     wanted, n = set(ENEMY_SPINES if ids is None else ids), 0
-    for f in sorted(Path(ab_root).glob(ENEMY_ART)):
+    for f in bundle_paths.glob_bundles(ab_root, ENEMY_ART):
         if not wanted:
             break
         try:
@@ -1018,6 +1322,37 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
                 wanted.discard(eid)
                 n += k
                 log(f'{f.relative_to(ab_root).as_posix()}: {eid} -> {ENEMY_SPINE_SUB}/{eid} ({k} files)')
+    if wanted:
+        # Variant prefabs may use another identity's SkeletonDataAsset (e.g. acfnc_2 and aceel_2).
+        # Follow the official PPtr, never infer a model alias from the id's suffix.
+        env = fx.AssetEnv(ab_root, fx.scan_cabs(ab_root, dirs=('refs/arts',)))
+        for bundle in bundle_paths.glob_bundles(ab_root, fx.ENEMY_GLOB):
+            if not wanted:
+                break
+            rel = bundle.relative_to(ab_root).as_posix()
+            try:
+                prefabs = env.prefabs(rel)
+            except Exception as err:
+                log(f'FAIL load {rel}: {err}')
+                continue
+            for name, obj in prefabs.items():
+                if name not in wanted:
+                    continue
+                try:
+                    nodes = prefab_spine_nodes(obj.read_typetree(), obj.assets_file.objects)
+                    node = pick_spine_node(nodes)
+                    sf, sda = env.resolve(obj.assets_file, node[2]) if node else (None, None)
+                    if sda is None:
+                        continue
+                    k = write_spine(sf.objects, sda.read_typetree(), f'{ENEMY_SPINE_SUB}/{name}', name,
+                                    out_root, manifest, log)
+                except Exception as err:
+                    log(f'  warn {name}: {err}')
+                    continue
+                if k:
+                    wanted.discard(name)
+                    n += k
+                    log(f'{rel}: {name} -> {ENEMY_SPINE_SUB}/{name} ({k} files, prefab reference)')
     for eid in sorted(wanted):
         log(f'skip (not found) enemy Spine {eid}')
     return n
@@ -1030,7 +1365,7 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     wanted, n = set(TOKEN_SPINES if ids is None else ids), 0
-    for f in sorted(Path(ab_root).glob(TOKEN_PACKS)):
+    for f in bundle_paths.glob_bundles(ab_root, TOKEN_PACKS):
         if not wanted:
             break
         try:
@@ -1063,16 +1398,53 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None):
     return n
 
 
+def skin_jobs(only, table_path, plugin_root):
+    """--only skins: (the outfit jobs of skins.plan, the operators of the installation's data/assets.json, the summon
+    outfit jobs of skins.token_plan, the summons of data/assets.json), or None when the official skin_table.json is not
+    there. A plain `skins` takes the outfits of the installation's operators and the summons those outfits dress: the
+    operators' records are `assets.override`, while a summon the installation has no `tokens` entry for is an
+    `assets.add` of the plugin (docs/PLUGINS.md §9). `skins/<charId>` names any operator of the table, and the summons
+    its outfits dress. The summons are read from data/assets.json's `tokens` too."""
+    try:
+        table = json.loads(Path(table_path).read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        print(f'--only skins needs the official skin_table.json ({e}): pass --skin-table <file> (Kengxxiao/'
+              'ArknightsGameData zh_CN gamedata/excel/skin_table.json)', file=sys.stderr)
+        return None
+    try:
+        assets = json.loads((Path(plugin_root) / 'data' / 'assets.json').read_text(encoding='utf-8'))
+        installed, installed_tokens = sorted(assets.get('chars') or {}), sorted(assets.get('tokens') or {})
+    except (OSError, ValueError, AttributeError):
+        installed, installed_tokens = [], []
+    owners = skins.table_owners(table)
+    named = {c for c in owners if any(p.rstrip('/') == f'{skins.SUB}/{c}' for p in only)}
+    plain = set(owners) & set(installed) if names_sub(only, skins.SUB) else set()
+    chosen = plain | named
+    return skins.plan(table, chosen), installed, skins.token_plan(table, chosen, print), installed_tokens
+
+
+def app_version():
+    """package.json's version ('' when unreadable)."""
+    try:
+        return str(json.loads((ROOT / 'package.json').read_text(encoding='utf-8')).get('version') or '')
+    except (OSError, ValueError):
+        return ''
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--game', help='install directory or AssetBundle root (…/AB/Windows or PlayCover …/Documents/Bundles)')
-    ap.add_argument('--out', default=str(ROOT / 'public/assets/local'))
+    ap.add_argument('--out', default=None,
+                    help='output root (default public/assets/local; for --only skins / library '
+                         f'{skins.DEFAULT_OUT}, a scratch folder the server does not serve)')
     ap.add_argument('--manifest', default=str(ROOT / 'data/local-assets.json'))
     ap.add_argument('--plugin-root', default=str(ROOT), help='installation whose plugin JSON and roster are scanned')
     ap.add_argument('--plugin-art', action='store_true', help='explicitly include referenced official operator art in a full run')
     ap.add_argument('--only', action='append', default=[], metavar='SUBDIR',
-                    help='only run the jobs whose output subdir this prefix names (repeatable), e.g. emoticon, enemy or '
-                         'spine/token')
+                    help='only run the jobs whose output subdir this prefix names (repeatable), e.g. emoticon, enemy, '
+                         'spine/token or font; `shopdocs` runs the shop/card producer, whose card.json / '
+                         'shop.json are base documents (mask included) that can lack the enrichment pathId / '
+                         'particle fields')
     ap.add_argument('--scenes', action='append', default=[], metavar='DIR',
                     help='an AB root holding the battlefield scene bundles of an in-season version (repeatable; '
                          'searched after --game and before .cache/official-scenes/*)')
@@ -1084,16 +1456,35 @@ def main():
     ap.add_argument('--fx-jobs', type=int, default=0, metavar='N', help='with --only fx: worker processes (default up to 8)')
     ap.add_argument('--fx-add-only', action='store_true',
                     help='extract only units/prefabs missing from the current fx index; preserve the existing set')
+    ap.add_argument('--fx-units', default='', metavar='ID1,ID2',
+                    help='with --only fx: crawl these units (operator / enemy / token ids) again into the current fx '
+                         'index: their unit, skill and skin records replace the earlier ones, new projectiles join, '
+                         'and only the effect prefabs the set lacks are exported (the rest stays, as --fx-add-only)')
     ap.add_argument('--fx-texture-format', choices=('webp', 'png'), default='webp',
                     help='with --only fx: WebP quality 90 textures (default) or lossless PNG')
     ap.add_argument('--webp', action='store_true',
                     help='only write the WebP copies of the board textures and the guide pages from the PNGs already '
                          'under --out and list them in the manifest (needs Pillow, not the client)')
+    ap.add_argument('--skin-table', default=str(ROOT / '.cache/gamedata/excel/skin_table.json'), metavar='FILE',
+                    help='with --only skins: the official skin_table.json (Kengxxiao/ArknightsGameData zh_CN '
+                         'gamedata/excel/skin_table.json)')
+    ap.add_argument('--limit', type=int, default=0, metavar='N',
+                    help='with --only skins / library: at most N outfits / N pictures per kind (a sample); the summons '
+                         'kept with --only skins are those of the N sampled outfits (no count of their own)')
+    ap.add_argument('--themes', action='append', default=[], metavar='DIR',
+                    help='AB root of the official in-match UI themes (repeatable). Used only with --only theme or '
+                         '--only shopdocs. Searched before --game')
     args = ap.parse_args()
+    # §37.331: the outfits and the gallery are staging for the server's owner, not art the game loads: without --out
+    # they go to a scratch folder git ignores (out/), not public/assets/, which the server serves to every player and
+    # hashes in the background (server/http/assetIndex.js)
+    args.art_out = args.out or str(ROOT / skins.DEFAULT_OUT)
+    args.out = args.out or str(ROOT / 'public/assets/local')
 
     if args.print_jobs:
-        jobs = [{'bundle': rel, 'sub': sub, 'kinds': sorted(kinds), 'keep': keep.pattern if keep else None}
-                for rel, sub, kinds, keep in map(job_parts, JOBS)]
+        jobs = [{'bundle': rel, 'sub': sub, 'kinds': sorted(kinds), 'keep': keep.pattern if keep else None,
+                 'padRect': bool(opts.get('padRect'))}
+                for rel, sub, kinds, keep, opts in map(job_parts, JOBS)]
         derived = [{'sub': sub, 'from': src, 'derive': kind, 'name': name} for sub, src, kind, name in DERIVED]
         webp = [{'sub': sub, 'name': name, 'mode': mode} for sub, name, mode in WEBP]
         print(json.dumps({'emoteThemes': [{'themeId': t, 'dir': d} for t, d in EMOTE_THEMES], 'jobs': jobs,
@@ -1102,6 +1493,9 @@ def main():
                                         'options': GUIDE_WEBP_OPTIONS[GUIDE_WEBP_MODE]},
                           'enemySpines': {'bundles': ENEMY_ART, 'sub': ENEMY_SPINE_SUB, 'ids': ENEMY_SPINES},
                           'tokenSpines': {'bundles': TOKEN_PACKS, 'sub': TOKEN_SPINE_SUB, 'ids': TOKEN_SPINES},
+                          'cursor': {'sub': cursor.SUB, 'optional': True, 'prefab': cursor.PREFAB, 'poses': cursor.POSES},
+                          'fonts': {'sub': fonts.SUB, 'optional': True, 'install': 'Arknights_Data',
+                                    'faces': [s['name'] for s in fonts.FONT_SPECS]},
                           'expectedGroups': expected_local_groups(),
                           'fx': {'sub': fx.FX_SUB, 'groups': list(fx.FX_GROUPS), 'version': fx.FORMAT_VERSION,
                                  'indexVersion': fx.INDEX_VERSION, 'meshVersion': fx.MESH_VERSION,
@@ -1112,60 +1506,163 @@ def main():
                           'scenes': {'sub': scenes.SCENE_SUB, 'tex': scenes.TEX_SUB,
                                      'version': scenes.SCENE_EXTRACT_VERSION,
                                      'stages': [{'id': sid, 'bundle': scenes.scene_bundle(sid), 'deps': deps}
-                                                for sid, deps in scenes.SCENES]}},
+                                                for sid, deps in scenes.SCENES]},
+                          'regulationScenes': {'sub': scenes.SCENE_SUB, 'tex': scenes.TEX_SUB,
+                                               'stages': [{'id': sid,
+                                                           'prefabs': [regulation_scenes.prefab_rel(sid, p) for p in (1, 2, 3)],
+                                                           'deps': list(regulation_scenes.STAGE_DEPS[sid])}
+                                                          for sid in regulation_scenes.REGULATION_IDS]},
+                          'themes': {'sub': autochess_themes.THEME_SUB, 'optIn': True, 'spTheme': autochess_themes.SP_THEME,
+                                     'version': autochess_themes.DATA_VERSION,
+                                     'ids': list(autochess_themes.THEME_IDS)},
+                          'shopdocs': {'only': SHOPDOCS_SUB, 'files': list(SHOPDOC_FILES), 'optIn': True,
+                                       'sub': autochess_themes.THEME_SUB,
+                                       'producer': 'autochess_themes.export_themes(shopdocs=True)'},
+                          'seasonEntry': {'sub': season_entry.SUB, 'bundle': season_entry.BUNDLE,
+                                          'prefab': season_entry.PREFAB, 'clips': list(season_entry.CLIPS),
+                                          'format': season_entry.FORMAT},
+                          'skins': {'sub': skins.SUB, 'optIn': True, 'plugin': skins.PLUGIN_FILE,
+                                    'defaultOut': skins.DEFAULT_OUT,
+                                    'bundles': [skins.SKIN_PACK.format('<charId>'), skins.AVATARS, skins.PORTRAITS]},
+                          'library': {'sub': skins.LIB_SUB, 'optIn': True, 'kinds': list(skins.LIB_KINDS),
+                                      'index': skins.LIB_INDEX, 'defaultOut': skins.DEFAULT_OUT}},
                          ensure_ascii=False))
         return 0
     if args.webp:
         return webp_only(Path(args.out), Path(args.manifest), print)
 
     ab_root = locate_client(args.game)
+    theme_ids = autochess_themes.selected_ids(args.only)
+    shopdoc_ids = shopdocs_ids(args.only)
+    # --only theme / shopdocs read their bundles from --themes, so a backup root without a client install still runs.
+    if (not ab_root or not ab_root.exists()) and args.themes and (theme_ids or shopdoc_ids):
+        return extract(args, None, args.game)
     if not ab_root or not ab_root.exists():
         print('No Arknights install found. Pass --game <install directory or AssetBundle root>.', file=sys.stderr)
         return 2
-    jobs = select_jobs(args.only)
-    enemy_ids = spine_ids(args.only, ENEMY_SPINE_SUB, ENEMY_SPINES)
-    token_ids = spine_ids(args.only, TOKEN_SPINE_SUB, TOKEN_SPINES)
-    stage_ids = scene_ids(args.only)
-    fx_on = fx_selected(args.only)
+    # Resolve Arknights_Data from --game / the located install here: client_bundles yields a temporary hot-update AB
+    # root with no Arknights_Data beside it, and --only font must not take that root for the install directory.
+    game_data = fonts.locate_game_data(args.game, ab_root)
+    args.cursor_client = cursor.client_data(ab_root)
+    with client_bundles(ab_root) as active_root:
+        return extract(args, active_root, args.game, game_data)
+
+
+def extract(args, ab_root, game_arg=None, game_data=None):
+    theme_ids = autochess_themes.selected_ids(args.only)
+    shopdoc_ids = shopdocs_ids(args.only)
+    font_face_ids = font_faces(args.only)
+    client = ab_root is not None
+    jobs = select_jobs(args.only) if client else []
+    enemy_ids = spine_ids(args.only, ENEMY_SPINE_SUB, ENEMY_SPINES) if client else []
+    token_ids = spine_ids(args.only, TOKEN_SPINE_SUB, TOKEN_SPINES) if client else []
+    stage_ids = scene_ids(args.only) if client else []
+    reg_ids = regulation_ids(args.only) if client else []
+    fx_on = fx_selected(args.only) if client else False
     # §34.28: a normal full run is not consent for optional plugin art. --only plugin-art is explicit too.
-    art_on = wants_sub(args.only, operators.SUB) and (bool(args.only) or args.plugin_art)
+    art_on = client and wants_sub(args.only, operators.SUB) and (bool(args.only) or args.plugin_art)
     art_ids = spine_ids(args.only, operators.SUB, operators.references(Path(args.plugin_root))) if art_on else []
-    versions_on = not args.only or 'versions' in args.only
-    if not jobs and not enemy_ids and not token_ids and not stage_ids and not fx_on and not art_on and not versions_on:
+    cursor_on = wants_sub(args.only, cursor.SUB)
+    versions_on = client and (not args.only or 'versions' in args.only)
+    entry_on = client and wants_sub(args.only, season_entry.SUB)
+    font_on = client and wants_sub(args.only, fonts.SUB)
+    # §37.331: opt-in only, like fx and theme, and never listed in the manifest (skins.py)
+    skins_on = client and bool(args.only) and wants_sub(args.only, skins.SUB)
+    library_kinds = spine_ids(args.only, skins.LIB_SUB, skins.LIB_KINDS) if client and args.only else []
+    listed = any((jobs, enemy_ids, token_ids, stage_ids, reg_ids, fx_on, art_on, versions_on, theme_ids, entry_on,
+                  cursor_on, font_on, shopdoc_ids))
+    if not listed and not skins_on and not library_kinds:
         print(f'--only {args.only}: no job matches', file=sys.stderr)
         return 2
+    if theme_ids and not args.themes:
+        print('--only theme needs --themes <backup or AssetBundle root>', file=sys.stderr)
+        return 2
+    if shopdoc_ids and not args.themes:
+        print('--only shopdocs needs --themes <backup or AssetBundle root>', file=sys.stderr)
+        return 2
+    unknown_faces = unknown_font_faces(font_face_ids)
+    if unknown_faces:
+        print(f'--only font: no pinned face named {", ".join(unknown_faces)} '
+              f'(pinned: {", ".join(spec["name"] for spec in fonts.FONT_SPECS)})', file=sys.stderr)
+        return 2
+    outfits = skin_jobs(args.only, args.skin_table, args.plugin_root) if skins_on else None
+    if skins_on and outfits is None:
+        return 2
     out_root = Path(args.out)
-    out_root.mkdir(parents=True, exist_ok=True)
+    if listed:
+        out_root.mkdir(parents=True, exist_ok=True)
+    art_root = Path(getattr(args, 'art_out', None) or args.out)
     manifest, total = {}, 0
     chars = {}
+    if cursor_on:
+        total += cursor.export(getattr(args, 'cursor_client', None), out_root, manifest, print)
     if versions_on:
         total += versions.export(ab_root, out_root, manifest, print, ROOT)
     if art_ids:
         chars, n = operators.export(ab_root, out_root, manifest, print, art_ids)
         total += n
-    print(f'AB root: {ab_root}')
+    if client:
+        print(f'AB root: {ab_root}')
     for job in jobs:
         total += export_bundle(ab_root, job, out_root, manifest, print)
+    if entry_on:
+        total += season_entry.export(ab_root, out_root, manifest, print, ROOT)
     if enemy_ids:
         total += export_enemy_spines(ab_root, out_root, manifest, print, enemy_ids)
     if token_ids:
         total += export_token_spines(ab_root, out_root, manifest, print, token_ids)
     if fx_on:
         keys = [k.strip().lower() for k in args.fx_keys.split(',') if k.strip()]
+        fx_units = [u.strip() for u in args.fx_units.split(',') if u.strip()]
         total += fx.export_fx(ab_root, out_root, manifest, print, selection=args.fx_set, keys=keys or None,
                               jobs=args.fx_jobs or None, root=ROOT,
                               fx_manifest=Path(args.manifest).with_name(fx.FX_MANIFEST), texture_format=args.fx_texture_format,
-                              add_only=args.fx_add_only)
-    if stage_ids:
-        total += export_scenes(ab_root, out_root, manifest, print, stage_ids, scene_roots(ab_root, args.scenes))
+                              add_only=args.fx_add_only, units=fx_units or None)
+    if stage_ids or reg_ids:
+        roots = scene_roots(ab_root, args.scenes)
+        if stage_ids:
+            total += export_scenes(ab_root, out_root, manifest, print, stage_ids, roots)
+        if reg_ids:
+            total += regulation_scenes.export_regulation(
+                ab_root, out_root, manifest, print, reg_ids, roots, material_info, dep_bundles(ab_root, {'Material'}))
+    if theme_ids:
+        total += autochess_themes.export_themes(
+            args.themes, out_root, manifest, print, theme_ids, ROOT, game_root=ab_root)
+        list_theme_files(out_root, manifest, print, theme_ids)
+    if shopdoc_ids:
+        total += export_shopdocs(ab_root, out_root, manifest, print, shopdoc_ids, args.themes, game_data)
+        list_theme_files(out_root, manifest, print, shopdoc_ids, shopdocs=True)
+    if font_on:
+        # main() resolves this before client_bundles yields the hot-update tree; the fallback keeps a direct
+        # extract() call (no game_data) working from --game.
+        font_game = game_data if game_data is not None else fonts.locate_game_data(game_arg, ab_root)
+        if font_game is None:
+            # Optional group like cursor.SUB: a hidden install (PlayCover, or a bare AB root) has no Arknights_Data
+            # and the local font fallback stays active; a run that extracted anything else still exits 0.
+            print('skip fonts: no Arknights_Data directory (local font fallback stays active)', file=sys.stderr)
+        else:
+            # The face count is not the group: fonts.export_fonts lists every pinned face whose local bytes match the
+            # pinned size and SHA-256, so a `--only fonts/<face>` run or a face the install no longer carries a source
+            # for does not drop the faces an earlier run verified (fonts.py keeps them, iterating every FONT_SPECS row).
+            total += fonts.export_fonts(font_game, out_root, manifest, print, only=font_face_ids or None)
+            if not manifest.get('fonts'):
+                print('warn fonts: none of the pinned official faces was listed (the client is missing them or '
+                      'their bytes failed the pinned SHA-256); the local font fallback stays active',
+                      file=sys.stderr)
+    if outfits is not None:
+        total += skins.export(ab_root, art_root, print, outfits[0], outfits[1], app_version(), args.limit,
+                              Path(args.plugin_root), tokens=outfits[2], installed_tokens=outfits[3])
+    if library_kinds:
+        total += skins.export_library(ab_root, art_root, print, library_kinds, args.limit)
+    if not listed:  # only skins / library ran: nothing of theirs goes into data/local-assets.json
+        print(f'done: {total} files extracted (outfits / gallery; {args.manifest} unchanged)')
+        return 0 if total else 1
     old, old_chars = {}, {}
     if Path(args.manifest).exists():
         try:
             previous = json.loads(Path(args.manifest).read_text(encoding='utf-8'))
             old_chars = previous.get('chars') or {}
-            old = previous.get('groups') or {}
-            if not args.only:
-                old = {g: v for g, v in old.items() if g.startswith(('char/', 'spine/char/'))}
+            old = previous_groups(previous.get('groups') or {}, args.only)
         except (OSError, ValueError) as e:
             print(f'warn: previous manifest unreadable ({e}); writing only the re-extracted groups', file=sys.stderr)
     # Partial sprite packs keep previously extracted pictures, just as merge_chars keeps their URLs.
@@ -1178,8 +1675,14 @@ def main():
     if old_chars or chars:
         doc['chars'] = operators.merge_chars(old_chars, chars)
     Path(args.manifest).write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    # A run succeeded when it wrote a file or listed a group (fonts.py also lists the faces it keeps as they are).
+    # A font skip never turns that into a failure: fonts and item are optional groups (OPTIONAL_LOCAL_GROUPS).
+    ok = bool(total) or bool(manifest)
     print(f'done: {total} files extracted, manifest {args.manifest} ({count} entries)')
-    return 0 if total else 1
+    if not ok:
+        print('nothing was extracted: no file was written and no group was listed (check --only, --game and the '
+              'bundle roots; existing local files were left untouched)', file=sys.stderr)
+    return 0 if ok else 1
 
 
 if __name__ == '__main__':

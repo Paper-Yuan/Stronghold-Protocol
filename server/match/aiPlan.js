@@ -30,19 +30,54 @@ export function validPlan(p) {
   return p.choice === undefined || (typeof p.choice === 'string' && /^a[1-9][0-9]{0,5}$/.test(p.choice));
 }
 
+// §37.84 [ASSUMED]: a plan reply's optional note for the teammates' plan seats (externalAI teamFor); length is a host bound.
+export const NOTE_MAX = 300;
+export const validNote = n => n === undefined || (typeof n === 'string' && n.length <= NOTE_MAX);
+
 export function validUsage(u) {
   return u === undefined || (keys(u, ['inputTokens', 'outputTokens', 'cachedTokens'])
     && Object.values(u).every(v => integer(v, 1e9)));
 }
 
-export const advisorPlan = (m, ps) => m.externalAI?.planFor(ps) ?? null;
+/**
+ * §37.75 [ASSUMED]: a bot's own seat's bonds for the round (bot.js selfPlan, set as its prep starts) stand in for an
+ * absent external plan or one that names no bonds, so an empty plan still plays the bot; a plan's own bonds replace them.
+ */
+export function advisorPlan(m, ps) {
+  const ext = m.externalAI?.planFor(ps) ?? null;
+  const own = ps?._botSelf;
+  if (!own || own.round !== m.round || ext?.bonds?.length) return ext;
+  if (!ext) return own.plan;
+  if (own.from !== ext) { own.from = ext; own.merged = { ...ext, bonds: own.plan.bonds }; }
+  return own.merged;
+}
+const NO_PLAN = Object.freeze({});
+// §37.71: the executor reads plan fields, never "is there a plan": an absent field leaves the legacy rule as it is.
+export const planOf = (m, ps) => advisorPlan(m, ps) ?? NO_PLAN;
 const matches = (m, id, want) => id === want || m.gd.baseIdOf(id) === m.gd.baseIdOf(want);
 // Maintainer 2026-10-20 / §35.14: keep/sell refer to the exact normal or elite form.
 export const planContains = (_m, list, id) => !!list?.includes(id);
+export const planSells = (m, ps, id) => planContains(m, planOf(m, ps).sell, id);
+export const planItemWanted = (m, ps, id) => !!planOf(m, ps).items?.buy?.includes(id);
+export const planEquips = (m, ps, itemId) => !!planOf(m, ps).items?.equip?.some(e => e.id === itemId);
+
+/** §35.62: the plan's main — its highest-priority core bond the mode keeps on (null: the plan names none). */
+export function planMain(m, ps) {
+  const gd = ps?.gd || m.gd;
+  return (planOf(m, ps).bonds || []).slice().sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
+    .map(b => b.id).find(id => gd.bond(id)?.isCore && !gd.modeInactiveBonds.has(id)
+      && (!gd.regulationBondDraw || m.bondPlayable(id))) ?? null;
+}
+
+/**
+ * perf: `ps.allChess().some(pred)` without building the reading-order list, through PlayerState.someChess (player/pieces.js, next to
+ * allChess, the same containers). A test double that defines only allChess takes the allChess path.
+ */
+const someChess = (ps, pred) => (typeof ps.someChess === 'function' ? ps.someChess(pred) : ps.allChess().some(pred));
 
 export function ownsElite(m, ps, id) {
   const gd = ps.gd || m.gd, base = gd.baseIdOf(id);
-  return ps.allChess().some(p => gd.baseIdOf(p.id) === base && gd.isGolden(p.id));
+  return someChess(ps, p => gd.baseIdOf(p.id) === base && gd.isGolden(p.id));
 }
 
 // [ASSUMED] A first normal copy starts merge progress; an owned elite ends procurement for that base.
@@ -50,9 +85,10 @@ export function ownsElite(m, ps, id) {
 export function planCopyUseful(m, ps, id) {
   const gd = ps.gd || m.gd;
   if (!gd.chess(id) || gd.isGolden(id) || ownsElite(m, ps, id)) return false;
-  return gd.mergeCount(gd.baseIdOf(id)) > 1 || (!!advisorPlan(m, ps)?.bonds?.some(b =>
+  const base = gd.baseIdOf(id); // perf: hoisted out of the per-piece test (a pure lookup of `id`)
+  return gd.mergeCount(base) > 1 || (!!advisorPlan(m, ps)?.bonds?.some(b =>
     !gd.modeInactiveBonds.has(b.id) && gd.chess(id).bonds?.includes(b.id))
-    && !ps.allChess().some(p => gd.baseIdOf(p.id) === gd.baseIdOf(id)));
+    && !someChess(ps, p => gd.baseIdOf(p.id) === base));
 }
 
 export function planBuyTarget(m, ps, id) {

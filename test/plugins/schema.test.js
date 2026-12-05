@@ -45,6 +45,9 @@ const MANIFESTS = [
   ['notice duplicate ids', C({ notices: [{ id: 'hello', title: 'Hi', body: 'B' }, { id: 'hello', title: 'Hi', body: 'B' }] })],
   ['notice unknown keys', C({ notices: [{ id: 'hello', title: 'Hi', body: 'B', html: true }] })],
   ['notice translation unknown keys', C({ notices: [{ id: 'hello', title: 'Hi', body: 'B', i18n: { en: { title: 'Hi', body: 'B', html: true } } }] })],
+  // 我方（PLAN §2.3 规程休眠）: act3autochess is not a registered version, so the 'not an official version' cases use an
+  // unregistered official-looking id instead (the check must still refuse it).
+  ...[[], ['act2autochess', 'act2autochess'], ['unknown'], 'act2autochess', null, ['act2autochess@V2_1'], ['act2autochess', 'act2autochess@V2_1']].map(versions => ['official versions ' + JSON.stringify(versions), C({ versions })]),
   ['a content plugin', { manifest: 2, version: '0.1.0', app: '*', api: 1, class: 'content', permissions: ['data.patch', 'data.add'], data: ['data/a.json'], operators: 'ops.json', i18n: { en: 'i18n/en.json' } }],
   ['a content plugin with a DSL operator and a prep file', { manifest: 2, version: '0.1.0', app: '*', api: 1, class: 'content', permissions: ['data.add', 'dsl'], operators: ['operators/a.json'], dsl: ['dsl/income.json'] }],
   ['a prep-only DSL plugin', { manifest: 2, version: '0.1.0', app: '*', api: 1, class: 'content', permissions: ['dsl'], dsl: ['dsl/income.json'] }],
@@ -118,7 +121,14 @@ const OVERLAYS = [
     'char_4058_pepe@sightseer#2': { name: '悠然假日', group: '珊瑚海岸', avatar: 'art/a.png', avatarE2: 'art/b.webp', portrait: 'p.jpg', portraitE2: 'P.PNG', illust: 'art/pepe.png',
       spine: { front: { skel: 'm/t.skel', atlas: 'm/t.atlas', textures: ['m/t.png', 'm/t2.png'], pma: true }, back: { skel: 'b/t.skel', anims: 'auto' } } },
     char_4058_pepe_sightseer_2: { ref: 'char_112_siege', name: 'stem form' } } } } }],
+  ['an outfit with its own lines in every dub (#733)', { chars: { char_102_texas: { skins: { 'char_102_texas@epoque#7': { name: '意志',
+    voice: { select: ['v/a.mp3', 'v/b.ogg'], skill1: 'v/s.mp3', place: { ref: 'char_112_siege' } }, voiceJp: { select: 'v/j.mp3' }, voiceEn: { start: 'v/e.mp3' },
+    voiceKr: { faceEnemy: 'v/k.mp3' }, voiceNative: { ref: 'char_112_siege' } } } } } }],
   ['an enemy, a summon', { enemies: { enemy_1007_slime: { icon: 'e.png', spine: { skel: 'e/s.skel' } } }, tokens: { token_x: { avatar: 't.png', spine: { ref: 'token_y' } } } }],
+  ['a summon and the appearances its owner\'s outfits bring', { tokens: { token_10006_vodfox_doll: { avatar: 't.png', skins: {
+    'char_498_inside@kitchen#2': { name: '厨房', group: '罗德厨房', avatar: 't2.png', illust: 't3.png',
+      spine: { front: { skel: 'm/t.skel', atlas: 'm/t.atlas', textures: ['m/t.png'], pma: false } } },
+    token_10006_vodfox_doll_kitchen_2: { name: 'stem form', avatar: 't4.png' } } } } }],
   ['a skin key of exactly 64 characters, a series left empty', { chars: { char_102_texas: { skins: { ['s'.repeat(64)]: { name: 'x', group: '' }, s: { name: 'y', group: '时代/VII' } } } } }],
   ['icons and interface pictures', { bonds: { yanShip: 'b.png' }, items: { trap_1: 'i.png' }, bands: { band_a: { ref: 'band_b' } }, skills: { s1: 's.png' }, modules: { 'PRI-X': 'm.png' }, ui: { 'battle/sprite_shadow': 'u.png' }, prof: { icon: { sniper: 'p.png' }, sub: { fortress: 'q.png' } } }],
   ['music', { audio: { bgm: { lobby: { intro: 'i.mp3', loop: 'l.ogg' }, boss: { ref: 'combat' } }, bossBgm: { boss_1: { loop: 'b.mp3' } } } }],
@@ -137,6 +147,7 @@ const OVERLAYS = [
   ['clip data by hand', { chars: { char_102_texas: { spine: { front: { skel: 'm/t.skel', animations: { Idle: 1 } } } } } }],
   ['anims other than auto', { enemies: { e: { spine: { skel: 'm/t.skel', anims: { idle: 'Idle' } } } } }],
   ['a model without its skeleton', { enemies: { e: { spine: { atlas: 'm/t.atlas' } } } }],
+  ['a summon skin key with a slash', { tokens: { token_x: { skins: { 'bad/key': { name: 'x' } } } } }],
   ['no pages', { enemies: { e: { spine: { skel: 'm/t.skel', textures: [] } } } }],
   ['pma that is no boolean', { enemies: { e: { spine: { skel: 'm/t.skel', pma: 'yes' } } } }],
   ['a field reference with another key', { chars: { char_102_texas: { avatar: { ref: 'char_112_siege', x: 1 } } } }],
@@ -151,6 +162,8 @@ const OVERLAYS = [
   ['a skin key of 65 characters', { chars: { char_102_texas: { skins: { ['s'.repeat(65)]: { name: 'x' } } } } }],
   ['seventeen lines in one slot', { audio: { voice: { c: { select: Array.from({ length: 17 }, (_, i) => `v${i}.mp3`) } } } }],
   ['an empty list of lines', { audio: { voice: { c: { select: [] } } } }],
+  ['an outfit line that is a picture', { chars: { char_102_texas: { skins: { s: { voice: { select: 'a.png' } } } } } }],
+  ['an empty list of an outfit\'s lines', { chars: { char_102_texas: { skins: { s: { voiceJp: { select: [] } } } } } }],
   // broken — a warning
   ['a section a cosmetic plugin does not change', { fonts: { a: 'f.woff2' } }],
   ['a field of a record that does not exist', { chars: { char_102_texas: { skin: 'a.png' } } }],
@@ -160,6 +173,9 @@ const OVERLAYS = [
   ['an unknown field of a track', { audio: { bgm: { lobby: { loop: 'a.mp3', volume: 1 } } } }],
   ['an unknown field of a model', { chars: { char_102_texas: { spine: { front: { skel: 'm/t.skel', scale: 2 } } } } }],
   ['a field of a skin that does not exist', { chars: { char_102_texas: { skins: { sightseer_2: { skin: 'a.png' } } } } }],
+  ['an outfit line slot that is no slot name', { chars: { char_102_texas: { skins: { s: { voice: { '1bad': 'a.mp3' } } } } } }],
+  ['a dub of an outfit the manifest has not', { chars: { char_102_texas: { skins: { s: { voiceDe: { select: 'a.mp3' } } } } } }],
+  ['lines under a summon\'s skin (a summon says nothing)', { tokens: { token_x: { skins: { s: { voice: { select: 'a.mp3' } } } } } }],
 ];
 
 test('the manifest schema accepts exactly what the checks find clean (no problem, no warning)', () => {

@@ -7,10 +7,91 @@
 // the player state).
 
 import { tileKey, boardOrder, freeSlot } from '../board.js';
+import { TEMP_SIZE } from './common.js';
+import { N_, msg, dn } from '../../../shared/i18n.js';
 
 export class PlayerPieces {
+  /** Free slot in the card's regular row (equipment has its own row only in 规程). */
+  handSlot(kind) {
+    return freeSlot(this.equipHand && kind === 'item' ? this.temp.slice(0, TEMP_SIZE) : this.hand);
+  }
+
+  /** Unequipped cards, including overflow, in the existing hand-then-temp scan order. */
+  itemCards() { return [...this.hand, ...this.temp].filter((p) => p?.kind === 'item'); }
+
+  _noticeStash(piece) {
+    // [ASSUMED] Owner's 2026-11-09 overflow layout: forced gains wait invisibly and keep temp's deadline.
+    // Regulation permits Ready with overflow (official confirmation screenshot, 2026-11-27).
+    const rec = piece.kind === 'item' ? this.gd.item(piece.id) : piece.kind === 'token' ? this.gd.token(piece.id) : this.fieldRecord(this.gd.chess(piece.id));
+    this.m.toast(this, 'warn', msg(piece.kind === 'item'
+      ? N_('装备区已满，{name}进入暂存') : N_('手牌已满，{name}进入暂存'), { name: dn(rec?.name || piece.id) }));
+    this.m.toast(this, 'warn', N_('有空位时自动移入；休整期结束时仍在暂存的单位将被销毁'));
+  }
+
+  _stowSplit(piece, { allowTemp = true, preferIdx = null } = {}) {
+    const item = piece.kind === 'item';
+    const row = item ? this.temp : this.hand;
+    const size = item ? TEMP_SIZE : row.length;
+    // [ASSUMED] The equipment row fills right-to-left, like the regular hand.
+    const i = Number.isInteger(preferIdx) && preferIdx >= 0 && preferIdx < size && row[preferIdx] == null
+      ? preferIdx : this.handSlot(piece.kind);
+    if (i >= 0) {
+      if (item) this._putTemp(i, piece);
+      else { row[i] = piece; this._tempDue.delete(piece.uid); }
+      return item ? 'temp' : 'hand';
+    }
+    if (!allowTemp) return null;
+    this._putTemp(Math.max(TEMP_SIZE, this.temp.length), piece);
+    return 'temp';
+  }
+
+  _fillSplitHand() {
+    let moved = 0;
+    // Arrival order within each kind; a full row must not prevent the other row from refilling.
+    for (let j = TEMP_SIZE; j < this.temp.length; j++) {
+      const p = this.temp[j];
+      if (!p) continue;
+      const i = this.handSlot(p.kind);
+      if (i < 0) continue;
+      this._detach({ piece: p, area: 'temp', idx: j });
+      if (p.kind === 'item') this._putTemp(i, p);
+      else this.hand[i] = p;
+      moved++;
+    }
+    this.temp = this.temp.slice(0, TEMP_SIZE).concat(this.temp.slice(TEMP_SIZE).filter(Boolean));
+    return moved;
+  }
+
+  /**
+   * Hidden overflow uses the old prep deadline; the permanent equipment row never expires. A due piece is cleared as
+   * resolveTemp clears a covenant temp piece: pool copies and item stock return, no item's onDestroy runs (the row is
+   * 清空, not a 销毁 the item's own effect answers).
+   */
+  _resolveStash() {
+    const due = this.tempPieces().filter((p) => this.tempDue(p) <= this.prepsEnded);
+    for (const p of due) {
+      const loc = this.find(p.uid);
+      if (!loc || loc.area !== 'temp') continue;
+      this._detach(loc);
+      if (p.kind === 'chess') {
+        this.removeTokensOf(p.uid);
+        this.returnCopies(p);
+        for (const it of p.items || []) this.releaseItemStock(it);
+        p.items = [];
+      } else if (p.kind === 'item') this.releaseItemStock(p);
+    }
+    if (due.length) this.recompute();
+  }
+
   newPiece(kind, id, extra = {}) {
     return { uid: this.m.nextUid(), kind, id, items: kind === 'chess' ? [] : undefined, count: kind === 'token' ? 1 : undefined, ownerUid: undefined, poolCopies: 0, boughtRound: this.m.round, meta: {}, ...extra };
+  }
+
+  /** What selling this chess pays. An effect may store a resolved price on `meta.sellPrice`; otherwise the table. */
+  sellPriceOf(piece) {
+    const n = piece && piece.meta && piece.meta.sellPrice;
+    if (typeof n === 'number' && Number.isFinite(n)) return Math.max(0, Math.trunc(n));
+    return this.gd.sellPrice(piece && piece.id);
   }
 
   /**
@@ -37,13 +118,28 @@ export class PlayerPieces {
     return null;
   }
 
-  /** Every owned chess piece: board (reading order, board.js boardOrder) then hand then temp. */
+  /**
+   * Every owned chess piece: board (reading order, board.js boardOrder) then hand then temp. someChess below scans the same
+   * containers with the same filter: a new container goes into both.
+   */
   allChess() {
     const out = [];
     for (const { piece } of boardOrder(this.board)) if (piece.kind === 'chess') out.push(piece);
     for (const p of this.hand) if (p && p.kind === 'chess') out.push(p);
     for (const p of this.temp) if (p && p.kind === 'chess') out.push(p);
     return out;
+  }
+
+  /**
+   * `allChess().some(pred)` without the reading-order list (boardOrder parses and sorts every tile key): a `some` does not depend
+   * on the order. The same containers and filter as allChess above (perf: aiPlan ownsElite / planCopyUseful).
+   * @param {(piece: any) => boolean} pred
+   */
+  someChess(pred) {
+    for (const p of this.board.values()) if (p.kind === 'chess' && pred(p)) return true;
+    for (const p of this.hand) if (p && p.kind === 'chess' && pred(p)) return true;
+    for (const p of this.temp) if (p && p.kind === 'chess' && pred(p)) return true;
+    return false;
   }
 
   /** Locations of owned pieces, in merge-consumption preference order: temp, hand (left→right), board (reading order). */
@@ -73,6 +169,7 @@ export class PlayerPieces {
    * slot is free (`toTemp`) moves into the hand at the next recompute (_fillHandFromTemp).
    */
   stow(piece, { allowTemp = true, toTemp = false, preferIdx = null } = {}) {
+    if (this.equipHand) return this._stowSplit(piece, { allowTemp, preferIdx });
     if (!toTemp) {
       if (Number.isInteger(preferIdx) && preferIdx >= 0 && preferIdx < this.hand.length && this.hand[preferIdx] == null) {
         this.hand[preferIdx] = piece;
@@ -91,6 +188,7 @@ export class PlayerPieces {
 
   /** Overflow refill order: the visible row right-to-left, then the hidden queue. */
   tempPieces() {
+    if (this.equipHand) return this.temp.slice(TEMP_SIZE).filter(Boolean);
     return this.temp.slice(0, this.tempSize).reverse().concat(this.temp.slice(this.tempSize)).filter(Boolean);
   }
 
@@ -103,6 +201,7 @@ export class PlayerPieces {
    * @returns {number}
    */
   _fillHandFromTemp() {
+    if (this.equipHand) return this._fillSplitHand();
     let moved = 0;
     const indices = Array.from({ length: this.tempSize }, (_, i) => this.tempSize - 1 - i)
       .concat(Array.from({ length: Math.max(0, this.temp.length - this.tempSize) }, (_, i) => this.tempSize + i));
@@ -161,22 +260,6 @@ export class PlayerPieces {
     for (const [k, p] of [...this.board]) if (p.kind === 'token' && p.ownerUid === ownerUid) this.board.delete(k);
     for (let i = 0; i < this.hand.length; i++) if (this.hand[i] && this.hand[i].kind === 'token' && this.hand[i].ownerUid === ownerUid) this.hand[i] = null;
     for (let i = 0; i < this.temp.length; i++) if (this.temp[i] && this.temp[i].kind === 'token' && this.temp[i].ownerUid === ownerUid) this.temp[i] = null;
-  }
-
-  /**
-   * An owner that changes its board tile (moved, swapped): its summons on the board go back onto its stack (PRTS
-   * 卫戍协议/帮助 "移动干员时，其所属召唤物全部退场并重置至手牌区"). With no stack and no free hand slot the summon joins
-   * the expandable temp queue (`allowTemp`). A stack that a prep deadline then removes still comes back at the next
-   * round start. `keep`: a summon the player just placed (the one dragged onto its owner, which swapped the owner
-   * away) stays where it was put.
-   */
-  _liftTokensOf(ownerUid, keep = null) {
-    for (const [k, p] of [...this.board]) {
-      if (p.kind !== 'token' || p.ownerUid !== ownerUid || p === keep) continue;
-      this.board.delete(k);
-      // allowTemp always queues past the visible row; put the summon back only if stow itself refused.
-      if (!this._returnToken(p, null, { allowTemp: true })) this.board.set(k, p);
-    }
   }
 
   /** Copies of one summon type an owner has (placed pieces + stacks in the hand / temp). */

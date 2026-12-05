@@ -2,6 +2,9 @@
 // per player that drives the real UI with real mouse clicks, keys and canvas drags (no net.request shortcuts).
 // Used by test/e2e/coop.e2e.mjs. Not a test file itself (it only exports helpers).
 
+import { seedReleaseRead } from '../helpers/releaseNotes.js';
+import { seedLoadoutView } from '../helpers/loadoutView.js';
+import { DEFAULT_VERSION } from '../../shared/versions.js';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import net from 'node:net';
@@ -127,6 +130,32 @@ export async function aimedDrag(page, from, to, { steps = 14, lead = 3, pause = 
   return dest;
 }
 
+// ---- the entry film (public/js/ui/entryFilm.js, PR #878) ------------------------------------------------------------
+// A page load whose art loads in time (a local art pack under public/assets; CI has none) plays the event's entry film
+// over the title / lobby: a modal <dialog class="spa-entry"> whose 点击进入 card waits for the tap that unlocks the
+// sound. Until that tap every click target is covered ("nothing clickable for .title-login input").
+
+/**
+ * Get past the entry film as a player does: wait for the film's decision (`__SP__.entryFilm`: no film comes up this page
+ * load after it), tap the 点击进入 card, tap again once the film runs (its stage is mounted; the card's own tap does not
+ * skip) and wait until the overlay is gone. Resolves true when a film was passed, false when none played.
+ * @param {any} page
+ * @param {{ timeout?: number }} [o]
+ */
+export async function passEntryFilm(page, { timeout = 15000 } = {}) {
+  const centre = await page.evaluate(async () => {
+    await Promise.race([globalThis.__SP__?.entryFilm, new Promise((r) => setTimeout(r, 10000))]);
+    return document.querySelector('.spa-entry') ? { x: innerWidth / 2, y: innerHeight / 2 } : null;
+  });
+  if (!centre) return false;
+  const until = (fn, what) => page.waitForFunction(fn, { timeout }).catch((e) => { throw new Error(`entry film: ${what} (${e.message})`); });
+  if (await page.$('.spa-entry__gate')) await page.mouse.click(centre.x, centre.y);
+  await until(() => !document.querySelector('.spa-entry') || !!document.querySelector('.spa-entry .spa-stage'), 'no film after 点击进入');
+  if (await page.$('.spa-entry')) await page.mouse.click(centre.x, centre.y);
+  await until(() => !document.querySelector('.spa-entry'), 'the overlay stayed after the skip');
+  return true;
+}
+
 /** A free TCP port on 127.0.0.1. */
 export function freePort() {
   return new Promise((resolve, reject) => {
@@ -176,6 +205,11 @@ export async function startRealServer(opts = {}) {
     if (opts.fast.slowSpawns) env.SP_SLOW_SPAWNS = String(opts.fast.slowSpawns);
     if (opts.pluginsDir) env.SP_PLUGINS_DIR = opts.pluginsDir;
   }
+  // the server's default version (the lobby's preselect, what lobby settings are checked against): 第二期下半, the version
+  // the suites were written on (Client's lobbyVersion agrees) — a 盟约 lobby on a 规程-default server keeps its settings
+  // until a room (public/js/ui/loadoutSync.js canSendSettings). { env: { SP_VERSION_DEFAULT: null } } is a stock server
+  // (规程, shared/versions.js LOBBY_DEFAULT_VERSION).
+  env.SP_VERSION_DEFAULT ||= DEFAULT_VERSION;
   // extra environment for the server. Unset enables every official version; { SP_VERSIONS: 'act2autochess' } hides the
   // switch (DESIGN §35.23). A null value unsets a variable.
   if (opts.env && typeof opts.env === 'object') for (const [k, v] of Object.entries(opts.env)) { if (v == null) delete env[k]; else env[k] = String(v); }
@@ -219,8 +253,16 @@ export async function startRealServer(opts = {}) {
  * hidden — no animation frames, so the Pixi view and visibility checks stall).
  */
 export class Client {
-  constructor(puppeteer, base, label, { w = 1920, h = 1080, prefix = 'coop' } = {}) {
-    Object.assign(this, { puppeteer, base, label, w, h, prefix, problems: [], log: [], shots: [] });
+  /**
+   * `lobbyVersion`: the version this browser's lobby starts on (`sp.pref.lobby.version`, written before the first load
+   * while the browser has none: a version picked in the page survives its reloads). Default: DEFAULT_VERSION, 第二期下半
+   * — the suites were written on 盟约 (its difficulty names, the 4-slot 自选编队, no 选择自编 step); since 2026-11-09 a
+   * fresh browser's lobby starts on 规程 (LOBBY_DEFAULT_VERSION), which `null` keeps (the browser's own choice).
+   * `loadoutView`: the 干员调配 view (`sp.pref.loadout.view`, test/helpers/loadoutView.js). Default 'list' — the suites were
+   * written on the list; since 2026-11-30 a fresh browser opens the card view, which `null` keeps.
+   */
+  constructor(puppeteer, base, label, { w = 1920, h = 1080, prefix = 'coop', lobbyVersion = DEFAULT_VERSION, loadoutView = 'list' } = {}) {
+    Object.assign(this, { puppeteer, base, label, w, h, prefix, lobbyVersion, loadoutView, problems: [], log: [], shots: [] });
   }
 
   async open(query = '') {
@@ -243,8 +285,17 @@ export class Client {
     });
     page.on('response', (r) => { if (r.status() >= 400) this.problems.push(`http ${r.status()}: ${r.url()}`); });
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
+    await seedReleaseRead(page, { film: true });
+    if (this.loadoutView) await seedLoadoutView(page, this.loadoutView);
+    if (this.lobbyVersion) {
+      await page.evaluateOnNewDocument((id) => {
+        if (window.top !== window || !/^https?:$/.test(location.protocol)) return;
+        if (localStorage.getItem('sp.pref.lobby.version') == null) localStorage.setItem('sp.pref.lobby.version', JSON.stringify(id));
+      }, this.lobbyVersion);
+    }
     await page.goto(`${this.base}/${query}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!globalThis.__SP__ && !!document.querySelector('.screen'), { timeout: 30000 });
+    await passEntryFilm(page);
   }
 
   note(msg) { this.log.push(`[${this.label}] ${msg}`); }
@@ -298,6 +349,8 @@ export class Client {
   async click(sel, text = null, { timeout = 15000, optional = false, nth = 0, button = 'left', any = false } = {}) {
     const t0 = Date.now();
     while (Date.now() - t0 < timeout) {
+      // a reload brings the entry film back over the title / lobby
+      if (await this.exists('.spa-entry')) await passEntryFilm(this.page);
       const pt = await this.point(sel, text, nth, any);
       if (pt) {
         await this.page.mouse.click(pt.x, pt.y, { button });
@@ -388,6 +441,8 @@ export class Client {
   /** Title → lobby with a callsign. */
   async enter(name) {
     await this.page.waitForSelector('.title-login input', { timeout: 20000 });
+    // also after a reload: the name is typed only once no film can come up over the field
+    await passEntryFilm(this.page);
     await this.click('.title-login input');
     await this.page.keyboard.type(name);
     await this.click('.title-login button', '开始');
