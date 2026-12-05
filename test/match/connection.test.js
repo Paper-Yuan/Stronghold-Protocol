@@ -251,7 +251,9 @@ test('onLeave: a quitter has no place in the Final Assault pairing or the boss p
   const first = m.draftTurn();
   m.onLeave(first);
   h.sched.advance(1);
-  assert.equal(m.draft.picks[first], 'band_amedic');
+  // 我方（PLAN §2.1）: a departed seat's turn is filled by agent/round.js `_fillBandDraftTurn` with the draft's default
+  // strategy (bandDraft.timeoutBandId) — the same rule our timeout uses — instead of upstream's §37.65 AI re-draw.
+  assert.equal(m.draft.picks[first], 'band_bldsk');
   assert.equal(h.ps(first).lp, 0);
   assert.notEqual(m.draftTurn(), first);
   h.autoHumans();

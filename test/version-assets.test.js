@@ -71,10 +71,12 @@ test('coverage fails for missing earlier-version pictures, model, skill icon, en
 
 test('presentation union retains the operators behind reused chess ids and their skills', () => {
   const sets = versionAssetData(root), all = presentationUnion(sets);
-  // 242 = the 229 of the four official snapshots before 2026-10-29, the 炸惊 play set's nine exclusive operators
-  // (颂乐人偶五人 + 结城理 / 埃癸斯 / 岳羽由加莉 / 虎狼丸) and the four only the default data/chess.json's 湮灭 records
-  // select (陨星 / 霜叶 / 坚雷 / 阿米娅), which live in the default data/ (docs/ASSETS.md "Operators").
-  assert.equal(Object.keys(all.operators).length, 242);
+  // 245 = the 229 of the four official snapshots before 2026-10-29, the 炸惊 play set's nine exclusive operators
+  // (颂乐人偶五人 + 结城理 / 埃癸斯 / 岳羽由加莉 / 虎狼丸), the four only the default data/chess.json's 湮灭 records
+  // select (陨星 / 霜叶 / 坚雷 / 阿米娅), which live in the default data/ (docs/ASSETS.md "Operators"), and the three
+  // v79 干员 our kits carry (char_4244_tocka / char_4246_dminon / char_4247_oxi — 业主 2026-11 批次; 我方数据既有,
+  // 与上游 0.4.2 无关: the merge does not change this union).
+  assert.equal(Object.keys(all.operators).length, 245);
   // Every chess record contributes its top-level charId — never `backup.charId`, the 补位 prototype (docs/DATA.md).
   for (const id of ['char_219_meteo', 'char_193_frostl', 'char_260_durnar', 'char_002_amiya']) {
     assert.ok(all.operators[id], `${id}: the union takes the chess record's top-level charId`);

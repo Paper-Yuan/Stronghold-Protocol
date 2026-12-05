@@ -6,7 +6,9 @@
 //              V2_1 from 2026-03-14 16:00, V2_2 from 2026-03-27 16:00); the id without a suffix is the season's final
 //              sub-version
 //   season     the activity id the build reads (`config.season` of the built data)
-//   family     'covenant' (盟约, AUTOCHESS_SEASON): the build adapters and the rule switches of one engine
+//   family     'covenant' (盟约, AUTOCHESS_SEASON) or 'regulation' (规程, activity.AUTOCHESS: one entry per sub-version,
+//              V3_1 from 2026-11-08 16:00, V3_1_1 from the 2026-12-02 update): the build adapters and the rule switches
+//              of one engine
 //   label      a msgid (public/i18n/*.json): the maintainer's names by period (2026-10-22) — 第一期 is act1autochess, the
 //              official 「卫戍协议：盟约」 上半期活动, 第二期 act2autochess, its 下半期活动; each period's 上半 / 下半 are its
 //              sub-versions V1_1 / V1_2 and V2_1 / V2_2. Not the official activity names [ASSUMED translations]
@@ -16,6 +18,8 @@
 //              versions/<slug>/ — lowercase and safe on every OS (no '@'); a path or a file name uses versionSlug()
 //
 // The default is a code constant, never a server setting: data, rooms and logs without a version mean act2autochess.
+// The lobby's preselected version is another constant (LOBBY_DEFAULT_VERSION: act2autochess here — 规程 stays asleep,
+// see the owner's merge ruling of 2026-12-05) that a server setting may override.
 // tools/versions/<slug>.mjs holds each version's build profile (pins, adapters, expected counts). M0 built the data;
 // M2 tools bootstrap a selected version per process/worker (DESIGN §35.22.7–§35.22.9). Since M1 (DESIGN §35.23) a
 // server serves the versions it enables, plays their rooms in version match hosts, and the page loads their data
@@ -24,12 +28,22 @@
 
 import { N_ } from './i18n.js';
 import { isInfiniteMode, isSoloRoomMode } from './infiniteMode.js';
+import { modeIdFor } from './constants.js';
 
 /** The version every record without one means (today's 第二期下半: act2autochess V2_2). */
 export const DEFAULT_VERSION = 'act2autochess';
 
 /**
- * @typedef {{ id: string, season: string, family: 'covenant', label: string, roomModes: readonly string[], dir: string }} OfficialVersion
+ * The version a server preselects in the lobby when its configuration names none (server/http/config.js versionsFrom;
+ * SP_VERSION_DEFAULT / the `versions.default` option override it): 第二期下半 act2autochess. It is not DEFAULT_VERSION by
+ * accident — the owner's merge ruling (2026-12-05) keeps 规程 (act3autochess) asleep in this build: its ids are not
+ * registered below, its data is not built, and the lobby therefore preselects the covenant season. A server that does
+ * not enable the chosen version falls back to DEFAULT_VERSION.
+ */
+export const LOBBY_DEFAULT_VERSION = 'act2autochess';
+
+/**
+ * @typedef {{ id: string, season: string, family: 'covenant' | 'regulation', label: string, roomModes: readonly string[], dir: string }} OfficialVersion
  */
 
 /** @type {readonly OfficialVersion[]} */
@@ -87,4 +101,25 @@ export function baseRoomMode(mode) {
 export function versionOfData(data) {
   const id = data?.config?.version?.id;
   return typeof id === 'string' ? id : DEFAULT_VERSION;
+}
+
+/**
+ * The official mode a room mode plays at a difficulty on a data set (config.modes): its `mode_<type>_<difficulty>` when
+ * the config has it with the room mode's type, else the first mode of that type and difficulty in sortId order — 规程's
+ * solo ladder (险境 → 规程等级5); a config mode id passes through. null when the config has none. The lobby keeps such a
+ * room's mode itself (server/lobby.js ladderMode); tools and benches name a difficulty or a mode id.
+ * @param {{ modes?: Record<string, { type?: string, difficulty?: string, sortId?: number }> } | null | undefined} config
+ * @param {'solo' | 'coop'} roomMode
+ * @param {string} difficultyOrId
+ * @returns {string | null}
+ */
+export function officialModeId(config, roomMode, difficultyOrId) {
+  const modes = config?.modes && typeof config.modes === 'object' ? config.modes : {};
+  const type = roomMode === 'solo' ? 'SINGLE' : 'MULTI';
+  if (modes[difficultyOrId]?.type === type) return difficultyOrId;
+  const plain = modeIdFor(roomMode, String(difficultyOrId));
+  const list = Object.entries(modes).filter(([, m]) => m?.type === type).sort(([a, x], [b, y]) => (x.sortId ?? 0) - (y.sortId ?? 0) || (a < b ? -1 : 1));
+  const laddered = list.some(([id, m]) => id !== modeIdFor(roomMode, String(m.difficulty)));
+  if (!laddered && modes[plain]?.type === type) return plain;
+  return list.find(([, m]) => m.difficulty === String(difficultyOrId).toUpperCase())?.[0] ?? null;
 }

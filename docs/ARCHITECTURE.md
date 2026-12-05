@@ -77,57 +77,6 @@ Every frame is JSON text, `{ t, rid?, …fields }`.
   (`room.setPlugins`, the host's) are named by the visual hash `vs` beside it (DESIGN §8.4, PLUGINS.md §9).
 - The exact view shapes: DESIGN §8.3 and META §5.
 
-### Optional peer delivery of public state
-
-`server/peerRelay.js` and `public/js/p2p.js` add an **opt-in** WebRTC star for co-op `m.public` broadcasts.
-It is OFF unless the operator sets `SP_P2P=1`, in which case the server sends a signed snapshot once to a connected
-relay browser, which forwards the exact bytes over reliable, ordered data channels. All game intents, battle reports,
-private or recipient-specific views, pool updates and events continue over WebSocket. The existing client-side simulation
-and server validation are unchanged. This reduces repeated public-state egress; it does not offload additional combat CPU or
-asset downloads. The real-time pool stream (`b.pool`) stays on WebSocket; the `bossHp` snapshot inside `m.public` follows
-public-state delivery. Asset caching, WebSocket compression and optional host-side AI rehearsal remain independent;
-signing adds CPU work, and actual bandwidth savings depend on snapshot size and compression as well as the number of
-ready receivers — and on the fact that any snapshot the receivers do not confirm still comes back over WebSocket within
-the watchdog window.
-
-- Clients with WebRTC and WebCrypto opt in with `p2p.enable { enabled }` after welcome. The server supplies
-  `p2p.config { enabled, epoch, relayId, peers, publicKey, iceServers, leaseMs }` over the authenticated WebSocket —
-  and answers `enabled: false` while `SP_P2P` is unset, so an opt-in alone never switches the route on.
-  A disabled config contains only `enabled: false`. Solo rooms and unsupported clients keep their existing transport.
-- `p2p.signal { epoch, to, description? / candidate? }` contains exactly one bounded SDP description or ICE candidate.
-  The server authenticates the sender, restricts signalling to current room members and relay edges, applies both
-  network and signalling limits, and forwards with the server-selected `from`. No peer payload is a game command.
-- `p2p.frame { epoch, seq, payload, signature }` wraps the original JSON `m.public` string. The ECDSA P-256 / SHA-256
-  signature uses 64-byte IEEE P1363 encoding, Base64 encoded, over UTF-8 `JSON.stringify([epoch, seq, payload])`.
-  The browser verifies it with the public JWK supplied by WebSocket, then accepts only `m.public` without a request ID.
-  Epoch and increasing sequence checks reject replays. Every public snapshot, including direct WebSocket resyncs,
-  also carries the server-issued room `deliveryEpoch` and `deliverySeq`: one order across both transports prevents
-  delayed snapshots from overwriting newer state, even with identical timestamps. Peer deliveries cannot resolve
-  WebSocket requests or keep a dead WebSocket alive.
-- Capabilities bind to the actual WebSocket. Membership, connection or match changes replace the room epoch and
-  clear readiness. Clients pulse `p2p.ready { epoch, ready, seq }` once per second; readiness expires after 3 seconds.
-  `seq` is the watermark of the snapshot the client APPLIED (or that the state it holds supersedes) — never the last one
-  it merely received. The server retains only the latest pending snapshot per receiver. Its 2.5-second watchdog
-  is armed once and is neither postponed by a newer snapshot nor cancelled by an acknowledgement: a self-reported
-  sequence is a hint, not proof. On timeout the server re-sends the latest signed frame over the receiver's own
-  WebSocket, and — only when that receiver confirmed nothing since the snapshot was armed — marks it `fallback`,
-  disables the route and closes that receiver's peer link. A channel close also immediately reports `ready: false`.
-- Peer delivery coexists with the negotiated state-delta transport (`server/stateTransport.js`,
-  `shared/stateDelta.js`): a member the peer route does not serve keeps getting `m.state` frames over its own
-  WebSocket, and its per-connection baseline is never advanced by traffic it did not receive, so the two
-  transports share one delivery order instead of two.
-- Frames of 60 KiB or more keep the original WebSocket path. Channel buffers, verification queues, SDP and ICE
-  candidates are bounded. Trusted WebSocket snapshots bypass the peer verification queue. The lobby still returns
-  the original encoded broadcast for match replay bookkeeping.
-
-Peer delivery is off by default: `SP_P2P=1` (or `true`) turns it on, anything else keeps the server's own
-fanout. `SP_P2P_ICE_SERVERS` accepts a JSON array of STUN/TURN server configurations; the default `[]` adds no
-external service. Invalid configuration disables P2P and logs a warning that never contains the credentials. Each browser
-can opt out with `?p2p=off` or `new Net({ p2p: { enabled: false } })`. HTTPS (or localhost) provides WebCrypto;
-other deployments automatically use WebSocket. Deployment details — including what the optional relay path exposes to
-the other members of the room (the ICE host candidates, hence your LAN address) and the 2.5-second fallback gap — are in
-[DEPLOY.md](DEPLOY.md#26-p2p-公共状态转发).
-
 ## 3. The directory layout
 
 0.2.0 split the big files without changing behaviour. Three classes keep their constructor in one file and their
@@ -179,13 +128,11 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | `public/index.html`, `public/js/main.js` | the page and its entry: boot, the router (title → lobby → room → game) |
 | `public/js/net.js`, `public/js/store.js`, `public/js/data.js` | the socket client, the observable store, the data loader (`/data/*.json`, with the English overlay) |
 | `public/js/screens/sweep.js` | the lobby's S.W.E.E.P. report: bonds, strategies, leaders and the enemy codex; waits for both its files and the selected version's checked content set, with retry after a version check fails (§35.112); `css/screens/sweep.css` keeps content and Modal veils visible independently of animation playback (§35.113) |
-| `public/js/screens/themeScreen.js`, `public/js/ui/themeScreenModel.js` | 「更换主题」 (DESIGN §37.404): the official theme screen over any route, from the 规程 lobby and 设置 → 界面主题 — the installed themes, 效果预览 (each pack's own prefab clips with the match's renderer, `public/js/ui/prefab/`) and 卫戍语音; the model is its pure part (the effects a pack can play, the official scenes and voice titles, the list order) |
 | `public/js/content.js` | the room's cosmetic plugins and the player's own (PLUGINS.md §9): fetched, checked against `room.state.content.vs` and laid over the art manifest (`public/js/cosmetics.js` cosmetic layers — small; `shared/plugins/visual.js` loads with the first set —, data.js's view of `assets`); the plugin catalogue; the room's 插件 tag is `public/js/ui/pluginTag.js`, its panel `public/js/ui/pluginPanel.js` (loaded when it opens) |
 | `public/js/battle/` | `runner.js` (the local battle clock and reports), `simHost.js` (C4: vanilla InPageSimHost, every gameplay set WorkerSimHost), `simWorker.js` / `simWorkerRuntime.js` (pure Worker engine, no JSON fetch), `simLoader.js` (shared data loader), `rehearsal.js` / `rehearsalWorker.js` (same-origin module Worker: test AI layouts when `SP_BOT_REHEARSAL=host`), `observe.js` (who may watch which field) |
 | `public/js/screens/` | `title.js`, `lobby.js`, `room.js`, `loadout.js` (干员调配), `cultivation.js` (its 潜能 / 练度 controls), `ownership.js` (干员持有), `diy.js` (自选编队), `briefing.js`, `bandDraft.js`, `game.js` with `public/js/screens/game/`, `result.js` |
 | `public/js/ui/` | the HUD components (`hud.js`, `shopBar.js`, `detailPanel.js`, `bondStrip.js`, `teamPanel.js` …); `public/js/ui/gameLogic/` the pure in-match logic, unit-tested in Node |
 | `public/js/render/` | the field view: `app.js` with `public/js/render/app/`, `units.js` and `spine.js` (models; `facing.js` with the `faceModes.js` table: an operator's model turning toward its attack target, DESIGN §37.329), `tiles.js`, `projection.js`, `interp.js`, `pick.js`, `drag.js`, `public/js/render/fx/` (effects; `kinds.js` maps the fx kinds), `public/js/render/vfx/` (the official battle effects from the local client: a Unity ParticleSystem interpreter, GLSL shader ports, the WebGL2 pass, the event wiring and the skills' plans and their runtime, `skills.js` / `skillfx.js`, the 驭械术士's floating units, `funnels.js` / `funnelfx.js`; DESIGN §9), `public/js/render/board3d/` (the official 3D board) |
-| `public/js/ui/shop/`, `public/js/render/shop/` | the regulation shop drawn on a canvas (DESIGN §37.240): `ui/shop/gate.js` (the capability gate: an official theme's local group carries `prefabs.json` + `card.json` + `shop.json`, a ready preload; a promotion reward stays in the same shop; a spectator seat has no shop at all, while stand-in and DIY cards render like any other), `ui/shop/ShopCanvas.js` (the in-match mount, two-tap flow, reward row synthesis, the in-canvas 稍后/选择奖励 control that blocks refresh/freeze while the reward row is shown, and the one fallback to `ShopBar`), `ui/shop/marks.js` (the project's own card marks — skill, 替补 / 自选, owned pips, 可晋升 — as the model behind the DOM overlay), `ui/shop/host.js` (canvas, fonts, PIXI, hotspots, the card-mark overlay, RAF, runtime cache; `preloadShopRuntime`), `ui/shop/scene.js` + `prefab.js` + `slots.js` + `mainView.js` + `cardView.js` + `widgets.js` (the ported panels and the card view), `ui/shop/adapter/` (`m.private` → the render model, and the prefab metadata), `public/js/ui/prefab/shopDocs.js` (the theme pack's three documents and its `@font-face` faces), `public/css/screens/game-shop-canvas.css`; the card layer itself in `public/js/render/shop/`: `cardStage.js` (WebGL2, glyph LRU, context-loss flag, resource destroy), `cardWebgl.js`, `cardTimeline.js`, `cardParticles.js`, `cardRecords.js`, `uguiLayout.js`; `public/dev/shop-webgl.html` draws every state for manual checks |
 | `public/css/`, `public/i18n/<code>.json` | the styles; the UI strings of each language pack (English ships) |
 | `public/studio/` | the plugin studio's page (`/studio/`, local network only): `index.html`, `studio.css`; `public/studio/js/main.js` the shell, `api.js` keyed requests, `create.js` / `picker.js` creation, `slots.js` / `info.js` / `issues.js` editing and findings, `labels.js` display names |
 | `public/studio/js/` (gameplay and import) | `authoring.js` / `validateDraft.js` wizard saves and validation; `editors/` template forms (including `dslForm.js` and shared `controls.js`); `trial.js` trial controls; `preview/` the game's cards, field and sound plus `replay.js` / `layers.js`; `forge.js` and `catalog.js` import/install flows |
@@ -245,25 +192,6 @@ public/assets/ ─────────▶ public/js/render/, public/js/audio
   per run, heapUsed after GC): the loader's own allocation drops from 34.3 MiB to 26.0 MiB — the ten adopted files are
   5.19 MB of JSON and are not parsed again. In a browser the absolute numbers differ; the saving is the same second copy
   that no longer exists.
-- **The shop canvas.** The regulation shop can be painted from a theme pack (DESIGN §37.240): a local-client
-  extraction writes `public/assets/local/themes/<id>/prefabs.json`, `card.json` and `shop.json` plus the manifest groups
-  `themes/<id>` and `fonts` (`tools/local-extract/extract.py --only theme` / `--only shopdocs`; the optional font job runs
-  in a full extract or alone with `--only font`; `public/assets/local/` and `data/local-assets.json` stay git-ignored).
-  `fonts` and `item` are optional local-extract groups like `ui/cursor` (§37.240): a full extract attempts them, a missing
-  `Arknights_Data` or a pinned-bytes mismatch only warns, and an absent key is not a stale extraction. The faces and
-  `public/assets/local/fonts/` stay local and no package ships them (`tools/package.mjs` `FONT_ART_PREFIX`,
-  `withoutHeldFonts`), so a host of a release package serves no local face and the canvas falls back to the system
-  stack. In the browser the chain is: the group entries →
-  `public/js/ui/prefab/shopDocs.js` `themeShopDocs` (the three documents) and `themeFonts` (the `@font-face` sheet) →
-  `public/js/ui/shop/adapter/model.js` (`m.private` → the render model; the operator card's portrait follows the shop
-  owner's outfit through `ownerSkin`, §37.240) → `public/js/ui/shop/scene.js` →
-  `public/js/render/shop/cardStage.js` (WebGL2). `public/js/ui/shop/gate.js` decides from the installed group and the
-  preloaded runtime whether the canvas replaces `public/js/ui/shopBar.js`; a promotion or special reward keeps the canvas
-  and draws every `offer.slots` card at price 0 inside the same frame (a 6-slot offer grows the row, a 2/3-slot offer
-  keeps the last positions, the item slot is hidden); without the
-  three documents, or on any failure, the DOM bar renders. An imported official pack contributes the
-  same group entries with blob URLs, so its documents are read from the page's stored bytes (the CSP's `connect-src`
-  `'self'` forbids fetching a blob).
 - **Languages.** Chinese is the source language; every other language is a pack — `public/i18n/<code>.json` (UI
   strings) and optionally `data/i18n/<code>.json` (game texts), listed by the server at `/packs/index.json`
   (`server/packs.js`; PACKS.md). The English game texts come from the official EN client (`tools/build-i18n.mjs` →

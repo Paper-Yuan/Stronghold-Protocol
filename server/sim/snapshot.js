@@ -48,10 +48,6 @@ export function unitInfo(u) {
     // from the operator's base-record guess and swung in slow motion until two attacks had been measured.
     atkInterval,
     spine: d.spine ?? d.charId ?? u.defId,
-    // 皮肤 (docs/SKINS.md): the owning player's chosen skinId. `undefined` (not null) on purpose — JSON.stringify drops
-    // it, so an install with no skins produces the exact same wire format as before and the §8.2 contract holds; the key
-    // only appears where a skin is actually in play.
-    skin: u.skin ?? undefined,
     // 召唤物皮肤 (docs/SKINS.md): the owner operator's charId, so a client can re-read the live public choice; display
     // only, absent for a non-token.
     ownerCharId: u.kind === 'token' && u.ownerUnit

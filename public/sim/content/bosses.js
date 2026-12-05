@@ -56,7 +56,7 @@ let springCountering = 0;
 //                            RES +45, animates 2; 斥退 at 999 s.
 //   boss_7 “萨米的意志”      冰凌 (its normal attack) hits a whole column; 自然涌动 stun + arts DoT; <50 %: damage taken
 //                            ×(1−0.6), 2 targets; Doom at 600 s (LP −30). Targets via fairOrder (two players alternate).
-// The huge leaders (SELF_BOUND: 胄 ×2, 管 ×2, 昆图斯, 阿利斯泰尔, 萨米的意志 — the 巨型单位 with a data `hitArea`) are
+// The legacy huge leaders (SELF_BOUND: 胄 ×2, 管 ×2, 昆图斯, 阿利斯泰尔, 萨米的意志) are
 // 自缚 + 无法被阻挡 (PRTS 天赋): a persistent noMove + unblockable buff from spawn, so they never walk their route.
 // Every leader (tag boss) ignores 侵蚀 gauge damage ("最终攻势中，敌方领袖不会受到侵蚀损伤").
 // An airborne (起飞) operator is no selection of a ground leader or part (对地规避: canTargetAlly, the damage pipeline,
@@ -81,6 +81,7 @@ import {
   remainingRoute, stayRoute, stepToward, setHits, hitCount, lpLoss, blinkForward, canCast, unbalancedNow, nthOf,
   castSlot, attackTurnSkill,
 } from './enemies.js';
+import { REGULATION_BOSS_KITS } from './regulation-bosses.js';
 import { hypot, powi } from '../detmath.js';
 import { damageAttackType, isHpLoss } from '../attack.js';
 
@@ -152,12 +153,32 @@ const SPRING_BOUNCE_FALLOFF = 0.85, SPRING_BOUNCE_RANGE = 2, SPRING_COMBO_HITS =
  * 不可阻挡", 假想敌：管 (+ 隐秘核心) / 盐风主教昆图斯 / 阿利斯泰尔，帝国余晖 / “萨米的意志” "自缚 … 无法被阻挡"). 自缚 (PRTS
  * 异常效果 UNMOVABLE_PRIVATE) = 无法移动, like 束缚 but never recognised as 束缚: flag noMove, not bind. They stand where
  * they spawn whatever their route says (the official routes walk to a goal; only the talent holds them), so their
- * hit area (body.js) stays on the pipe block. These are exactly the enemies with a data `hitArea`.
+ * hit area (body.js) stays on the pipe block. This list is independent of `hitArea`: 后兽 has a rectangle but still moves.
  */
 export const SELF_BOUND = Object.freeze([
   'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9021_acduml', 'enemy_9021_acduml_2', 'enemy_1521_dslily',
   'enemy_9032_aclionk', 'enemy_9033_acdeer',
 ]);
+/**
+ * 规程's 自缚 leaders and the other flags of their 天赋 line, kept apart from SELF_BOUND (the bots' boss-field layout and
+ * the renderer key on that list). PRTS, read 2026-12-03: 假想敌：械 (both sections) "持有自缚、不可阻挡、失衡免疫、被传送免疫",
+ * 假想敌：茧 (both) "持有自缚、不可阻挡、失衡免疫", 后兽 "自缚" (it moves only by its own 【时移】 blink, archetypes.js
+ * blinkForward, which a 自缚 does not stop; no current V3_1 / V3_1_1 wave spawns it). 失衡免疫 = flag `noDisplace`. Every
+ * teleport of the engine (余 S2, 克莱门莎's cabin) already refuses a 自缚 unit, so 械's 被传送免疫 needs no flag of its own.
+ * Until round 97 none of them held 自缚: 余 S2 teleported 械 and 茧 (GitHub #1022) and a 失重 械 rode 克莱门莎's cabin (§37.436).
+ */
+export const REGULATION_SELF_BOUND = Object.freeze({
+  enemy_9029_acfnc: Object.freeze({ unblockable: true, noDisplace: true }),
+  enemy_9029_acfnc_2: Object.freeze({ unblockable: true, noDisplace: true }),
+  enemy_9035_acspider: Object.freeze({ unblockable: true, noDisplace: true }),
+  enemy_9035_acspider_2: Object.freeze({ unblockable: true, noDisplace: true }),
+  enemy_2123_dyjsww: Object.freeze({}),
+});
+/**
+ * Self-bound leaders whose area strike hits a random operator within the leader's rangeRadius and the four tiles beside
+ * it — 阿利斯泰尔's 【王权号令】 (kitLion decree). The bots space their units against it (server/match/bot.js, DESIGN §37.64).
+ */
+export const PLUS_STRIKE = Object.freeze(['enemy_9032_aclionk']);
 /** 阿利斯泰尔: enemy SP per second [ASSUMED] and 莫非王土 delay after each 王权号令 [ASSUMED]. */
 const ENEMY_SP_PER_SEC = 1, ANIMATE_DELAY = 2;
 const EQUIP_KEYS = Object.freeze(['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwand']);
@@ -291,9 +312,7 @@ export function branchSpawn(b, tpl, name, phaseIdx, { fallback = null, mods = nu
 function summonMods(b, hpRatio = null) {
   const s = b.flags && b.flags.enemyScale;
   if (!s || typeof s !== 'object') return hpRatio ? { hpMul: hpRatio } : null;
-  const m = { hpMul: (Number.isFinite(s.hpMul) && s.hpMul > 0 ? s.hpMul : 1) * (hpRatio || 1), atkMul: s.atkMul, speedMul: s.speedMul };
-  if (s.supplyHpMul != null) m.supplyHpMul = s.supplyHpMul;
-  return m;
+  return { ...s, hpMul: (Number.isFinite(s.hpMul) && s.hpMul > 0 ? s.hpMul : 1) * (hpRatio || 1) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -308,9 +327,13 @@ export function install(battle) {
 export function registerMeta() {}
 
 function onSpawn(b, e) {
-  const kit = BOSS_KITS[e.defId];
+  // Same split as enemies.js: regulation leaders are not spread into BOSS_KITS (they are absent from the default table).
+  const kit = BOSS_KITS[e.defId] || REGULATION_BOSS_KITS[e.defId];
   if (typeof kit !== 'function') return;
   if (SELF_BOUND.includes(e.defId)) b.addBuff(e, { key: 'boss:selfBound', persist: true, flags: { noMove: true, selfBound: true, unblockable: true } });
+  else if (Object.hasOwn(REGULATION_SELF_BOUND, e.defId)) {
+    b.addBuff(e, { key: 'boss:selfBound', persist: true, flags: { noMove: true, selfBound: true, ...REGULATION_SELF_BOUND[e.defId] } });
+  }
   const tpl = templateOf(b);
   const ab = abOf(b, e);
   let list = [];
@@ -361,11 +384,19 @@ const nearestOf = (b, e, pred) => {
   for (const o of b.enemies) { if (!o.alive || o === e || !pred(o)) continue; const d = hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } }
   return best;
 };
-/** Apply a floor to an enemy whose data attack speed is 0 (skill-driven leaders: 铳/管/弦). */
+/**
+ * Apply a floor to an enemy whose data attack speed is 0 (skill-driven leaders: 铳/管/弦): the floor (or the talent
+ * stacks in `extra`, whichever is higher) is the attack speed. A round's additive attack speed — 规程 co-op 终极's global
+ * effects, `aspdAdd`: spawns.js sets `base.aspd = def.aspd + aspdAdd` — stays on top of it, so the buff subtracts
+ * `def.aspd`, not the whole base (§37.353; until the merge it subtracted the base and the round bonus cancelled)
+ * [ASSUMED: the data does not say how the official client scales these skill-driven attacks under a global
+ * attack-speed effect]. Without a round bonus `base.aspd` is `def.aspd` and the result is unchanged.
+ */
 function aspdFloor(b, e, extra = 0) {
   const rawAspd = e.def.raw && e.def.raw.stats ? Number(e.def.raw.stats.aspd) : NaN;
   if (!(rawAspd === 0)) return;
-  b.addBuff(e, { key: 'boss:aspd', persist: true, mods: { aspd: Math.max(ASPD_FLOOR, rawAspd + extra) - e.base.aspd } });
+  const defAspd = Number.isFinite(e.def.aspd) ? e.def.aspd : e.base.aspd;
+  b.addBuff(e, { key: 'boss:aspd', persist: true, mods: { aspd: Math.max(ASPD_FLOOR, rawAspd + extra) - defAspd } });
 }
 /**
  * Engine target priority (blocker → taunt → latest deployed), made fair for two players on one boss field: within the top
@@ -493,11 +524,31 @@ function fireShell(b, boss, target) {
   return sh;
 }
 
+/**
+ * The hit count of a leader token (刺胄之弹 enemy_9016_acstmr, the 余音 enemy_9023_acdums): the data's × the round's HP
+ * multiplier, without its 补给线 / 补给线II share (`supplyHpMul`, co-op 终极 from round 5) when the season's own 补给线
+ * effects leave the key out — 规程's aceffect_enemy_2 / 2_2 `enemy_exclude` lists both tokens (11-05 data), 下半's lists only
+ * 炎佑 and the 器物 hit-count keys (archetypes.js `times`), so 下半's tokens keep the whole multiplier.
+ */
+const SUPPLY_EFFECTS = ['aceffect_enemy_2', 'aceffect_enemy_2_2'];
+const supplyExempt = (b, key) => SUPPLY_EFFECTS.some((id) => {
+  const rec = b.data?.rawEffect?.(id);
+  return (Array.isArray(rec?.buffs) ? rec.buffs : []).some((x) => String(x?.bbStr?.enemy_exclude || '').split('|').includes(key));
+});
+const tokenHits = (b, e2) => {
+  const s = Number(e2.mods && e2.mods.supplyHpMul);
+  return Number.isFinite(s) && s > 0 && s !== 1 && supplyExempt(b, e2.defId) ? e2.base.maxHp / s : e2.base.maxHp;
+};
+
 function kitShell(ab, e) {
+  // PRTS 刺胄之弹 (爆炸模式): the blast leaves a zone over itself and the 8 tiles around for 9.95 s (killed.duration)
+  // that every second deals killed.value no-source physical damage to the operators in it, each hit followed by a
+  // killed.stun (2.1 s) stun (acstmr_passive[core]: durationKey "stun", FixedValueDamage "value") — in effect a stun
+  // for the whole zone time plus the per-second damage, which is what this keeps: killed.duration for both.
   const stun = T(ab, 'killed.duration') ?? 0, dot = T(ab, 'killed.value') ?? 0;
   return [{
     spawn(b, e2) {
-      setHits(e2, e2.base.maxHp); hitCount(b, e2, true);                      // 需要数次攻击击倒 (× the round's HP: summonMods)
+      setHits(e2, tokenHits(b, e2)); hitCount(b, e2, true);                   // 需要数次攻击击倒 (× the round's HP: summonMods, tokenHits)
       b.addBuff(e2, { key: 'boss:shellGuard', persist: true, flags: { noDisplace: true } }); // 失衡免疫 (PRTS 天赋; also 静态刚体)
     },
     tick(b, e2, a, dt) {
@@ -676,7 +727,11 @@ function kitGun(ab, e, b) {
         for (const sp of b2.enemies) {
           if (!sp.alive || !isSpring(sp)) continue;
           b2.fx('link', { x: e2.x, y: e2.y, from: e2.id, to: sp.id, kind: 'faithLink', dur: s3.bb.interval ?? 1 });
-          for (const u of b2.allies()) if (segDist(u.x, u.y, e2.x, e2.y, sp.x, sp.y) <= LINK_WIDTH) hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] });
+          for (const u of b2.allies()) if (segDist(u.x, u.y, e2.x, e2.y, sp.x, sp.y) <= LINK_WIDTH) {
+            // cosmetic fx (round 87): enemy_achunt_chain_hit on each operator this tick already hurts. Before hurt, so a killing tick still names a living target. No state and no RNG.
+            b2.fx('achuntHit', { x: u.x, y: u.y, id: e2.id, target: u.id });
+            hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] });
+          }
         }
       },
     });
@@ -689,6 +744,8 @@ function kitGun(ab, e, b) {
         // a chase runs: PR #347's pair coordination is not taken, the data has neither)
         for (const sp of b2.enemies) {
           if (!sp.alive || !isSpring(sp) || !sp.mem.ab) continue;
+          // achunt_s_1 / [speed] / achunt_dog_move have no MOVE_SPEED formulaItem. move_speed 8 stays 1+value
+          // until a formula type shows up. Talent 3.move_speed stays an addition on the gun's own charge.
           sp.mem.ab.dash = { until: b2.time + (s2.bb.dog_duration ?? 0), mul: 1 + (s2.bb.move_speed ?? 0), gun: e2, hit: new Set() };
           b2.addBuff(sp, { key: 'boss:dash', duration: s2.bb.dog_duration ?? 0, visible: true, flags: { invulnerable: true, noMove: true, unblockable: true, disarm: true } });
           b2.fx('dash', { x: sp.x, y: sp.y, id: sp.id, tx: e2.x, ty: e2.y });
@@ -733,8 +790,20 @@ function kitSpringStandard(ab, e) {
       },
     });
     b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: `spring_${kind}` });
+    // actrpb_t_1[renegerate] / actrpc_t_1[regenerate] ON_BUFF_FINISH ClearEnemySp. actrpa has neither.
+    if (kind !== 'arts') {
+      const list = e.mem.ab && e.mem.ab.list;
+      if (list) for (const a of list) if (a && typeof a.attack === 'function') a.n = 0;
+      b.removeBuff(e, 'boss:springRegen');
+    }
   };
-  const drop = (b) => { P.up = false; P.downAt = b.time; b.removeBuff(e, 'boss:springShield'); b.fx('shieldBreak', { x: e.x, y: e.y, id: e.id }); };
+  const drop = (b) => {
+    P.up = false; P.downAt = b.time; b.removeBuff(e, 'boss:springShield'); b.fx('shieldBreak', { x: e.x, y: e.y, id: e.id });
+    // The 9019 / 9020 regenerate buff carries SILENCED for regenerate_duration. 9018's flags are empty.
+    if (kind !== 'arts' && regen > 0) {
+      b.addBuff(e, { key: 'boss:springRegen', duration: regen, flags: { silence: true }, status: 'silence', visible: true });
+    }
+  };
   const transfer = (b, c) => {
     if (!(c.amount > 0) || c.cancelled || isHpLoss(c.dmg) || c.dmg?.tags?.includes(SPRING_SHARE_TAG)) return;
     const credited = c.source || c.credit;
@@ -973,7 +1042,7 @@ function kitEcho(ab, e) {
   const s = ab.sk.Skill;
   return [
     {
-      spawn(b, e2) { setHits(e2, e2.base.maxHp); hitCount(b, e2, true); e2.blockWeight = ECHO_BLOCK_WEIGHT; setEchoForm(b, e2, 'dark'); }, // hits × the round's HP (summonMods)
+      spawn(b, e2) { setHits(e2, tokenHits(b, e2)); hitCount(b, e2, true); e2.blockWeight = ECHO_BLOCK_WEIGHT; setEchoForm(b, e2, 'dark'); }, // hits × the round's HP (summonMods, tokenHits)
       taken(c, b, e2) { const s = c.source || c.credit; if (s && s.side === 'ally') echoHit(b, e2); }, // 受到伤害时以自身为中心造成一次范围伤害 (a 无来源 burst too)
     },
     s && {
@@ -991,6 +1060,8 @@ function kitEcho(ab, e) {
 
 /** 管 / 弦 core: summon loop, strikes on its own form of 余音, skill. */
 function pipeCore(ab, e, b, tpl, { form, prefix }) {
+  // ON_BUFF_TRIGGER filters HP GE literal 0 (prefix null), so the template's low_hp branch never runs.
+  // Both interval keys and 1.hp_ratio still describe this switch; collapsing to always-40 would drop low_hp.
   const hi = T(ab, `1.${prefix}_t_1[high_hp].interval`) ?? 40, lo = T(ab, `1.${prefix}_t_1[low_hp].interval`) ?? hi, thr = T(ab, '1.hp_ratio') ?? 0;
   const key = ab.tS['1.enemy_key'] ?? ECHO_KEY;
   const P = { acc: 0, atk: Infinity, heldUntil: 0 };   // first strike as soon as an echo of its form exists (engine attack rule)
@@ -1026,8 +1097,23 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
 
 function kitPipe(ab, e, b, tpl) {
   const s = ab.sk['1'];
+  // acduml_t_1 ON_TAKE_DAMAGE: HP ratio LT literal 0.5 (talent 1.hp_ratio is the same number), then Evade
+  // PHYSICAL_AND_MAGICAL, applyWay ALL. Evade nodes carry no chance of their own (nor do the generic evade /
+  // evade_physical templates the 闪避 talents use): it is the blackboard's `prob`, here talent 1.prob 0.1 — PRTS
+  // 假想敌：管 「自身生命值低于50%时，获得10%物理和法术闪避」. A dodge buff like boss:evade (true and element damage
+  // are not dodged). 弦 (acdumm_t_1) has no Evade node.
+  const EVADE_BELOW = 0.5, evadeProb = T(ab, '1.prob') ?? 0;
   return [
     pipeCore(ab, e, b, tpl, { form: 'dark', prefix: 'acduml' }),
+    evadeProb > 0 && {
+      tick(b2, e2) {
+        if (e2.hpRatio < EVADE_BELOW) {
+          if (!e2.findBuff('boss:pipeEvade')) {
+            b2.addBuff(e2, { key: 'boss:pipeEvade', persist: true, mods: { dodgePhys: evadeProb, dodgeArts: evadeProb } });
+          }
+        } else b2.removeBuff(e2, 'boss:pipeEvade');
+      },
+    },
     {
       death(c, b2) { for (const o of b2.aliveEnemies()) if (o.defId === 'enemy_9022_acdumm') b2.kill(o, null); }, // 弦 leaves with 管
     },

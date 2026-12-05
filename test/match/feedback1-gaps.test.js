@@ -290,8 +290,9 @@ test('§21.26 docs: DESIGN (the subsection and the normative lines), META, PLAYI
   // 2026-11-03: 调和's bonus is no longer always 1 — `maniShip.bb.count` is 1 in the official data and 2 in 炸惊模拟,
   // so §8.2 / §8.3 and META now read `harmony: <bonus>` (docs/design/network.md, docs/META.md; the code is
   // bondsMeta.computeBonds' `harmonyAdd`). PLAYING keeps the official 「含调和 +1」 line and names 炸惊's +2 beside it.
-  assert.match(DESIGN, /bonds:\[\{bondId,count,active,tier,layers,harmony\? \/\* 调和's bonus \(maniShip\.bb\.count: 1 official, 2 炸惊\) is already in count, §21\.26 \*\/\}\]/, '§8.2');
-  assert.match(DESIGN, /bonds: \[ \{ bondId, count, active, tier, layers, harmony\? \/\* 调和's bonus \(maniShip\.bb\.count: 1 official, 2 炸惊\) is already in count, §21\.26 \*\/, thresholds, countsHand \} \]/, '§8.3');
+  // upstream v0.4.2 adds `effectId?` to both shapes (规程's commandBondOverrides) — the harmony line itself is unchanged.
+  assert.match(DESIGN, /bonds:\[\{bondId,count,active,tier,layers,harmony\? \/\* 调和's bonus \(maniShip\.bb\.count: 1 official, 2 炸惊\) is already in count, §21\.26 \*\/(?:,effectId\?[^}]*)?\}\]/, '§8.2');
+  assert.match(DESIGN, /bonds: \[ \{ bondId, count, active, tier, layers, harmony\? \/\* 调和's bonus \(maniShip\.bb\.count: 1 official, 2 炸惊\) is already in count, §21\.26 \*\/, thresholds, countsHand(?:, effectId\?)? \} \]/, '§8.3');
   assert.match(DESIGN, /Strategy \(§21\.6\): pick a band \(weighted by starting LP; never one built around a bond the mode switches off — `gd\.bandBondIds`, §21\.26\)/, '§6.6');
   const META = doc('docs/META.md');
   assert.match(META, /\*\*Strategy\*\* \(`botPickBand`\)/);

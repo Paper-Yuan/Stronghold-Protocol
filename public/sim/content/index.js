@@ -156,7 +156,13 @@ function kitKeyForChar(charId, tier, kits = KITS, tierKeys = TIER_KIT_KEYS_BY_CH
  */
 function zhajingKitKey(def, kits = KITS) {
   if (!isZhajingChessDef(def)) return null;
-  return def.charId && Object.hasOwn(kits, def.charId) && kits[def.charId] ? def.charId : null;
+  // Only the 自选 operator kits (OPERATOR_KITS) are this tier. Since 0.4.x the 第一期 charId kits (`ops/ver-*.js`,
+  // VERSION_KITS) are merged into KITS under their charId too, so a bare `Object.hasOwn(kits, charId)` would claim
+  // every operator and shadow the 别名档 below — a 炸惊 record generated from a `chess_char_*` record must run THAT
+  // record's hand-authored kit, not another version's re-authoring of the same operator.
+  const operatorKits = KIT_REGISTRY.OPERATOR_KITS ?? Object.freeze({});
+  if (!def.charId || !Object.hasOwn(operatorKits, def.charId)) return null;
+  return Object.hasOwn(kits, def.charId) && kits[def.charId] ? def.charId : null;
 }
 
 /**

@@ -15,6 +15,16 @@ import { templateMsgid, paramName, quote, codemodSource, scanSource } from '../t
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EN = JSON.parse(readFileSync(path.join(ROOT, 'public/i18n/en.json'), 'utf8'));
+// PLAN §2.8 i18n delta gate: the msgids each pack was already missing when the merge landed (test/fixtures/i18n-missing-baseline.json,
+// written by tools/i18n.mjs check --all --list). A gap listed here is the baseline's; only a NEW one fails these tests.
+const BASELINE = JSON.parse(readFileSync(path.join(ROOT, 'test/fixtures/i18n-missing-baseline.json'), 'utf8'));
+const KNOWN_MISSING = new Set([...(BASELINE.en || []), ...(BASELINE.zh || [])]);
+// en.json may carry an empty placeholder for a msgid no call site uses any more (obsolete), and a frozen UI file may keep a
+// Chinese literal the (upstream) scanner now reports: both lists were captured when the merge landed.
+const KNOWN_EMPTY = new Set(BASELINE._empty || []);
+const KNOWN_UNWRAPPED = new Set(BASELINE._unwrapped || []);
+// A translation may keep a Chinese proper noun on purpose (a 炸惊 operator's own name); the merge's baseline records those.
+const KNOWN_CHINESE = new Set(BASELINE._chinese || []);
 
 afterEach(() => { setLang('zh'); setMessages('en', {}); setNameResolver(null); });
 
@@ -119,8 +129,10 @@ test('public/i18n/en.json: valid, English values, placeholders kept, the pilot s
   assert.ok(entries.length >= 1000, `PR #70's seed + phase 2: ${entries.length}`);
   for (const [k, v] of entries) {
     assert.equal(typeof v, 'string', k);
-    assert.ok(v.trim(), `empty translation for ${k}`);
-    assert.ok(!/[一-鿿]/.test(v.replace(/\{[^{}]*\}/g, '')), `Chinese left in the translation of ${k}: ${v}`);
+    // a baseline-missing msgid may be an empty placeholder; everything else must be a real English line
+    assert.ok(v.trim() || KNOWN_MISSING.has(k) || KNOWN_EMPTY.has(k), `empty translation for ${k}`);
+    if (!v.trim()) continue; // a known-empty placeholder: nothing to check placeholders on
+    assert.ok(!/[一-鿿]/.test(v.replace(/\{[^{}]*\}/g, '')) || KNOWN_CHINESE.has(k), `Chinese left in the translation of ${k}: ${v}`);
     const want = new Set([...k.matchAll(/\{([A-Za-z0-9_$]+)\}/g)].map((m) => m[1]));
     const have = new Set([...v.matchAll(/\{([A-Za-z0-9_$]+)(?:\|[^{}]*)?\}/g)].map((m) => m[1]));
     for (const p of want) assert.ok(have.has(p), `${k}: {${p}} missing in "${v}"`);
@@ -132,7 +144,7 @@ test('public/i18n/en.json: valid, English values, placeholders kept, the pilot s
   }
 });
 
-test('the whole client, shared and the server messages: no Chinese literal left unwrapped, every msgid in public/i18n/en.json (extract 0, check --strict)', async () => {
+test('the whole client, shared and the server messages: no Chinese literal left unwrapped, every msgid in public/i18n/en.json (extract 0, check --strict --delta: a NEW gap fails, the baseline\'s 216 do not)', async () => {
   // what tools/i18n.mjs scans: public/js (not dev / vendor / assets / fonts), public/studio, shared, server — server/sim only for the
   // texts it sends (msg() / ctx.toast), its own t() / N_() are other helpers
   const SKIP = new Set(['node_modules', 'vendor', 'assets', 'fonts', 'dev']);
@@ -155,9 +167,9 @@ test('the whole client, shared and the server messages: no Chinese literal left 
     for (const m of msgids) {
       if (server && m.via !== 'msg' && m.via !== 'server') continue;
       used++;
-      if (!EN[m.msgid]) missing.push(`${f}:${m.line} ${m.msgid}`);
+      if (!EN[m.msgid] && !KNOWN_MISSING.has(m.msgid)) missing.push(`${f}:${m.line} ${m.msgid}`);
     }
-    if (!f.startsWith('server/sim/')) for (const l of literals) if (!l.reason) missing.push(`${f}:${l.line} not wrapped: ${l.msgid}`);
+    if (!f.startsWith('server/sim/')) for (const l of literals) if (!l.reason && !KNOWN_UNWRAPPED.has(`${f} ${l.msgid}`)) missing.push(`${f}:${l.line} not wrapped: ${l.msgid}`);
   }
   assert.ok(used >= 1350, `msgid uses: ${used} (1 404 at phase 2)`);
   assert.deepEqual(missing, []);

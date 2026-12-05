@@ -83,7 +83,7 @@ import {
 } from './enemies.js';
 import { REGULATION_BOSS_KITS } from './regulation-bosses.js';
 import { hypot, powi } from '../detmath.js';
-import { damageAttackType, isHpLoss } from '../attack.js';
+import { damageAttackType, isHpLoss, mitigate } from '../attack.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // constants
@@ -881,6 +881,35 @@ function kitSpringStandard(ab, e) {
       },
     },
   ];
+}
+
+// Transitional support for the unconverted Spring boss (the group-05 migration dropped these two helpers from
+// enemies/helpers.js but left kitSpringRandom calling absorbArts). Restored here verbatim so the 碎铳之簧 'arts'
+// shield still absorbs after RES, exactly as before.
+/** Final HP damage the pipeline would deal for a phys/arts/true/elemental `dmg` before shields. */
+function expectedFinal(src, tgt, dmg) {
+  const ts = tgt.s, ss = src && src.s && !dmg.sourceless ? src.s : null, ty = dmg.type; // 无来源 (bursts): no source stats
+  const v = mitigate(dmg.amount, ty, ts, {
+    defIgnorePct: (dmg.defIgnorePct || 0) + (ss ? ss.defIgnorePct : 0), defIgnoreFlat: (dmg.defIgnoreFlat || 0) + (ss ? ss.defIgnoreFlat : 0),
+    resIgnorePct: (dmg.resIgnorePct || 0) + (ss ? ss.resIgnorePct : 0), resIgnoreFlat: (dmg.resIgnoreFlat || 0) + (ss ? ss.resIgnoreFlat : 0),
+    elementalRes: ty === 'elemental' ? (tgt.def?.epDamageResistance ?? 0) : 0,
+  });
+  let mul = (dmg.mul ?? 1) * (ty === 'elemental' ? 1 : ts.dmgTakenMul); // 脆弱 skips 元素伤害 (damage.js)
+  if (ss) mul *= ss.dmgDealtMul * (ty === 'phys' ? ss.physDealtMul : ty === 'arts' ? ss.artsDealtMul : 1);
+  mul *= ty === 'phys' ? ts.physTakenMul : ty === 'arts' ? ts.artsTakenMul : ty === 'elemental' ? ts.elementalTakenMul : ts.trueTakenMul;
+  const f = v * mul;
+  return Number.isFinite(f) && f > 0 ? f : 0;
+}
+
+/** "吸收法术伤害的屏障": absorb up to `left` of an arts instance, scaling the instance down (cancelled when fully absorbed). */
+function absorbArts(c, left) {
+  if (!c || c.dmg.type !== 'arts' || !(left > 0) || c.dmg.cancel) return 0;
+  const f = expectedFinal(c.source, c.target, c.dmg);
+  if (!(f > 0)) return 0;
+  const take = Math.min(left, f);
+  if (take >= f - 1e-9) c.dmg.cancel = true;
+  else c.dmg.amount *= (f - take) / f;
+  return take;
 }
 
 function kitSpringRandom(ab, e) {

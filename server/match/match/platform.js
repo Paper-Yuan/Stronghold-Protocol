@@ -215,31 +215,6 @@ export class MatchPlatform {
   }
 
   /**
-   * room.skins during the match (docs/SKINS.md): accepted in ANY phase, unlike the loadout just above. The loadout is
-   * locked at INFO_CHECK because it changes what a unit does; a skin changes only what it looks like, and it is public —
-   * a teammate picking a different model mid-match is harmless, so `markPublic` carries it to everyone on the next
-   * broadcast. The lobby already filtered the shape (freezeSkins); PlayerState.setSkins re-checks it and refuses a
-   * bad map without clearing the choice already stored.
-   * @param {string} playerId
-   * @param {Record<string, string> | null} skins
-   * @returns {{ ok: true } | { error: string, detail?: string }}
-   */
-  setSkins(playerId, skins) {
-    const ps = this.players.get(playerId);
-    if (!ps || ps.isBot || ps.left) return fail(ERR.NOT_IN_ROOM);
-    let res = OK;
-    this.guard(() => {
-      // an empty selection is a valid one: it clears every skin. A bad map leaves the stored choice alone.
-      if (!ps.setSkins(skins)) { res = fail(ERR.BAD_MSG, 'bad skin selection'); return; }
-      // [ASSUMED] Live cosmetic changes refresh every existing prep view, using the same dirty path as a move.
-      // The public choice also reaches current battle renderers; no running sim or BattleSpec is changed.
-      this.markPrivate(ps);
-      this.markPublic();
-    });
-    return res;
-  }
-
-  /**
    * room.skins (docs/SKINS.md): a player's chess→skinId choice. Unlike room.loadout there is **no phase window** — a
    * skin is cosmetic and public, so it applies whenever it arrives and the others see the new model at once
    * (markPublic). The lobby already checked the ids against the data; PlayerState.setSkins re-checks them and an empty
@@ -254,7 +229,11 @@ export class MatchPlatform {
     if (this.disposed || this.ended) return fail(ERR.WRONG_PHASE, 'the match is over');
     let res = OK;
     this.guard(() => {
-      ps.setSkins(skins);
+      // an empty selection is a valid one: it clears every skin. A bad map leaves the stored choice alone.
+      if (!ps.setSkins(skins)) { res = fail(ERR.BAD_MSG, 'bad skin selection'); return; }
+      // [ASSUMED] Live cosmetic changes refresh every existing prep view, using the same dirty path as a move.
+      // The public choice also reaches current battle renderers; no running sim or BattleSpec is changed.
+      this.markPrivate(ps);
       this.markPublic();
     });
     return res;

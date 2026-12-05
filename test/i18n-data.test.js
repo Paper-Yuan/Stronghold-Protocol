@@ -91,7 +91,7 @@ test('build-i18n matching: exact, blackboard templates, plain from raw, composit
   assert.equal(shapeKey('攻击力<@ba.vup>+{atk:0%}</>'), shapeKey('攻击力+80%'));
 });
 
-test('build-i18n names from the cross-period 名片 roster (#877): names only, the lowest priority, no file overlay, no coverage', () => {
+test('build-i18n names from the cross-period 名片 roster (#877): names only, the lowest priority, no file overlay, no coverage', { skip: !existsSync(path.join(ROOT, 'data/card-roster.json')) && 'data/card-roster.json is not generated in this build (PLAN §2.3: the 名片 roster stays dormant)' }, () => {
   const zh = [{ chars: { char_1_a: { name: '甲员' }, char_2_b: { name: '乙员' }, char_3_c: { name: '丙员' }, char_9_d: { name: '丙员' } } }];
   const en = [{ chars: { char_1_a: { name: 'Alpha' }, char_2_b: { name: 'Beta' }, char_3_c: { name: 'Gamma' }, char_9_d: { name: 'Gamma Alter' } } }];
   const data = { chess: { chess_a: { charId: 'char_1_a', name: '甲员' } } };

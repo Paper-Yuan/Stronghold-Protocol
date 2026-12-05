@@ -2972,23 +2972,11 @@ export function* planSpendSteps(m, ps) {
     // Official draws require remaining eligible stock. Use effective prices, including free/discounted operators.
     const eligible = [...m.poolFor(ps).entries].filter(([, e]) => e.left > 0 && e.tier <= ps.shop.level).map(([id]) => id);
     eligible.push(...(ps.diyRollEntries() || []).map(([id]) => id));
-    const minPrice = Math.min(...eligible.map(id => ps.priceOf({ kind: 'chess', id, basePrice: gd.chessPrice(id) })), Infinity);
-    const refreshPrice = ps.shop.freeRefreshes > 0 ? 0 : gd.refreshPrice;
-    if (!preserve && ((!carry && countFree(ps.hand) >= 1 && ps.funds >= refreshPrice + minPrice)
-      || canFreezeSearch(m, ps, eligible))) {
-      if (!tryDo(() => ps.refresh())) return;
-      continue;
-    }
-    if (carry) return;
-    // [ASSUMED] Bank only spare, non-merge singles with available shared stock; cheapest first.
-    const bank = offers.filter(({ s }) => ps.priceOf(s) <= ps.funds && gd.sellPrice(s.id) > 0
-      && !ps.allChess().some(p => gd.baseIdOf(p.id) === gd.baseIdOf(s.id))
-      && (!m.poolFor(ps).has(s.id) || m.poolFor(ps).left(s.id) > 0))
-      .sort((a, b) => ps.priceOf(a.s) - ps.priceOf(b.s) || a.slot - b.slot)[0];
-    if (countFree(ps.hand) <= 1 || !bank) return;
-    const before = new Set(ps.allChess().map(p => p.uid));
-    if (!buyOffer(m, ps, bank.slot)) return;
-    for (const p of ps.hand) if (p?.kind === 'chess' && p.id === bank.s.id && !before.has(p.uid)) ps._advisorBankUids.add(p.uid);
+    // Upstream v0.4.2 spends the advisor's budget through the shared freeze/refresh judgement only; our old
+    // bank/funds-reserve branch referenced bindings that no longer exist (gd/preserve/carry/offers) and threw a
+    // ReferenceError the moment an advisor seat reached it. Keep the plan's target buys above, then the one rule.
+    if (!canFreezeSearch(m, ps, eligible) || !tryDo(() => ps.refresh())) return;
+    takeOffers(m, ps);
   }
 }
 

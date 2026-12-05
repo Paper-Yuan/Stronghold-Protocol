@@ -297,7 +297,9 @@ test('zh and English output of t() / tc() / tParts() is what it was before langu
   for (const lang of ['zh', 'en']) {
     setLang(lang);
     for (const [key, tr] of Object.entries(EN)) {
-      if (key.startsWith('_')) continue;
+      // PLAN §2.8 delta gate: a msgid the baseline lists as still missing has no English rendering to compare (t() falls
+      // back to the Chinese msgid); it is the delta gate's business, not this renderer comparison's.
+      if (key.startsWith('_') || typeof tr !== 'string' || !tr) continue;
       const sep = key.indexOf('::');
       const ctx = sep >= 0 ? key.slice(0, sep) : null;
       const msgid = sep >= 0 ? key.slice(sep + 2) : key;
@@ -371,8 +373,12 @@ test('client: the index registers the language packs; the menu lists them (butto
   assert.equal(menu.kind, 'buttons');
   assert.deepEqual(menu.items.map((i) => [i.code, i.label, i.htmlLang, i.on]), [['zh', '中文', 'zh-CN', false], ['en', 'English', 'en', true], ['qab', 'Qab', 'qab', false]]);
   assert.equal(menu.items[2].title, 'Test B', 'the English name as a tooltip when it reads differently');
+  // 我方 UI 冻结（PLAN §2.1）: public/js/ui/lang.js keeps SEGMENTED_MAX = 4 — four languages stay a segmented row, five
+  // (zh + the four packs) already become the list. Upstream lifted it to 5; that is a client change this merge does not take.
+  const four = ['a1', 'a2', 'a3', 'a4'].map((c) => ({ code: c, name: c, englishName: c }));
+  assert.equal(lang.langMenuModel(four, 'a1').kind, 'buttons', 'four languages: a segmented row');
   const five = ['a1', 'a2', 'a3', 'a4', 'a5'].map((c) => ({ code: c, name: c, englishName: c }));
-  assert.equal(lang.langMenuModel(five, 'a1').kind, 'buttons', 'the five shipped packs stay a segmented row');
+  assert.equal(lang.langMenuModel(five, 'a1').kind, 'select', 'the five shipped packs: a list (frozen client threshold)');
   const many = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].map((c) => ({ code: c, name: c, englishName: c }));
   assert.equal(lang.langMenuModel(many, 'a1').kind, 'select');
   assert.equal(await lang.loadLangChain('qab', fetchFake), true);
@@ -453,8 +459,11 @@ test('tools: template writes a skeleton (or adds the missing msgids to a pack), 
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, /error {4}public\/i18n\/qaa\.json: drops \{\w+\}:/);
     assert.ok(bad.stdout.includes(`${brokenId}  →  Runde`));
-    const all = run('check', '--all');
-    assert.match(all.stdout, /public\/i18n\/en\.json \(English, en, complete\): (\d+) msgids used, \1 translated \(100 %\), 0 missing, 0 errors/);
+    const all = run('check', '--all', '--delta');
+    // PLAN §2.8 delta gate: en carries the merge's backlog (test/fixtures/i18n-missing-baseline.json), so the check is
+    // "no NEW gap, no errors" — the coverage number itself is not pinned here.
+    assert.match(all.stdout, /public\/i18n\/en\.json \(English, en, complete\): \d+ msgids used, \d+ translated \([\d.]+ %\), \d+ missing, 0 errors/);
+    assert.match(all.stdout, /note\s+public\/i18n\/en\.json: \d+ msgids missing as in the baseline/);
     const body = writePackIndex(root);
     assert.deepEqual(body.packs.map((p) => p.id), ['en', 'qaa']);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'packs/index.json'), 'utf8')), body);

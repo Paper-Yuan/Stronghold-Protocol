@@ -20,6 +20,17 @@
 //   活性源石 i  a unit on it (allies and ground enemies) gets a timed effect: damage true dmg/s, ATK + atk, ASPD +
 //              attack_speed for `duration` s from its last contact — an enemy keeps it after walking off; one effect
 //              per unit, its time starts again while the unit is on the tile; the tiles never switch off
+//   加速 z      规程 tile_speedup (buff template tile_speedup): a ground ally of profession PIONEER/WARRIOR/TANK/SNIPER/
+//              CASTER/MEDIC/SUPPORT/SPECIAL/TOKEN gets ASPD +attack_speed (flat, official 25); a ground enemy gets
+//              move ×move_speed (official 1.5) and no ASPD. The children are not removed when the tile buff ends, so
+//              they stay after leaving until a 重生 (archetypes.js rebirthCleanse) or the unit leaves the field.
+//              Standing on it again does not stack. Flyers skip it (terrainFor). From stage.special.speedup.
+//   盐坨子炮   规程 trap_196_cnnon on the separator above the field (row = rect.r1+1, facing DOWN): every 6 SP × the
+//              stage's char_skill_cd_mul (MAP10: 18 s), launches a loaded projectile. saltCannon.js handles
+//              boarding, release routes and one-HP destruction; operators can attack it (taunt −1).
+//   隐匿 w      规程 tile_duel_grassland grants both sides' ground units stealth. Enemy blocking suppresses it;
+//              release restores it after stage.special.duelGrass.enemyStealthRestoreSec (fallback 0; the official
+//              0 is immediate). Leaving clears it.
 //   “双眼皮”   turrets (`trap_1104_aclasert`, band 机械援助 / `deviceOverrides` alias on): ranged arts shooter on its data
 //              range; ASPD + attack_speed_per_stack × L (≤ max_attack_speed), hits apply fragile 1 + damage_scale_per_stack
 //              × L (≤ max_damage_scale) for the text's duration; L = the owner's highest bond layers (live)
@@ -39,14 +50,15 @@ import { sortEnemyTargets } from '../targeting.js';
 import { DIR_VEC, normDir, oppositeDir } from '../dir.js';
 import { hypot } from '../detmath.js';
 import { matchBands, bandRecord, buffsOf } from './support/index.js';
+import { installSaltCannons } from './saltCannon.js';
 
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
 /** ASPD blackboard values: a fraction (|v| < 1, e.g. −0.6 / −0.05) is ×100 ASPD, otherwise flat (+20). */
 const aspdOf = (v) => (Math.abs(v) < 1 ? v * 100 : v);
 
-export const TERRAIN = Object.freeze({ mire: 1, smog: 2, deepsea: 3, infection: 4 });
-const TERRAIN_NAME = ['', 'mire', 'smog', 'deepsea', 'infection'];
-const BUFF = { 1: 'terrain:mire', 2: 'terrain:smog', 3: 'terrain:deepsea', 4: 'terrain:infection' };
+export const TERRAIN = Object.freeze({ mire: 1, smog: 2, deepsea: 3, infection: 4, speedup: 5, duelGrass: 6 });
+const TERRAIN_NAME = ['', 'mire', 'smog', 'deepsea', 'infection', 'speedup', 'duelGrass'];
+const BUFF = { 1: 'terrain:mire', 2: 'terrain:smog', 3: 'terrain:deepsea', 4: 'terrain:infection', 5: 'terrain:speedup', 6: 'terrain:duelGrass' };
 const AIRFLOW = 'terrain:airflow';
 
 /**
@@ -65,6 +77,8 @@ const AIRFLOW = 'terrain:airflow';
 const MIN_TERRAIN_MOVE_MUL = 0.5;
 const CRATE_KEY = 'trap_1105_accrate';
 const TURRET_KEY = 'trap_1104_aclasert';
+/** tile_speedup success-branch professions (buff template). DEVICE is not in the list. */
+const SPEEDUP_PROFESSIONS = new Set(['PIONEER', 'WARRIOR', 'TANK', 'SNIPER', 'CASTER', 'MEDIC', 'SUPPORT', 'SPECIAL', 'TOKEN']);
 /** Research 05 §2.3 values, used only when a stage has no `special` block / device blackboard. */
 const RESEARCH = Object.freeze({
   mire: { intervalSec: 1, aspdPerStack: -0.05, moveMulPerStack: -0.05, maxStacks: 10, heavyWeight: 3 },
@@ -185,7 +199,8 @@ export function kjeragColdWind(battle, playerId, bb = {}, { bondId = 'kjeragShip
   const interval = num(bb['bond_eff_kjerag[storm].interval'], 0);
   const base = num(bb['bond_eff_kjerag[storm].base_time'], 0);
   const per = num(bb['bond_eff_kjerag[storm].time_per_stack'], 0);
-  const layers = () => num(battle.getPlayer(playerId)?.bonds?.[bondId]?.layers, 0);
+  const layers = () => battle.effectiveBondLayers(playerId, bondId);
+  // 我方（超限「风暴」）：per-layer wind damage on every gust; absent (0) = the official device only slows.
   const onGust = damagePerLayer > 0
     ? (b, { enemies }) => {
       const amount = damagePerLayer * layers();
@@ -207,7 +222,7 @@ export function kjeragColdWind(battle, playerId, bb = {}, { bondId = 'kjeragShip
 function topLayers(battle, playerId) {
   const bonds = battle.getPlayer(playerId)?.bonds;
   let L = 0;
-  if (bonds && typeof bonds === 'object') for (const b of Object.values(bonds)) L = Math.max(L, num(b?.layers, 0));
+  if (bonds && typeof bonds === 'object') for (const id of Object.keys(bonds)) L = Math.max(L, battle.effectiveBondLayers(playerId, id));
   return L;
 }
 
@@ -299,6 +314,7 @@ function tickTurret(battle, u, dt) {
   T.cd = u.s.interval;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
 /** Activate “双眼皮” turrets on this field (all known aliases by default; idempotent). Returns the turret units. */
 export function activateTurrets(battle, { aliases = null } = {}) {
   const st = stateOf(battle);
@@ -378,6 +394,12 @@ function buildTerrain(battle, st) {
     aspd: aspdOf(num(inf.attack_speed, RESEARCH.infection.attack_speed)),
     duration: infDur > 0 ? infDur : RESEARCH.infection.duration,
   };
+  // 规程 tile_speedup. Absent on every other season's stages (no `z` glyph), so the defaults never apply there.
+  const su = sp.speedup || {};
+  st.speedup = { aspd: aspdOf(num(su.attack_speed, 25)), moveMul: num(su.move_speed, 1.5) };
+  // 规程 tile_duel_grassland. Official enemyStealthRestoreSec is 0 (restore on release). Other seasons omit the block.
+  const grass = sp.duelGrass || {};
+  st.duelGrass = { enemyStealthRestoreSec: num(grass.enemyStealthRestoreSec, 0) };
   // blowers
   for (const d of battle.stage?.devices || []) {
     if (d.role !== 'blower' || !isActive(battle, st, d)) continue;
@@ -409,11 +431,29 @@ const deepWaterDamage = (battle, amount) => (ctx) => {
   if (amount > 0 && ctx.unit.alive) battle.dealDamage(null, ctx.unit, { amount, type: 'true', canDodge: false, sourceless: true, noSp: true, tags: ['dot', 'periodic', 'deepsea'] });
 };
 
+/** tile_speedup's derived child. maxStack 1: a unit that already has it (still standing, or back again) is left alone. */
+function grantSpeedup(battle, st, u) {
+  const key = BUFF[TERRAIN.speedup];
+  if (u.findBuff(key)) return;
+  const S = st.speedup;
+  if (u.side === 'enemy') {
+    battle.addBuff(u, { key, mods: { moveMul: S.moveMul } });
+    return;
+  }
+  if (!SPEEDUP_PROFESSIONS.has(u.def?.profession)) return;
+  battle.addBuff(u, { key, mods: { aspd: S.aspd } });
+}
+
 function enterTerrain(battle, st, u, code) {
   const m = u.mem;
-  if (m.terrain === code) return;
-  // leaving a tile ends its effect — except 活性源石's, which runs out on its own (touchInfection)
-  if (m.terrain && m.terrain !== TERRAIN.infection) battle.removeBuff(u, BUFF[m.terrain]);
+  if (m.terrain === code) {
+    // a 重生 clears the child while the unit is still standing on z; contact gives it back, still one stack
+    if (code === TERRAIN.speedup) grantSpeedup(battle, st, u);
+    return;
+  }
+  // leaving a tile ends its effect — except 活性源石's, which runs out on its own (touchInfection), and tile_speedup's
+  // child, which the template does not finish when the parent ends
+  if (m.terrain && m.terrain !== TERRAIN.infection && m.terrain !== TERRAIN.speedup) battle.removeBuff(u, BUFF[m.terrain]);
   m.terrain = code;
   m.terrainSince = battle.time;
   m.mireStacks = 0;
@@ -421,10 +461,13 @@ function enterTerrain(battle, st, u, code) {
   if (!code) return;
   // 致命级 烟雾: the smoke screen no longer hides operators (it is the mode's fog that matters — content/hazard.js)
   if (code === TERRAIN.smog) { if (!(st.lethal > 1)) battle.addBuff(u, { key: BUFF[code], flags: { stealth: true } }); }
-  else if (code === TERRAIN.deepsea) {
+  else if (code === TERRAIN.duelGrass) {
+    const restore = num(st.duelGrass?.enemyStealthRestoreSec, 0);
+    battle.addBuff(u, { key: BUFF[code], flags: { stealth: true }, data: { stealthRestore: restore } });
+  } else if (code === TERRAIN.deepsea) {
     const D = st.deepsea;
     battle.addBuff(u, { key: BUFF[code], mods: { aspd: D.aspd, moveMul: D.moveMul }, interval: 1, onTick: deepWaterDamage(battle, D.damage) });
-  }
+  } else if (code === TERRAIN.speedup) grantSpeedup(battle, st, u);
   // mire layers are applied by tickMire, 活性源石 by touchInfection (every tick on the tile)
 }
 
@@ -534,9 +577,10 @@ function tickAirflowEnemy(battle, st, e) {
   else battle.removeBuff(e, AIRFLOW);
 }
 
-/** Apply terrain / airflow state to one unit now (deploy, spawn, every tick). */
+/** Apply terrain / airflow state to one unit now (deploy, spawn, every tick). Devices — the map's and a summon whose
+ * official entity type is 装置 (`mem.terrainImmune`: 望's 棋子, §37.205) — stand outside it. */
 function refreshUnit(battle, st, u) {
-  if (!u.alive || !u.deployed || u.kind === 'device') return;
+  if (!u.alive || !u.deployed || u.kind === 'device' || u.mem?.terrainImmune) return;
   if (st.hasTerrain) {
     enterTerrain(battle, st, u, terrainFor(battle, st, u));
     if (u.mem.terrain === TERRAIN.mire) tickMire(battle, st, u);
@@ -568,7 +612,7 @@ function ensureTick(battle, st) {
   }, { priority: 90 });
 }
 
-/** Terrain name under (r, c) for other content ('mire' | 'smog' | 'deepsea' | 'infection' | null). */
+/** Terrain name under (r, c) for other content ('mire' | 'smog' | 'deepsea' | 'infection' | 'speedup' | 'duelGrass' | null). */
 export function terrainAt(battle, r, c) {
   const st = stateOf(battle);
   const code = st && r >= 0 && r < ROWS && c >= 0 && c < COLS ? st.terrain[r * COLS + c] : 0;
@@ -599,6 +643,7 @@ export function install(battle) {
     }
   }
   STATE.set(battle, st);
+  installSaltCannons(battle, d => isActive(battle, st, d));
   const devices = battle.stage?.devices || [];
   buildTerrain(battle, st); // grid, stage `special` and overrides are known at construction
   ensureTick(battle, st);

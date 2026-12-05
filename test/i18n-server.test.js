@@ -92,8 +92,11 @@ test('client: the same frames in English — msgid + params, broadcast template 
     // error codes: ERR_TEXT / net.js CLIENT_ERR_TEXT are msgids
     assert.equal(toasts.describeError({ code: 'HAND_FULL', msg: '整备区已满' }), 'Bench is full');
     assert.equal(toasts.describeError('NO_FUNDS'), EN_UI['资金不足']);
-    assert.equal(toasts.describeError({ code: 'NOT_READY', detail: 'at least one player must remain seated' }), EN_UI['至少保留一名参赛博士']);
-    assert.equal(toasts.describeError({ code: 'ROOM_FULL', detail: 'no free spectator seat' }), EN_UI['观战席已满']);
+    // 我方 UI 冻结（PLAN §2.1）: the frozen client's describeError has no detail-keyed NOT_READY line (upstream's lobby sends
+    // that detail for 「至少保留一名参赛博士」); our lobby sends the plain code, so the generic line is what ships.
+    assert.equal(toasts.describeError({ code: 'NOT_READY', detail: 'at least one player must remain seated' }), EN_UI['仍有玩家未就绪']);
+    // same frozen-client note: no detail-keyed ROOM_FULL line (「观战席已满」 is upstream's); the generic one ships.
+    assert.equal(toasts.describeError({ code: 'ROOM_FULL', detail: 'no free spectator seat' }), EN_UI['房间已满']);
     assert.equal(toasts.describeError({ code: 'ROOM_FULL', detail: 'solo room' }), EN_UI['房间已满']);
   } finally {
     setLang('zh');
@@ -168,7 +171,7 @@ test('server-sent game texts in English: 机变 cards, the draft name, effect en
   }
 });
 
-test('the 名片干员 picker in English (#877 review, DESIGN §37.325): the room\'s records named in English carry their Chinese names (data.js listRaw), so 斯卡蒂 and the 自选 pool\'s 凯尔希 are found as other periods\' 蜜蜡 is', async () => {
+test('the 名片干员 picker in English (#877 review, DESIGN §37.325): the room\'s records named in English carry their Chinese names (data.js listRaw), so 斯卡蒂 and the 自选 pool\'s 凯尔希 are found as other periods\' 蜜蜡 is', { skip: !existsSync(path.join(ROOT, 'data/card-roster.json')) && 'data/card-roster.json is not generated in this build (PLAN §2.3: the 名片 roster stays dormant)' }, async () => {
   await data.loadAll('chess', 'backups');
   const { cardOperators, withCardZh, cardMatches, rosterOperators } = await import('../public/js/ui/seatArt.js');
   const roster = JSON.parse(readFileSync(path.join(ROOT, 'data/card-roster.json'), 'utf8'));

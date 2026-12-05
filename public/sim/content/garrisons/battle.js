@@ -10,8 +10,8 @@ export const GRANTED_CAP_OVERRIDE = Object.freeze({ garrison_95_a: 12, garrison_
 //                       its data cap like a native one: 华法琳's garrison_95 stops at 7 / 14 layers per battle (PRTS 下半
 //                       3月27日更新#2: 「从 初始12/精锐24 降低至 初始7/精锐14」; GitHub #175, PR #192 by @kukiC).
 //   layer events        act1autochess_gar_event_useskill (skillStart) · _selfkillenemy (kill, every check_cnt) ·
-//                       _selfdead (death 'killed'; texts with 替身 also on every substitute ⇄ body swap, read from the
-//                       dollkeeper flag unit.trait.doll) · _consume_ammo (ammoUsed; range_id 0-1 self, 1-1 front tile,
+//                       _selfdead (death 'killed'; texts with 替身 or 傀儡 also on every substitute ⇄ body swap, read
+//                       from the dollkeeper flag unit.trait.doll) · _consume_ammo (ammoUsed; range_id 0-1 self, 1-1 front tile,
 //                       x-5 self + 4 adjacent, pooled counter) · _enemy_abflag_inrange (an enemy in range ENTERS
 //                       'freeze', × prob) · act2autochess_gar_event_onstart (every deploy) ·
 //                       act1autochess_gar_event_enemy_status_consumed (an enemy really SPENDS one 麻痹 stack to interrupt
@@ -41,16 +41,19 @@ export const GRANTED_CAP_OVERRIDE = Object.freeze({ garrison_95_a: 12, garrison_
 //   NONE                风丸 "2 copies merge" — prep rule (chess.upgradeNum 2), nothing in battle.
 //
 // Hooks: priority 0, except 弱点伤害 (damageCalculate, WEAKNESS_PRIORITY −10: decided on the final amount after the ATK
-// multipliers). install() registers nothing when no operator carries an IN_BATTLE garrison.
+// multipliers). install() always stores a late-install hook (a summon's own IN_BATTLE traits); it registers no
+// listeners when nobody carries one. 规程·序列Ⅰ keys live in garrisons/regulation.js and are spread in first.
+// A garrison_trigger_buff row runs its child (runChild) and does not also add its own layers.
 
 import * as S from '../support/index.js';
 import { mitigate, attackInput } from '../../attack.js';
 import { frontOf } from '../../dir.js';
+import { REGULATION_INSTALLERS, runChild, inGarrisonRange, grantBondRange } from './regulation.js';
 
 const ids = (s) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 const EMPTY = Object.freeze([]);
-/** Status keys for check_ab_flag values used by the data (16 = 冻结). */
-const AB_FLAG_STATUS = Object.freeze({ 16: 'freeze' });
+/** Status keys for check_ab_flag values used by the data (16 = 冻结, 33 = 恐惧). */
+const AB_FLAG_STATUS = Object.freeze({ 16: 'freeze', 33: 'fear' });
 /**
  * Priority of the handlers reading the FINAL `keep` decision of a `palsyTrigger` event: the content that keeps a 麻痹 stack
  * (真言 噤声限域, kits/ops/op-mantra.js) writes `ctx.keep` at the default priority 0 and the kits install after the garrisons
@@ -94,22 +97,98 @@ function farToothGrants() {
 // ---------------------------------------------------------------------------------------------------------------------
 // install
 
-export function install(battle) {
-  const all = [];
-  const owned = new Map(); // unit → Set(garrisonId)
-  const add = (unit, g, grantedBy = null) => {
-    let set = owned.get(unit);
+function makeInstance(unit, g, grantedBy = null, capOverride = null) {
+  const bb = g.bb || {};
+  // a 规程 指令 may raise the per-battle cap (unit.commandLayerCapBonus, bandCommands.js)
+  const cap = capOverride ?? (S.num(bb.max_add_count_per_battle, 0) > 0
+    ? S.num(bb.max_add_count_per_battle) + S.num(unit.commandLayerCapBonus) : Infinity);
+  return {
+    unit, g, gid: g.garrisonId, key: g.effectKey, bb, bbStr: g.bbStr || {}, grantedBy,
+    cap, capKey: `gar:${g.garrisonId}:${unit.id}`, cnt: 0, k: -1,
+  };
+}
+
+/**
+ * A child another garrison on the same unit points at does not fire itself (the parent calls runChild).
+ * A row with garrison_event_key and no garrison_type is that child even when it is the only copy (garrison_169).
+ * A parent keeps garrison_type, so its own event key does not mark it.
+ */
+function markPayloads(list) {
+  const byUnit = new Map();
+  for (const it of list) {
+    let group = byUnit.get(it.unit);
+    if (!group) { group = []; byUnit.set(it.unit, group); }
+    group.push(it);
+  }
+  for (const group of byUnit.values()) {
+    const childIds = new Set();
+    for (const it of group) {
+      if (it.bbStr.garrison_type === 'garrison_trigger_buff' && it.bbStr.garrison_trigger_buff_garrison_key) {
+        childIds.add(it.bbStr.garrison_trigger_buff_garrison_key);
+      }
+    }
+    for (const it of group) {
+      if (childIds.has(it.gid)) it.payload = true;
+      else if (it.bbStr.garrison_event_key && !it.bbStr.garrison_type) it.payload = true;
+    }
+  }
+}
+
+function dispatchInstallers(battle, slice) {
+  if (!slice.length) return;
+  const by = new Map();
+  for (const it of slice) {
+    let arr = by.get(it.key);
+    if (!arr) { arr = []; by.set(it.key, arr); }
+    arr.push(it);
+  }
+  for (const [key, list] of by) {
+    const inst = INSTALLERS[key];
+    if (inst) inst(battle, list);
+  }
+  installHitMods(battle, by);
+  installReaders(battle, by);
+}
+
+/** IN_BATTLE traits of one unit that joined after the opening install (a bench summon). No ADD_BOND grants. */
+function installLate(battle, unit) {
+  if (!S.isOp(unit)) return;
+  const owned = battle._garOwned;
+  let set = owned.get(unit);
+  const fresh = [];
+  for (const gid of garrisonIdsOf(unit)) {
+    const g = S.garrisonRecord(gid);
+    if (!g || g.eventType !== 'IN_BATTLE') continue;
     if (!set) { set = new Set(); owned.set(unit, set); }
+    if (set.has(g.garrisonId)) continue;
+    set.add(g.garrisonId);
+    const it = makeInstance(unit, g);
+    fresh.push(it);
+    battle._garInstances.push(it);
+  }
+  if (!fresh.length) return;
+  markPayloads(battle._garInstances.filter((it) => it.unit === unit));
+  dispatchInstallers(battle, fresh);
+}
+
+export function install(battle) {
+  if (!battle._garOwned) battle._garOwned = new Map();
+  if (!battle._garInstances) battle._garInstances = [];
+  // Set before the empty-board return: a later summon still installs (regulation.js summonFromBench).
+  battle._installGarrisonLate = (unit) => installLate(battle, unit);
+
+  const all = [];
+  const add = (unit, g, grantedBy = null) => {
+    let set = battle._garOwned.get(unit);
+    if (!set) { set = new Set(); battle._garOwned.set(unit, set); }
     if (set.has(g.garrisonId)) return null;
     set.add(g.garrisonId);
-    const bb = g.bb || {};
+    // 我方: a garrison granted to a unit during 整备 (rm) takes its own battle cap (GRANTED_CAP_OVERRIDE);
+    // everything else keeps the data's max_add_count_per_battle, raised by a 规程 指令's commandLayerCapBonus.
     const override = battle.rm && grantedBy ? GRANTED_CAP_OVERRIDE[g.garrisonId] : undefined;
-    const cap = override ?? (S.num(bb.max_add_count_per_battle, 0) > 0 ? S.num(bb.max_add_count_per_battle) : Infinity);
-    const it = {
-      unit, g, gid: g.garrisonId, key: g.effectKey, bb, bbStr: g.bbStr || {}, grantedBy,
-      cap, capKey: `gar:${g.garrisonId}:${unit.id}`, cnt: 0, k: -1,
-    };
+    const it = makeInstance(unit, g, grantedBy, override);
     all.push(it);
+    battle._garInstances.push(it);
     return it;
   };
   for (const u of battle.allyUnits) {
@@ -119,7 +198,6 @@ export function install(battle) {
       if (g && g.eventType === 'IN_BATTLE') add(u, g);
     }
   }
-  if (!all.length) return;
 
   const grants = [];
   for (const it of all.slice()) {
@@ -131,19 +209,8 @@ export function install(battle) {
       if (got) grants.push(got);
     }
   }
-
-  const by = new Map();
-  for (const it of all) {
-    let arr = by.get(it.key);
-    if (!arr) { arr = []; by.set(it.key, arr); }
-    arr.push(it);
-  }
-  for (const [key, list] of by) {
-    const inst = INSTALLERS[key];
-    if (inst) inst(battle, list);
-  }
-  installHitMods(battle, by);
-  installReaders(battle, by);
+  markPayloads(all);
+  dispatchInstallers(battle, all);
 
   if (grants.length) {
     battle.on('battleStart', () => {
@@ -224,6 +291,12 @@ function conditionMet(battle, it) {
 
 /** Fire a layer-gain garrison instance. Returns the layers added. */
 export function fireGain(battle, it) {
+  // A trigger-buff wrapper only runs its child. Default data has no garrison_trigger_buff rows.
+  if (it.bbStr.garrison_type === 'garrison_trigger_buff') {
+    if (!conditionMet(battle, it)) return 0;
+    runChild(battle, it);
+    return 0;
+  }
   if (!conditionMet(battle, it)) return 0;
   const bonds = targetBonds(battle, it);
   if (!bonds.length) return 0;
@@ -279,6 +352,7 @@ function ammoScope(it, u) {
 }
 
 const INSTALLERS = {
+  ...REGULATION_INSTALLERS,
   act1autochess_gar_event_recoverhp_enemy_abflag_inrange(battle, list) {
     battle.on('statusApplied', ({ target, status, entered }) => {
       if (!entered || target?.side !== 'enemy') return;
@@ -320,7 +394,9 @@ const INSTALLERS = {
       const arr = m.get(unit);
       if (arr) for (const it of arr) fireGain(battle, it);
     });
-    const swaps = list.filter((it) => /替身/.test(it.g.desc || ''));
+    // 归溟幽灵鲨 says 替身; 风丸 (garrison_124) says 傀儡. The official template keys the swap off
+    // subprofession dollkeeper, and these are the published words. 历阵锐枪芬 names neither.
+    const swaps = list.filter((it) => /替身|傀儡/.test(it.g.desc || ''));
     if (!swaps.length) return;
     for (const it of swaps) it.doll = false;
     battle.on('tick', () => {
@@ -349,7 +425,7 @@ const INSTALLERS = {
 
   act1autochess_gar_event_enemy_abflag_inrange(battle, list) {
     const watched = new Set(list.map((it) => AB_FLAG_STATUS[S.num(it.bb.check_ab_flag, 16)] ?? 'freeze'));
-    // "进入冻结时": only a new entry (engine ctx.entered — a refresh of a running freeze is not one)
+    // Entering the configured status: only a new entry (ctx.entered), never a refresh.
     battle.on('statusApplied', ({ target, status, entered }) => {
       if (!target || !watched.has(status) || !entered || target.side !== 'enemy') return;
       for (const it of list) {
@@ -472,7 +548,17 @@ const INSTALLERS = {
     battle.on('statusApplied', ({ target, status, entered }) => { // "进入沉睡/晕眩时": new entries only (ctx.entered)
       if (!target || (status !== 'sleep' && status !== 'stun') || !entered) return;
       if (!(target.side === 'enemy' || (target.side === 'ally' && target.kind === 'op'))) return;
-      for (const it of list) if (S.onField(it.unit) && S.inRange(it.unit, target)) fireGain(battle, it);
+      for (const it of list) {
+        if (!S.onField(it.unit)) continue;
+        // Default rows have neither range_id nor bond_allinrange and keep the attack-range test.
+        // [ASSUMED] garrison_49 is bond_self: the x-4 test only decides whether the carrier's own bonds gain.
+        // The 身后 recipient is bond_allinrange (garrison_237), not a second target invented for bond_self.
+        if (it.bbStr.range_id || it.bbStr.bond_type === 'bond_allinrange') {
+          if (!inGarrisonRange(battle, it, target)) continue;
+          if (it.bbStr.bond_type === 'bond_allinrange') grantBondRange(battle, it);
+          else fireGain(battle, it);
+        } else if (S.inRange(it.unit, target)) fireGain(battle, it);
+      }
     });
   },
 
@@ -579,11 +665,12 @@ function installReaders(battle, by) {
   const recompute = () => { for (const it of list) applyReader(battle, it); };
   recompute();
   let pending = false;
-  battle.on('layerGain', () => {
+  const refresh = () => {
     if (pending) return;
     pending = true;
     battle.after(0, () => { pending = false; recompute(); });
-  });
+  };
+  battle.on('bondLayersChanged', refresh);
   const onstart = by.get('act2autochess_gar_eff_attrByBond_add_onstart');
   if (onstart) {
     const m = byUnit(onstart);
