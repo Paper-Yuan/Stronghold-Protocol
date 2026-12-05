@@ -146,6 +146,10 @@ const IS_DEFAULT = VERSION.id === DEFAULT_VERSION;
  * 我方自有玩法（超限 / 炸惊 / 湮灭）只属于盟约四期：规程（profile.layout === 'regulation'）从官方数据构建，
  * 这些模式与记录引用的是盟约的关卡、盟约和四期调过的数值。业主 2026-12-06「超限只在盟约四期」同口径，
  * 炸惊 / 湮灭同理（它们的记录从来只在默认版本的 IS_DEFAULT 分支里并入，这里把模式与超限产物一并关掉）。
+ *
+ * 例外：`relicsOverlimit.json` / `relicsOverlimitNegative.json` 仍照常生成 —— 它们是 `server/data.js`
+ * `VERSION_DATA_FILES` 的固定文件集（见下方 relics 生成处），去掉会让每个版本的数据哈希移动；规程局读不到
+ * 它们：`offered()` 挡掉超限房，`GameData.relicsOverlimit` 又按 `overlimit` 开关收口。
  */
 const OURS_PLAY_SETS = PROFILE.layout !== 'regulation';
 // the default version's profile: a mirror file's empty {} are checked against its Kengxxiao copies (referenceFiles)
