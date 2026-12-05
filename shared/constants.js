@@ -103,7 +103,7 @@ export const SETUP_REROLL_COOLDOWN_MS = 30_000;
 export const ROOM_CODE_LEN = 4;
 export const NAME_MAX_LEN = 12;
 /**
- * The board ceiling a 口径 may raise `economy.deployCap` to (DESIGN §37.9): the official data ships 8
+ * The board ceiling a 口径 may raise `economy.deployCap` to (DESIGN §38.9): the official data ships 8
  * (`data/config.json`, `test/data.test.js`), and a pack that pins `variants: [{ axis: 'deploy', default: 'max' }]`
  * gets this instead — four more operators standing at once. The number is the engine's own, never the pack's:
  * `shared/variants.js variantDataPatch` is the one place that writes it.
@@ -527,7 +527,7 @@ export const ERR = Object.freeze({
   PLUGIN_INCOMPATIBLE: 'PLUGIN_INCOMPATIBLE',
   PLUGIN_BUSY: 'PLUGIN_BUSY',
   CONTENT_NOT_READY: 'CONTENT_NOT_READY',
-  // match test mode (DESIGN §37.8 phase 2): the process switch is off, or this room was not created as a test room
+  // match test mode (DESIGN §34.8 phase 2): the process switch is off, or this room was not created as a test room
   TEST_CONFIRM: 'TEST_CONFIRM',
   TEST_DISABLED: 'TEST_DISABLED',
   TEST_FORBIDDEN: 'TEST_FORBIDDEN',

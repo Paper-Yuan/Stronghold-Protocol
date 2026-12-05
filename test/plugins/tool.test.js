@@ -139,7 +139,11 @@ test('the cosmetic template: original real media and installed references, no fi
   const tpl = path.join(ROOT, 'plugins', '_template', 'cosmetic');
   assert.deepEqual(listPluginFiles(tpl).map((f) => f.rel).sort(), ['README.md', 'media/sample.ogg', 'media/sample.png', 'plugin.json'], 'original media files in the template');
   const r = readPluginFolder(tpl, { vanilla: readVanillaAssets(path.join(ROOT, 'data')) });
-  assert.deepEqual([r.problems, r.warnings], [[], []]);
+  assert.deepEqual(r.problems, []);
+  // 版本口径（PLAN §0.5：APP_VERSION 保持 0.3.3-Yuan）：模板的 app 区间是 `>=0.3.0 <0.5.0`（2026-12-05 由
+  // Lead 裁决，模板生出来的包必须在本 checkout 注册；forgeImport 的 APP_RANGE 也按 APP_VERSION 推导）。
+  // 因此随包发出的模板不再产生任何版本兼容 warning —— 任何 warning 仍然按红处理。
+  assert.deepEqual(r.warnings, [], `unexpected warnings: ${JSON.stringify(r.warnings)}`);
   assert.equal(r.plugin.class, 'cosmetic');
   assert.ok(r.plugin.visual.ops.some((o) => o.ref), 'installed references remain usable');
   assert.equal(r.plugin.visual.served.size, 2, 'both original files are served');

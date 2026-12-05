@@ -89,22 +89,26 @@ test('sim and match rules on a fixture tree', () => {
   }
 });
 
-test('this repo: only the Node data loader crosses the sim boundary', () => {
+test('this repo: the import gate reads zero violations — server/sim/nodeData.js is the only Node-only adapter', () => {
   const { violations, notes } = scan(ROOT);
-  assert.deepEqual(violations.map((v) => `${v.file}:${v.line}: ${v.spec} [${v.code}]`), [
-    'server/sim/nodeData.js:11: node:fs [sim-node]',
-    'server/sim/nodeData.js:12: node:path [sim-node]',
-    'server/sim/nodeData.js:13: node:url [sim-node]',
-  ]);
+  // nodeData.js is the Node-only data adapter (DESIGN §14): static.js omits it from the served /sim/ tree, so its
+  // node:fs / node:path / node:url and its server/data.js import are notes, not violations (Lead's ruling 2026-12-05).
+  assert.deepEqual(violations.map((v) => `${v.file}:${v.line}: ${v.spec} [${v.code}]`), []);
+  for (const spec of ['node:fs', 'node:path', 'node:url']) {
+    assert.ok(notes.some((n) => n.file === 'server/sim/nodeData.js' && n.spec === spec), `${spec} is a note`);
+  }
   assert.ok(notes.some((n) => n.file === 'server/sim/nodeData.js' && n.resolved === 'server/data.js'));
-  assert.ok(notes.every((n) => n.resolved === 'server/data.js'));
+  // every note belongs to the Node-only adapter or to the Node data loader — nothing else crosses the boundary
+  assert.ok(notes.every((n) => (n.file === 'server/sim/nodeData.js') || n.resolved === 'server/data.js'));
 });
 
 test('the CLI lists hits and fails only with --strict', () => {
   const loose = spawnSync(process.execPath, ['tools/check-imports.mjs'], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(loose.status, 0);
-  assert.match(loose.stdout, /server\/sim\/nodeData\.js:11: node:fs \[sim-node\]/);
+  assert.match(loose.stdout, /no import-boundary violations/);
+  assert.match(loose.stdout, /server\/sim\/nodeData\.js:11: node:fs -> node:fs/);
+  // the repository itself is clean, so --strict (exit 1 on a violation) also exits 0 here
   const strict = spawnSync(process.execPath, ['tools/check-imports.mjs', '--strict'], { cwd: ROOT, encoding: 'utf8' });
-  assert.equal(strict.status, 1);
-  assert.match(strict.stdout, /node:fs/);
+  assert.equal(strict.status, 0);
+  assert.match(strict.stdout, /no import-boundary violations/);
 });

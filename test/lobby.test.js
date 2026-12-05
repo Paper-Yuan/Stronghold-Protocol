@@ -613,7 +613,9 @@ describe('websocket lobby', () => {
     await expectError(c, { t: 'room.join', code: 'AB CD' }, ERR.BAD_MSG);
     await expectError(c, { t: 'room.join', code: { $gt: '' } }, ERR.BAD_MSG);
     await expectError(c, { t: 'room.ready', ready: 'yes' }, ERR.BAD_MSG);
-    await expectError(c, { t: 'room.removeBot', seat: 9 }, ERR.BAD_MSG);
+    // 席位上限是 MAX_SEATS_CAP（12 人房：room.setSeats 把上限抬到 12；默认房仍是 MAX_SEATS=4），
+    // 所以协议层 0..11 结构合法，12 以上才是坏字段；「本房没有这个席位」由大厅按房内 maxSeats 拒（NOT_IN_ROOM）。
+    await expectError(c, { t: 'room.removeBot', seat: 12 }, ERR.BAD_MSG);
     await expectError(c, { t: 'g.buy', slot: -1 }, ERR.BAD_MSG);
     await expectError(c, { t: 'g.move', uid: 1, to: { area: 'moon' } }, ERR.BAD_MSG);
     await expectError(c, { t: 'ping', c: 'x' }, ERR.BAD_MSG);

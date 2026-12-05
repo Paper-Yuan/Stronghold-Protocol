@@ -676,9 +676,15 @@ describe('room content sets (P1c: gameplay plugins)', () => {
     assert.equal(defPreview.content.vanilla, true);
     assert.equal(srv.contents.stats().held, heldBefore, 'default preview holds no set');
 
-    // Legacy act2-only plugin is refused for default 规程·序列Ⅰ when version is omitted, and resolved cleanly for act2autochess.
-    await refuse(host, { t: 'plugins.preview', plugins: [{ id: 'data-demo' }] }, ERR.VERSION_UNSUPPORTED);
+    // 规程休眠（PLAN §2 裁决 3）：大厅默认版本是 act2autochess（shared/versions.js LOBBY_DEFAULT_VERSION），
+    // 它的数据在本仓，所以省略 version 的预览**解析成功**，且与显式 version: 'act2autochess' 得到同一个内容集。
+    // 上游把默认版本设成 规程·序列Ⅰ（其数据不在本仓的测试环境），同一请求在那边才是 VERSION_UNSUPPORTED。
+    const defMod = await ok(host, { t: 'plugins.preview', plugins: [{ id: 'data-demo' }] });
+    assert.equal(defMod.content.vanilla, false);
+    assert.deepEqual(defMod.content.plugins.map((p) => p.id), ['data-demo']);
+    assert.deepEqual(defMod.content.kittedExtra, ['char_x_data_demo_guard']);
     const modPreview = await ok(host, { t: 'plugins.preview', version: 'act2autochess', plugins: [{ id: 'data-demo' }] });
+    assert.equal(modPreview.content.cs, defMod.content.cs, 'the version-less preview resolves on the lobby default (act2autochess)');
     assert.equal(modPreview.content.vanilla, false);
     assert.deepEqual(modPreview.content.plugins.map((p) => p.id), ['data-demo']);
     assert.deepEqual(modPreview.content.kittedExtra, ['char_x_data_demo_guard']);

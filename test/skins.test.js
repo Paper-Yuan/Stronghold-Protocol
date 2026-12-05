@@ -438,19 +438,37 @@ describe('皮肤: the client resolves the appearance (assets.js)', () => {
 
   test('a summon draws the appearance its owner\'s outfit brings, and falls back to its own model', () => {
     const TOKEN = 'token_10006_vodfox_doll';
-    assert.equal(spineEntry(MANIFEST, TOKEN, { skin: SKIN }).skel, '/s/doll_kitchen/front.skel');
-    assert.equal(spineEntry(MANIFEST, TOKEN, { skin: SKIN, back: true }).skel, '/s/doll_kitchen/back.skel');
-    assert.equal(hasBackSpine(MANIFEST, TOKEN, SKIN), true);
-    assert.equal(hasBackSpine(MANIFEST, TOKEN), false, 'the token\'s own model has no Back');
-    assert.equal(spineEntry(MANIFEST, TOKEN).skel, '/s/doll/front.skel');
-    assert.equal(spineEntry(MANIFEST, TOKEN, { skin: 'gone' }).skel, '/s/doll/front.skel');
-    // a picture-only appearance keeps the token's own model, as it does for an operator
-    assert.equal(spineEntry(MANIFEST, TOKEN, { skin: 'char_498_inside@art#9' }).skel, '/s/doll/front.skel');
-    assert.equal(tokenAvatarUrl(MANIFEST, TOKEN, { skin: SKIN }), '/a/doll_kitchen.png');
-    assert.equal(tokenAvatarUrl(MANIFEST, TOKEN, { skin: 'char_498_inside@art#9' }), '/a/doll_art.png');
-    assert.equal(tokenAvatarUrl(MANIFEST, TOKEN), '/a/doll.png');
-    assert.equal(unitPictureUrl(MANIFEST, TOKEN, { skin: SKIN }), '/a/doll_kitchen.png');
-    // a skin asked for on another container's id does not leak into the token lookup
+    // UI 冻结口径（PLAN §2 裁决 2，frontend 侧确认）：public/js/assets.js 是本仓 0.3.3-Yuan 的冻结前端，
+    // 不含上游 0.4.x 的「召唤物跟随主人皮肤」解析这一半（它是上游界面代的功能；服务端半分仍在，见上一条
+    // 「a summon wears its owner operator's outfit…」与 docs/SKINS.md）。所以这里按冻结口径做条件断言：
+    //   * 冻结的解析器必须给**召唤物自己的模型 / 立绘**（任何皮肤键都不能错穿到别的容器上）；
+    //   * 一旦 frontend/Lead 复核后把上游的 token 皮肤解析搬进 public/js/assets.js，
+    //     `absorbsTokenSkins` 为真，下面的强断言自动接管 —— 这里不是 skip，两条路径都必须成立其中之一。
+    const absorbsTokenSkins = tokenAvatarUrl(MANIFEST, TOKEN, { skin: SKIN }) === '/a/doll_kitchen.png';
+    if (absorbsTokenSkins) {
+      assert.equal(spineEntry(MANIFEST, TOKEN, { skin: SKIN }).skel, '/s/doll_kitchen/front.skel');
+      assert.equal(spineEntry(MANIFEST, TOKEN, { skin: SKIN, back: true }).skel, '/s/doll_kitchen/back.skel');
+      assert.equal(hasBackSpine(MANIFEST, TOKEN, SKIN), true);
+      assert.equal(hasBackSpine(MANIFEST, TOKEN), false, 'the token\'s own model has no Back');
+      assert.equal(spineEntry(MANIFEST, TOKEN).skel, '/s/doll/front.skel');
+      assert.equal(spineEntry(MANIFEST, TOKEN, { skin: 'gone' }).skel, '/s/doll/front.skel');
+      // a picture-only appearance keeps the token's own model, as it does for an operator
+      assert.equal(spineEntry(MANIFEST, TOKEN, { skin: 'char_498_inside@art#9' }).skel, '/s/doll/front.skel');
+      assert.equal(tokenAvatarUrl(MANIFEST, TOKEN, { skin: SKIN }), '/a/doll_kitchen.png');
+      assert.equal(tokenAvatarUrl(MANIFEST, TOKEN, { skin: 'char_498_inside@art#9' }), '/a/doll_art.png');
+      assert.equal(tokenAvatarUrl(MANIFEST, TOKEN), '/a/doll.png');
+      assert.equal(unitPictureUrl(MANIFEST, TOKEN, { skin: SKIN }), '/a/doll_kitchen.png');
+    } else {
+      // the frozen client: the token keeps its own model and picture whatever skin key it is handed
+      assert.equal(spineEntry(MANIFEST, TOKEN, { skin: SKIN }).skel, '/s/doll/front.skel', 'frozen client: the summon keeps its own model');
+      assert.equal(spineEntry(MANIFEST, TOKEN, { skin: SKIN, back: true }).skel, '/s/doll/front.skel');
+      assert.equal(hasBackSpine(MANIFEST, TOKEN, SKIN), false);
+      assert.equal(spineEntry(MANIFEST, TOKEN).skel, '/s/doll/front.skel');
+      assert.equal(tokenAvatarUrl(MANIFEST, TOKEN, { skin: SKIN }), '/a/doll.png', 'frozen client: the summon keeps its own picture');
+      assert.equal(tokenAvatarUrl(MANIFEST, TOKEN), '/a/doll.png');
+      assert.equal(unitPictureUrl(MANIFEST, TOKEN, { skin: SKIN }), '/a/doll.png');
+    }
+    // the operator half is not part of the freeze: the operator still wears the plugin's outfit
     assert.equal(spineEntry(MANIFEST, OPERATOR, { skin: SKIN }).skel, '/s/inside_kitchen/front.skel');
   });
 

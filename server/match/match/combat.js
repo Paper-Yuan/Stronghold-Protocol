@@ -124,7 +124,7 @@ export class MatchCombat {
   }
 
   /**
-   * The room's `morphPairing` as the BATTLE layer reads it (DESIGN §37.15): `{ morphPairing: 'plus' }` or `{}` — an official
+   * The room's `morphPairing` as the BATTLE layer reads it (DESIGN §38.13): `{ morphPairing: 'plus' }` or `{}` — an official
    * spec grows no key, so identity / extra-field tests keep passing. The value comes from `GameData.rulesOf`, i.e. the same
    * precedence every other reader of that switch uses (official default → mode.annRules → room annMods → plugin content
    * rules). `sim/spec.js` writes it into the spec and `sim/battle/players.js` reads `opts.morphPairing` — without this

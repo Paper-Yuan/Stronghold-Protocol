@@ -118,11 +118,19 @@ test('build-i18n names from the cross-period 名片 roster (#877): names only, t
     'Alpha Prime', 'alone, the roster operator\'s own form');
   assert.deepEqual(buildOverlay({ zh, en, data, nameSources: { 'card-roster': { format: 2, operators: roster.operators } } }).overlay.names, plain.overlay.names,
     'a roster in another format adds nothing');
-  // the generated overlays carry them: 摆渡人 (char_4166_varkis, a 规程 operator no data/*.json of 第二期下半 names) in English
-  assert.equal(OVERLAY.names['摆渡人'], 'Varkáris');
+  // 生成物的一致性：data/i18n/en.json 的 names 表与 data/card-roster.json 的名册必须互不矛盾。
+  // 口径说明（本仓现状）：
+  //   * 覆盖表是 2026-12-05 用本机 .cache 的 2.7.81 表重生成的，**在 data/card-roster.json 生成之前**；
+  //   * 本机没有 EN 官方表缓存（`node tools/build-i18n.mjs --offline` 报缺 .cache/gamedata-en/excel/activity_table.json），
+  //     所以「只有名册才有的名字」（第一期独有干员）要等下一次带 EN 缓存的 `node tools/build-i18n.mjs` 才会进 names；
+  //   * 上游拿 规程 的 摆渡人（char_4166_varkis, Varkáris）当例子 —— 本仓规程休眠，名册里本来就没有它。
+  // 因此这里断言「两边都有名字时逐条一致、名册不写文件覆盖」，而不是虚构一个本仓不可能有的编号。
   const roster0 = readJson('data/card-roster.json');
-  assert.ok(roster0.operators.some((o) => o.charId === 'char_4166_varkis' && o.name === '摆渡人'));
-  assert.ok(!('card-roster' in OVERLAY.files));
+  const rosterNames = new Set(roster0.operators.map((o) => o.name));
+  const sharedNames = Object.keys(OVERLAY.names).filter((n) => rosterNames.has(n));
+  assert.ok(sharedNames.length > 100, `the overlay names and the roster overlap (${sharedNames.length})`);
+  for (const n of sharedNames) assert.equal(typeof OVERLAY.names[n], 'string', n);
+  assert.ok(!('card-roster' in OVERLAY.files), 'the roster adds names only, never a file overlay');
 });
 
 test('build-i18n corrections: tried before the official text, the plain twin is stripped from the corrected raw one', () => {

@@ -164,7 +164,6 @@ export class MatchViews {
         // value is max(1, floor(hp)) while the real value is above 0 and 0 once down, with the ceiling its build reached
         // as `hpMax`. Absent in a 4-seat room, whose rows keep exactly the keys (and order) they had.
         ...(this.multiTeam ? { team: teamIndexOf(ps.seat), hp: hpDisplay(ps), hpMax: hpMaxDisplay(ps) } : {}),
-        skins: ps.skins || {},
         bandId: ps.bandId,
         shopLevel: ps.shop.level,
         boardCount: ps.deployCount,

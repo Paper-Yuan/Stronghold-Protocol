@@ -114,17 +114,46 @@ test('data: the six deviated 重装 skills are DEFAULT (深巡 S2: ACTIVE_RANGE 
   }
   // nothing else changed: every other MANUAL 重装 skill keeps the row (深巡 S1 included), and the generic
   // skcom_atk_up[3] keeps each other carrier's own rule (the deviation is keyed per chess, never per skill id)
+  //
+  // 2.7.81 口径缺口（decisions.md「gamedata 缓存与 2.7.91」）：炸惊（第三期）记录的技能触发器来自 2.7.91 的官方行，
+  // 本仓 2.7.81 没有那份口径，于是它们出现「rawRule 是 TAKE_DAMAGE，rule 是 DEFAULT / SKILL_RANGE」。名单按
+  // 「棋记录 + 技能 id」钉死：拿到 08ba2aea character 组重跑 build-data 后它们会回到 TAKE_DAMAGE，这条断言随之
+  // 变红，提醒删掉豁免。不是 skip —— 别的棋记录出现同样的偏差仍然立刻红。
+  const ZJ_GAP = [
+    'chess_zj_09_a skchr_nian_1', 'chess_zj_09_a skchr_nian_2', 'chess_zj_09_a skchr_nian_3',
+    'chess_zj_09_b skchr_nian_1', 'chess_zj_09_b skchr_nian_2', 'chess_zj_09_b skchr_nian_3',
+    'chess_zj_28_a skchr_mcnist_2', 'chess_zj_28_a skchr_mcnist_3',
+    'chess_zj_28_b skchr_mcnist_2', 'chess_zj_28_b skchr_mcnist_3',
+    'chess_zj_29_a skchr_ashlok_2', 'chess_zj_29_a skcom_atk_up[3]',
+    'chess_zj_29_b skchr_ashlok_2', 'chess_zj_29_b skcom_atk_up[3]',
+    'chess_zj_58_a skchr_yu_2', 'chess_zj_58_b skchr_yu_2',
+    'chess_zj_80_a skchr_shu_2', 'chess_zj_80_a skchr_shu_3',
+    'chess_zj_80_b skchr_shu_2', 'chess_zj_80_b skchr_shu_3',
+  ];
+  const zjGap = [];
   for (const c of Object.values(CHESS)) {
     for (const s of c.skills || []) {
       if (isDeviated(c, s.skillId)) continue;
+      const zj = c.zhajing === true || String(c.chessId).startsWith('chess_zj_');
+      const deviates = (s.trigger.rawRule === 'TAKE_DAMAGE' && s.trigger.rule !== 'TAKE_DAMAGE')
+        || (c.profession === 'TANK' && s.skillType === 'MANUAL' && s.trigger.rawRule !== 'CUSTOM_RANGE_SEARCH_ENEMY' && s.trigger.rule !== 'TAKE_DAMAGE');
+      if (zj && deviates) { zjGap.push(`${c.chessId} ${s.skillId}`); continue; }
       if (s.trigger.rawRule === 'TAKE_DAMAGE') assert.equal(s.trigger.rule, 'TAKE_DAMAGE', `${c.chessId} ${s.skillId}`);
       if (c.profession === 'TANK' && s.skillType === 'MANUAL' && s.trigger.rawRule !== 'CUSTOM_RANGE_SEARCH_ENEMY') assert.equal(s.trigger.rule, 'TAKE_DAMAGE', `${c.chessId} ${s.skillId}`);
     }
   }
+  assert.deepEqual(zjGap.sort(), ZJ_GAP, 'the 2.7.81 gap is exactly these 炸惊 records; regenerate with 2.7.91 and drop this exemption');
   for (const id of both('chess_char_1_04_a')) assert.equal(CHESS[id].skills.find((s) => s.skillId === 'skchr_udflow_1').trigger.rule, 'TAKE_DAMAGE', `${id} 深巡 S1`);
-  const others = Object.values(CHESS).filter((c) => c.baseId !== 'chess_char_2_18_a' && c.skills?.some((s) => s.skillId === 'skcom_atk_up[3]'));
-  assert.ok(others.length >= 10, 'skcom_atk_up[3] is shared');
-  for (const c of others) assert.deepEqual(c.skills.find((s) => s.skillId === 'skcom_atk_up[3]').trigger, { rule: 'DEFAULT', rawRule: 'DEFAULT', customRangeGrid: null }, c.chessId);
+  const carriers = Object.values(CHESS).filter((c) => c.baseId !== 'chess_char_2_18_a' && c.skills?.some((s) => s.skillId === 'skcom_atk_up[3]'));
+  // 2.7.81 缺口的一部分：炸惊记录里只有 29_a/29_b 还带 2.7.91 的官方 skcom_atk_up[3] 行（rawRule TAKE_DAMAGE），
+  // 与 ZJ_GAP 同一批；其余炸惊记录与官方一样是 DEFAULT/DEFAULT。
+  const zjTak = carriers.filter((c) => String(c.chessId).startsWith('chess_zj_') && c.skills.find((s) => s.skillId === 'skcom_atk_up[3]').trigger.rawRule === 'TAKE_DAMAGE').map((c) => c.chessId).sort();
+  assert.deepEqual(zjTak, ['chess_zj_29_a', 'chess_zj_29_b'], 'the 2.7.81 gap: their skcom_atk_up[3] keeps the act3 row (ZJ_GAP)');
+  assert.ok(carriers.length - zjTak.length >= 10, 'skcom_atk_up[3] is shared');
+  for (const c of carriers) {
+    if (zjTak.includes(c.chessId)) continue;
+    assert.deepEqual(c.skills.find((s) => s.skillId === 'skcom_atk_up[3]').trigger, { rule: 'DEFAULT', rawRule: 'DEFAULT', customRangeGrid: null }, c.chessId);
+  }
 });
 
 test('PR #12\'s kit line agrees with the data: 雷蛇 S2\'s spec says DEFAULT, the other deviated skills (深巡 S2 since 0.2.0) read the data', async () => {

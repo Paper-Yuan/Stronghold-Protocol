@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 // test/lobby-skins.test.js — room.skins end to end over WebSocket (docs/SKINS.md): the structural check (a skinId
 // that is NOT an isId, ≤ SKIN_LIMITS.entries charId keys), storage on the session and the seat, the seat handed to
 // the Match when it starts, bots refused, and — unlike room.loadout / room.diy / room.ownership — a change while a
@@ -26,10 +25,12 @@ const OPERATOR = 'char_498_inside';
 const SKIN = 'char_498_inside@kitchen#2';
 const OTHER = 'char_003_kalts';
 const SKIN_OTHER = 'char_003_kalts@boc#6';
-// a 名片干员 of another period (data/card-roster.json, DESIGN §37.325): 规程·序列Ⅰ only — no record of it in 第二期下半's data
-// (蜜蜡 would not do: 第二期下半's chess.json keeps her hidden records, so her skin was always kept)
-const OTHER_PERIOD = 'char_4166_varkis';
-const SKIN_OTHER_PERIOD = 'char_4166_varkis@test#1';
+// 名片干员 of another period (data/card-roster.json, DESIGN §37.325)：本仓的跨期名册由 `npm run build:roster`
+// 从四个官方时期（盟约四期）生成，**不含规程**（规程休眠，PLAN §2 裁决 3），所以上游原来挑的 char_4166_varkis
+// （规程·序列Ⅰ）在本仓名册里不存在。远山 char_109_fmout 是第一期上/下半的干员：在名册里、第二期下半的
+// chess.json / backups.json 里没有任何记录（含隐藏记录），正好当「另一个时期」的样本。
+const OTHER_PERIOD = 'char_109_fmout';
+const SKIN_OTHER_PERIOD = 'char_109_fmout@test#1';
 
 class RecordingStub extends StubMatch {
   static instances = [];
@@ -181,7 +182,7 @@ describe('room.skins (lobby, stub match)', () => {
     assert.deepEqual(seatOf(after, guest.id).skins, { [OTHER]: SKIN }, 'the room.state at the match\'s end');
   });
 
-  test('the outfit of a card of another period is kept on the seat and shown to the room; a match start leaves it out (seatSettings)', { skip: !existsSync(new URL('../data/card-roster.json', import.meta.url)) && 'data/card-roster.json is not generated in this build (PLAN §2.3: the 名片 roster stays dormant)' }, async () => {
+  test('the outfit of a card of another period is kept on the seat and shown to the room; a match start leaves it out (seatSettings)', async () => {
     const seatOf = (st, id) => st.seats.find((x) => x && x.playerId === id);
     const host = await pool.player('Host');
     const st = await createRoom(host);

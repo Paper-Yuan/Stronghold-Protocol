@@ -354,26 +354,9 @@ for (const part of [PlayerBasics, PlayerPieces, PlayerAcquire, PlayerEconomy, Pl
   }
 }
 
-PlayerState.prototype.setSkins = function(skins) {
-  if (this.isBot) return false;
-  const out = {};
-  if (skins && typeof skins === 'object' && !Array.isArray(skins)) {
-    for (const [id, skinId] of Object.entries(skins)) {
-      if (typeof skinId !== 'string' || !skinId) continue;
-      if (typeof id === 'string' && (id.startsWith('char_') || (id.startsWith('chess_char_') && id.includes('_diy')))) {
-        out[id] = skinId;
-        continue;
-      }
-      const rec = this.gd.chess(id);
-      if (!rec) continue;
-      out[id] = skinId;
-      if (rec.baseId) out[rec.baseId] = skinId;
-      if (rec.charId) out[rec.charId] = skinId;
-    }
-  }
-  this.skins = Object.freeze(out);
-  if (this.m?._privDirty) this.dirty();
-  return Object.keys(out).length > 0;
-};
+// 皮肤（docs/SKINS.md）的 setSkins 由 player/basics.js 这个方法模块提供（checkSkinSelection + operatorCharIds：
+// 键必须是干员 charId，房间内容没有的干员只丢那一条，空选择 = 清空而合法）。合并时这里曾残留 0.3.3 单文件版的
+// 内联实现，直接在原型上覆盖了方法模块 —— 于是「空选择」被判 BAD_MSG、棋盘 id 被当作合法皮肤键。
+// 上游 v0.4.2 把 setSkins 放在 player/basics.js，重复定义由上面那条守卫负责，这里不再覆盖。
 
 export { FIELD };

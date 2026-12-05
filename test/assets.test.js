@@ -168,14 +168,13 @@ describe('animation-role resolver (research 07 §5.4)', () => {
       // 假想敌：胄 (both records share the model): 死亡集群 (slot 1, prefabKey "2") plays Skill_3, not Skill_2
       for (const id of ['enemy_9013_acstmk', 'enemy_9013_acstmk_2']) assert.deepEqual(Object.values(manifest.enemies[id].spine.anims.skills).map((c) => c.loop), ['Skill_1', 'Skill_3', 'Revive'], id);
       assert.deepEqual(Object.values(manifest.enemies.enemy_9032_aclionk.spine.anims.skills).map((c) => c.loop), ['Skill_1', 'Skill_2', 'Skill_2', 'Skill_1', 'Skill_3']);
-      // 规程 Ark-Models: 无畏掷弹兵 / 马特奥的近卫 each have one data skill whose animKey is Skill_1
-      for (const id of ['enemy_1405_boomer_2', 'enemy_1409_bdguad_2']) {
-        const sk = manifest.enemies[id].spine.anims.skills;
-        assert.deepEqual(Object.keys(sk), ['0'], id);
-        assert.equal(sk['0'].loop, 'Skill_1', id);
+      // 规程 Ark-Models / 矩兽：上游 3f2e12ae1 在有 act3 数据时断言 无畏掷弹兵 / 马特奥的近卫 的 Skill_1 槽位
+      // 与 矩兽（enemy_2124_dyjsfg）的 web spine。本仓规程休眠（PLAN §2 裁决 3：不生成 act3 数据、不登记
+      // act3 版本），data/enemies.json 里没有这三条记录，所以这里断言「缺席」而不是跳过：一旦将来登记 act3
+      // 并重生成数据，这条会红，提醒把上游那三条断言恢复回来。
+      for (const id of ['enemy_1405_boomer_2', 'enemy_1409_bdguad_2', 'enemy_2124_dyjsfg']) {
+        assert.equal(manifest.enemies[id], undefined, `${id}: 规程 data is dormant (PLAN §2 rule 3); restore the upstream assertions once act3 is generated`);
       }
-      // one of the 77 ships a web spine (矩兽)
-      assert.match(manifest.enemies.enemy_2124_dyjsfg.spine.skel, /enemy_2124_dyjsfg\.skel$/);
       // operators keep their pool's indices (宴's fix, PREFAB_SPINE_ROLES / DESIGN §25.22.9, stays as it was)
       const utage = manifest.chars.char_337_utage.spine.front.anims;
       assert.deepEqual(Object.keys(utage.skills).sort(), ['0', '1']);
