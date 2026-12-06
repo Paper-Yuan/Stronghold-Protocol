@@ -5,10 +5,11 @@ import { N_ } from './i18n.js';
 export const PROTOCOL_VERSION = 1;
 /** Release version shown to players (title screen, server banner, /healthz). Kept equal to package.json "version"
  * (test/version.test.js); PROTOCOL_VERSION above is the separate wire-format number.
- * `-Yuan` is a semver prerelease tag, not a new release line: it marks the maintainer's Yuán desktop/Android build of
- * 0.3.3. semver.valid('0.3.3-Yuan') === '0.3.3-Yuan' (prerelease ['Yuan']), the same shape the APK bundle already uses
+ * `-Yuan` is a semver prerelease tag, not a new release line: it marks the maintainer's Yuán desktop/Android build.
+ * 0.4.2-Yuan carries the upstream v0.4.0–v0.4.2 engine merge and the 规程 (act3autochess@V3_1_1) integration.
+ * semver.valid('0.4.2-Yuan') === '0.4.2-Yuan' (prerelease ['Yuan']), the same shape the APK bundle already uses
  * (`0.3.3-<hash>-parts3`). DEV_BUILD below stays false: this is a release build, not the public dev branch. */
-export const APP_VERSION = '0.3.3-Yuan';
+export const APP_VERSION = '0.4.2-Yuan';
 /** A development build (the public `dev` branch): the title screen, the boot banner and the README say so, and
  * tools/package.mjs refuses to build a release zip from it without --allow-dev. */
 export const DEV_BUILD = /-dev$/.test(APP_VERSION);
