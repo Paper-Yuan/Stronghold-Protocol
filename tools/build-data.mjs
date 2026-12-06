@@ -2084,6 +2084,29 @@ const STATIC_BODIES = Object.freeze(new Set([
 ]));
 
 /**
+ * [ASSUMED] 规程 native 装置记录：pinned gamedata（9a712102）的 enemy_database / enemy_handbook **都没有**它们，但本季
+ * 关卡模板与刷出组会引用。数值来自 isomerpoi/Stronghold-Protocol-Server 的 `enemies/auxiliary.js`（其注释说明取自用户
+ * 提供客户端的 character_table / range_table；本仓 pinned 数据缺失，故按 [ASSUMED] 具名登记，官方表补齐后应删掉本条并
+ * 走官方读数）。
+ *
+ * - `trap_039_dstnta`（子代）：h07_04 / h07_04_s 各有 4 个 `devices[*].key`，另有 `dslily_dstnta` 刷出组
+ *   （key `trap_039_dstnta#1`，ACTIVATE_PREDEFINED）与 boss_4（mode_single_funny R9 / mode_single_1.. R14，模板
+ *   h07_04_s）。没有这条记录时 spawns.js 用 FALLBACK_ENEMY（2000 HP / 200 ATK /「未知敌人」）兜底：数值偏差 + 名字与
+ *   模型都是占位。引擎侧的 `notCountInTotal` / `applyWay: NONE` / 静止（moveSpeed 0）都是既有能力，不需要新引擎代码。
+ */
+const AUXILIARY_ENEMIES = Object.freeze({
+  trap_039_dstnta: Object.freeze({
+    name: '子代', rank: 'NORMAL', applyWay: 'NONE', dmgType: 'none',
+    stats: Object.freeze({
+      maxHp: 3000, atk: 150, def: 0, res: 0, moveSpeed: 0, bat: 1, aspd: 100, rangeRadius: 0, rawRangeRadius: 0,
+      blockCnt: 1, massLevel: 0, lpr: 0, hpRecoveryPerSec: 0, elementRes: 0, elementDmgRes: 0,
+      hitRatePhys: 0, hitRateArts: 0, motion: 'WALK',
+    }),
+    talb: Object.freeze({ grow_duration: 12, duration: 35 }),
+  }),
+});
+
+/**
  * Official drawn size of enemy models (user playtest #6 item 9: 威龙 far too large) → enemies.json `modelScale`.
  * The official client scales every Spine model in its battle prefab (`dyn/battle/prefabs/enemies/<prefab>.prefab`,
  * bundles battle/enm_pfb_*.ab): world size = skeleton units × SkeletonDataAsset.scale (0.01 for all 1731 enemy
@@ -2301,6 +2324,31 @@ function buildEnemies(ctx) {
     };
   }
   for (const k of STATIC_BODIES) if (!out[k]) warn(`STATIC_BODIES: ${k} is not an enemy of the mode`);
+  // [ASSUMED] 规程 native 装置（见 AUXILIARY_ENEMIES）：pinned 官方表没有、但本季模板 / 刷出组会引用。官方数据一旦
+  // 带同名记录（out[key] 已存在）就以官方为准，这里不覆盖；只进规程构建（layout 'regulation'），盟约四期不受影响。
+  if (PROFILE.layout === 'regulation') {
+    for (const [key, aux] of Object.entries(AUXILIARY_ENEMIES)) {
+      if (out[key]) continue;
+      const st = aux.stats;
+      const be = Math.round(st.maxHp * hpF + st.atk * atkF + st.def * defF + st.res * resF);
+      const f = Math.fround;
+      const attrPower = f(f(f(st.atk * atkF) + f(st.maxHp * hpF)) + f(st.def * defF + f(resF * st.res)));
+      out[key] = {
+        key, name: aux.name, level: 0, rank: aux.rank, handbookIndex: null,
+        desc: '', descRaw: '', applyWay: aux.applyWay,
+        stats: {
+          ...st, dmgType: aux.dmgType, dmgTypes: [],
+          immunities: { stun: false, silence: false, sleep: false, frozen: false, levitate: false },
+          otherImmunities: [], tauntLevel: 0,
+        },
+        abilities: [], talents: { bb: { ...aux.talb }, bbStr: {} }, skills: [],
+        notCountInTotal: true, tags: [], be, beFactor: 1, attrPower,
+        isFlyEnemy: false, tokenOnly: true, acTypes: [], acType: null, templateSlot: null,
+        summons: [], inactiveIn: [], seasonOverride: null, iconId: key, spine: key,
+      };
+      warn(`[ASSUMED] native device ${key}: not in the pinned enemy_database (isomerpoi enemies/auxiliary.js; official table missing)`);
+    }
+  }
   return out;
 }
 

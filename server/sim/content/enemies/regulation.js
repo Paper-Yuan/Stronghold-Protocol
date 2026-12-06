@@ -445,6 +445,30 @@ function kitAccrit(ab) {
   }];
 }
 
+/**
+ * 纤核漂游者 (enemy_1435_dsflys; data 天赋: 「攻击附带神经损伤，优先攻击高台单位」, talents.bb
+ * `0.attack@ep_damage_ratio` = 0.15):
+ *  ① 每次命中的普通攻击附带 `neural` 元素损伤 — attack/element.js:178 的敌人→干员分支（麻痹 + 元素伤害）；
+ *  ② 目标选择优先高台单位。规则与 isomerpoi `v3traits.js:242-245` 同一条：iso 用
+ *     `unit.elevated || grid.tile(r,c).height === 'HIGH'`，本仓没有 `elevated` 字段（`u.ground` 与 H 格同源，
+ *     deploy.js:75），所以直接读地块 height。
+ * 数据缺 bb 时按 iso 的默认 0.15（同一条 `?? 0.15`）。
+ */
+function kitDsflys(ab) {
+  const ratio = tv(ab, '0.attack@ep_damage_ratio', 0.15);
+  return [
+    ep('neural', ratio),
+    {
+      before(c, b, e) {
+        const r = e.base.rangeRadius;
+        if (!(r > 0)) return;
+        const high = targetsNear(b, e, r).filter((u) => u.elevated || b.grid.tile(u.tileR, u.tileC)?.height === 'HIGH');
+        if (high.length) c.targets = high.slice(0, 1);
+      },
+    },
+  ];
+}
+
 // --- REBORN (death replacement — not the reborn() archetype, except 1104_3) ----------------------------
 
 /** Child soldiers / mechanics: their unsilenceable deathrattle uses the pinned key and delay. */
@@ -1377,6 +1401,7 @@ export const REGULATION_KITS = Object.freeze({
   enemy_10163_mnctur_2: kitMnctur,
   enemy_1436_dsdivi: kitDsdivi,
   enemy_1436_dsdivi_2: same(kitDsdivi),
+  enemy_1435_dsflys: kitDsflys,
   enemy_1226_dklord: kitDklord,
   enemy_1226_dklord_2: same(kitDklord),
   enemy_1362_dfat: kitDfat,
