@@ -13,6 +13,9 @@
 // **同一时刻只渲染一套**：本模块只产出「材质层」`<canvas>`，由调用方插进现有 `.shopbar` 里；
 // 它**不**自己渲染一套商店 DOM，所以不可能与 DOM 商店并存。
 
+import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
+import { html } from './components.js';
+
 /** closure-shop-revision 的三张卡框（t5 / t6 是高阶卡的专用件）。 */
 export const SHOP_ART = Object.freeze({
   frame: '/closure-shop-revision/img/chess_frame_shop.png',
@@ -89,4 +92,59 @@ export function drawTool(ctx, art, { x, y, w, h, icon = 0 }, dpr = 1) {
   const side = icon > 0 ? icon : h * 0.6;
   ctx.drawImage(art.refreshIcon, (x + (w - side) / 2) * dpr, (y + (h - side) / 2) * dpr, side * dpr, side * dpr);
   return true;
+}
+
+/**
+ * 商店材质层（`ui/canvasShop.js`）：一块**只画贴图**的 canvas，插在现有 `.shopbar` 里。
+ *
+ * 它不是第二个商店：没有按钮、没有卡牌 DOM、不接任何点击 —— 交互与几何全部留在 `ui/shopBar.js`。
+ * 三根门控任一不满足（规程版本 / closure 皮肤 / 素材全载）就 **完全不渲染**，与接入前逐字节相同。
+ *
+ * @param {{ season: string|null, theme: string|null }} env 规程版本与皮肤
+ * @param {() => void} [onArt] 素材加载结果回调（成功与否），供调用方在需要时重绘
+ */
+export function ShopMaterialLayer({ season, theme, onArt = null }) {
+  const ref = useRef(null);
+  const [art, setArt] = useState(null);
+  const enabled = shouldUseCanvasShop({ season, theme });
+
+  useEffect(() => {
+    if (!enabled) { setArt(null); return undefined; }
+    let alive = true;
+    loadShopArt().then((a) => {
+      if (!alive) return;
+      setArt(a);                       // null → 没美术：下面不画任何东西
+      onArt?.(!!a);
+    });
+    return () => { alive = false; };
+  }, [enabled, onArt]);
+
+  // 贴图到位后画一次：按卡槽的真实布局取框，逐张画卡框材质。
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv || !art) return;
+    const host = cv.parentElement;
+    if (!host) return;
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const base = host.getBoundingClientRect();
+    cv.width = Math.max(1, Math.round(base.width * dpr));
+    cv.height = Math.max(1, Math.round(base.height * dpr));
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    // 每张卡框跟随它自己的 DOM 卡（.scard），所以材质与几何永远对齐，且不新增任何布局。
+    for (const card of host.querySelectorAll('.scard')) {
+      const r = card.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const tier = Number(String(card.className).match(/scard--t(\d+)/)?.[1] || 1);
+      drawCardFrame(ctx, art, {
+        x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height, tier,
+        frozen: card.classList.contains('is-frozen'),
+        locked: card.classList.contains('is-disabled'),
+      }, dpr);
+    }
+  }, [art]);
+
+  if (!enabled || !art) return null;
+  return html`<canvas class="cshop-material" ref=${ref} aria-hidden="true" />`;
 }

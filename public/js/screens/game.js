@@ -97,6 +97,8 @@ import { TeamPanel } from '../ui/teamPanel.js';
 // 多人房局内 HUD（8 / 12 人）: 顶部状态条 + 队伍芯片 + 联防条 + 我方 4 人血条。只有 m.public.maxSeats > 4 时才渲染
 import { MultiHud, isMultiRoom } from '../ui/multiHud.js';
 import { ShopBar } from '../ui/shopBar.js';
+// 商店材质层（task-9 阶段 2）：只画贴图的 canvas，三根门控（规程 + closure + 素材全载）缺一就不渲染。
+import { ShopMaterialLayer } from '../ui/canvasShop.js';
 import { selectedBondTimers } from '../ui/bondTimers.js';
 import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
 import { RewardOverlay } from '../ui/rewardOverlay.js';
@@ -2181,7 +2183,8 @@ function MatchScreen() {
         onDetailClose=${() => setDetail((d) => (d?.kind === 'chess' || d?.kind === 'item' ? null : d))}
         onRefuse=${(reason) => { toast(reason, 'warn'); audio.sfx('error', { volume: 0.5 }); }}
         reward=${phase === PHASE.PREP && !rewardMin ? priv?.shop?.rewardOffer || null : null}
-        onReward=${(i) => actions.reward(i)} onRewardLater=${() => setRewardMin(true)} onArm=${setArmedCard} />` : null}
+        onReward=${(i) => actions.reward(i)} onRewardLater=${() => setRewardMin(true)} onArm=${setArmedCard} />
+        <${ShopMaterialLayer} season=${gmSeason} theme=${gmThemeAttr} />` : null}
 
       ${phase === PHASE.PREP && priv?.shop?.rewardOffer ? html`<${RewardOverlay} priv=${priv} minimized=${rewardMin || barCollapsed}
         onMinimize=${(m) => { setRewardMin(m); if (!m) setCollapsed(false); }} />` : null}

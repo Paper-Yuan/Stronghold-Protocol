@@ -56,16 +56,20 @@ test('every url() in the theme points at an art file that exists, and the fonts 
 });
 
 test('the shop revision is used for the three shop-only pieces; the seven duplicates are not referenced twice', () => {
-  const css = read(THEME_CSS);
-  // the three files that exist only in closure-shop-revision
+  // The frames / buttons are painted by ui/canvasShop.js (a material layer), not by CSS background-image —
+  // so the reference lives in the module's SHOP_ART table, and the CSS only styles the layer itself.
+  const shop = read('public/js/ui/canvasShop.js');
   for (const f of ['chess_frame_shop.png', 'chess_frame_shop_t5.png', 'chess_frame_shop_t6.png']) {
-    assert.match(css, new RegExp(`/closure-shop-revision/img/${f.replace('.', '\\.')}`), `${f} comes from the revision`);
+    assert.match(shop, new RegExp(`/closure-shop-revision/img/${f.replace('.', '\\.')}`), `${f} comes from the revision`);
   }
-  // the seven files that are byte-identical to the closure theme are referenced once, from the revision
+  // the seven files that are byte-identical to the closure theme are referenced at most once across both files
+  const both = read(THEME_CSS) + shop;
   for (const f of ['bg_empty.png', 'frozen_bg_normal.png', 'frozen_bg_unlock.png', 'refresh_bg_normal.png', 'refresh_icon.png']) {
-    const n = (css.match(new RegExp(f.replace('.', '\\.'), 'g')) || []).length;
+    const n = (both.match(new RegExp(f.replace('.', '\\.'), 'g')) || []).length;
     assert.ok(n <= 1, `${f} is referenced at most once (${n})`);
   }
+  // and the CSS carries no dead shop rules any more: the layer is the only thing it styles
+  assert.doesNotMatch(read(THEME_CSS), /cshop__(?:card|refresh)/, 'no rules for classes the DOM does not have');
 });
 
 test('data-theme is written only on a 规程 root: the lobby and the match screen both gate it', () => {

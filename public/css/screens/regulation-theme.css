@@ -97,24 +97,11 @@
 }
 
 /* ---- 画布商店（骨架；卡框 / 刷新 / 冻结三件来自 closure-shop-revision，与 closure 主题同名件不重复引用） ---- */
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card {
-  background-image: url('/closure-shop-revision/img/chess_frame_shop.png');
-}
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card[data-tier="5"] {
-  background-image: url('/closure-shop-revision/img/chess_frame_shop_t5.png');
-}
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card[data-tier="6"] {
-  background-image: url('/closure-shop-revision/img/chess_frame_shop_t6.png');
-}
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__refresh {
-  background-image: url('/closure-shop-revision/img/refresh_bg_normal.png');
-}
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__refresh-icon {
-  background-image: url('/closure-shop-revision/img/refresh_icon.png');
-}
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card.is-frozen {
-  background-image: url('/closure-shop-revision/img/frozen_bg_normal.png');
-}
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card.is-locked {
-  background-image: url('/closure-shop-revision/img/frozen_bg_unlock.png');
+/* ---- 画布商店材质层（ui/canvasShop.js 的 ShopMaterialLayer） --------------------------------------------- */
+/* 一块**只画贴图**的 canvas，铺在现有 `.shopbar` 上：不接任何指针事件（pointer-events: none），
+   所以 DOM 商店的按钮、卡牌、快捷键与点击区域完全不受影响 —— 它不是第二个商店。
+   贴图由 JS 按每张 `.scard` 的真实矩形画上去（卡框 / 冻结 / 锁定三态），所以材质永远与几何对齐。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop-material {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 0;
 }

@@ -56,3 +56,24 @@ test('the shop never renders twice: the DOM shop stays the only shop, the canvas
   assert.equal(mounts, 1, 'exactly one shop component is mounted');
   assert.doesNotMatch(game, /<\$\{CanvasShop\}/, 'the canvas layer is not mounted as a shop');
 });
+
+test('the wiring: the material layer is mounted beside the DOM shop, gated on the same two attributes', () => {
+  const game = read('public/js/screens/game.js');
+  // it sits in the same showShop branch, right after the DOM shop — never instead of it
+  assert.match(game, /onArm=\$\{setArmedCard\} \/>\s*\n\s*<\$\{ShopMaterialLayer\} season=\$\{gmSeason\} theme=\$\{gmThemeAttr\} \/>` : null\}/,
+    'the layer follows the DOM shop inside the same branch');
+  // and it is handed exactly the two attributes the gate reads — no other condition can turn it on
+  assert.match(game, /const gmSeason = gd\.config\?\.version\?\.family === 'regulation' \? 'act3autochess' : null;/);
+  assert.match(game, /const gmThemeAttr = gmSeason \? gmTheme : null;/);
+  // the layer itself refuses to render unless both are right AND the art loaded
+  const shop = read('public/js/ui/canvasShop.js');
+  assert.match(shop, /if \(!enabled \|\| !art\) return null;/, 'no art or no gate → nothing rendered at all');
+  // and it is inert: aria-hidden, no pointer events (so the DOM shop keeps every click)
+  assert.match(shop, /class="cshop-material" ref=\$\{ref\} aria-hidden="true"/);
+  const css = read('public/css/screens/regulation-theme.css');
+  assert.match(css, /\.gm\[data-season="act3autochess"\]\[data-theme="ac_s_closur"\] \.cshop-material \{\s*\n\s*position: absolute; inset: 0; width: 100%; height: 100%;\s*\n\s*pointer-events: none; z-index: 0;/,
+    'the layer takes no pointer events, so the DOM shop keeps every hit area');
+  // every card frame is drawn where its own .scard already is — no new layout
+  assert.match(shop, /for \(const card of host\.querySelectorAll\('\.scard'\)\)/);
+  assert.match(shop, /x: r\.left - base\.left, y: r\.top - base\.top, w: r\.width, h: r\.height, tier,/);
+});
