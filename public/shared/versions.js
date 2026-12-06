@@ -35,12 +35,12 @@ export const DEFAULT_VERSION = 'act2autochess';
 
 /**
  * The version a server preselects in the lobby when its configuration names none (server/http/config.js versionsFrom;
- * SP_VERSION_DEFAULT / the `versions.default` option override it): 第二期下半 act2autochess. The owner's ruling of
- * 2026-12-06 made 规程 (act3autochess) a registered version again (its data is built; its screens are our own), but the
- * lobby still opens on the covenant season: this build's interface is ours, so an existing server's lobby behaviour
- * stays what it was. A server that does not enable the chosen version falls back to DEFAULT_VERSION.
+ * SP_VERSION_DEFAULT / the `versions.default` option override it): 第三期下半 规程 (act3autochess@V3_1_1) — the owner's
+ * ruling of 2026-12-06 moved the lobby default there once 规程 became a fully wired version (engine, data, screens).
+ * Records and messages without a version still mean DEFAULT_VERSION (act2autochess). A server that does not enable the
+ * chosen version falls back to DEFAULT_VERSION.
  */
-export const LOBBY_DEFAULT_VERSION = 'act2autochess';
+export const LOBBY_DEFAULT_VERSION = 'act3autochess@V3_1_1';
 
 /**
  * @typedef {{ id: string, season: string, family: 'covenant' | 'regulation', label: string, roomModes: readonly string[], dir: string }} OfficialVersion

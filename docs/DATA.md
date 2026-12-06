@@ -1221,8 +1221,9 @@ versions"), and their matches run in a match host whose data singleton is that v
 
 **Configuration** (`server/http/config.js` versionsFrom): the startServer option `versions: { enabled, default, maxHosts }`
 wins over the environment — `SP_VERSIONS` (`all` or a comma list of registry ids), `SP_VERSION_DEFAULT`,
-`SP_MAX_VERSION_HOSTS`. Nothing set enables every registry id (the lobby switch on; the default version stays
-`act2autochess`, §35.23.11). `SP_VERSIONS=act2autochess`, or `versions.enabled` of that one id, is 第二期下半 alone (the
+`SP_MAX_VERSION_HOSTS`. Nothing set enables every registry id (the lobby switch on; the default lobby version is
+`act3autochess@V3_1_1` — the owner's 2026-12-06 ruling; `DEFAULT_VERSION` for records stays `act2autochess`, §35.23.11).
+`SP_VERSIONS=act2autochess`, or `versions.enabled` of that one id, is 第二期下半 alone (the
 switch off). An unknown id is warned about and dropped (none left: `act2autochess`); a default that is not enabled is
 warned about and replaced by the first enabled id in registry order; `maxHosts` defaults to the number of enabled
 non-default versions (at least 1 when there is one). Version match hosts are forked on the first match of a version,
