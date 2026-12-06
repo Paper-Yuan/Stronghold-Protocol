@@ -18,7 +18,13 @@
 // 两种形态都可能缺一（5 个 charId 只有精锐形，如 char_003_kalts）。所以 `avatar` 在普通形缺失时回退到精锐形，
 // portrait1 / portrait2 各自只在文件存在时才带键 —— 客户端按「有没有这个键」判，不会去请求一个 404。
 //
-// 用法：node tools/act3-asset-index.mjs [--public <dir>] [--check]
+// 素材缺口（如实记录，不是索引漏）：chars 只有 188 个 charId（336 张 avatar = 普通 + 精锐两形态），而 act3 棋表有 193 个
+// charId —— 其中 48 个在美术包里完全没有 avatar / portrait（只有 spine，如 char_127_estell）。客户端的回落链
+// （closure-ui ui/assetSource.js，Lead 2026-12-06 定）：portrait1 → avatar(→ avatar2) → 职业 / 稀有度占位，不请求 404。
+//
+// 用法：解包美术包后运行 `node tools/act3-asset-index.mjs`（索引 json 被 .gitignore 忽略，不入库：它是按本机美术包扫出的
+// 路径清单，干净 clone 没素材时只会指向 404；装包后重生成即可）。
+//   node tools/act3-asset-index.mjs [--public <dir>] [--check]
 //   --check  只校验现有索引与磁盘一致（不写），退出码 1 表示过期；CI / 测试用。
 // 退出码：0 成功；2 找不到主目录或一个 charId 都扫不到。
 
