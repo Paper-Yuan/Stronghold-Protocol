@@ -102,6 +102,8 @@ import { ShopBar } from '../ui/shopBar.js';
 // = 业主说的「卡面灰块」（QA 巡检 I-5 / SPEC E6·E7）。原版 closure 是 CSS 贴图（卡面挂 `.scard__bg`、描边挂 `.scard::before`），
 // 不走 canvas —— 见 public/css/screens/regulation-theme.css 的商店段。
 import { loadVersionAssetDir } from '../ui/assetSource.js';
+// closure 商店右下「房间」（bg_open + 方块墙 + 可露希尔 Spine 立绘；closure 专属）。
+import { ClosureShopRoom } from '../ui/closureShopRoom.js';
 import { selectedBondTimers } from '../ui/bondTimers.js';
 import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
 import { RewardOverlay } from '../ui/rewardOverlay.js';
@@ -2256,6 +2258,10 @@ function MatchScreen() {
         reward=${phase === PHASE.PREP && !rewardMin ? priv?.shop?.rewardOffer || null : null}
         onReward=${(i) => actions.reward(i)} onRewardLater=${() => setRewardMin(true)} onArm=${setArmedCard}
         closure=${gmClosure} />` : null}
+
+      ${/* closure 商店右下「房间」（bg_open + 方块墙 + 可露希尔立绘）。锚在 HUD 右下角（CSS .croom），放在 .gm__hud 里、
+            商店条之后；只有 closure 下才挂 —— initial / 盟约局一帧不变，也不 acquire 任何 Spine 资源。 */ null}
+      ${gmClosure ? html`<${ClosureShopRoom} collapsed=${barCollapsed} />` : null}
 
       ${phase === PHASE.PREP && priv?.shop?.rewardOffer ? html`<${RewardOverlay} priv=${priv} minimized=${rewardMin || barCollapsed}
         onMinimize=${(m) => { setRewardMin(m); if (!m) setCollapsed(false); }} />` : null}

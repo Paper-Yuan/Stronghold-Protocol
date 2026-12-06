@@ -21,18 +21,31 @@ export const SHOP_UP_ATLAS = `${ART_ROOT}ac_s_closur_spine.atlas`;
 /** 静态落位图（加载失败 / 骨架不可用时用）。 */
 export const SHOP_UP_STATIC = `${ART_ROOT}ac_s_closur_spine.png`;
 
-/** 立绘盒（设计 px）与脚点：照 iso initial `shopUpFigure.js` 的 `BOX_W / ORIGIN / SCALE`。 */
-const BOX_W = 162;
-const ORIGIN = { x: 90, y: 220 };
-const SCALE = 0.36;
+/** 收起态 tab 的立绘盒（设计 px）与脚点：照 iso initial `shopUpFigure.js` 的 `BOX_W / ORIGIN / SCALE`。 */
+const TAB_BOX_W = 162;
+const TAB_ORIGIN = { x: 90, y: 220 };
+const TAB_SCALE = 0.36;
+/** 商店右下「房间」的立绘盒与脚点（原版 acClosureShop.js:105-112 / ac-closure-shop.css:530-546）。 */
+const ROOM_BOX_W = 272;
+const ROOM_ORIGIN = { x: 171.5, y: 185 };
+const ROOM_SCALE = 0.432;
 
 /**
- * 商店收起态的 closure 立绘。
- * @param {{ enabled?: boolean }} props  enabled: 是否挂载（closure 主题 + 收起态；initial 传 false）
+ * 可露希尔 Spine 立绘（一块透明 `<canvas>`，自带 PIXI.Application，`view` 复用该 canvas）。
+ *
+ * 两个挂点共用一个组件、**各自一份生命周期**（`box` / `fig` / `cls` 变则重建）：
+ *   · 商店收起态 tab：`.shopbar-tab__figure`，盒 162、脚点 90/220、scale 0.36
+ *   · 商店右下「房间」：`.croom__fig`，盒 272、脚点 171.5/185、scale 0.432
+ * 两者同时存在时会各自 load 一次骨架 —— `PIXI.Assets.load` 对同一 URL 会复用已完成的缓存，所以不会下两次；
+ * 但**各自卸载时都会 unload**，所以先卸载的那个会让另一个的纹理失效。因此 `key` 必须随挂点变化
+ * （调用方给不同 `cls` 即可），且房间与收起态 tab 不会同时可见（tab 只在收起时渲染）。
+ * @param {{ enabled?: boolean, cls?: string, box?: number, fig?: { x: number, y: number, scale: number } }} props
+ *   enabled: 是否挂载（closure 主题；initial 传 false）；cls: canvas 的类名；box: 盒宽（设计 px）；fig: 脚点与缩放
  */
-export function ShopUpFigure({ enabled = false }) {
+export function ShopUpFigure({ enabled = false, cls = 'shopbar-tab__figure', box = TAB_BOX_W, fig = { x: TAB_ORIGIN.x, y: TAB_ORIGIN.y, scale: TAB_SCALE } }) {
   const ref = useRef(null);
   const [failed, setFailed] = useState(false);
+  const figKey = `${box}:${fig.x}:${fig.y}:${fig.scale}`;
   useEffect(() => {
     if (!enabled) { setFailed(false); return undefined; }
     let dead = false;
@@ -66,15 +79,15 @@ export function ShopUpFigure({ enabled = false }) {
         const w = Math.max(1, Math.round(cw * dpr));
         const h = Math.max(1, Math.round(ch * dpr));
         app.renderer.resize(w, h);
-        const k = w / BOX_W;
-        sp.scale.set(SCALE * k, SCALE * k);
-        sp.position.set(ORIGIN.x * k, ORIGIN.y * k);
+        const k = w / box;
+        sp.scale.set(fig.scale * k, fig.scale * k);
+        sp.position.set(fig.x * k, fig.y * k);
       };
       fit();
       ro = new ResizeObserver(fit);
       ro.observe(cv);
     })().catch((e) => {
-      // 加载失败只 warn：收起态改用静态图落位，不阻塞商店
+      // 加载失败只 warn：改用静态图落位，不阻塞商店
       console.warn('[closure shop figure]', e && e.message ? e.message : e);
       if (!dead) setFailed(true);
     });
@@ -85,9 +98,12 @@ export function ShopUpFigure({ enabled = false }) {
       // 卸载 / 切主题 / 离开对局：把骨架与图集从 PIXI 的缓存里放掉，别让 1.38 MB json + 409 KB png 常驻
       try { globalThis.PIXI?.Assets?.unload?.(SHOP_UP_SKEL); } catch { /* 缓存里没有就算了 */ }
     };
-  }, [enabled]);
+  }, [enabled, figKey]);
   if (!enabled) return null;
   // 骨架加载失败：静态图落位（同一块位置，不留空洞）
-  if (failed) return html`<img class="shopbar-tab__figure is-static" src=${SHOP_UP_STATIC} alt="" draggable=${false} aria-hidden="true" />`;
-  return html`<canvas class="shopbar-tab__figure" ref=${ref} aria-hidden="true"></canvas>`;
+  if (failed) return html`<img class=${`${cls} is-static`} src=${SHOP_UP_STATIC} alt="" draggable=${false} aria-hidden="true" />`;
+  return html`<canvas class=${cls} ref=${ref} aria-hidden="true"></canvas>`;
 }
+
+/** 商店右下「房间」的立绘参数（导出给 closureShopRoom.js / 测试用）。 */
+export const ROOM_FIG = Object.freeze({ box: ROOM_BOX_W, fig: Object.freeze({ x: ROOM_ORIGIN.x, y: ROOM_ORIGIN.y, scale: ROOM_SCALE }) });

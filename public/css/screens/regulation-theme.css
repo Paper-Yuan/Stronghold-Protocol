@@ -363,6 +363,32 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .creadywrap .readywrap__count { padding: calc(var(--cp) * 2) calc(var(--cp) * 8); background: rgba(14, 11, 58, .82);
   color: #e6e4ff; font-size: calc(var(--cp) * 13); }
 
+/* ==========================================================================================================
+   closure 商店右下「房间」（ui/closureShopRoom.js；原版 ac-closure-shop.css:530-546）
+   272×236 设计 px，贴 HUD 右下角；立绘失败也照常显示 bg_open 底。
+   ========================================================================================================== */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom { position: absolute; right: 0; bottom: 0; width: calc(var(--cp) * 272); height: calc(var(--cp) * 236); pointer-events: none; z-index: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom > i,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom > canvas,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom > img,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom > button { position: absolute; display: block; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__bg { inset: 0; background: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/bg_open.png') 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__wall { right: 0; bottom: 0; width: calc(var(--cp) * 232); height: calc(var(--cp) * 196);
+  background: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/closure_back_active.png') 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__deco { right: calc(var(--cp) * 132); bottom: calc(var(--cp) * 58); width: calc(var(--cp) * 48); height: calc(var(--cp) * 40);
+  background: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/closure_deco_active.png') 0 0 / 100% 100% no-repeat; }
+/* 立绘 canvas：尺寸由 CSS 给（见上面 .shopbar-tab__figure 那条注释 —— canvas 的 width/height 属性会反过来
+   决定布局尺寸，没有 CSS 约束时 fit() 会把渲染器撑成荒谬的尺寸）。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__fig { left: 0; top: 0; width: 100%; height: 100%; background-color: transparent; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__fig.is-static { object-fit: contain; }
+/* 折叠态：墙与装饰换灰版、整体去色（原版 :629-632） */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__wall { background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/closure_back_grey.png'); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__deco { background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/closure_deco_grey.png'); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__bg { filter: grayscale(.9) brightness(.73); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__fig { filter: saturate(.55) brightness(.78); }
+/* 点房间的热区（tabindex -1，不进 Tab 序；键盘可达的等价动作不存在） */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__hit { right: calc(var(--cp) * 60); bottom: calc(var(--cp) * 44); width: calc(var(--cp) * 100); height: calc(var(--cp) * 128); padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; }
+
 /* ---- 动画：prefers-reduced-motion 下全部关闭 -------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc *,
