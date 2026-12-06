@@ -18,8 +18,9 @@
 //              versions/<slug>/ — lowercase and safe on every OS (no '@'); a path or a file name uses versionSlug()
 //
 // The default is a code constant, never a server setting: data, rooms and logs without a version mean act2autochess.
-// The lobby's preselected version is another constant (LOBBY_DEFAULT_VERSION: act2autochess here — 规程 stays asleep,
-// see the owner's merge ruling of 2026-12-05) that a server setting may override.
+// The lobby's preselected version is another constant (LOBBY_DEFAULT_VERSION: act3autochess@V3_1_1 since the owner's
+// ruling of 2026-12-06 moved the lobby to 规程; the record default above stays act2autochess) that a server setting
+// may override.
 // tools/versions/<slug>.mjs holds each version's build profile (pins, adapters, expected counts). M0 built the data;
 // M2 tools bootstrap a selected version per process/worker (DESIGN §35.22.7–§35.22.9). Since M1 (DESIGN §35.23) a
 // server serves the versions it enables, plays their rooms in version match hosts, and the page loads their data

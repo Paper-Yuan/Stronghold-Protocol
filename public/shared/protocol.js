@@ -708,6 +708,13 @@ export const C2S = {
     || (Object.keys(v).length === 1 && (isUid(v.uid) || isInt(v.slot, 0, 15)))
     || (Object.keys(v).length === 2 && isInt(v.row, GEO.FIELD.r0, GEO.FIELD.r1) && isInt(v.col, GEO.FIELD.c0, GEO.FIELD.c1))
   ) },
+  // 协议 2b (handoff/repo-isomerpoi/PROTOCOL-2B.md): isomerpoi's bandSkill shape — the active strategy skill's target,
+  // exclusive by kind (COMMON_CHESS uid / SHOP_SLOT slot / MAP_TILE row+col / NO_TARGET none). Structural bounds only:
+  // the match checks the board and answers BAD_TARGET / BAD_TILE itself. `slot` is this repo's shop width (0..15).
+  'g.bandSkill': {
+    uid: isUid, slot: (v) => isInt(v, 0, 15), row: (v) => isInt(v, 0, 255), col: (v) => isInt(v, 0, 255),
+    $optional: ['uid', 'slot', 'row', 'col'],
+  },
   'g.commandChoice': { choiceId: isId, idx: v => isInt(v, 0, 2) },
   'g.bandSkip': {},
   // the strategy highlighted in the draft screen (user playtest #4 item 4): a turn that runs out takes it while it is
@@ -825,6 +832,11 @@ export const S2C = [
   'm.public', 'm.private', 'm.field', 'm.toast', 'm.ticker', 'm.emote', 'm.result',
   // m.layer { playerId, bondId, add } — own live prep layer gain; ephemeral, never replayed on resync.
   'm.layer',
+  // 协议 2b (handoff/repo-isomerpoi/PROTOCOL-2B.md): m.bandSkill { playerId, seq, round, effectId, bandId, target } —
+  // a strategy's active skill was used (both g.bandSkill and the legacy g.command broadcast it). `seq` is the owner's
+  // monotone use counter and `round` the match round, so a reconnect or a replay rebuilds the same order; `target` is
+  // { uid } / { slot } / { row, col } / null.
+  'm.bandSkill',
   // m.unitStats { seq, round, units: [unitStatsEntry] } — the answer to g.unitStats (the requester only)
   'm.unitStats',
   // m.peek { seq, ops: { [playerId]: [{ id, golden?, eq? }] } } —— g.peek 的应答（只发给请求者）：除自己外所有座位的

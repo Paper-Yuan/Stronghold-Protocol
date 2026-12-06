@@ -11,7 +11,7 @@ import { bondList, offBondCounts } from '../bondsMeta.js';
 import { bountyText, bountyCard } from '../choices.js';
 import { relicDraft, relicPrivateView } from '../relics.js';
 import { bandProgressView } from '../bandProgress.js';
-import { commandBondOverrides, commandView, commandDraftView } from '../bandCommands.js';
+import { commandBondOverrides, commandView, commandDraftView, bandSkillView } from '../bandCommands.js';
 import { commandDisplayEffects } from '../../../shared/commandDisplay.js';
 
 export class PlayerViews {
@@ -134,7 +134,9 @@ export class PlayerViews {
       lp: this.lp,
       funds: this.funds,
       bandId: this.bandId,
-      ...(this.command ? { command: commandView(this), commandDraft: commandDraftView(this) } : {}),
+      // 协议 2b (handoff/repo-isomerpoi/PROTOCOL-2B.md): `bandSkill` mirrors `command` in iso's shape for the ported
+      // 规程 UI; the old view stays until the Lead approves its removal (client switch first).
+      ...(this.command ? { command: commandView(this), commandDraft: commandDraftView(this), bandSkill: bandSkillView(this) } : {}),
       ready: this.ready,
       canReady: this.alive && !this.tempBlocksReady && !this.personalChoice && !this.commandDrafts.length && !(this.gd.annihilation && relicDraft(this)) && this.m.phase === PHASE.PREP,
       personalChoice: this.personalChoice ? {

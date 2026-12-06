@@ -73,7 +73,9 @@ export function syncCommand(ps) {
   const band = ps.gd.band(ps.bandId);
   if (!band?.skills?.length) { if (ps.command) ps.command = null; return; }
   if (!ps.command || ps.command.bandId !== ps.bandId) {
-    ps.command = { bandId: ps.bandId, currentEffectId: null, records: {}, swapped: false };
+    // `seq` is the player's monotone use counter (m.bandSkill.seq, 协议 2b): a strategy swap keeps it.
+    const seq = Number(ps.command?.seq) || 0;
+    ps.command = { bandId: ps.bandId, currentEffectId: null, records: {}, swapped: false, seq };
     activate(ps, band.skills[0]);
   }
   for (let n = 0; n < 74; n++) {
@@ -90,8 +92,7 @@ export function syncCommand(ps) {
 
 export function beginCommandPrep(ps) {
   syncCommand(ps);
-  if (!ps.command) return;
-  for (const state of Object.values(ps.command.records)) {
+  if (!ps.command) return;  for (const state of Object.values(ps.command.records)) {
     if (state.round !== ps.m.round) { state.round = ps.m.round; state.used = 0; }
   }
   // [ASSUMED] Marks last through this round's normal battle and its 联防, then expire; chests persist until touched.
@@ -198,6 +199,82 @@ export function useCommand(ps, effectId, target, ctx) {
   ps._afterSpend(cost, 'command');
   ps.recompute();
   return OK;
+}
+
+// --- 协议 2b: isomerpoi bandSkill 形状 (handoff/repo-isomerpoi/PROTOCOL-2B.md) -------------------------
+
+/** iso's error for a refused use: the reason → code map (no new codes, no new i18n; `g.command` keeps its own). */
+const BAND_SKILL_REFUSAL = Object.freeze({
+  exhausted: ERR.ALREADY, cooldown: ERR.RATE, locked: ERR.WRONG_PHASE, passive: ERR.WRONG_PHASE, specialRecruit: ERR.WRONG_PHASE,
+});
+
+/** The `next` chain of the active strategy, first row first (74 upgrades is the data's own cap). */
+function commandChain(ps) {
+  const rows = skillRows(ps), first = (ps.gd.band(ps.bandId)?.skills || [])[0], out = [];
+  for (let cur = first, n = 0; cur && n < 74; n++) {
+    out.push(cur.effectId);
+    cur = rowOf(rows, cur.next);
+  }
+  return out;
+}
+const rowOf = (rows, effectId) => (effectId ? rows.find(r => r.effectId === effectId) : null);
+
+/** iso `targets`: `{ uids }` / `{ slots }` / `{ tiles }` / `{}` — the same list `commandTargets` approves. */
+function isoTargets(view) {
+  if (view.targetType === 'COMMON_CHESS') return { uids: view.targets.map(t => t.uid) };
+  if (view.targetType === 'SHOP_SLOT') return { slots: view.targets.map(t => t.slot) };
+  if (view.targetType === 'MAP_TILE') return { tiles: view.targets.map(({ row, col }) => ({ row, col })) };
+  return {};
+}
+
+/**
+ * `m.private.bandSkill`: the iso-shaped snapshot of the player's active strategy skill (PROTOCOL-2B §3.3), `null` when
+ * the strategy carries none (an older data set's private view is unchanged). Every verdict is the server's
+ * (`usable` / `reason` / `usesLeft` / `cooldownLeft` / `targets`); `unlockText` / `targetScope` stay null (this
+ * repository has no official unlock text and no board-only scope). The old `command` view keeps its shape.
+ */
+export function bandSkillView(ps) {
+  const view = commandView(ps);
+  if (!view) return null;
+  const s = commandSkill(ps), chain = commandChain(ps);
+  return {
+    effectId: view.effectId, skillId: view.effectId, type: view.type, bandId: view.bandId,
+    active: view.type === 'ACTIVE', level: Math.max(1, chain.indexOf(view.effectId) + 1), levels: Math.max(1, chain.length),
+    name: ps.gd.band(ps.bandId)?.name ?? null, desc: view.desc, descRaw: view.descRaw,
+    cost: view.currentCost, availType: view.availType, left: view.usesLeft, usesLeft: view.usesLeft,
+    max: s && s.availType !== 'DEFAULT' && s.availType !== 'COOLDOWN' ? s.availCount : null,
+    cooldownLeft: view.cooldown, unlocked: view.type === 'ACTIVE', unlockText: null, unlockHint: null,
+    specialRecruit: !!(s && s.unusableAtSpecialRecruit),
+    targetType: view.targetType, targetFilter: view.targetFilterType, targetFilterType: view.targetFilterType,
+    targetTip: view.targetTip, targetScope: null,
+    targets: isoTargets(view), usable: view.usable, reason: view.reason, seq: Number(ps.command.seq) || 0,
+  };
+}
+
+/**
+ * `g.bandSkill { uid?, slot?, row?, col? }`: the iso intent, adapted onto the same `useCommand` core. The fields are
+ * exclusive by the active row's `targetType` (a kind the skill does not take is BAD_TARGET; the protocol's bounds
+ * refuse a malformed frame as BAD_MSG before this runs). Availability, uses and cooldown are the one shared state, so
+ * mixing this with the legacy `g.command` never spends twice. Returns `{ ...OK, target }` (the broadcast's payload).
+ */
+export function useBandSkill(ps, msg = {}, ctx) {
+  const gate = ps._gate(); if (gate) return gate;
+  syncCommand(ps);
+  const s = commandSkill(ps);
+  if (!s) return fail(ERR.BAD_TARGET, 'no active skill');
+  if (s.type !== 'ACTIVE') return fail(ERR.WRONG_PHASE, 'locked');
+  const has = k => msg[k] !== undefined && msg[k] !== null;
+  const kind = s.targetType;
+  const okFields = kind === 'NO_TARGET' ? !has('uid') && !has('slot') && !has('row') && !has('col')
+    : kind === 'COMMON_CHESS' ? has('uid') && !has('slot') && !has('row') && !has('col')
+    : kind === 'SHOP_SLOT' ? has('slot') && !has('uid') && !has('row') && !has('col')
+    : kind === 'MAP_TILE' ? has('row') && has('col') && !has('uid') && !has('slot') : false;
+  if (!okFields) return fail(ERR.BAD_TARGET, 'target kind');
+  const target = kind === 'COMMON_CHESS' ? { uid: msg.uid } : kind === 'SHOP_SLOT' ? { slot: msg.slot }
+    : kind === 'MAP_TILE' ? { row: msg.row, col: msg.col } : {};
+  const view = commandView(ps), r = useCommand(ps, s.effectId, target, ctx);
+  if (!r.ok) return fail(BAND_SKILL_REFUSAL[view.reason] ?? r.error, view.reason ?? r.detail);
+  return { ...OK, target };
 }
 
 // Followers open inside onPrepStart, and the dice opens on equip during prep, so this round's

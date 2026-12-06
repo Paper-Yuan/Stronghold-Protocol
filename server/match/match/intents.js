@@ -30,6 +30,9 @@ export class MatchIntents {
       case 'g.bandFocus': return this.bandFocus(ps, msg.bandId ?? null);
       case 'g.buy': return ps.buy(msg.slot);
       case 'g.command': return ps.useCommand(msg.effectId, msg.target);
+      // 协议 2b (handoff/repo-isomerpoi/PROTOCOL-2B.md): iso's bandSkill shape, same core as g.command (kept for the
+      // transition; removing g.command needs the Lead's approval once the client switch is done).
+      case 'g.bandSkill': return ps.useBandSkill(msg);
       case 'g.commandChoice': return ps.pickCommand(msg.choiceId, msg.idx);
       case 'g.refresh': return ps.refresh();
       case 'g.freeze': return ps.freeze();

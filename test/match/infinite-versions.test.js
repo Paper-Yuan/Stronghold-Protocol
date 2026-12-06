@@ -10,36 +10,49 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMatch } from './harness.js';
-import { loadData, versionDataDir } from '../../server/data.js';
+import { loadData, versionDataDir, VERSION_DATA_FILES } from '../../server/data.js';
 import { VERSIONS, DEFAULT_VERSION } from '../../shared/versions.js';
 import { SessionRegistry } from '../../server/net.js';
 import { Lobby } from '../../server/lobby.js';
+import { createVersionSets } from '../../server/versions.js';
+import { getData } from '../../server/data.js';
 
 const COVENANT = VERSIONS.filter((v) => v.family === 'covenant');
 const ids = COVENANT.map((v) => v.id);
-const dataOf = (id) => loadData(id === DEFAULT_VERSION ? undefined : versionDataDir(id), { log: { info() {}, warn() {}, error() {} } });
+// VERSION_DATA_FILES: the 21-file set a version directory ships (playsets 2026-12-06); without it `relicsOverlimit`
+// would not load and the overlimit gate would read as absent.
+const dataOf = (id) => loadData(id === DEFAULT_VERSION ? undefined : versionDataDir(id), { expected: VERSION_DATA_FILES, log: { info() {}, warn() {}, error() {} } });
 
-test('超限模拟只在盟约四期：规程版本对超限房没有可选项，盟约四期仍全部出现', () => {
+// 2026-12-06（业主裁决，task-15）：规程（act3autochess@V3_1_1）现在也带超限数据与同队型绝境模式，
+// 超限房不再被封。新的门控是 server/lobby.js 的 overlimitIn(v, party)：数据带 relicsOverlimit / relicsOverlimitNegative
+// 且该队型有绝境模式（abyssModeIdOf ≠ null）才可选 —— 下面按这个契约断言（规程在列、默认版仍在列、没数据的版不列），
+// 用真实的版本服务与数据，不再用 stub 伪造清单。
+test('超限房按数据可选：规程（第三期下半）在列、默认版在列，没有超限数据的版本不给选项', () => {
   const quiet = { info() {}, warn() {}, error() {} };
-  // offered() 的规程门控在看 this.versions 之前就返回 []，所以这里给一个够用的 stub 即可
-  const versions = {
-    offered: (v, mode) => (mode === 'solo' || mode === 'coop' ? ['FUNNY', 'NORMAL', 'HARD', 'ABYSS'] : []),
-    modesOf: () => [],
-    laddered: () => false,
-  };
+  const versions = createVersionSets({ enabled: VERSIONS.map((v) => v.id), vanilla: getData({ log: quiet }), log: quiet });
   const lobby = new Lobby({ registry: new SessionRegistry(), log: quiet, getData: () => null, versions });
+  const ALL_DIFFS = ['FUNNY', 'NORMAL', 'HARD', 'ABYSS'];
   try {
-    const regulation = VERSIONS.filter((v) => v.family === 'regulation');
-    // 注册表已含规程（Lead 与本次改动同批登记）；这里按现状强断言，注册缺了就红
-    assert.ok(regulation.length >= 1, 'at least one regulation version is registered');
-    for (const v of regulation) {
-      for (const mode of ['solo_infinite', 'coop_infinite']) {
-        assert.deepEqual(lobby.offered(v.id, mode), [], `${v.id} ${mode}: 超限只在盟约四期`);
-      }
+    assert.deepEqual(VERSIONS.filter((v) => v.family === 'regulation').map((v) => v.id), ['act3autochess@V3_1_1']);
+    for (const mode of ['solo_infinite', 'coop_infinite']) {
+      assert.deepEqual(lobby.offered('act3autochess@V3_1_1', mode), ALL_DIFFS, `规程 ${mode}: 超限在新裁决下可选`);
+      assert.deepEqual(lobby.offered(DEFAULT_VERSION, mode), ALL_DIFFS, `默认版 ${mode}: 超限仍在列`);
     }
-    for (const v of COVENANT) {
-      for (const mode of ['solo_infinite', 'coop_infinite']) {
-        assert.deepEqual(lobby.offered(v.id, mode), ['FUNNY', 'NORMAL', 'HARD', 'ABYSS'], `${v.id} ${mode}: 盟约四期仍可选`);
+    // 数据侧的不变式：没有超限数据的版本不出现选项（不依赖某个赛季目录的当前内容，playsets 后续加数据也不会让它变味）
+    for (const v of VERSIONS) {
+      if (v.id === DEFAULT_VERSION) continue;
+      const data = dataOf(v.id);
+      const hasOverlimit = !!(data?.relicsOverlimit && data.relicsOverlimitNegative);
+      // overlimitIn also needs a same-party 绝境 official mode (abyssModeIdOf): a season version without ABYSS cannot
+      // offer the 超限 room through the lobby, even with the relics (每个赛季目录的 abyss 模式是否有，由数据决定).
+      // 2026-12-06 playsets 修正（(a) 方向）：门控只看两张词条表在不在；可选难度就是该版本的普通房间难度表
+      // （盟约赛季三档 FUNNY/NORMAL/HARD，带绝境模式的默认版与规程四档）。曾短暂要求同队型绝境模式，已撤回。
+      for (const [mode, base] of [['solo_infinite', 'solo'], ['coop_infinite', 'coop']]) {
+        const expected = hasOverlimit ? versions.offered(v.id, base) : [];
+        assert.deepEqual(lobby.offered(v.id, mode), expected, `${v.id} ${mode}: 带两张词条表即可选`);
+      }
+      if (hasOverlimit && !data.config?.modes?.mode_single_abyss && v.id !== 'act3autochess@V3_1_1') {
+        assert.deepEqual(lobby.offered(v.id, 'solo_infinite'), ['FUNNY', 'NORMAL', 'HARD'], `${v.id}: 赛季版本答三档（无绝境）`);
       }
     }
   } finally {
