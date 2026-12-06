@@ -2157,6 +2157,11 @@ function MatchScreen() {
   const gmThemeAttr = gmSeason ? gmTheme : null;
   // closure 局内件的同一把双属性门控（ui/shopUpFigure.js 的收起态立绘只在这个主题下挂；initial 不挂）。
   const gmClosure = gmSeason === 'act3autochess' && gmThemeAttr === 'ac_s_closur';
+  // iso 壳根标记（UI 移植 B 阶段，Lead 2026-12-06 定名 `data-ui="iso"`）：`iso-skin/game.css` 与
+  // `official-pages.css` 的对局屏规则都用零特异性的 `:where(.gm[data-ui="iso"])` 前缀。
+  // **只在 `!classicUi` 时写**，且**挂载时取一次**（useState 初值，不订阅设置）—— 局内打开设置切「经典界面」
+  // 不热换皮，下一局 / 大厅才生效（与 closure 主题「局内冻结」同口径）。
+  const [gmIsoUi] = useState(() => settingsStore.get().classicUi !== true);
   // 版本资源回落（UI 移植 B 阶段，PLAN §4A）：规程新增的 charId 不在默认清单 `data/assets.json` 里，卡面立绘要从
   // 版本资源目录取（ui/assetSource.js）。版本 id 只有这一页加载了数据才知道，所以在这里读一次索引并缓存；
   // 非规程版本它直接关闭回落、不发请求 —— 盟约四期逐字节不变。索引缺失也只是回落关闭（不猜 hash、不 404）。
@@ -2170,7 +2175,7 @@ function MatchScreen() {
   }, [gmVersionId]);
 
   return html`<div class=${cx('screen', 'gm', `gm--${mode}`, isMultiRoom(pub) && 'has-multi', drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice || offerBlocksPrep(pub?.offers)) && 'has-sp', sp && 'has-spdraft', pen && 'is-pen', readyWhy && 'has-readywhy')}
-      data-camera=${pen ? 'pen' : camKind} data-season=${gmSeason} data-theme=${gmThemeAttr}>
+      data-camera=${pen ? 'pen' : camKind} data-season=${gmSeason} data-theme=${gmThemeAttr} data-ui=${gmIsoUi ? 'iso' : null}>
     <div class="gm__field" ref=${hostRef} onContextMenu=${(e) => e.preventDefault()}></div>
     ${viewKind === 'loading' ? html`<div class="gm__loading"><${Spinner} label="LOADING FIELD" /></div>` : null}
     <div class="gm__vignette" aria-hidden="true"></div>
