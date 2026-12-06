@@ -97,8 +97,10 @@ import { TeamPanel } from '../ui/teamPanel.js';
 // 多人房局内 HUD（8 / 12 人）: 顶部状态条 + 队伍芯片 + 联防条 + 我方 4 人血条。只有 m.public.maxSeats > 4 时才渲染
 import { MultiHud, isMultiRoom } from '../ui/multiHud.js';
 import { ShopBar } from '../ui/shopBar.js';
-// 商店材质层（task-9 阶段 2）：只画贴图的 canvas，三根门控（规程 + closure + 素材全载）缺一就不渲染。
-import { ShopMaterialLayer } from '../ui/canvasShop.js';
+// 商店材质层（task-9 阶段 2 的 `canvasShop.js` / `ShopMaterialLayer`）**已按 UI 移植 B 阶段正式删除**（Lead 2026-12-06 同意）：
+// 那块 canvas 实测落在 `.shopbar` 之外、父节点 `.gm__hud`、rect 全屏 [0,0,1388,704]，被 `.shopbar__row` 的不透明底盖住
+// = 业主说的「卡面灰块」（QA 巡检 I-5 / SPEC E6·E7）。原版 closure 是 CSS 贴图（卡面挂 `.scard__bg`、描边挂 `.scard::before`），
+// 不走 canvas —— 见 public/css/screens/regulation-theme.css 的商店段。
 import { loadVersionAssetDir } from '../ui/assetSource.js';
 import { selectedBondTimers } from '../ui/bondTimers.js';
 import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
@@ -2248,8 +2250,7 @@ function MatchScreen() {
         onRefuse=${(reason) => { toast(reason, 'warn'); audio.sfx('error', { volume: 0.5 }); }}
         reward=${phase === PHASE.PREP && !rewardMin ? priv?.shop?.rewardOffer || null : null}
         onReward=${(i) => actions.reward(i)} onRewardLater=${() => setRewardMin(true)} onArm=${setArmedCard}
-        closure=${gmClosure} />
-        <${ShopMaterialLayer} season=${gmSeason} theme=${gmThemeAttr} />` : null}
+        closure=${gmClosure} />` : null}
 
       ${phase === PHASE.PREP && priv?.shop?.rewardOffer ? html`<${RewardOverlay} priv=${priv} minimized=${rewardMin || barCollapsed}
         onMinimize=${(m) => { setRewardMin(m); if (!m) setCollapsed(false); }} />` : null}

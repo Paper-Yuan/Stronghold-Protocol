@@ -55,20 +55,22 @@ test('every url() in the theme points at an art file that exists, and the fonts 
   }
 });
 
-test('the shop revision is used for the three shop-only pieces; the seven duplicates are not referenced twice', () => {
-  // The frames / buttons are painted by ui/canvasShop.js (a material layer), not by CSS background-image —
-  // so the reference lives in the module's SHOP_ART table, and the CSS only styles the layer itself.
-  const shop = read('public/js/ui/canvasShop.js');
-  for (const f of ['chess_frame_shop.png', 'chess_frame_shop_t5.png', 'chess_frame_shop_t6.png']) {
-    assert.match(shop, new RegExp(`/closure-shop-revision/img/${f.replace('.', '\\.')}`), `${f} comes from the revision`);
-  }
-  // the seven files that are byte-identical to the closure theme are referenced at most once across both files
-  const both = read(THEME_CSS) + shop;
+test('the canvas material layer is gone for good: no module, no mount, no rule (QA I-5 / SPEC E6·E7)', () => {
+  // The layer's canvas measured [0,0,1388,704] with parent `.gm__hud` — outside `.shopbar`, under the opaque
+  // `.shopbar__row` background = the 灰块 the owner reported. The original closure paints cards with CSS
+  // (`.scard__bg` / `.scard::before`), so the whole canvas approach was dropped (Lead 2026-12-06).
+  assert.equal(existsSync(path.join(ROOT, 'public/js/ui/canvasShop.js')), false, 'the module is deleted');
+  assert.equal(existsSync(path.join(ROOT, 'test/ui/canvas-shop.test.js')), false, 'its test is deleted');
+  const game = read('public/js/screens/game.js');
+  assert.doesNotMatch(game, /<\$\{ShopMaterialLayer\}/, 'nothing mounts the layer');
+  assert.doesNotMatch(game, /from '\.\.\/ui\/canvasShop\.js'/, 'nothing imports the module');
+  assert.doesNotMatch(read(THEME_CSS), /cshop-material/, 'no rule styles the layer');
+  // and the shop revision's own pieces are not left unreferenced by the CSS either
   for (const f of ['bg_empty.png', 'frozen_bg_normal.png', 'frozen_bg_unlock.png', 'refresh_bg_normal.png', 'refresh_icon.png']) {
-    const n = (both.match(new RegExp(f.replace('.', '\\.'), 'g')) || []).length;
+    const n = (read(THEME_CSS).match(new RegExp(f.replace('.', '\\.'), 'g')) || []).length;
     assert.ok(n <= 1, `${f} is referenced at most once (${n})`);
   }
-  // and the CSS carries no dead shop rules any more: the layer is the only thing it styles
+  // the CSS carries no rules for classes the DOM does not have
   assert.doesNotMatch(read(THEME_CSS), /cshop__(?:card|refresh)/, 'no rules for classes the DOM does not have');
 });
 

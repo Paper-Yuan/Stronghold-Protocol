@@ -109,12 +109,8 @@
   object-fit: contain; filter: drop-shadow(0 0 10px rgba(89, 243, 254, .35));
 }
 
-/* ---- 画布商店（骨架；卡框 / 刷新 / 冻结三件来自 closure-shop-revision，与 closure 主题同名件不重复引用） ---- */
-/* ---- 画布商店材质层（ui/canvasShop.js 的 ShopMaterialLayer） --------------------------------------------- */
-/* 一块**只画贴图**的 canvas，铺在现有 `.shopbar` 上：不接任何指针事件（pointer-events: none），
-   所以 DOM 商店的按钮、卡牌、快捷键与点击区域完全不受影响 —— 它不是第二个商店。
-   贴图由 JS 按每张 `.scard` 的真实矩形画上去（卡框 / 冻结 / 锁定三态），所以材质永远与几何对齐。 */
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop-material {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  pointer-events: none; z-index: 0;
-}
+/* ---- 画布商店材质层：已按 UI 移植 B 阶段删除 -------------------------------------------------------
+   `ui/canvasShop.js` / `ShopMaterialLayer` 那块 canvas 实测落在 `.shopbar` 之外、父节点 `.gm__hud`、
+   rect 全屏 [0,0,1388,704]，被 `.shopbar__row` 的不透明底盖住 = 业主说的「卡面灰块」
+   （QA 巡检 I-5 / SPEC E6·E7）。原版 closure 用 CSS 贴图（卡面挂 `.scard__bg`、描边挂 `.scard::before`），
+   所以整条 canvas 路线弃用 —— 模块、挂载与本规则都已删除（Lead 2026-12-06 同意）。 */
