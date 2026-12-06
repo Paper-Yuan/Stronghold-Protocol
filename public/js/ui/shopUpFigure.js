@@ -1,0 +1,93 @@
+// closure 主题 · 商店收起态的可露希尔 Spine 立绘（UI 移植 B 阶段；iso initial `ui/shopBar.js` 的 `ShopUpFigure`）。
+//
+// 挂载条件（Lead 2026-12-06 裁决）：**只在 closure 主题、且商店处于收起态**才挂；`initial` 不挂（避免无谓的 PIXI 加载）。
+//
+// 加载方式：**`PIXI.Assets.load` 裸加载 + 卸载时 `unload`**（Lead 选 ①）。
+// 为什么不走我方 `assets.spine.acquire/release`（内存预算 LRU）：那条线的 `validSpine`（public/js/assets.js:326）
+// 要求 `.skel` + `anims`，是给 2105 个**单位模型**设计的；主题这个立绘是 Spine 3.8 的 **`.json`** 导出，过不了那一关。
+// 不放宽 `validSpine`（会影响单位模型存储线，且 `assets.js` 不在本任务的写作用域）。
+// 所以这里自己管生命周期：挂载时 load，**卸载 / 切主题 / 离开对局都 unload** —— 1.38 MB json + 409 KB png 不常驻。
+//
+// 失败只 `console.warn`：收起态改用静态 `ac_s_closur_spine.png` 落位，**不阻塞商店**、不白屏。
+
+import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
+import { html } from './components.js';
+import { ensurePixi } from '../render/app/pixi.js';
+
+const ART_ROOT = '/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/spine/';
+/** 骨架（Spine 3.8 JSON 导出）+ 图集。 */
+export const SHOP_UP_SKEL = `${ART_ROOT}ac_s_closur_spine.json`;
+export const SHOP_UP_ATLAS = `${ART_ROOT}ac_s_closur_spine.atlas`;
+/** 静态落位图（加载失败 / 骨架不可用时用）。 */
+export const SHOP_UP_STATIC = `${ART_ROOT}ac_s_closur_spine.png`;
+
+/** 立绘盒（设计 px）与脚点：照 iso initial `shopUpFigure.js` 的 `BOX_W / ORIGIN / SCALE`。 */
+const BOX_W = 162;
+const ORIGIN = { x: 90, y: 220 };
+const SCALE = 0.36;
+
+/**
+ * 商店收起态的 closure 立绘。
+ * @param {{ enabled?: boolean }} props  enabled: 是否挂载（closure 主题 + 收起态；initial 传 false）
+ */
+export function ShopUpFigure({ enabled = false }) {
+  const ref = useRef(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!enabled) { setFailed(false); return undefined; }
+    let dead = false;
+    let app = null;
+    let ro = null;
+    (async () => {
+      const PIXI = await ensurePixi();
+      if (dead) return;
+      const res = await PIXI.Assets.load(SHOP_UP_SKEL);
+      const cv = ref.current;
+      if (dead || !cv) return;
+      const data = (res && res.spineData) || res;
+      app = new PIXI.Application({ view: cv, backgroundAlpha: 0, antialias: true, width: 1, height: 1 });
+      const sp = new PIXI.spine.Spine(data);
+      // 动画名：pixi-spine 解析后的 `spineData.animations` 是**数组**（`[{ name: 'Idle' }, …]`），
+      // 原始 JSON 里才是按名字索引的对象 —— 所以读 `spineData`（不是原始 JSON）的 `.map(a => a.name)`。
+      // 这个骨架有 Default / Idle / Happy / Interact / Talk / Special_A / Special_B / Sad_Begin / Sad_Idle。
+      const names = (Array.isArray(data?.animations) ? data.animations : []).map((a) => a?.name).filter(Boolean);
+      const clip = names.includes('Idle') ? 'Idle' : (names[0] || 'Idle');
+      try { sp.state.setAnimation(0, clip, true); } catch (e) { console.warn('[closure shop figure] clip', e && e.message ? e.message : e); }
+      app.stage.addChild(sp);
+      const fit = () => {
+        // 量**布局**尺寸（clientWidth/Height），不用 getBoundingClientRect：后者含 transform，
+        // 而且 canvas 的 width/height **属性**会反过来决定它的布局尺寸 —— 没有 CSS 约束时（iso 的
+        // `.shopbar-tab__figure` 规则本仓还没有）两者会互相放大成荒谬的尺寸（实测 33554431²）。
+        const cw = cv.clientWidth;
+        const ch = cv.clientHeight;
+        // 还没排版 / 被 display:none：先不 resize，等 ResizeObserver 的下一次回调。
+        if (!(cw > 0) || !(ch > 0)) return;
+        const dpr = globalThis.devicePixelRatio || 1;
+        const w = Math.max(1, Math.round(cw * dpr));
+        const h = Math.max(1, Math.round(ch * dpr));
+        app.renderer.resize(w, h);
+        const k = w / BOX_W;
+        sp.scale.set(SCALE * k, SCALE * k);
+        sp.position.set(ORIGIN.x * k, ORIGIN.y * k);
+      };
+      fit();
+      ro = new ResizeObserver(fit);
+      ro.observe(cv);
+    })().catch((e) => {
+      // 加载失败只 warn：收起态改用静态图落位，不阻塞商店
+      console.warn('[closure shop figure]', e && e.message ? e.message : e);
+      if (!dead) setFailed(true);
+    });
+    return () => {
+      dead = true;
+      if (ro) ro.disconnect();
+      if (app) app.destroy(false, { children: true });
+      // 卸载 / 切主题 / 离开对局：把骨架与图集从 PIXI 的缓存里放掉，别让 1.38 MB json + 409 KB png 常驻
+      try { globalThis.PIXI?.Assets?.unload?.(SHOP_UP_SKEL); } catch { /* 缓存里没有就算了 */ }
+    };
+  }, [enabled]);
+  if (!enabled) return null;
+  // 骨架加载失败：静态图落位（同一块位置，不留空洞）
+  if (failed) return html`<img class="shopbar-tab__figure is-static" src=${SHOP_UP_STATIC} alt="" draggable=${false} aria-hidden="true" />`;
+  return html`<canvas class="shopbar-tab__figure" ref=${ref} aria-hidden="true"></canvas>`;
+}

@@ -218,3 +218,20 @@ export function formatBondEffect(bond, layers = 0, opts = null) {
   }
   return fillPlaceholders(src, values, formats);
 }
+
+/**
+ * Item descriptions keep the official markup and resolve the owned piece's live display values.
+ * A shop / reward copy has not accrued any savings yet, so it displays the record's starting value.
+ * (UI 移植 B 阶段：iso initial `ui/shopBar.js` 的装备卡描述用它；本仓原先没有这个导出。)
+ * @param {any} item items.json record
+ * @param {any} [piece] the owned piece (its `showValues.showtag_value_1` wins when finite)
+ * @param {string} [source] markup to resolve (defaults to the item's own raw description)
+ * @returns {string}
+ */
+export function formatItemEffect(item, piece = null, source = item?.descRaw || item?.desc || '') {
+  const savings = item?.buffs?.find((b) => b.key === 'equip_destory_gain_coin');
+  if (!savings) return source;
+  const live = piece?.showValues?.showtag_value_1;
+  const value = Number.isFinite(live) ? live : Math.trunc(Number(savings.bb?.value) || 0);
+  return String(source).replace(/\{showtag_value_1\}/g, String(value));
+}

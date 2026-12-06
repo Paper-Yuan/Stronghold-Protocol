@@ -2,6 +2,12 @@
 // manifest object (or null) and returns a URL string or null — callers draw their own fallback
 // (glyph, CSS shape) when null. Only URLs present in the manifest are ever returned, so the client
 // never requests files the asset pipeline did not produce (no 404 noise in the console).
+//
+// **版本资源回落（UI 移植 B 阶段）**：规程（act3autochess）的美术在版本目录 `public/act3autochess-v3_1-<hash>/assets/`，
+// 默认清单 `data/assets.json` 不含规程那 70 个 charId —— 查不到时向 `ui/assetSource.js` 要版本目录的 URL。
+// 那一层只在规程版本启用、索引缺失就整体关闭，所以**盟约四期逐字节不变**，也不会发出会 404 的请求。
+
+import { versionAvatarUrl, versionPortraitUrl } from './assetSource.js';
 
 const str = (v) => (typeof v === 'string' && v ? v : null);
 const obj = (v) => (v && typeof v === 'object' ? v : null);
@@ -40,7 +46,9 @@ export function chessAvatarUrl(m, chess, { skin = null } = {}) {
   // field on the character entry: the composed `spine` / `voice` id is already the form's.
   const entry = chars[id];
   if (entry && chess?.isGolden && str(entry.avatarE2)) return str(entry.avatarE2);
-  return str(entry?.avatar) || (chess?.charId ? str(chars[chess.charId]?.avatar) : null);
+  const fromManifest = str(entry?.avatar) || (chess?.charId ? str(chars[chess.charId]?.avatar) : null);
+  // 默认清单没有这个角色（规程新增的那些）→ 版本资源目录；非规程版本这一层恒为 null。
+  return fromManifest || versionAvatarUrl(chess?.charId, !!chess?.isGolden) || null;
 }
 
 /**
@@ -53,7 +61,9 @@ export function chessPortraitUrl(m, chess, { skin = null } = {}) {
   if (picture) return picture;
   const chars = obj(obj(m)?.chars);
   const id = str(chess?.assets?.portrait);
-  if (!chars) return null;
+  // 默认清单整个缺失（没有 chars）也要问版本目录：规程新增的角色正是这种情形。
+  const fromVersion = () => versionPortraitUrl(chess?.charId, !!chess?.isGolden);
+  if (!chars) return fromVersion();
   if (id) {
     // A golden piece whose portrait id is the character key uses portraitE2 when the entry has one.
     // An entry with only `portrait` (a custom golden URL included) keeps that URL. Official ids are
@@ -69,8 +79,8 @@ export function chessPortraitUrl(m, chess, { skin = null } = {}) {
     }
   }
   const byChar = chess?.charId ? chars[chess.charId] : null;
-  if (!byChar) return null;
-  return (chess?.isGolden ? str(byChar.portraitE2) : null) || str(byChar.portrait);
+  if (!byChar) return fromVersion();
+  return (chess?.isGolden ? str(byChar.portraitE2) : null) || str(byChar.portrait) || fromVersion();
 }
 
 /** Skill icon of a chess record (manifest `skills[iconId]`, else the empty skill sprite). */

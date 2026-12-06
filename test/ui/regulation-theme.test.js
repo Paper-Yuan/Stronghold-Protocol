@@ -73,11 +73,24 @@ test('the shop revision is used for the three shop-only pieces; the seven duplic
 });
 
 test('data-theme is written only on a 规程 root: the lobby and the match screen both gate it', () => {
-  const lobby = read('public/js/screens/lobby.js');
+  // task-21 (UI port): the lobby's default look is isomerpoi's `initial` shell and the former screen lives on as the
+  // 经典界面 fallback (screens/lobby-classic.js, a byte-for-byte copy). The classic assertions below are kept as they
+  // were and read that file; the new entry (screens/lobby.js) carries the same gate and is asserted right after, so the
+  // rule holds under BOTH looks instead of being relaxed.
+  const lobby = read('public/js/screens/lobby-classic.js');
   // the lobby: the attribute is null unless the season is 规程
   assert.match(lobby, /const regTheme = useStore\(\(s\) => \(s\.regulationTheme === 'closure' \? 'ac_s_closur' : null\), Object\.is, settingsStore\);/);
   assert.match(lobby, /const themeAttr = season === REGULATION \? regTheme : null;/, 'a 盟约 lobby never carries data-theme');
   assert.match(lobby, /data-season=\$\{lookSeason\} data-theme=\$\{themeAttr\}/);
+  // the default (iso initial) lobby: same two attributes on its root, same gate — data-season is null for a 盟约
+  // version (seasonOf(id) is 'act3autochess' only for 规程), and data-theme is the closure skin or null
+  const shell = read('public/js/screens/lobby.js');
+  assert.match(shell, /const seasonAttr = seasonOf\(lobbyVersion\(store\.get\(\)\)\) === 'act3autochess' \? 'act3autochess' : null;/,
+    'the iso shell writes data-season only for a 规程 version');
+  assert.match(shell, /const themeAttr = useStore\(\(s\) => \(s\.regulationTheme === 'closure' \? 'ac_s_closur' : null\), Object\.is, settingsStore\);/);
+  assert.match(shell, /data-season=\$\{seasonAttr\} data-theme=\$\{themeAttr\}/);
+  // and the classic look is what 经典界面 brings back
+  assert.match(shell, /if \(classicUi\) return html`<\$\{ClassicLobbyScreen\} \/>`;/, 'classicUi returns the classic lobby');
   // the match screen: the season comes from the data this page loaded, the same source fieldHost uses
   const game = read('public/js/screens/game.js');
   assert.match(game, /const gmSeason = gd\.config\?\.version\?\.family === 'regulation' \? 'act3autochess' : null;/);

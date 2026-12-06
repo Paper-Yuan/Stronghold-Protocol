@@ -96,6 +96,19 @@
   background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/turn_tvs.png');
 }
 
+/* ---- 商店收起态的可露希尔立绘（ui/shopUpFigure.js 的 ShopUpFigure） ------------------------------------- */
+/* 只在 closure + 收起态挂载（Lead 裁决；initial 不挂）。**尺寸必须由 CSS 给**：
+   canvas 的 `width` / `height` 属性会反过来决定它的布局尺寸，没有 CSS 约束时 fit() 会把渲染器撑成
+   荒谬的尺寸（实测 33554431²，把整个 .shopbar-tab 撑爆）。这里按 iso 原版的 113×96 设计 px 落位。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .shopbar-tab__figure {
+  flex: none; display: block; width: calc(113 * var(--cp, 1rem / 66.6667)); height: calc(96 * var(--cp, 1rem / 66.6667));
+  max-width: 100%; pointer-events: none; background-color: transparent;
+}
+/* 骨架加载失败的静态落位（同一块位置，不留空洞） */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .shopbar-tab__figure.is-static {
+  object-fit: contain; filter: drop-shadow(0 0 10px rgba(89, 243, 254, .35));
+}
+
 /* ---- 画布商店（骨架；卡框 / 刷新 / 冻结三件来自 closure-shop-revision，与 closure 主题同名件不重复引用） ---- */
 /* ---- 画布商店材质层（ui/canvasShop.js 的 ShopMaterialLayer） --------------------------------------------- */
 /* 一块**只画贴图**的 canvas，铺在现有 `.shopbar` 上：不接任何指针事件（pointer-events: none），
