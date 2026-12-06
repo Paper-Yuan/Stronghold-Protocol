@@ -27,6 +27,14 @@ import { CONTENT_HASH_VERSION, contentHashOf, simHashOf } from '../../shared/plu
 
 /** data/*.json files that only the browser's presentation reads (never part of `cs`). */
 export const PRESENTATION_DATA = Object.freeze(['assets', 'local-assets', 'local-fx', 'emotes', 'card-roster']);
+/**
+ * 美术索引不只上面几个名字：`local-*` 全是本机抽取的美术 / 官方特效索引（local-assets、local-fx、
+ * local-fx-index-<pack>、local-fx-textures-<pack>、local-recovered-textures、local-regulation-art / -fx …），
+ * `skin-fx-<hash>` 是每个皮肤自己的特效包（皮肤是纯外观，DESIGN §32.3）。它们随装进来的美术包变化、与玩法无关，
+ * **不能进 `cs`**（房间的内容一致性哈希只认玩法数据）。2026-12-06 美术/皮肤包新增的这些索引被算进 cs，
+ * `versions-default-guard` 的 G2 立刻报红（Lead 裁决：按前缀排除）。
+ */
+const PRESENTATION_PREFIXES = Object.freeze(['local-', 'skin-fx-']);
 /** server/sim files that are never served (lower-case; static.js SIM_PRIVATE). */
 const SIM_PRIVATE = new Set(['nodedata.js']);
 const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
@@ -85,7 +93,7 @@ export function gameplayDataFiles(dataDir) {
   return entries
     .filter((d) => d.isFile() && d.name.toLowerCase().endsWith('.json'))
     .map((d) => ({ name: d.name.slice(0, -'.json'.length), file: d.name, abs: path.join(dataDir, d.name) }))
-    .filter((f) => !PRESENTATION_DATA.includes(f.name))
+    .filter((f) => !PRESENTATION_DATA.includes(f.name) && !PRESENTATION_PREFIXES.some((p) => f.name.startsWith(p)))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 

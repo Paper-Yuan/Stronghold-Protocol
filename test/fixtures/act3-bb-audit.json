@@ -37,94 +37,24 @@
     },
     {
       "table": "garrisons",
-      "key": "act1autochess_gar_eff_attrByBond|act1autochess_gar_eff_attrByBond",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "bond_type",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "act1autochess_gar_eff_attrByBond|act1autochess_gar_eff_attrByBond",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "def",
-      "nonNeutral": true
-    },
-    {
-      "table": "garrisons",
-      "key": "act1autochess_gar_eff_attrByBond|act1autochess_gar_eff_attrByBond",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "hp_recovery_per_sec",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "act1autochess_gar_eff_attrByBond|act1autochess_gar_eff_attrByBond",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "max_hp",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "act1autochess_gar_eff_chaos|act1autochess_gar_eff_chaos",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "bond_id",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "act1autochess_gar_eff_chaos|act1autochess_gar_eff_chaos",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "bond_type",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "act1autochess_gar_event_useskill|act1autochess_gar_event_useskill",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "also_bond_id",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "act1autochess_gar_event_useskill|act1autochess_gar_event_useskill",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "bond_add_count_multi",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "act2autochess_gar_eff_attrByBond_add_onstart|act2autochess_gar_eff_attrByBond_add_onstart",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "bond_type",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "act2autochess_gar_event_allyenemy_sleepstun_inrange|act2autochess_gar_event_allyenemy_sleepstun_inrange",
+      "key": "act1autochess_gar_event_consume_ammo|act1autochess_gar_event_consume_ammo",
       "buff": "char_dynamic_ability_new",
-      "field": "bond_id",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "act2autochess_gar_event_onstart|act2autochess_gar_event_onstart",
-      "buff": "env_gbuff_new_with_verify",
-      "field": "no_deploy_slot",
-      "nonNeutral": false
-    },
-    {
-      "table": "garrisons",
-      "key": "ADD_BOND|",
-      "buff": "give_garrison_to_front",
-      "field": "check_ab_flag",
+      "field": "check_count",
       "nonNeutral": true
     },
     {
       "table": "garrisons",
-      "key": "ADD_BOND|",
-      "buff": "give_garrison_to_front",
-      "field": "check_bond_id",
+      "key": "act1autochess_gar_event_consume_ammo|act1autochess_gar_event_consume_ammo",
+      "buff": "char_dynamic_ability_new",
+      "field": "conditionkey",
       "nonNeutral": false
+    },
+    {
+      "table": "garrisons",
+      "key": "act1autochess_gar_event_consume_ammo|act1autochess_gar_event_consume_ammo",
+      "buff": "char_dynamic_ability_new",
+      "field": "max_add_count_per_battle",
+      "nonNeutral": true
     }
   ],
   "missingBuffKeys": [
@@ -137,11 +67,7 @@
     "act1autochess_equip_acarm077_global_buff",
     "act1autochess_equip_acarm103_global_buff",
     "act1autochess_gar_eff_attack_enemy",
-    "act1autochess_gar_eff_respawnTimeByBond",
     "act1autochess_gar_event_addition_cnt",
-    "act1autochess_gar_event_consume_ammo",
-    "act1autochess_gar_event_enemy_status_consumed",
-    "act1autochess_gar_levitate_once",
     "act1vautochess_equip_acarm025_global_buff",
     "act1vautochess_equip_acarm037_global_buff",
     "act2autochess_band12_buff",
@@ -154,7 +80,6 @@
     "act2autochess_equip_acarm119_global_buff",
     "act2autochess_equip_acarm122_global_buff",
     "act2autochess_gar_eff_ab_damageScaleByBond",
-    "act2autochess_gar_event_self_status",
     "band_coin_cost_gain_random_char_by_shop_level",
     "band_cost_coin_reach_cnt_gain_chess_from_pool",
     "band_first_self_refresh_present_char",
@@ -167,8 +92,6 @@
     "first_sell_char_chess_exchange_char_chess_in_shop",
     "halfidle_block_fixed_damage",
     "magic_penetrate_global_buff",
-    "MUJICA_AMORIS",
-    "MUJICA_TMORIS",
     "preparation_start_add_special_goods_every_n_round",
     "preparation_start_gain_chess_every_n_round",
     "round_start_activate_char_chess_effect_in_board",
@@ -177,11 +100,6 @@
     "round_start_gain_coin_by_bond_char_chess_buy",
     "sell_char_count_gain_equip_owner_bond",
     "SERVER_ADD_ACT_BOND_DIFF_LV_MOST_LAYER",
-    "SERVER_ADD_MULTIPLE_BOND",
-    "SERVER_FRONT_SAME_EFFECT_PREP_START",
-    "SERVER_GAIN_FREE_REFRESH_COUNT",
-    "SERVER_GAIN_RANDOM_EQUIP_CHESS_IN_POOL",
-    "SERVER_ONCE_GOLD_WITH_BOND_CONDITION",
     "trap_copy_front_char",
     "trap_create_self_choice",
     "trap_disney_special",
@@ -193,10 +111,7 @@
     "use_equip_reward_char_chess_bond_layer",
     "use_equip_reward_char_chess_with_same_bond",
     "use_equip_reward_random_char_chess_in_shop",
-    "use_equip_reward_special_goods_char_chess",
-    "zj_fuuka_sees_deploy",
-    "zj_si_grant_chyue",
-    "zj_si_spend_sui"
+    "use_equip_reward_special_goods_char_chess"
   ],
   "versionOnlyKeys": [
     {

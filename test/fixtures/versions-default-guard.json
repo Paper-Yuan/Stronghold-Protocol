@@ -42,6 +42,11 @@
       "roomModes": [
         "solo",
         "coop"
+      ],
+      "playSets": [
+        "overlimit",
+        "zhajing",
+        "annihilation"
       ]
     },
     {
@@ -52,6 +57,9 @@
       "roomModes": [
         "solo",
         "coop"
+      ],
+      "playSets": [
+        "overlimit"
       ]
     },
     {
@@ -62,6 +70,9 @@
       "roomModes": [
         "solo",
         "coop"
+      ],
+      "playSets": [
+        "overlimit"
       ]
     },
     {
@@ -72,6 +83,9 @@
       "roomModes": [
         "solo",
         "coop"
+      ],
+      "playSets": [
+        "overlimit"
       ]
     },
     {
@@ -82,6 +96,11 @@
       "roomModes": [
         "solo",
         "coop"
+      ],
+      "playSets": [
+        "overlimit",
+        "zhajing",
+        "annihilation"
       ],
       "default": true
     }

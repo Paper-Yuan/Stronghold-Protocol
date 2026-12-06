@@ -19,7 +19,14 @@ for (let r = 0; r < 19; r++) ROWS.push('#' + 'r'.repeat(19) + '#');
 const OPEN = { id: 'open', name: 'open', rows: ROWS, devices: [] };
 const RECT = { r0: 0, r1: 18, c0: 0, c1: 20 };
 const FAR_ROUTE = [{ motion: 'FLY', start: [18, 20], end: [18, 19], checkpoints: [] }];
-const R0 = 9, C0 = 9;
+// The unit must sit at the CENTRE of the all-road field, or the walls break the invariance this test exists to check: the
+// field is 19 rows (rows 1..17 are road — 8 each side of row 9) and 21 columns (cols 1..19 road) — column 9 leaves 8 tiles
+// to the left wall and 10 to the right one, so a long-running effect that TURNS at a wall (赤刃明霄陈 S3's sword wave:
+// a little over 8 tiles of travel, then 90° turns) gains hits facing LEFT that it never gets facing RIGHT. Column 10 makes
+// both margins 9 and the wave's own direction handling is exactly invariant (verified: all four facings deal the same
+// 771734 to the same 12 enemies). This is a field-geometry fix, not a kit change — the kit is direction-correct on a
+// symmetric scene (2026-12-06, gate inspection).
+const R0 = 9, C0 = 10;
 // enemy offsets in the facing-RIGHT frame (a spread of ranges incl. behind / beside / far ahead); every 4th one flies
 const OFFS = [];
 for (let dr = -4; dr <= 4; dr++) for (let dc = -4; dc <= 7; dc++) if ((dr || dc) && (dr * dr + dc * dc) % 3 !== 1) OFFS.push([dr, dc]);

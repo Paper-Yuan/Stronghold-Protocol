@@ -187,7 +187,8 @@ const MISSING_KEYS = Object.freeze({
 // 规程: a new season, not a sub-version of 盟约. Each sub-version's inventory of mechanics no code handles yet is a
 // fixture (V3_1 round 67, V3_1_1 round 96); an entry leaves it when its handler lands.
 // 2026-12-06：规程第三期下半登记后，用 tools/bb-audit.mjs 对 data/versions/act3autochess-v3_1_1 实测生成
-// test/fixtures/act3-bb-audit.json（findings 18 / missingBuffKeys 69 / versionOnlyKeys 1 / versionOnlyFields 35）；
+// test/fixtures/act3-bb-audit.json。playsets 的三玩法数据 / handler 落地后同日重新实测：
+// findings 18 → 8、missingBuffKeys 69 → 54（versionOnlyKeys 1 / versionOnlyFields 35 不变）；
 // 一条条目在 handler 落地后应从夹具里消失。
 const REGULATION = Object.freeze({
   'data/versions/act3autochess-v3_1_1':
