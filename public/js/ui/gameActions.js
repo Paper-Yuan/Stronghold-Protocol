@@ -124,6 +124,10 @@ export const actions = {
   // own id (`command.<uid>`), not its skill_change_* kind.
   command: (effectId, target) => act('g.command', { effectId, target: target && typeof target === 'object' ? target : {} }, { sfx: 'confirm' }),
   commandChoice: (choiceId, idx) => act('g.commandChoice', { choiceId, idx }, { sfx: 'pick' }),
+  // 规程 · 策略主动技能（协议 2b，server/match/player/commands.js useBandSkill）。字段按技能 targetType **独占**
+  // （PROTOCOL-2B §3.1）：NO_TARGET → {}；COMMON_CHESS → { uid }；SHOP_SLOT → { slot }；MAP_TILE → { row, col }。
+  // ui/bandSkill.js bandSkillMessage 只产出与 targetType 匹配的那一组字段，混发会被服务端拒（BAD_TARGET）。
+  bandSkill: (msg) => act('g.bandSkill', msg && typeof msg === 'object' ? msg : {}, { sfx: 'confirm' }),
   // solo battles only (ui/matchStatus.js pauseAvailable): m.public.paused follows
   pause: (on) => act('g.pause', { on: !!on }, { sfx: on ? 'click' : 'confirm' }),
   // room-level intent (NOT g.*): the host frees a spectator seat while the match runs — the server takes room.removeSpectator at
