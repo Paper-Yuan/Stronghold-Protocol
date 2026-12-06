@@ -2938,8 +2938,12 @@
   "正在招募的同盟": "Alliances recruiting",
   "击败了全部领袖！": "All leaders defeated!",
   "完美作战!": "Perfect battle!",
-  " · 持久鏖战": " · Endurance",
-  " · 快速突袭": " · Blitz",
+  "经典界面": "Classic UI",
+  "回退到我方经典界面（大厅 / 简报 / 对局）；关闭则使用 isomerpoi 的 initial 外观。切屏后生效，对局中不热换。": "Fall back to this project's classic screens (lobby / briefing / match); off = isomerpoi's `initial` look. Takes effect on the next screen, never mid-match.",
+  "+ 隐秘核心": "+ Hidden Core",
+  "· 持久鏖战": "· Endurance",
+  "· 快速突袭": "· Blitz",
   " + 隐秘核心": "+ Hidden Core",
-  "+ 隐秘核心": "+ Hidden Core"
+  " · 持久鏖战": "· Endurance",
+  " · 快速突袭": "· Blitz"
 }
