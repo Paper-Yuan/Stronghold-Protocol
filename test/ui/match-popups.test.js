@@ -4,7 +4,7 @@
 // The plates in a browser: test/ui/match-popups.e2e.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,7 +41,8 @@ test('roundsToBoss: the red strip from three rounds before the final assault, no
 
 test("phasePopupOf: 联防 gets the plate (the official faces) with the banner's words; the others keep the banner", () => {
   const b = { title: 'T', sub: 'S', micro: 'M' };
-  assert.deepEqual(P.phasePopupOf('UNITE', b), { tone: 'orange', faces: true, chev: true, duration: 2600, title: 'T', sub: 'S' });
+  // UI 移植 B 阶段（整组件替换）：iso 那版把 联防 的 duration 从 2600 调到 2630（照录像 10:35.3）。
+  assert.deepEqual(P.phasePopupOf('UNITE', b), { tone: 'orange', faces: true, chev: true, duration: 2630, title: 'T', sub: 'S' });
   for (const ph of ['ROUND_START', 'SP_DRAFT', 'HIDDEN_CORE', 'PREP', 'COMBAT', 'BATTLE_CHECK', 'FINAL_ASSAULT', 'SETTLE']) assert.equal(P.phasePopupOf(ph, b), null, ph);
   assert.equal(P.phasePopupOf('UNITE', null), null);
 });
@@ -59,7 +60,19 @@ test('the official roundStartDialog sprites it draws are in the asset list', () 
   for (const k of js.match(/const ART = \[([^\]]+)\]/)[1].matchAll(/'([a-z_0-9]+)'/g)) used.add(k[1]);
   assert.ok(used.size >= 12, [...used].join(','));
   for (const k of used) assert.ok(`roundStartDialog/${k}` in ui, k);
-  for (const k of js.match(/const FACES = \[([^\]]+)\]/)[1].matchAll(/'([A-Za-z_0-9/]+)'/g)) assert.ok(k[1] in ui, k[1]);
+  // UI 移植 B 阶段：iso 那版把 `const FACES = ['hudPanel/trans_coop4', …]`（走清单 uiUrl）换成了
+  // `const UNITE_ART = { '--unite-face-1': 'battle/assist_emoji_01', … }`，并且不走清单 —— preloadPopupArt 里
+  // 直接拼 `/ui-art-20261112-r1/img/official/hub/ac/<n>.png` 设成 CSS 自定义属性（official-pages.css 27/30/32 读它们）。
+  // 所以这里校验的是硬编码的 ui-art 路径在盘上，不是清单键。
+  const unite = js.match(/const UNITE_ART = \{([\s\S]*?)\};/);
+  assert.ok(unite, 'the faces come from UNITE_ART');
+  const artNames = [...unite[1].matchAll(/'(battle|end)\/([A-Za-z_0-9]+)'/g)].map((m) => ({ dir: m[1], name: m[2] }));
+  assert.ok(artNames.length >= 10, `${artNames.length} ui-art plates`);
+  for (const { dir, name } of artNames) {
+    assert.ok(existsSync(path.join(ROOT, 'public/ui-art-20261112-r1/img/official/hub/ac', dir, `${name}.png`)),
+      `ui-art plate on disk: ${dir}/${name}.png`);
+  }
+  assert.match(js, /holdBlob\(`\/ui-art-20261112-r1\/img\/official\/hub\/ac\/\$\{n\}\.png`/, 'UNITE_ART is fetched from ui-art, not the manifest');
   assert.doesNotMatch(js, /PixBot|pixbots/, 'official art, no redrawn robots');
 });
 
