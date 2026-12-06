@@ -42,6 +42,7 @@ import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { UnofficialMark, ruleLine } from './pluginTag.js';
 import { TestMark } from './testConsole.js';
 import { InfiniteSpeedToggle } from './infiniteHud.js';
+import { ClosureHudCenter, ClosureTv, closureNoChk } from './closureTheme.js';
 import { forgeOf, cardsOf, ForgeCardsView, FORGE_KILLS_PER } from './forge.js';
 import { JibianTabs, JibianCodexView, jibianPoolOf, ensureJibianCss } from './jibian.js';
 

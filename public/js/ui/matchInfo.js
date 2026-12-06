@@ -104,18 +104,35 @@ function BondBannedAside(bond, model, banned) {
 }
 
 /**
+ * 确认本局信息's heading: the leader's portrait at the left of the title (official-pages `.setup-speaker`).
+ * Only the iso briefing (screens/briefing.js) uses it; the classic one keeps its plain title.
+ * @param {{ label: any }} props
+ */
+export function SetupTitle({ label }) {
+  return html`<span><span class="setup-speaker" aria-hidden="true"></span>${label}</span>`;
+}
+
+/**
  * One row of bond discs (核心盟约 / 附加盟约): a greyed disc (✕) for a bond in the drawn set D or one the mode never
  * activates, the red badge with its banned members, a red ring on an enabled bond that lost members; the tooltip says
  * which (briefingBondTip). A bond with banned members lists them in a second box beside the tooltip (BondBannedAside).
- * @param {{ title: string, micro: string, bonds: any[], model: MatchInfoModel }} props
+ * `compactLegend` (the iso initial briefing's two-column layout): the legend moves from its own line under the rows
+ * into a small hover note on the 核心盟约 heading, and the enabled bonds come first. Off (the classic briefing): the
+ * row is exactly what it was.
+ * @param {{ title: string, micro: string, bonds: any[], model: MatchInfoModel, compactLegend?: boolean }} props
  */
-export function MatchBondRow({ title, micro, bonds, model }) {
+export function MatchBondRow({ title, micro, bonds, model, compactLegend = false }) {
   const m = data.get('assets');
   const banned = new Set(model.banned);
+  const rank = b => ({ drawn: 1, off: 2 })[model.stateOf(b.bondId)] ?? 0;
+  const ordered = compactLegend ? [...bonds].sort((a, b) => rank(a) - rank(b)) : bonds;
   return html`<div class="brief-bonds">
-    <h3 class="brief-h"><span>${title}</span><${MicroLabel}>${micro}</${MicroLabel}></h3>
+    <h3 class="brief-h"><span>${title}</span><${MicroLabel}>${micro}</${MicroLabel}>
+      ${compactLegend ? html`<${Tooltip} text=${t('灰色：部分盟约所含干员阵容不完整（仍可通过其他盟约的干员或装备激活）') + (model.sets.off.size ? t('，或本模式禁用') : '')}>
+        <span class="brief-h__legend" tabindex="0"><i></i>${t('部分盟约所含干员阵容不完整')}</span><//>` : null}
+    </h3>
     <div class="brief-bonds__row">
-      ${bonds.map((b) => {
+      ${ordered.map((b) => {
         const state = model.stateOf(b.bondId);
         const off = !!state;
         const bannedN = model.perBond.get(b.bondId) || 0;
@@ -141,14 +158,42 @@ export function MatchLegend({ model }) {
 }
 
 /**
- * 本局禁用干员: the count and the greyed avatars by tier.
- * @param {{ model: MatchInfoModel }} props
+ * The banned operators grouped by the bonds that exclude them (the iso initial briefing's `grouped` list): each group
+ * is the roster of one disabled core bond — or, when no core excludes them, of every excluded additional bond that
+ * contains them — with its discs above the avatars. Latest bans first.
+ * @param {MatchInfoModel} model
  */
-export function BannedOperators({ model }) {
+export function bannedOperatorGroups(model) {
+  const groups = new Map();
+  for (const id of [...model.banned].reverse()) {
+    const disabled = model.bonds.filter(b => model.stateOf(b.bondId) && b.visibleMembers?.includes(id));
+    // A disabled core excludes its whole roster; otherwise all excluded additional bonds explain the group.
+    const core = disabled.filter(b => b.isCore);
+    const bonds = core.length ? core : disabled;
+    const key = bonds.map(b => b.bondId).join('|');
+    if (!groups.has(key)) groups.set(key, { key, bonds, ids: [] });
+    groups.get(key).ids.push(id);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * 本局禁用干员: the count and the greyed avatars by tier. `grouped` (the iso initial briefing) lists them per
+ * excluding bond instead (bannedOperatorGroups); off, the flat grid is what it was.
+ * @param {{ model: MatchInfoModel, grouped?: boolean }} props
+ */
+export function BannedOperators({ model, grouped = false }) {
   const { banned } = model;
   return html`<div class="brief-banned">
     <h3 class="brief-h"><span>${t('本局禁用干员')}</span><${MicroLabel}>BANNED OPERATORS</${MicroLabel}><b class="num brief-banned__n">${banned.length}</b></h3>
-    ${banned.length ? html`<div class="brief-banned__grid">
+    ${banned.length && grouped ? html`<div class="brief-banned__groups">
+      ${bannedOperatorGroups(model).map(group => html`<div class="brief-ban-group" key=${group.key}>
+        ${group.bonds.length ? html`<div class="brief-ban-group__bonds">${group.bonds.map(b => html`<${Tooltip} key=${b.bondId} text=${briefingBondTip(b.name, model.stateOf(b.bondId), model.perBond.get(b.bondId) || 0)}>
+          <div class="brief-bond is-off is-incomplete"><${BondDisc} name=${b.name} icon=${bondIconUrl(data.get('assets'), b.bondId)} disabled=${true} tier=${0} size="md" />
+            <span class="brief-bond__ban" aria-hidden="true"></span></div><//>`)}</div>` : null}
+        <div class="brief-banned__grid">${group.ids.map(id => html`<${UnitThumb} key=${id} kind="chess" ownerId=${null} id=${id} size="sm" dim=${false} />`)}</div>
+      </div>`)}
+    </div>` : banned.length ? html`<div class="brief-banned__grid">
       ${banned.map((id) => html`<${UnitThumb} key=${id} kind="chess" ownerId=${null} id=${id} size="sm" dim=${true} />`)}
     </div>` : html`<p class="t-dim">${t('本局没有禁用干员')}</p>`}
     <${DiyBannedLine} model=${model} />

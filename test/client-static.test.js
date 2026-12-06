@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { register } from 'node:module';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -242,6 +243,13 @@ describe('static import graph resolves', () => {
 });
 
 // ---- unit: store ------------------------------------------------------------------------------------------
+
+// A screen's unit tests load it in Node. Client modules import each other relatively, with one documented exception:
+// `public/client-shared/**` is iso's own publish copy and is kept verbatim (client-shared/README.md: 勿手改), so its
+// files say `/client-shared/…`. The static graph check above already reads those with browser URL semantics; this
+// hook lets Node load the same modules the same way (it maps the four web roots onto public/ and leaves every other
+// specifier alone). See test/fixtures/client-static-resolve.mjs.
+register(pathToFileURL(path.join(ROOT, 'test/fixtures/client-static-resolve.mjs')));
 
 const mod = (rel) => import(pathToFileURL(path.join(PUBLIC, 'js', rel)).href);
 
@@ -1291,11 +1299,46 @@ describe('multi-device & browser compatibility (static)', () => {
     }
   });
 
+  // ---- the iso skin's :has(): a progressive-enhancement layer with a NAMED fallback per rule ------------------------------------
+  // public/css/iso-skin/** is isomerpoi's `initial` skin, ported whole (task-21, owner's ruling 2026-12-06). It uses
+  // :has(), which Firefox ESR 115 / Safari 15 do not support: there, every :has() rule is IGNORED. The failure mode is
+  // "the skin does not show for that element; this repo's own base CSS shows instead" — never a broken page — because
+  // each rule below has a fallback. That is why the skin is exempt from the :has() ban and the rest of public/css is not
+  // (lead's ruling 2026-12-06: keep this repo's compat baseline; exempt iso-skin by name, and ASSERT the fallback).
+  //
+  // Fallback kinds:
+  //   base   — this repo's own sheet already styles the same subject with the same property (file named)
+  //   same   — the skin itself has a :has()-free rule for the same subject
+  //   absent — the subject is not rendered in this repo at all, so the rule is dead and the builder DROPS it
+  //            (build-iso-skin.mjs DEAD_SUBJECTS); it must not be present here any more
+  // Rules whose condition names an element this repo never renders were dropped rather than given a twin rule (lead: do
+  // not write styles for elements that do not exist). A new :has() in the skin that is not in this table fails the gate.
+  const ISO_SKIN_DIR = path.join(PUBLIC, 'css', 'iso-skin');
+  const HAS_FALLBACKS = [
+    // subject (a substring the rule's selector must contain)   kind   where the fallback lives
+    ['.gm__hud:has(.gm__watching) .gm__dead--spectator', 'same', 'game.css: .gm__hud .gm__dead--spectator { bottom }'],
+    ['.gm:not(.is-collapsed):has(.gm__dead--spectator) .gm__corner', 'base', 'screens/game.css, devices.css (.gm__corner)'],
+    // shop card / funds / level widths by slot count — the subject may carry `.shopbar__row` between the two, so the
+    // row is keyed on the CONDITION (the :nth-child) and the styled element, not on the full chain
+    ['.shopbar:has(.shopbar__cards > :nth-child(4))', 'base', 'screens/game-shop.css (.scard / .funds / .lvcard width)'],
+    ['.shopbar:has(.shopbar__cards > :nth-child(5))', 'base', 'screens/game-shop.css (.scard / .lvcard width)'],
+    ['.shopbar:has(.shopbar__cards > :nth-child(6))', 'base', 'screens/game-shop.css (.scard width)'],
+    ['.sw[data-tab="enemies"] .sw-detail', 'base', 'screens/sweep.css (.sw-detail)'],
+    ['.mm-modal:has(.mm-room-filters)', 'base', 'components.css (.modal) — the matchmaking modal keeps the base layout'],
+    ['.rs .rs-foot:has(.rs-search) .rs-foot__center', 'base', 'screens/room.css (.rs-foot__center)'],
+    ['.stephead__title:has(', 'base', 'screens/briefing.css, screens/draft.css (.stephead__title)'],
+    ['.brief-reroll:has(.brief-reroll__players)', 'same', 'official-pages.css: .brief.brief--split .brief-reroll { position… } ×3'],
+    ['.brief-reroll:not(:has(.brief-reroll__players)) .brief-reroll__text', 'base', 'screens/briefing.css (.brief-reroll__text)'],
+  ];
+  // subjects the builder must have dropped (dead in this repo); present → the builder regressed
+  const DROPPED_HAS = ['.community-chat', '.mm-room-list'];
+
   test('CSS: no :has(), container queries, @layer or nesting; prefixed backdrop-filter; color-mix() has a fallback', () => {
     for (const file of CSS_FILES) {
       const rel = path.relative(ROOT, file);
       const src = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-      assert.doesNotMatch(src, /:has\(/, `${rel}: :has() (Firefox ESR 115, Safari < 15.4)`);
+      const inIsoSkin = path.dirname(file) === ISO_SKIN_DIR;
+      if (!inIsoSkin) assert.doesNotMatch(src, /:has\(/, `${rel}: :has() (Firefox ESR 115, Safari < 15.4)`);
       assert.doesNotMatch(src, /@container|container-type|@layer/, `${rel}: container queries / cascade layers`);
       for (const r of cssRules(src)) {
         assert.ok(!/(^|[\s,])&/.test(r.selector), `${rel}: CSS nesting in '${r.selector}'`);
@@ -1310,6 +1353,26 @@ describe('multi-device & browser compatibility (static)', () => {
         });
       }
     }
+  });
+
+  test('iso-skin: every :has() rule has a NAMED fallback, and the dead ones stay dropped', () => {
+    const seen = new Set();
+    for (const file of CSS_FILES) {
+      if (path.dirname(file) !== ISO_SKIN_DIR) continue;
+      const rel = path.relative(ROOT, file);
+      const src = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const r of cssRules(src)) {
+        if (!/:has\(/.test(r.selector)) continue;
+        const row = HAS_FALLBACKS.find(([subj]) => r.selector.includes(subj));
+        assert.ok(row, `${rel}: a :has() rule with no named fallback — add it to HAS_FALLBACKS with its fallback, or drop it if the subject is never rendered:\n    ${r.selector}`);
+        seen.add(row[0]);
+      }
+      for (const dead of DROPPED_HAS) {
+        assert.ok(!src.includes(dead), `${rel}: '${dead}' is never rendered here and must stay dropped (build-iso-skin.mjs DEAD_SUBJECTS)`);
+      }
+    }
+    // every table row is still used: a row whose subject disappeared is a stale entry, not a fallback
+    for (const [subj] of HAS_FALLBACKS) assert.ok(seen.has(subj), `HAS_FALLBACKS row '${subj}' matches no :has() rule any more — remove it`);
   });
 
   test('devices.css: safe-area insets for the HUD and screens, touch-action, hit areas, overscroll', () => {

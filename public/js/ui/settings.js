@@ -609,6 +609,16 @@ export function SettingsModal({ open, onClose }) {
       <${HotkeySection} keys=${s.keys} touchUi=${touchUi} />
       <${InmatchSkinRow} value=${s.uiSkin} onSet=${(v) => updateSettings({ uiSkin: v })} />
       <p class="set-hint">${t('仅更换局内界面材质，所有元素的大小、位置、字号与点击区域保持不变；战场保留引擎原色。')}</p>
+      ${/* 经典界面 (task-21, owner's ruling 2026-12-06): OFF = isomerpoi's `initial` shell on every version (lobby, briefing,
+            match); ON = this repo's former screens back, unchanged. The switch existed in the store before this row
+            (gameLogic/settings.js) but was not reachable from the UI, so a player could not choose the classic look. It is
+            read once per screen mount (a screen is not re-skinned mid-visit): the change shows on the next lobby / match. */ null}
+      <div class="set-row set-row--classicui" data-testid="classic-ui">
+        <span class="set-row__label">${t('经典界面')}<${MicroLabel}>CLASSIC UI<//></span>
+        <button type="button" class=${`set-toggle${s.classicUi ? ' is-on' : ''}`} role="switch" aria-checked=${s.classicUi ? 'true' : 'false'}
+          aria-label=${t('经典界面')} onClick=${() => updateSettings({ classicUi: !s.classicUi })}><i></i><span>${s.classicUi ? tc('toggle', '开启') : tc('toggle', '关闭')}</span></button>
+      </div>
+      <p class="set-hint">${t('回退到我方经典界面（大厅 / 简报 / 对局）；关闭则使用 isomerpoi 的 initial 外观。切屏后生效，对局中不热换。')}</p>
       <${RegulationThemeRow} value=${s.regulationTheme} onSet=${(v) => updateSettings({ regulationTheme: v })} />
       <p class="set-hint">${t('仅规程：只影响规程版本（第三期下半）的大厅与对局界面，盟约四期不生效。初始 = 原版无皮肤默认外观；closure = 官方 closure 皮肤。')}</p>
       <${CosmeticSection} />
