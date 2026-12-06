@@ -537,19 +537,20 @@ export function tempReadyReason(priv) {
  * under it (not only on hover): "临时整备区 N 个单位待处理" (user playtest #3 item 3), "请先完成教鞭选择".
  * @param {{ priv:any, onToggle:(ready:boolean)=>void, busy?:boolean, readyCount?:number, total?:number }} props
  */
-export function ReadyToggle({ priv, onToggle, busy, readyCount, total }) {
+export function ReadyToggle({ priv, onToggle, busy, readyCount, total, closure = false }) {
   const ready = !!priv?.ready;
   const temp = tempInfo(priv);
   const choice = !!priv?.personalChoice;
   const reason = !ready ? (choice ? shopBlockReason('ready', { priv, editable: true }) : tempReadyReason(priv) || shopBlockReason('ready', { priv, editable: true })) : null;
   const why = !ready && (choice || temp.count > 0);
-  const btn = html`<button type="button" class=${cx('readybtn', 'tapx', ready && 'is-on', busy && 'is-busy')} disabled=${!!reason || busy}
+  // 规程 closure（UI 移植 B 阶段）：DOM 不换 —— css/screens/regulation-theme.css 把 `.cready` 画成 btn_ready / btn_cancel。
+  const btn = html`<button type="button" class=${cx('readybtn', 'tapx', closure && 'cready', ready && 'is-on', busy && 'is-busy')} disabled=${!!reason || busy}
       aria-pressed=${ready ? 'true' : 'false'} aria-describedby=${why ? 'readywrap-why' : undefined} onClick=${() => onToggle(!ready)}>
     <span class="readybtn__box">${ready ? html`<${Icon} name="check" />` : null}</span>
     <span class="readybtn__label">${ready ? t('取消准备') : t('准备就绪')}</span>
     <kbd class="readybtn__key">${hotkeyLabelOf('ready')}</kbd>
   </button>`;
-  return html`<div class="readywrap">
+  return html`<div class=${cx('readywrap', closure && 'creadywrap')}>
     ${reason ? html`<${Tooltip} text=${reason} placement="bottom">${btn}<//>` : btn}
     ${why ? html`<span class="readywrap__why" id="readywrap-why" role="status" data-testid="ready-why">
       <${Icon} name="warn" />${choice ? html`<span>${reason}</span>`
@@ -669,7 +670,7 @@ export function PauseButton({ paused, busy = false, onToggle }) {
 export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, onReady, readyBusy, readyCount, playerCount, pen = false, penAvail = false, onPen = () => {},
   config = null, frozenAt = null, pause = null, live = null, spectator = false,
   spectators = null, myId = null, isHost = false, onRemoveSpectator = null, room = null, held = false, onCombatSpeed = null,
-  modeEntry = null }) {
+  modeEntry = null, closure = false }) {
   const phase = pub?.phase;
   const boss = isBossPhase(phase);
   const lp = boss && Number.isFinite(pub?.teamLp) ? pub.teamLp : Number.isFinite(priv?.lp) ? priv.lp : null;
@@ -693,7 +694,12 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
   useEffect(() => { preloadCapsuleArt(); }, []);
   const onLeft = () => (pen ? onPen(false) : onDrawer('info'));
   const onRight = () => (pen ? onPen(false) : penAvail ? onPen(true) : null);
-  return html`<header class=${cx('gtop', pen && 'is-pen')}>
+  // 规程 closure 皮肤（UI 移植 B 阶段）：主题自己的中段（ui/closureTheme.js），同一份 capsule 数据、LP 塔与 🔍 绑定；
+  // `.gtop__left` / `.gtop__right` 保持我方。`closure` 是对局屏传下来的双属性门控；false → 下面的默认中段逐字节不变。
+  const capsuleEl = html`<${PhaseCapsule} pub=${pub} hud=${hud} miss=${!boss && Number.isFinite(live?.left) ? live.left : null} />`;
+  const lpEl = html`<${LpTower} value=${lp} size="lg" tone=${lowLp ? 'danger' : boss ? 'team' : null} pending=${pending}
+    note=${pending > 0 && live?.unite ? t('联防中') : null} tip=${pendingTip(lp, pending, { unite: !!live?.unite, cap, left: live?.left ?? null })} />`;
+  return html`<header class=${cx('gtop', pen && 'is-pen', closure && 'gtop--closure')}>
     <div class="gtop__left">
       <${Button} variant="danger" size="lg" square=${true} icon="exit" onClick=${onExit} aria-label=${t('离开')} title=${t('离开 / 暂离')} class="gtop__exit tapx" />
       <div class="gtop__meta">
@@ -711,6 +717,8 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
       </div>
     </div>
 
+    ${closure ? html`<${ClosureHudCenter} phase=${phase} roundText=${roundText} lpEl=${lpEl} capsule=${capsuleEl} hud=${hud} btn=${btn}
+      noChk=${closureNoChk(phase)} onLeft=${onLeft} onRight=${onRight} />` : html`
     <div class=${cx('gtop__center', (isCombatPhase(phase) || phase === PHASE.SETTLE) && 'is-nochk')}>
       <span class="gtop__frame gtop__frame--l">
         <${Tooltip} text=${btn.left.tip} placement="bottom">
@@ -745,21 +753,23 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
             chev=${btn.right.grey ? null : '▶▶'} disabled=${btn.right.grey && !pen} onClick=${onRight} testid="check-enemy" />
         <//>
       </span>
-    </div>
+    </div>`}
 
     <div class="gtop__right">
       ${pub?.isInfinite ? html`
         <${InfiniteSpeedToggle} speed=${pub.speedPref || 1} onSpeed=${onCombatSpeed} />
       ` : null}
       <div class=${cx('gtop__clock', fx.kind === 'clash' && 'is-fx-clash')}>
-        ${fx.kind === 'clash' ? html`<${ClockChevrons} key=${`chev${fx.seq}`} />` : null}
-        ${frozenSecs != null
+        ${/* 作战开始的四枚箭头只在默认顶栏；closure 的 CRT 自己有 ▶▶ 过场（acClosureTv.js 的 go 态） */ null}
+        ${!closure && fx.kind === 'clash' ? html`<${ClockChevrons} key=${`chev${fx.seq}`} />` : null}
+        ${closure ? html`<${ClosureTv} phase=${phase} deadline=${pub?.deadline} total=${total ?? undefined} frozenSecs=${frozenSecs}
+          ready=${!!priv?.ready && showReady} />` : frozenSecs != null
           ? html`<${Countdown} seconds=${frozenSecs} total=${total ?? undefined} size="md" bars=${7} label="PAUSED" />`
           : html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="md" bars=${7} />`}
         ${pause && (pause.show || pause.paused) ? html`<${PauseButton} paused=${!!pause.paused} busy=${pause.busy} onToggle=${pause.onToggle} />` : null}
       </div>
       <${OvertimeWarning} ot=${ot} />
-      ${showReady ? html`<${ReadyToggle} priv=${priv} onToggle=${onReady} busy=${readyBusy} readyCount=${readyCount} total=${playerCount} />` : null}
+      ${showReady ? html`<${ReadyToggle} priv=${priv} onToggle=${onReady} busy=${readyBusy} readyCount=${readyCount} total=${playerCount} closure=${closure} />` : null}
     </div>
   </header>`;
 }

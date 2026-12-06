@@ -28,7 +28,10 @@ test('settings.regulationTheme: two options, defaults to initial, and junk never
 
 test('the skin is keyed on BOTH attributes: every styled rule needs data-season AND data-theme; zero bare :root', () => {
   const css = read(THEME_CSS);
-  const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  // `@keyframes` 内部的百分比步骤（`0%` / `50%` / `from` / `to`）是**动画关键帧**，不是选择器：它们只在
+  // `@keyframes` 块里出现，永远不可能匹配任何元素，也不会作用于盟约局。单独剥掉再判作用域。
+  const noKeyframes = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  const body = noKeyframes;
   const sels = [...body.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((x) => x && !x.startsWith('@'));
   const styled = sels.filter((x) => x !== '@font-face');
   assert.ok(styled.length > 0, 'the file has styled rules');
@@ -36,7 +39,13 @@ test('the skin is keyed on BOTH attributes: every styled rule needs data-season 
   assert.deepEqual(unscoped, [], 'no rule can match a 盟约 screen');
   assert.equal(sels.filter((x) => /^:root\b/.test(x)).length, 0, 'no bare :root override');
   // the theme's own custom properties, if any, are declared on a scoped selector, never on :root
-  assert.doesNotMatch(body, /:root\s*\{/);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /:root\s*\{/);
+  // the closure components' own classes (.gtopc / .ctv / .croom) are scoped too — never a bare selector
+  for (const own of ['.gtopc', '.ctv', '.cready']) {
+    const ownRules = styled.filter((x) => x.includes(own));
+    assert.ok(ownRules.length > 0, `${own} has rules in the sheet`);
+    for (const s of ownRules) assert.match(s, /data-season="act3autochess"\]\[data-theme="ac_s_closur"\]/, `${own} rule is scoped: ${s.slice(0, 80)}`);
+  }
 });
 
 test('every url() in the theme points at an art file that exists, and the fonts stay out of fonts.css', () => {
@@ -108,8 +117,10 @@ test('initial applies no art: with no data-theme the theme sheet matches nothing
   // the sheet is linked from index.html, but nothing in it can apply without both attributes
   assert.match(read('public/index.html'), /<link rel="stylesheet" href="\/css\/screens\/regulation-theme\.css" \/>/);
   const css = read(THEME_CSS);
-  // no rule keys on data-season alone (that would paint a 规程 screen even on initial)
-  const sels = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())
+  // no rule keys on data-season alone (that would paint a 规程 screen even on initial);
+  // `@keyframes` 步骤（0% / 50% / from / to）不是选择器，先剥掉
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  const sels = [...body.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())
     .filter((x) => x && x !== '@font-face' && !x.startsWith('@'));
   for (const s of sels) {
     assert.match(s, /data-theme="ac_s_closur"/, `initial (no data-theme) never matches: ${s}`);

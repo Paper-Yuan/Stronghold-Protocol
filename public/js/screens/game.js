@@ -2190,7 +2190,7 @@ function MatchScreen() {
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}
         pen=${pen} penAvail=${penAvail} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt}
         pause=${canPause || paused ? { show: canPause, paused, busy: pauseBusy, onToggle: () => togglePause(!paused) } : null}
-        live=${liveLpNow} spectator=${spectator}
+        live=${liveLpNow} spectator=${spectator} closure=${gmClosure}
         spectators=${specFacts.list} myId=${myId} isHost=${specFacts.isHost} onRemoveSpectator=${removeSpectator} room=${modRoom}
         onCombatSpeed=${(speed) => actions.combatSpeed(speed)}
         modeEntry=${forgeInfo || jibianShown ? html`<${ModeToolsButton} forge=${forgeInfo ? forgeInfo.count : 0}
