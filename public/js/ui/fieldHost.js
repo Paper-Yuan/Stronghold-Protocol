@@ -248,7 +248,17 @@ export async function mountFieldView(host, { signal } = {}) {
         opts.assets = am.assets;
         seedAssets(am.assets);
       }
-      const mod = await withTimeout(import('../render/app.js'), LOAD_TIMEOUT_MS, 'render engine import', controller.signal);
+      // 规程版本（act3autochess@V3_1_1）走 iso 的 render-guicheng 引擎；四个盟约版本一字不动，仍走本仓自己的
+      // 渲染引擎（task-9 阶段 1）。门控读**本页已载入数据自己的版本**（data/config.json 的 `version.id`；data.js
+      // 载入的就是房间/大厅那一份）。判定**内联**而不 import ui/regulation.js：本模块每个对局都要加载，加模块级
+      // 依赖会让盟约局的模块图多一项（test/ui/fieldHost-lifecycle.test.js 的 fixture 只剥离 import、不提供这些符号）。
+      // 缺 `version`（第二期下半的 config 没有这个键）或 family 不是 regulation → false → 本仓引擎。
+      const cfg = data.get('config');
+      const regEngine = typeof cfg?.version?.id === 'string' && cfg.version.family === 'regulation';
+      const mod = await withTimeout(
+        regEngine ? import('../render-guicheng/app.js') : import('../render/app.js'),
+        LOAD_TIMEOUT_MS, 'render engine import', controller.signal,
+      );
       checkActive(controller.signal);
       if (typeof mod?.createFieldView !== 'function') throw new Error('createFieldView missing');
       // A factory that ignores cancellation still belongs to this attempt when it eventually returns.

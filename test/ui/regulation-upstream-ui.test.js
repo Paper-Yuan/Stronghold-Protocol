@@ -14,7 +14,13 @@ import { seasonOf } from '../../public/js/versions.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
-const head = (p) => execFileSync('git', ['cat-file', 'blob', `HEAD:${p}`], { cwd: ROOT, maxBuffer: 1e8, encoding: 'utf8' });
+/**
+ * The tree this build's own files are compared against: the **merge base** (f07b89650, pre-0.4.2), NOT HEAD — the
+ * stage-A checkpoint cd40c5082 committed these very files, so a HEAD comparison would see this build's own work and
+ * report it as a collision.
+ */
+const BASE = 'f07b89650';
+const head = (p) => execFileSync('git', ['cat-file', 'blob', `${BASE}:${p}`], { cwd: ROOT, maxBuffer: 1e8, encoding: 'utf8' });
 const tag = (p) => execFileSync('git', ['cat-file', 'blob', `v0.4.2:${p}`], { cwd: ROOT, maxBuffer: 1e8, encoding: 'utf8' });
 const LOBBY = 'public/js/screens/lobby.js';
 const CSS = 'public/css/screens/lobby.css';
@@ -56,13 +62,17 @@ test('settings.classicUi: added without touching a pre-existing key; default OFF
   assert.equal(sanitizeSettings({ classicUi: true }).classicUi, true, 'only an explicit true turns it on');
   assert.equal(sanitizeSettings({ classicUi: 'yes' }).classicUi, false, 'junk stays off');
   assert.equal(sanitizeSettings({ classicUi: false }).classicUi, false);
-  // additive: no key of DEFAULT_SETTINGS was removed, and every pre-existing one keeps its value
+  // additive: stage A only ever ADDED classicUi. The baseline is the stage-A parent commit (435622ef8) — the checkpoint
+  // cd40c5082 committed these very files, so HEAD already contains them, and the merge base f07b89650 predates this
+  // build's own compatMode / uiSkin keys.
   const def = (src) => src.slice(src.indexOf('export const DEFAULT_SETTINGS'), src.indexOf('\n', src.indexOf('export const DEFAULT_SETTINGS')));
   const pairs = (line) => [...line.matchAll(/(\w+): ([^,}]+)/g)].map((m) => `${m[1]}: ${m[2].trim()}`);
-  const before = pairs(def(head(SETTINGS)));
+  const before = pairs(def(execFileSync('git', ['cat-file', 'blob', '435622ef8:public/js/ui/gameLogic/settings.js'], { cwd: ROOT, maxBuffer: 1e8, encoding: 'utf8' })));
   const after = pairs(def(read(SETTINGS)));
-  assert.deepEqual(after.filter((p) => !before.includes(p)), ['classicUi: false'], 'exactly one key added');
+  // every key the pre-stage-A tree had keeps its exact value
   for (const p of before) assert.ok(after.includes(p), `pre-existing key unchanged: ${p}`);
+  // and stage A introduces exactly one new key, defaulting to false
+  assert.deepEqual(after.filter((p) => !before.includes(p)), ['classicUi: false'], 'exactly one key added by stage A');
   // and the sanitizer's behaviour for the other keys is untouched: the same input yields the same object minus classicUi
   const probe = { bgm: 0.3, textSize: 'lg', quality: 'ultra', uiSkin: 'crimson-troupe', otherSkins: false };
   const a = sanitizeSettings(probe), b = sanitizeSettings(probe);
