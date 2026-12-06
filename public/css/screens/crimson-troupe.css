@@ -26,8 +26,24 @@ body[data-ui-skin="crimson-troupe"] {
   --sk-veil: rgba(6,2,5,.88);
   --sk-field-dim: rgba(4,1,3,.58);
   --sk-corner: .08rem;
-  --sk-glow: 0 0 .22rem rgba(126,22,40,.18);
-  --sk-motion: 200ms ease-out;
+  /* 两色光晕（借鉴 closure 的「内圈主色细光 + 外圈异色晕」：`0 0 0 1px <主色>, 0 0 8px <副色>`，
+     见 tmp/iso-server/public/js/ui-themes/20261112-r1/closure/css/screens/ac-theme-closure.css）。
+     外圈不再用我方原来的深玫瑰，而是 IS2「傀影与猩红孤钻」官方主题图里最亮的那档暖红 #AB2A24
+     ——同一族红，但更暖，在深红台面上更能「透」出来。
+     取样出处（PRTS 主题图，2026-12-06 只读参考，图片不入库、已删除）：把 800×256 的主题图按
+     6 bit/通道量化后，暖色桶（R>G>B、饱和度 > .35）里 #AB2A24 占 1.74%，仅次于 #7C2C1D 的 2.67%，
+     第三名 #812D1E 2.03%；整体众数是棕黑 #1D140D / #19110D / #211811。
+     也就是说官方这张图的红是砖红 / 朱红而不是我方原来的玫瑰红 #8f2038。 */
+  --sk-spark: #ab2a24;
+  --sk-glow: 0 0 .22rem rgba(171,42,36,.2), 0 0 .06rem rgba(232,201,126,.1);
+  --sk-halo-num: 0 0 .05rem rgba(232,201,126,.36), 0 0 .14rem rgba(171,42,36,.32);
+  /* 暖黑凹槽：IS2 主题图的暗部不是冷紫黑而是棕黑（上面取样的众数 #1D140D / #19110D / #211811，
+     这里取三者之间偏暗的一档）。键帽这类「凹进去」的小台面用它，比纯黑更贴红丝绒；只换底色，不动尺寸。 */
+  --sk-well: #140c09;
+  /* 动效曲线：closure 的入场曲线 cubic-bezier(.2,.8,.3,1)（260ms 用它；起步更快、落点更稳，
+     比我方原来的 ease-out 更像幕布落下）。只换曲线，不改时长，也不改任何终态。 */
+  --sk-ease: cubic-bezier(.2,.8,.3,1);
+  --sk-motion: 200ms var(--sk-ease);
   --sk-tex-panel: repeating-linear-gradient(112deg, rgba(242,227,196,.018) 0 1px, transparent 1px 5px);
   --sk-motif-a: radial-gradient(circle at 1px 50%, rgba(200,162,74,.52) .8px, transparent 1.3px) 0 0 / .06rem 1px repeat-x;
   background: var(--sk-bg-0);
@@ -270,9 +286,13 @@ body[data-ui-skin="crimson-troupe"] .bslot .bond__core {
   background: radial-gradient(circle at 44% 28%, #541328, #210813 70%, #10050b);
   box-shadow: inset 0 0 0 1px var(--sk-line), inset 0 0 0 .04rem rgba(9,5,7,.86), 0 .02rem .08rem rgba(0,0,0,.62);
 }
+/* 激活圆盘的亮 / 暗两档拉开（借鉴 closure 盟约圆盘：未激活无光、激活是 `1.5px 主色 + 副色外光`）。
+   我方原来激活档只比未激活多一道金圈，外光仍是深玫瑰；这里把外光换成 IS2 暖红 --sk-spark，
+   并让未激活档收掉外投影——两档的「亮 / 暗」差因此更大，一眼能分出哪条盟约已激活。
+   只改 box-shadow / background 的色值，圆盘的宽高、边框宽度与命中区不动。 */
 body[data-ui-skin="crimson-troupe"] .bslot .bond.is-active .bond__core {
   background: radial-gradient(circle at 44% 28%, #a12b47, #64142b 54%, #2a0a16 100%);
-  box-shadow: inset 0 0 0 1px rgba(232,201,126,.64), inset 0 0 0 .04rem rgba(26,6,14,.72), 0 0 .16rem rgba(143,32,56,.32);
+  box-shadow: inset 0 0 0 1px rgba(232,201,126,.64), inset 0 0 0 .04rem rgba(26,6,14,.72), 0 0 .16rem rgba(171,42,36,.36);
 }
 body[data-ui-skin="crimson-troupe"] .bslot .bond__icon { filter: brightness(0) invert(.9) sepia(.22) opacity(.82); }
 body[data-ui-skin="crimson-troupe"] .bslot .bond.is-active .bond__icon { filter: brightness(0) invert(.94) sepia(.26) opacity(.92); }
@@ -316,9 +336,12 @@ body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn::before {
 body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn .toolbtn__img {
   filter: grayscale(1) sepia(.66) saturate(1.85) brightness(1.12) drop-shadow(0 .01rem .03rem rgba(0,0,0,.6));
 }
-/* 键帽：墨底、金框、骨纸字，和右侧价签同一种印刷语言 */
+/* 键帽：墨底、金框、骨纸字，和右侧价签同一种印刷语言。
+   墨底改用 IS2 主题图暗部的棕黑（--sk-well），并补一道 1px 内凹影：closure 的键帽/价签都是
+   「外亮内暗」的层级（外框亮色 + 内侧压暗），我方原来只有金框没有内凹，读起来是一片平色。 */
 body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn kbd {
-  color: var(--sk-bone-dim); border-color: rgba(200,162,74,.42); background: rgba(0,0,0,.34);
+  color: var(--sk-bone-dim); border-color: rgba(200,162,74,.42); background: var(--sk-well);
+  box-shadow: inset 0 1px .04rem rgba(0,0,0,.5), inset 0 -1px 0 rgba(232,201,126,.1);
 }
 /* 免费票根：薄荷底换成古金票面，字形仍是纸墨 */
 body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn__free { background: var(--sk-metal); color: var(--sk-paper-ink); }
@@ -539,7 +562,8 @@ body[data-ui-skin="crimson-troupe"] .bpop__head::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: -.1rem; height: 1px; pointer-events: none;
   background: linear-gradient(90deg, rgba(200,162,74,.55), rgba(200,162,74,.1) 68%, transparent);
 }
-/* 演员圆盘：未激活是暗酒红台面，激活是绯红丝绒 + 古金圈。 */
+/* 演员圆盘：未激活是暗酒红台面，激活是绯红丝绒 + 古金圈。
+   激活档的外光与顶部盟约圆盘统一换成 IS2 暖红 --sk-spark（同一档「已激活」的读法）；只换色值。 */
 body[data-ui-skin="crimson-troupe"] .bpop__disc {
   background: radial-gradient(circle at 44% 28%, #4a1024, #1a0710 78%);
   border-color: var(--sk-line);
@@ -548,7 +572,7 @@ body[data-ui-skin="crimson-troupe"] .bpop__disc .bglyph img { filter: brightness
 body[data-ui-skin="crimson-troupe"] .bpop__disc.is-active {
   background: radial-gradient(circle at 44% 28%, #a12b47, #64142b 56%, #2a0a16 100%);
   border-color: var(--sk-metal);
-  box-shadow: inset 0 0 0 1px rgba(26,6,14,.62), 0 0 .24rem rgba(143,32,56,.5);
+  box-shadow: inset 0 0 0 1px rgba(26,6,14,.62), 0 0 .24rem rgba(171,42,36,.5);
 }
 body[data-ui-skin="crimson-troupe"] .bpop__disc.is-active .bglyph img { filter: brightness(0) invert(.94) sepia(.26); }
 body[data-ui-skin="crimson-troupe"] .bpop__name { color: var(--sk-ink); }
@@ -622,6 +646,10 @@ body[data-ui-skin="crimson-troupe"] .funds__hex::before { box-shadow: inset 0 0 
 body[data-ui-skin="crimson-troupe"] .funds__coin,
 body[data-ui-skin="crimson-troupe"] .coin-glyph { fill: var(--sk-metal); }
 body[data-ui-skin="crimson-troupe"] .funds__num { color: var(--sk-ink); }
+/* 数字的双色光晕（借鉴 closure 资金数 `text-shadow: 0 0 6px #59F3FE55, 0 0 10px <异色>`：
+   内圈主色 + 外圈异色，让数字像被自己的台面照亮）。我方内圈走古金、外圈走 IS2 暖红 --sk-spark，
+   仍是「金线做强调」那套母题；只在 text-shadow 上叠一层，数字的字号、字重、位置一个都不动。 */
+body[data-ui-skin="crimson-troupe"] :is(.funds__num,.shopbar-tab__funds b) { text-shadow: var(--sk-halo-num); }
 body[data-ui-skin="crimson-troupe"] :is(.funds__label,.funds__collapse) { color: var(--sk-ink-dim); }
 body[data-ui-skin="crimson-troupe"] .funds__collapse { border-color: var(--sk-line); }
 body[data-ui-skin="crimson-troupe"] .shopbar-tab { background: var(--sk-glass); border-color: var(--sk-line); border-top-color: var(--sk-line-2); }
@@ -644,9 +672,12 @@ body[data-ui-skin="crimson-troupe"] .countdown .seg--mint {
 body[data-ui-skin="crimson-troupe"] .countdown__label { color: var(--sk-ink-dim); }
 body[data-ui-skin="crimson-troupe"] .gtop__clock .micro { color: var(--sk-ink-dim); }
 body[data-ui-skin="crimson-troupe"] .countdown__gauge i { background: rgba(143,32,56,.24); }
+/* 量表亮格：closure 的亮格带一圈同色外光（`0 0 .05rem rgba(主色,.55)`），并把暗格压到 14% 透明度
+   让「亮 / 暗」两档拉开。我方原来暗格 24%、亮格单色光——这里只把亮格的光晕改成内外两层
+   （内圈亮色 + 外圈暖红），暗格不动：几何上量表仍是那 N 个 12% 高的格子。 */
 body[data-ui-skin="crimson-troupe"] .countdown__gauge i.on {
   background: #cf3b55;
-  box-shadow: 0 0 6px rgba(207,59,85,.5);
+  box-shadow: 0 0 6px rgba(207,59,85,.5), 0 0 .05rem rgba(232,201,126,.3);
 }
 
 /* L1 · 右侧标记（生效中的效果）= 后台提示牌：绯红台面、古金细边、暖化图标。
@@ -667,6 +698,18 @@ body[data-ui-skin="crimson-troupe"] .gm__effects .effect img {
 }
 body[data-ui-skin="crimson-troupe"] .gm__effects .effect--band img {
   filter: hue-rotate(225deg) saturate(.58) brightness(.88);
+}
+/* 标记牌的描边层级（借鉴 closure 盟约圆盘 `0 0 0 1px <主色> , 0 0 8px <副色>` 的两档写法）：
+   原来只有一道 1px 边色，这里加一圈内高光，让「一张小牌」的边缘有受光面；
+   box-shadow 不占布局，rect 一个像素都不动。 */
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect {
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.12), inset 0 -1px 0 rgba(0,0,0,.34);
+}
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect--band {
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.12), inset 0 -1px 0 rgba(0,0,0,.34), 0 0 .1rem rgba(171,42,36,.28);
+}
+body[data-ui-skin="crimson-troupe"] .gm__effects .effect--team {
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.12), inset 0 -1px 0 rgba(0,0,0,.34), 0 0 .1rem rgba(200,162,74,.24);
 }
 body[data-ui-skin="crimson-troupe"] .gm__effects .effect__n {
   background: var(--sk-metal);
