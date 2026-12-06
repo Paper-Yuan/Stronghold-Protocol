@@ -127,6 +127,20 @@ export function clearSkin(charId) {
 /** This browser's choice for one operator, or null. */
 export const skinFor = (charId) => (str(charId) ? (skinsStore.get()[SKINS_KEY] || {})[charId] || null : null);
 
+/**
+ * The skin choice a shop / detail **card** should draw with: normal and promoted copies share the base chess's choice.
+ * (UI 移植 B 阶段：iso initial `ui/shopBar.js` 的 `portraitSkinFor(chess, entries)` —— **适配不照搬**：iso 的 store 形状是
+ * `entries`，本仓是 `skinsStore.get()[SKINS_KEY]`，所以这里按本仓的键取，调用方传 `skinsStore.get()[SKINS_KEY]`。)
+ * @param {any} chess chess.json record
+ * @param {Record<string, string>|null|undefined} entries 本仓 `skinsStore.get()[SKINS_KEY]`（charId → skinId）
+ * @returns {string|null}
+ */
+export function portraitSkinFor(chess, entries) {
+  if (!chess || !entries) return null;
+  const id = chess.baseId || (chess.isGolden ? chess.chessId?.replace(/_b$/, '_a') : chess.chessId);
+  return entries[chess.charId] || entries[id] || entries[chess.chessId] || null;
+}
+
 // ---- the catalogue (the composed asset manifest) --------------------------------------------------------------
 
 /**

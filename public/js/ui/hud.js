@@ -247,6 +247,17 @@ export function SpectatorPill({ spectators, myId, isHost, onRemove }) {
 }
 
 /**
+ * 作战开始's clock (the footage, video 8:31.1–8:33.6; UI 移植 B 阶段并入 iso initial): the countdown gives way to four
+ * countdown_arrow chevrons lit left to right, then the clock is empty until the scene is over
+ * (css/screens/official-pages.css section 31).
+ */
+function ClockChevrons() {
+  return html`<span class="gclock-chev" aria-hidden="true">
+    ${[0, 1, 2, 3].map((i) => html`<i key=${i} class="gclock-chev__a" style=${`--i:${i}`}><${Sprite} k="prepReady/countdown_arrow" /></i>`)}
+  </span>`;
+}
+
+/**
  * Phase capsule: prep label, kills n/m (combat/unite), kills + boss HP bar (boss rounds).
  * @param {{ pub:any, hud:any }} props
  */
@@ -257,9 +268,17 @@ export function PhaseCapsule({ pub, hud, miss = null }) {
     // server's b.pool, or the server's 20 Hz stream); m.public.bossHp refreshes at ~1 Hz and lags the leader's death
     const boss = hud?.boss || pub.bossHp || null;
     const frac = bossFrac(boss);
+    // 合约双领袖（UI 移植 B 阶段并入 iso initial）：两根血条时画 `.bossbars`，各自一行。
+    const parts = pub?.bossHp?.parts || boss?.parts;
+    if (Array.isArray(parts) && parts.length > 1) {
+      return html`<div class="capsule capsule--boss" role="status" aria-label=${t('合约双领袖生命')}><span class="bossbars">${parts.map((p, i) => {
+        const f = bossFrac(p);
+        return html`<div class="bossbar" title=${`${t('领袖')} ${i + 1}：${fmtNum(p.hp)} / ${fmtNum(p.max)}`}><div class="bossbar__fill" style=${`width:${(f ?? 1) * 100}%`}></div><span class="bossbar__txt num">${i + 1} · ${f == null ? '--' : bossPctText(f)}</span></div>`;
+      })}</span></div>`;
+    }
     return html`<div class="capsule capsule--boss" role="status">
       <${Sprite} k="hudPanel/icon_boss" class="capsule__icon" fallback=${html`<${GIcon} name="skull" class="capsule__icon" />`} />
-      ${hud?.total != null ? html`<span class="capsule__kills num"><b>${hud.resolved ?? hud.killed ?? 0}</b>/${hud.total}</span>` : null}
+      ${hud?.total != null ? html`<span class="capsule__kills num"><b key=${hud.resolved ?? hud.killed ?? 0}>${hud.resolved ?? hud.killed ?? 0}</b>/${hud.total}</span>` : null}
       <div class="bossbar" title=${boss ? `${fmtNum(boss.hp)} / ${fmtNum(boss.max)}` : t('敌方领袖')}>
         <div class="bossbar__fill" style=${`width:${frac == null ? 100 : frac * 100}%`}></div>
         <span class="bossbar__txt num">${frac == null ? t('敌方领袖') : bossPctText(frac)}</span>
@@ -691,7 +710,7 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
       </div>
     </div>
 
-    <div class="gtop__center">
+    <div class=${cx('gtop__center', (isCombatPhase(phase) || phase === PHASE.SETTLE) && 'is-nochk')}>
       <span class="gtop__frame gtop__frame--l">
         <${Tooltip} text=${btn.left.tip} placement="bottom">
           <${CheckBtn} sprite=${btn.left.sprite} cls=${cx('gtop__iconbtn', btn.left.back && 'is-back')} label=${btn.left.label}
@@ -731,10 +750,11 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
       ${pub?.isInfinite ? html`
         <${InfiniteSpeedToggle} speed=${pub.speedPref || 1} onSpeed=${onCombatSpeed} />
       ` : null}
-      <div class="gtop__clock">
+      <div class=${cx('gtop__clock', fx.kind === 'clash' && 'is-fx-clash')}>
+        ${fx.kind === 'clash' ? html`<${ClockChevrons} key=${`chev${fx.seq}`} />` : null}
         ${frozenSecs != null
-          ? html`<${Countdown} seconds=${frozenSecs} total=${total ?? undefined} size="md" label="PAUSED" />`
-          : html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="md" />`}
+          ? html`<${Countdown} seconds=${frozenSecs} total=${total ?? undefined} size="md" bars=${7} label="PAUSED" />`
+          : html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="md" bars=${7} />`}
         ${pause && (pause.show || pause.paused) ? html`<${PauseButton} paused=${!!pause.paused} busy=${pause.busy} onToggle=${pause.onToggle} />` : null}
       </div>
       <${OvertimeWarning} ot=${ot} />
