@@ -1,0 +1,58 @@
+// 画布商店骨架（task-9 阶段 2）：门控、素材回落、以及「绝不与 DOM 商店同时渲染两套」。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SHOP_ART, shouldUseCanvasShop, frameSrcFor } from '../../public/js/ui/canvasShop.js';
+import { seasonOf } from '../../public/js/versions.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
+
+test('the canvas shop is gated on BOTH the 规程 version and the closure skin', () => {
+  assert.equal(shouldUseCanvasShop({ season: 'act3autochess', theme: 'ac_s_closur' }), true);
+  // initial: the unskinned default, no art at all
+  assert.equal(shouldUseCanvasShop({ season: 'act3autochess', theme: null }), false);
+  assert.equal(shouldUseCanvasShop({ season: 'act3autochess' }), false);
+  // a 盟约 match, even with the skin selected in settings
+  for (const id of ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1']) {
+    assert.equal(shouldUseCanvasShop({ season: seasonOf(id), theme: 'ac_s_closur' }), false, id);
+  }
+  assert.equal(shouldUseCanvasShop({ season: null, theme: 'ac_s_closur' }), false);
+  assert.equal(shouldUseCanvasShop({}), false);
+  assert.equal(shouldUseCanvasShop(), false);
+});
+
+test('the frame is chosen by tier, and every art file the shop names exists', () => {
+  assert.equal(frameSrcFor(1), SHOP_ART.frame);
+  assert.equal(frameSrcFor(4), SHOP_ART.frame);
+  assert.equal(frameSrcFor(5), SHOP_ART.frameT5);
+  assert.equal(frameSrcFor(6), SHOP_ART.frameT6);
+  assert.equal(frameSrcFor(7), SHOP_ART.frameT6, 'above t6 keeps the t6 frame');
+  for (const [k, url] of Object.entries(SHOP_ART)) {
+    assert.ok(url.startsWith('/closure-shop-revision/img/'), `${k} comes from the shop revision: ${url}`);
+    assert.ok(existsSync(path.join(ROOT, 'public', url.slice(1))), `${k} exists on disk: ${url}`);
+  }
+});
+
+test('no art → no canvas shop: the loader reports null and the caller falls back to the DOM shop', () => {
+  const src = read('public/js/ui/canvasShop.js');
+  // a failed image resolves to null rather than rejecting, and any missing piece drops the whole layer
+  assert.match(src, /img\.onerror = \(\) => resolve\(null\);/, 'a failed image never throws');
+  assert.match(src, /if \(imgs\.some\(\(i\) => !i\)\) return null;/, 'one missing texture → the whole layer is off');
+  // the module draws ONLY a material layer: it never builds shop DOM, so it cannot render a second shop
+  assert.doesNotMatch(src, /class=.?shopbar/, 'the module never renders its own shop DOM');
+  assert.doesNotMatch(src, /createElement\(['"](?:section|div|button)['"]\)/, 'no DOM shop is constructed here');
+  // and it touches no geometry: only drawImage calls
+  const draws = [...src.matchAll(/ctx\.drawImage\(/g)].length;
+  assert.ok(draws >= 2, `the layer only paints textures (${draws} drawImage calls)`);
+});
+
+test('the shop never renders twice: the DOM shop stays the only shop, the canvas is its material layer', () => {
+  // game.js still mounts exactly one ShopBar; the canvas layer is not a second shop
+  const game = read('public/js/screens/game.js');
+  const mounts = (game.match(/<\$\{ShopBar\}/g) || []).length;
+  assert.equal(mounts, 1, 'exactly one shop component is mounted');
+  assert.doesNotMatch(game, /<\$\{CanvasShop\}/, 'the canvas layer is not mounted as a shop');
+});
