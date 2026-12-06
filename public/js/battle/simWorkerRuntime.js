@@ -20,6 +20,8 @@ export function createSimWorker({ loadSim, prepareScripts = browserScripts } = {
         sharedBoss: b.sharedBoss ? { cum: b.sharedBoss.cum, byPlayer: { ...b.sharedBoss.byPlayer } } : null },
       meta: b.fieldMeta(), players: Object.fromEntries(pids.map(id => [id, { bonds: b.getPlayer(id)?.bonds }])),
       ops: Object.fromEntries(pids.map(id => [id, host.ownerOps(id)])), meter: { lp: host.meter.lp },
+      // 临时盟约层显示数据（与 InPageSimHost.tempLayersSnapshot 同源）：包内带的是**副本**，调用方改返回值动不到工人线程内部状态。
+      tempLayers: host.tempLayersSnapshot(),
       progress: host.progress(), left: host.spec.kind === 'unite' ? host.uniteLeft() : null,
       result: b.finished ? host.compactResult({ bossLike: ['boss', 'hidden'].includes(host.spec.kind), battleId: host.spec.battleId }) : null,
     };

@@ -55,6 +55,12 @@ export class InPageSimHost {
   }
   syncPool(hp, acked) { this.battle?.sharedBoss?.sync?.(hp, acked); }
   forceEnd(reason) { this.battle?.forceEnd(reason); }
+  /**
+   * Detached display snapshot of the temporary bond layers (`{ [playerId]: { [bondId]: layers } }`), including boss
+   * gains and the frozen unite carry — the Battle's own `tempLayersSnapshot()` (server/sim/battle/economy.js).
+   * A stopped host has no battle and reports nothing.
+   */
+  tempLayersSnapshot() { return this.battle?.tempLayersSnapshot?.() || {}; }
   stop() { this.battle = null; }
 }
 
@@ -150,6 +156,15 @@ export class WorkerSimHost {
     return this.statsCache.get(id) || null;
   }
   ownerOps(pid) { return this.packet?.ops?.[pid] || []; }
+  /**
+   * The worker's temporary bond layer display data, detached: the packet carries a copy and this returns a fresh copy of
+   * it, so a caller that edits the result cannot reach the packet this host keeps. A stopped host reports nothing.
+   */
+  tempLayersSnapshot() {
+    const src = this.packet?.tempLayers;
+    if (!src || typeof src !== 'object') return {};
+    return Object.fromEntries(Object.entries(src).map(([pid, layers]) => [pid, { ...(layers || {}) }]));
+  }
   syncPool(hp, acked) { return this.rpc('syncPool', [hp, acked]).catch(() => {}); }
   async forceEnd(reason) { this.accept(await this.rpc('forceEnd', [reason])); }
   stop(err = failure('PLUGIN_WORKER_STOPPED', 'simulation worker stopped')) {
