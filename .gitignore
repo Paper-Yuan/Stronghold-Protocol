@@ -101,3 +101,29 @@ _annbuild/*-before/
 _annbuild/golden-backup-*/
 _annbuild/assets-head.json
 
+# --- community art pack (2026-12-06, 广州2 素材, LOCAL-ART.txt) --------------------------------------
+# Game art, third-party works, per-machine metadata. Unzip the pack into the repo root (merge public/
+# and data/); none of it is ever committed. public/assets, public/fonts and .cache are ignored above.
+# public/js from the pack is NOT installed (it is the community client build, not ours).
+/public/ui-art-*/
+/public/act3autochess-v3_1-*/
+/public/guicheng-*/
+/public/talulah-oxi*/
+/public/diy-operators-*/
+/public/diy-content-*/
+/public/custom-audio/
+/public/battle-audio/
+/public/sfx/
+/public/optional-art/
+/public/closure-shop-revision/
+/public/img/
+/public/fonts-ark/
+/public/art/equipment/
+/public/crisis/
+data/skill-icons/
+data/local-*.json
+data/skin-fx-*.json
+data/skin-fx-shards-*/
+local-art-files.json
+
+
