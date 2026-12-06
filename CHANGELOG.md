@@ -1,3 +1,15 @@
+## 0.4.2 — 2026-12-06 (0.4.2-Yuan，合并上游 v0.4.0–v0.4.2，规程完整接入)
+
+**单次正向合并上游 `v0.4.2`（0.4.0–0.4.2 共 1016 提交 / 1372 文件）**，并把我方规程版本从休眠改为完整接入：
+
+- **引擎/规则/人机/工具链/测试基建取上游**：`server/sim`、`server/match`、`shared/*`、`tools/*`；协议 additive，`p2p.*` 不取；`shared/versions.js` 登记 `act3autochess@V3_1_1`，大厅默认仍是第二期下半。
+- **界面**：盟约四期沿用我方一代界面（上游规程界面代不整站替换）；规程版本有自己的规程大厅、确认本局信息（核心盟约二选一）、选择自编、对局 HUD 与策略指令链界面，按 `data-season` 作用域生效。
+- **数据**：`data/versions/act3autochess-v3_1_1/`（18 JSON，pin `9a712102`，chess 312 / visible 142 / bonds 26 / bands 61）；`data/card-roster.json` 扩到 253 干员 / 5 时期（零删除）；盟约四期 `data/**` 逐字节不变。
+- **补回合并漏接**：莫菲丝 kit `server/sim/content/kits/ops/op-morphs.js`；`PlayerState.setSkins` 覆盖、`views.js` 重复 `skins` 键、`tools/plugin.mjs` 跨插件检查。
+- **超限口径**：超限只在盟约四期；`tools/build-data.mjs` 的 `OURS_PLAY_SETS` 让规程构建不含我方湮灭/炸惊/超限产物。
+- **版本号**：`0.4.2-Yuan`（`package.json`、`shared/constants.js`、`package-lock.json`、`android` versionName/versionCode 402、README/CHANGELOG）。
+- **已知偏差**：本机 gamedata 仍为 2.7.81（部分模组数据按具名缺口登记）；act3 美术声明待官方素材索引；`act3autochess@V3_1`（上半）暂未登记。
+
 ## 0.3.3 (2026-10-25) — 对齐上游 v0.3.3
 
 **合并上游 v0.3.3（712 提交）**，同时保留本地特性：

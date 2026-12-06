@@ -2,7 +2,7 @@
 
 《明日方舟》季节性自走棋塔防玩法「卫戍协议：盟约」的**非官方同人复刻**：浏览器即开即玩，单人或 1–4 人联机合作。
 
-![version](https://img.shields.io/badge/version-0.3.3--Yuan-2ea44f)
+![version](https://img.shields.io/badge/version-0.4.2--Yuan-2ea44f)
 ![license](https://img.shields.io/badge/code%20license-GPL--3.0--or--later-blue)
 ![node](https://img.shields.io/badge/node-22%20%7C%2024-339933)
 
@@ -37,8 +37,8 @@ English summary: [below](#english).
 
 - **独立模拟**（单人）与**同盟模拟**（1–4 人**合作**，没有 PvP；空位可以加 AI 队友）。
 - 服务器是一个 Node.js 程序，**战斗在各玩家的浏览器里模拟**（和官方一样），服务器只管经济与回合，一台低功耗小主机就能开服。
-- 当前版本 0.3.3-Yuan（0.3.3 的双端发行标记，`-Yuan` 是 semver 预发布标签，不是新的规则版本）：0.3.2 的热修复，修正第一期商店装备空栏与跨版本装备图标缓存；第一期上／下半也允许满整备区互换（维护者决定的有意偏差）。默认仍提供四个官方版本，详见 [CHANGELOG.md](CHANGELOG.md)。
-- 本轮已合并上游 v0.4.0–v0.4.2 的引擎、规则、人机、工具链与测试基建（共 1016 个提交）。**界面仍是我方一代**，**规程（act3autochess）暂不登记、暂不生成数据**，大厅默认仍是第二期下半；版本号保持 0.3.3-Yuan。
+- 当前版本 0.4.2-Yuan（在上游 v0.4.0–v0.4.2 引擎之上发布的双端发行标记，`-Yuan` 是 semver 预发布标签）：合并上游 0.4.x 的引擎、规则、人机、工具链与测试基建（共 1016 个提交），并完整接入**规程·下半**（第三期下半 `act3autochess@V3_1_1`，作为可选版本；大厅默认仍是第二期下半）。详见 [CHANGELOG.md](CHANGELOG.md)。
+- **界面**：盟约四期沿用我方一代界面；规程版本有自己的规程大厅、确认本局信息、对局 HUD 与指令链界面（`data-season` 作用域，可回退经典界面）。版本号 0.4.2-Yuan。
 
 ## 功能一览
 

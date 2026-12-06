@@ -20,8 +20,8 @@ android {
         applicationId "com.paper.stronghold"
         minSdk 24
         targetSdk 34
-        versionCode 313
-        versionName "0.3.3-Yuan"
+        versionCode 402
+        versionName "0.4.2-Yuan"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
