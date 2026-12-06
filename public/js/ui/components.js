@@ -221,13 +221,15 @@ export function TierChip({ tier, golden = false, size = 'md', class: cls }) {
 
 /**
  * Bond disc: round glyph disc with segmented tier ring, stack count and name.
- * @param {{ name?: string, icon?: string, count?: number, layers?: number, tier?: number, maxTier?: number,
+ * @param {{ name?: string, icon?: string, count?: number, layers?: number, temporaryLayers?: number, tier?: number, maxTier?: number,
  *   active?: boolean, disabled?: boolean, layersDisabled?: boolean, size?: 'sm'|'md'|'lg', showName?: boolean,
- *   onClick?: Function, class?: string, title?: string }} props
+ *   onClick?: Function, class?: string, title?: string, board?: string }} props —
+ *   `board`（UI 移植 B 阶段并入 iso initial）: an original disc image (the event's `bond_board`, ui/bondStrip.js)
+ *   drawn instead of the segmented SVG ring; `temporaryLayers`: 临时层数 shown as an orange +N beside the stack.
  */
 export function BondDisc({
-  name = '', icon, count, layers, tier = 0, maxTier = 3, active = false, disabled = false, layersDisabled = false,
-  size = 'md', showName = true, onClick, class: cls, title,
+  name = '', icon, count, layers, temporaryLayers = 0, tier = 0, maxTier = 3, active = false, disabled = false, layersDisabled = false,
+  size = 'md', showName = true, onClick, class: cls, title, board = null,
 }) {
   // Remember which URL failed (a per-URL flag can't race a reset effect).
   const [badSrc, setBadSrc] = useState(null);
@@ -242,9 +244,10 @@ export function BondDisc({
   const glyph = (name || '?').trim().charAt(0) || '?';
   const Tag = onClick ? 'button' : 'div';
   return html`<${Tag} type=${onClick ? 'button' : undefined}
-      class=${cx('bond', `bond--${size}`, active && 'is-active', disabled && 'is-disabled', layersDisabled && 'is-frozen', onClick && 'is-clickable', cls)}
+      class=${cx('bond', `bond--${size}`, active && 'is-active', disabled && 'is-disabled', layersDisabled && 'is-frozen', onClick && 'is-clickable', board && 'has-board', cls)}
       onClick=${onClick} title=${title || name}>
     <span class="bond__disc">
+      ${board ? html`<img class="bond__board" src=${board} alt="" draggable=${false} aria-hidden="true" />` : null}
       <svg class="bond__ring" viewBox="-50 -50 100 100" aria-hidden="true">
         ${Array.from({ length: n }, (_, i) => html`<circle key=${i} r=${R}
           class=${i < filled ? 'on' : 'off'} stroke-dasharray=${`${seg} ${C - seg}`}
@@ -255,7 +258,8 @@ export function BondDisc({
           ? html`<img class="bond__icon" src=${icon} alt="" draggable=${false} onError=${() => setBadSrc(icon)} />`
           : html`<span class="bond__glyph">${glyph}</span>`}
       </span>
-      ${stack != null ? html`<span class="bond__count">${stack}</span>` : null}
+      ${stack != null ? html`<span class="bond__count">${stack}${temporaryLayers > 0
+    ? html`<b style="color:#ff9d45" title="临时层数">+${temporaryLayers}</b>` : null}</span>` : null}
       ${disabled ? html`<span class="bond__ban" aria-label=${t('禁用')}><${Icon} name="close" /></span>` : null}
     </span>
     ${showName && name ? html`<span class="bond__name">${name}</span>` : null}

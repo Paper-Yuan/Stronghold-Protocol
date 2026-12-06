@@ -127,6 +127,29 @@ export function BondScroller({ count, children }) {
 }
 
 /**
+ * The top bar's discs on the event's own art (round 11; UI 移植 B 阶段并入 iso initial):
+ * `bond_board/<N>_<k>.png` (77 × 77: grey `1_0`, full `1_1`, and the 2 / 3 / 4-segment rings with k lit) and the centre
+ * glyph `icon_<bondId>.png`. OUR binding of the states: N = the members the first tier needs (capped at 4), k = the
+ * members on the field toward it (scaled into 4 when it needs more), an active bond the full `N_N` disc; no member
+ * toward it `1_0`. The original's own rule is not in the packs.
+ * @param {number} count members on the field
+ * @param {number[]} thresholds the bond's tier thresholds
+ * @param {boolean} active
+ * @returns {string} the `<N>_<k>` file stem
+ */
+export function bondBoardKey(count, thresholds, active) {
+  const need = Math.max(1, Number(Array.isArray(thresholds) && thresholds.length ? thresholds[0] : 1) || 1);
+  const n = Math.min(4, need);
+  if (active) return `${n}_${n}`;
+  const have = Math.max(0, Number(count) || 0);
+  const k = Math.min(n - 1, need <= 4 ? have : Math.floor((have * 4) / need));
+  return n === 1 || k <= 0 ? '1_0' : `${n}_${k}`;
+}
+/** 绝对 URL 根（**懒算**：模块在 Node 里被单测 import 时没有 `location`，顶层 `new URL` 会直接抛）。 */
+const boardRoot = () => (globalThis.location?.origin || '') + '/ui-art-20261112-r1/img/official/hub/ac/battle/bond_board/';
+const boardUrl = (key) => `${boardRoot()}${key}.png`;
+
+/**
  * @param {{ bonds: any[], layersDisabled?: boolean, onOpen:(bondId:string)=>void, openId?: string|null,
  *   owner?: string|null }} props — owner: the watched teammate's name (null = your own bonds)
  */
@@ -142,29 +165,30 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
       aria-label=${owner ? t('{owner} 的盟约', { owner }) : t('我的盟约')} data-owner=${owner || null}>
     ${owner ? html`<${OwnerTag} owner=${owner} />` : null}
     ${shown.map((b) => {
-      const rec = getBond(b.bondId);
-      const th = Array.isArray(b.thresholds) && b.thresholds.length ? b.thresholds : rec?.thresholds || [];
-      if (b.off) {
-        // a bond the mode never activates, with members: the briefing's grey ✕ disc, no stack count, 本局禁用 under it
-        const name = rec?.name || b.bondId;
-        return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-off="1"
+    const rec = getBond(b.bondId);
+    const th = Array.isArray(b.thresholds) && b.thresholds.length ? b.thresholds : rec?.thresholds || [];
+    if (b.off) {
+      // a bond the mode never activates, with members: the briefing's grey ✕ disc, no stack count, 本局禁用 under it
+      const name = rec?.name || b.bondId;
+      return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-off="1"
             class=${cx('bslot', 'is-off', openId === b.bondId && 'is-open')}>
-          <${BondDisc} name=${name} icon=${bondIconUrl(m, b.bondId)} tier=${0} maxTier=${Math.max(1, th.length)} active=${false}
+          <${BondDisc} name=${name} icon=${bondIconUrl(m, b.bondId)} board=${boardUrl('1_0')} tier=${0} maxTier=${Math.max(1, th.length)} active=${false}
             disabled=${true} size="sm" showName=${true} layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
             title=${t('{tip} · {n} 名成员', { tip: briefingBondTip(name, 'off'), n: b.count ?? 0 })} />
           <span class="bslot__count bslot__off">${t('本局禁用')}</span>
         </div>`;
-      }
-      const next = nextThreshold(b.count ?? 0, th);
-      return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-harmony=${b.harmony > 0 ? b.harmony : null}
+    }
+    const next = nextThreshold(b.count ?? 0, th);
+    return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-harmony=${b.harmony > 0 ? b.harmony : null}
           class=${cx('bslot', b.active && 'is-active', openId === b.bondId && 'is-open')}>
-        <${BondDisc} name=${rec?.name || b.bondId} icon=${bondIconUrl(m, b.bondId)} layers=${rec?.noStack ? undefined : b.layers ?? 0}
+        <${BondDisc} name=${rec?.name || b.bondId} icon=${bondIconUrl(m, b.bondId)} board=${boardUrl(bondBoardKey(b.count, th, !!b.active))}
+          layers=${rec?.noStack ? undefined : Math.max(0, (b.layers ?? 0) - (b.tempLayers ?? 0))} temporaryLayers=${b.tempLayers ?? 0}
           tier=${b.tier ?? 0} maxTier=${Math.max(1, th.length)} active=${!!b.active} size="sm" showName=${true}
           layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
           title=${`${rec?.name || b.bondId} ${b.count ?? 0}/${next ?? th[th.length - 1] ?? '-'}${b.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: b.harmony }) : ''}`} />
         <span class=${cx('bslot__count', 'num', next == null && 'is-max')}>${b.count ?? 0}<small>/${next ?? th[th.length - 1] ?? '-'}</small></span>
       </div>`;
-    })}
+  })}
   </div>`;
   const content = html`<${BondScroller} count=${sorted.length}>${strip}<//>`;
   return layersDisabled ? html`<${Tooltip} text=${t('层数叠加已禁用')} placement="bottom">${content}<//>` : content;
