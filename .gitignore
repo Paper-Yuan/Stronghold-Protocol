@@ -131,3 +131,4 @@ local-art-files.json
 /public/data/local-*.json
 /public/data/skin-fx-*/
 /public/data/skill-icons/
+/public/data/skin-fx-*.json
