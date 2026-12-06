@@ -133,8 +133,15 @@ describe('两个玩法特色内容不外溢 (炸惊 / 湮灭)', () => {
   });
 
   test('the wiring behind it: play-set rooms pin the base data set; their pool keys on zhajing, the 持有 page on visible', () => {
-    // 炸惊/湮灭房钉 DEFAULT_VERSION，玩法记录就住在基础数据里（server/lobby.js playSetVersion 的注释）
-    assert.match(read('server/lobby.js'), /difficulty === ZHAJING_DIFFICULTY \|\| difficulty === ANNIHILATION_DIFFICULTY \? DEFAULT_VERSION : null;/);
+    // 炸惊/湮灭房钉版本：业主 2026-12-06 要求三个玩法在规程下可玩（playsets task-15，提交 8051f9815）之前，
+    // 玩法房一律钉 DEFAULT_VERSION（`difficulty === ZHAJING || difficulty === ANNIHILATION ? DEFAULT_VERSION : null`）。
+    // 现在按**数据**判：版本自带该玩法就钉它自己，否则回落 DEFAULT_VERSION（server/lobby.js playSetVersion →
+    // playSetIn，`config.modes` 里有对应玩法的模式对象才算带；默认版恒有）。
+    assert.match(read('server/lobby.js'),
+      /playSetVersion\(version, difficulty\) \{\s*\n\s*if \(difficulty !== ZHAJING_DIFFICULTY && difficulty !== ANNIHILATION_DIFFICULTY\) return null;\s*\n\s*return this\.playSetIn\(version, difficulty\) \? version : DEFAULT_VERSION;/,
+      'a play-set room keeps the version that carries the play set, and falls back to the default version otherwise');
+    // 「默认版恒有」是这条回落成立的前提（否则钉住的会是默认版之外的空数据）
+    assert.match(read('server/lobby.js'), /if \(v === DEFAULT_VERSION\) return true;/);
     // 炸惊的池子按 zhajing === true，官方/湮灭按 visible === true —— 持有页也按 visible（含 zhajing !== true 的官方判据）
     assert.match(read('server/match/gamedata.js'), /return zhajing \? c\.zhajing === true : \(c\.visible === true && c\.zhajing !== true\);/);
     assert.match(read('server/match/gamedata.js'), /export const isOfficialVisibleChess = \(c\) => !!c && !c\.isGolden && !c\.isDiy && !c\.isHidden && c\.grantOnly !== true\s*\n\s*&& Number\.isInteger\(c\.tier\) && c\.visible === true && c\.zhajing !== true;/);
