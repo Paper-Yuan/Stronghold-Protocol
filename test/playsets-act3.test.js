@@ -154,21 +154,30 @@ describe('三玩法 × 规程：数据与大厅门控（task-15）', () => {
     assert.deepEqual(chess.chess_zj_01_a.bonds, ['swiftShip', 'penguinShip'], '棋记录里本版本没有的盟约被剔掉');
   });
 
-  test('welcome.versions[].playSets：规程三样都有；盟约四期（默认版）也有', () => {
+  test('welcome.versions[].playSets：规程三样都有；盟约四期（默认版）也有；三个盟约赛季版本只有超限', () => {
     const list = srv.versions.welcome();
     const a3 = list.find((v) => v.id === ACT3), d = list.find((v) => v.id === 'act2autochess');
     assert.deepEqual(a3.playSets, ['overlimit', 'zhajing', 'annihilation']);
     assert.deepEqual(d.playSets, ['overlimit', 'zhajing', 'annihilation']);
+    // 盟约赛季（第一期上下 / 第二期上半）：四份官方数据都带两张词条表 ⇒ 超限可选；没有同队型绝境**不是**拒绝理由
+    // （2026-12-06 integration 复核：曾在无意中被收紧）。炸惊 / 湮灭只在默认版与规程。
+    for (const id of ['act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1']) assert.deepEqual(list.find((v) => v.id === id).playSets, ['overlimit'], id);
     // 官方难度阶梯不受玩法模式影响：无玩法 id
     assert.ok(!srv.versions.modesOf(ACT3, 'solo').some((m) => /zhajing|annihilation/.test(m.id)));
     assert.equal(srv.versions.modesOf(ACT3, 'solo').length, 21);
     assert.equal(srv.versions.modesOf(ACT3, 'coop').length, 4);
   });
 
-  test('offered()：规程版本提供超限（solo_infinite / coop_infinite）；不带玩法的规程版本仍答空', () => {
+  test('offered()：带两张词条表的版本都提供超限；没有同队型绝境的盟约赛季照旧可选（不被收紧）', () => {
     assert.ok(srv.lobby.offered(ACT3, 'solo_infinite').length > 0, '规程有超限房');
     assert.ok(srv.lobby.offered(ACT3, 'coop_infinite').length > 0);
     assert.ok(srv.lobby.overlimitIn('act2autochess', 'solo'), '盟约默认版有超限');
+    // 与 7dfa43c39 的旧答案逐字相同：三个赛季目录没有终极 ⇒ fallbackDifficulty 降到 HARD 的那三档，但**能开**
+    for (const id of ['act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1']) {
+      assert.deepEqual([...srv.lobby.offered(id, 'solo_infinite')], ['FUNNY', 'NORMAL', 'HARD'], `${id} solo_infinite`);
+      assert.deepEqual([...srv.lobby.offered(id, 'coop_infinite')], ['FUNNY', 'NORMAL', 'HARD'], `${id} coop_infinite`);
+      assert.equal(srv.lobby.infiniteModeId(id, 'solo_infinite', 'ABYSS'), 'mode_single_abyss', `${id}: modeIdFor 的惯常答案`);
+    }
     assert.equal(srv.lobby.overlimitIn('nope@X', 'solo'), false, '未知版本不提供');
     // 模拟一个没有超限产物的规程版本： relicsOverlimit 被拿掉 ⇒ offered 答空（数据驱动，不按 family）
     const data = srv.versions.data(ACT3);

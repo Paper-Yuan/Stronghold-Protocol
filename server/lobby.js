@@ -1888,9 +1888,10 @@ export class Lobby {
    * @param {string} v @param {string} mode @returns {readonly string[]}
    */
   offered(v, mode) {
-    // 超限模拟（2026-12-06 业主裁决，覆盖「超限只在盟约四期」）：按**数据**判，不按 family —— 版本的 config.modes 有同队型
-    // 的官方绝境（超限对局跑它：abyssModeIdOf）且两张词条表在，就提供；没有的版本答 []（VERSION_UNSUPPORTED），门控放在
-    // 这里，create / setDifficulty / ladderMode 三条路径一次覆盖。baseRoomMode 只做模式归一（超限 → solo/coop），不是版本门，不动。
+    // 超限模拟（2026-12-06 业主裁决，覆盖「超限只在盟约四期」）：按**数据**判，不按 family —— 版本带两张词条表就提供
+    // （overlimitIn；没有同队型绝境的赛季照开，对局跑降到的难度，与 2026-11-02 口径一致），没有的版本答 []
+    // （VERSION_UNSUPPORTED），门控放在这里，create / setDifficulty / ladderMode 三条路径一次覆盖。
+    // baseRoomMode 只做模式归一（超限 → solo/coop），不是版本门，不动。
     if (isInfiniteMode(mode) && !this.overlimitIn(v, baseRoomMode(mode))) return [];
     // 超限模拟在版本数据里没有独立条目：单人（solo_infinite）沿用单人的难度表，
     // 同盟（coop_infinite）沿用同盟的难度表。映射只在 shared/versions.js baseRoomMode 一处，
@@ -1911,7 +1912,9 @@ export class Lobby {
     try { data = this.versions?.data ? this.versions.data(v) : null; } catch { data = null; }
     if (!data) return false;
     if (!data.relicsOverlimit || !data.relicsOverlimitNegative) return false;
-    return abyssModeIdOf(data.config?.modes, party === 'solo') !== null;
+    // 不要求同队型绝境：第一期 / 第二期上半没有绝境也照开超限（对局跑 fallbackDifficulty 降到的难度，业主 2026-11-02
+    // 口径；infiniteModeId 在那里退回 modeIdFor 的惯常答案）—— 与改前一致，integration 2026-12-06 复核指出过。
+    return true;
   }
 
   /** The official modes of a version's room mode (versions.modesOf), [] without the service. */

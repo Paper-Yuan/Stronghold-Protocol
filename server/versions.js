@@ -51,10 +51,11 @@ const JSON_TYPE = 'application/json; charset=utf-8';
 
 /**
  * 我方三个玩法在一个版本里的可用性（welcome.versions[].playSets，task-15 / 前端 task-16 的入口开关）：
- *   overlimit     同队型的官方绝境存在（超限对局跑它）；`data` 给了时还要求两张词条表在
+ *   overlimit     两张词条表在（`data` 给了时）；**不要求同队型绝境** —— 第一期 / 第二期上半没有绝境也照开超限
+ *                 （对局跑 fallbackDifficulty 降到的难度，业主 2026-11-02 口径），与 server/lobby.js overlimitIn 同一判据
  *   zhajing       config.modes 有 mode_single_zhajing / mode_multi_zhajing 之一
  *   annihilation  config.modes 有 mode_single_annihilation / mode_multi_annihilation 之一
- * 按数据判，不按 family：盟约四期（默认版）三样都有；不带玩法包的规程版本三样都没有。
+ * 按数据判，不按 family：盟约四期与四个盟约赛季都有超限（词条表四份官方数据都带）；不带玩法包的规程版本三样都没有。
  * @param {any} config 该版本的 config.json
  * @param {Readonly<Record<string, any>> | null} [data] 该版本已加载的数据（词条表存在性；缺省只按 config 判）
  * @returns {string[]}
@@ -63,8 +64,7 @@ export function playSetsOf(config, data = null) {
   const modes = config?.modes && typeof config.modes === 'object' ? config.modes : {};
   const has = (prefix) => Object.keys(modes).some((id) => id.startsWith(prefix));
   const out = [];
-  const abyss = Object.values(modes).some((m) => m && m.difficulty === 'ABYSS' && /^mode_(single|multi)_/.test(m.modeId || ''));
-  if (abyss && (!data || (data.relicsOverlimit && data.relicsOverlimitNegative))) out.push('overlimit');
+  if (!data || (data.relicsOverlimit && data.relicsOverlimitNegative)) out.push('overlimit');
   if (has('mode_single_zhajing') || has('mode_multi_zhajing')) out.push('zhajing');
   if (has('mode_single_annihilation') || has('mode_multi_annihilation')) out.push('annihilation');
   return out;

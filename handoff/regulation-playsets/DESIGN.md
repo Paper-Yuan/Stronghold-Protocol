@@ -233,7 +233,14 @@ act3 目录由 18 → 21 个 JSON；`cs` 哈希移动（预期）。
 - golden：294 场景全 match（零位移）。默认版重建逐字节 = `data/`（0 diff）。
 - eslint（我改的 10 个文件）：0 error。
 
-### 11.4 遗留
+### 11.4 补丁（2026-12-06 10:20，integration 复核）
+
+`offered()` / `overlimitIn` 初版要求「同队型绝境」，**无意收紧**了盟约赛季版本（V2_1 / act1 / V1_1 没有绝境 ⇒ 超限房被拒）。
+已改回 2026-11-02 口径：带两张词条表即可开，对局跑 `fallbackDifficulty` 降到的难度，`infiniteModeId` 退回 `modeIdFor`。
+`playSetsOf` 同样去前置 ⇒ 三个赛季版本 `playSets = ['overlimit']`（之前错报 `[]`）。
+回归断言：`test/playsets-act3.test.js`「赛季版本 offered 三档 + playSets=['overlimit']」。
+
+### 11.5 遗留
 
 1. `test/ui/sweep.test.js:257` 的 `EXPECT_VERSION_INF['act3autochess-v3_1_1']: 0` 应改 7 —— 在 `test/ui`（M4 范围），**未动**，已通知 Lead。
 2. `versions-keying` / `version-assets` 若钉了 act3 文件数 / 体积，需随 21 文件 / 8.61 MB 对齐（本次未跑这两组）。
