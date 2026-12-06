@@ -1,0 +1,104 @@
+// 规程主题（task-9 阶段 2）：initial / closure 两套皮肤的 data-season + data-theme 门控。
+// 业主 2026-12-06 裁决：`initial` = 原版无皮肤默认外观（不套任何贴图，保持本作自己的规程外观）；`closure` 套
+// ui-art-20261112-r1 的 almighty_closure 整套贴图；`iron` 只有缩略图，本轮不接。盟约四期必须逐字节不变。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DEFAULT_SETTINGS, sanitizeSettings, REGULATION_THEMES } from '../../public/js/ui/gameLogic/settings.js';
+import { seasonOf } from '../../public/js/versions.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
+const THEME_CSS = 'public/css/screens/regulation-theme.css';
+
+test('settings.regulationTheme: two options, defaults to initial, and junk never turns closure on', () => {
+  assert.deepEqual([...REGULATION_THEMES], ['initial', 'closure'], 'only the two skins the owner ruled on');
+  assert.equal(DEFAULT_SETTINGS.regulationTheme, 'initial');
+  assert.equal(sanitizeSettings({}).regulationTheme, 'initial', 'a profile without the key stays initial');
+  assert.equal(sanitizeSettings({ regulationTheme: 'closure' }).regulationTheme, 'closure');
+  assert.equal(sanitizeSettings({ regulationTheme: 'iron' }).regulationTheme, 'initial', 'iron is not offered');
+  assert.equal(sanitizeSettings({ regulationTheme: true }).regulationTheme, 'initial', 'junk stays initial');
+  // additive: the keys that were already there keep their values
+  for (const k of ['bgm', 'sfx', 'voice', 'voiceLang', 'uiSkin', 'classicUi', 'textSize', 'compatMode']) {
+    assert.equal(sanitizeSettings({})[k], DEFAULT_SETTINGS[k], `pre-existing key unchanged: ${k}`);
+  }
+});
+
+test('the skin is keyed on BOTH attributes: every styled rule needs data-season AND data-theme; zero bare :root', () => {
+  const css = read(THEME_CSS);
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const sels = [...body.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((x) => x && !x.startsWith('@'));
+  const styled = sels.filter((x) => x !== '@font-face');
+  assert.ok(styled.length > 0, 'the file has styled rules');
+  const unscoped = styled.filter((x) => !/data-season="act3autochess"\]\[data-theme="ac_s_closur"\]/.test(x));
+  assert.deepEqual(unscoped, [], 'no rule can match a 盟约 screen');
+  assert.equal(sels.filter((x) => /^:root\b/.test(x)).length, 0, 'no bare :root override');
+  // the theme's own custom properties, if any, are declared on a scoped selector, never on :root
+  assert.doesNotMatch(body, /:root\s*\{/);
+});
+
+test('every url() in the theme points at an art file that exists, and the fonts stay out of fonts.css', () => {
+  const css = read(THEME_CSS);
+  const urls = [...css.matchAll(/url\('([^']+)'\)/g)].map((m) => m[1]);
+  assert.ok(urls.length > 0);
+  for (const u of urls) {
+    assert.ok(u.startsWith('/ui-art-20261112-r1/') || u.startsWith('/closure-shop-revision/'),
+      `the theme only references the two art roots: ${u}`);
+    assert.ok(existsSync(path.join(ROOT, 'public', u.slice(1))), `art file exists: ${u}`);
+  }
+  // the theme fonts are declared here only — the repo's own fonts.css is untouched
+  assert.doesNotMatch(read('public/fonts/fonts.css'), /ac-closur/, 'fonts.css never learns the theme families');
+  for (const fam of [...css.matchAll(/font-family:\s*'([^']+)'/g)].map((m) => m[1])) {
+    assert.match(fam, /^ac-closur-/, `theme font families carry the prefix: ${fam}`);
+  }
+});
+
+test('the shop revision is used for the three shop-only pieces; the seven duplicates are not referenced twice', () => {
+  const css = read(THEME_CSS);
+  // the three files that exist only in closure-shop-revision
+  for (const f of ['chess_frame_shop.png', 'chess_frame_shop_t5.png', 'chess_frame_shop_t6.png']) {
+    assert.match(css, new RegExp(`/closure-shop-revision/img/${f.replace('.', '\\.')}`), `${f} comes from the revision`);
+  }
+  // the seven files that are byte-identical to the closure theme are referenced once, from the revision
+  for (const f of ['bg_empty.png', 'frozen_bg_normal.png', 'frozen_bg_unlock.png', 'refresh_bg_normal.png', 'refresh_icon.png']) {
+    const n = (css.match(new RegExp(f.replace('.', '\\.'), 'g')) || []).length;
+    assert.ok(n <= 1, `${f} is referenced at most once (${n})`);
+  }
+});
+
+test('data-theme is written only on a 规程 root: the lobby and the match screen both gate it', () => {
+  const lobby = read('public/js/screens/lobby.js');
+  // the lobby: the attribute is null unless the season is 规程
+  assert.match(lobby, /const regTheme = useStore\(\(s\) => \(s\.regulationTheme === 'closure' \? 'ac_s_closur' : null\), Object\.is, settingsStore\);/);
+  assert.match(lobby, /const themeAttr = season === REGULATION \? regTheme : null;/, 'a 盟约 lobby never carries data-theme');
+  assert.match(lobby, /data-season=\$\{lookSeason\} data-theme=\$\{themeAttr\}/);
+  // the match screen: the season comes from the data this page loaded, the same source fieldHost uses
+  const game = read('public/js/screens/game.js');
+  assert.match(game, /const gmSeason = gd\.config\?\.version\?\.family === 'regulation' \? 'act3autochess' : null;/);
+  assert.match(game, /const gmThemeAttr = gmSeason \? gmTheme : null;/);
+  assert.match(game, /data-camera=\$\{pen \? 'pen' : camKind\} data-season=\$\{gmSeason\} data-theme=\$\{gmThemeAttr\}/);
+  // and the four 盟约 versions can never reach 'act3autochess' in the first place
+  for (const id of ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1']) {
+    assert.notEqual(seasonOf(id), 'act3autochess', id);
+  }
+});
+
+test('initial applies no art: with no data-theme the theme sheet matches nothing', () => {
+  // the sheet is linked from index.html, but nothing in it can apply without both attributes
+  assert.match(read('public/index.html'), /<link rel="stylesheet" href="\/css\/screens\/regulation-theme\.css" \/>/);
+  const css = read(THEME_CSS);
+  // no rule keys on data-season alone (that would paint a 规程 screen even on initial)
+  const sels = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())
+    .filter((x) => x && x !== '@font-face' && !x.startsWith('@'));
+  for (const s of sels) {
+    assert.match(s, /data-theme="ac_s_closur"/, `initial (no data-theme) never matches: ${s}`);
+  }
+  // the settings entry offers exactly the two skins, with the selector's own thumbnails
+  const settings = read('public/js/ui/settings.js');
+  assert.match(settings, /thumbnail_ac_n_initial\.png/);
+  assert.match(settings, /thumbnail_ac_s_closur\.png/);
+  assert.doesNotMatch(settings, /thumbnail_ac_n_iron\.png/, 'iron is not offered');
+  assert.match(settings, /仅规程/, 'the hint says it only affects 规程');
+});

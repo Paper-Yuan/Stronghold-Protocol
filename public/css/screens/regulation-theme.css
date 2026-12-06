@@ -1,0 +1,120 @@
+/* ==========================================================================================================
+   规程主题 — closure 皮肤（task-9 阶段 2；业主 2026-12-06 裁决）
+
+   作用域（**双属性，缺一不生效**）：
+     [data-season="act3autochess"][data-theme="ac_s_closur"]
+   `data-season` 是版本门控（只有规程版本带），`data-theme` 是皮肤选择（设置「规程主题」= closure 时才带）。
+   四个盟约版本既不带 `data-season` 也不带 `data-theme` → 本文件**每一条**选择器都匹配不到它们，
+   盟约四期的 DOM / 样式逐字节不变。**零裸 `:root`**：本文件不改任何全局自定义属性。
+
+   素材来源（实测 HTTP 200，见 handoff 的量测记录）：
+     ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/**   整套界面贴图
+     ui-art-20261112-r1/audio/theme/ac_s_closur/CN_0xx.wav              主题音频（不在本文件里引）
+     ui-art-20261112-r1/fonts-ark/*.woff2                                主题字体（本文件 @font-face）
+   `initial` 主题**不套任何贴图**（原版的无皮肤默认外观 = 本作自己的规程外观），所以它在本文件里没有任何规则；
+   素材缺失时同样回落我方外观 —— `data-theme` 不写就完全回到原样，不白屏、不半套。
+
+   字体族名一律加 `ac-closur-` 前缀：与 public/fonts/fonts.css（本仓自己的字体）互不覆盖，盟约局不会看到它们。
+   ========================================================================================================== */
+
+/* ---- 主题字体（只在本文件声明，不动 public/fonts/fonts.css） ---------------------------------------------- */
+/* ark-bender: 数字/拉丁窄体（界面里的数字、血量、层数）；ark-cn-heavy / ark-cn-medium: 中文标题与正文。 */
+@font-face {
+  font-family: 'ac-closur-bender';
+  src: url('/ui-art-20261112-r1/fonts-ark/ark-bender.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'ac-closur-wide';
+  src: url('/ui-art-20261112-r1/fonts-ark/ark-wide-400.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'ac-closur-wide';
+  src: url('/ui-art-20261112-r1/fonts-ark/ark-wide-500.woff2') format('woff2');
+  font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'ac-closur-wide';
+  src: url('/ui-art-20261112-r1/fonts-ark/ark-wide-700.woff2') format('woff2');
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'ac-closur-opensans';
+  src: url('/ui-art-20261112-r1/fonts-ark/ark-opensans-600.woff2') format('woff2');
+  font-weight: 600; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'ac-closur-cn';
+  src: url('/ui-art-20261112-r1/fonts-ark/ark-cn-medium.woff2') format('woff2');
+  font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'ac-closur-cn';
+  src: url('/ui-art-20261112-r1/fonts-ark/ark-cn-heavy.woff2') format('woff2');
+  font-weight: 900; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'ac-closur-wunder';
+  src: url('/ui-art-20261112-r1/fonts-ark/ark-wunder.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+
+/* ---- 规程大厅 ------------------------------------------------------------------------------------------- */
+/* 每条规则直接写完整 url()（CSS 的 url() 不能用自定义属性拼路径，所以不用 --ac-theme 变量）。
+   路径前缀统一是 /ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/。
+   注意：规程大厅（上游 v0.4.2 外观）没有 `.hub-bg` —— 它的地面是 `.hub-reg` / `.hub-reg__ground`。
+   closure 的 `bg.png` 是整套界面的底图，这里只给规程地面换材质，不动 `.hub-reg__rays` / `__scan` 的几何与动画。 */
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-reg {
+  background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/bg.png');
+  background-size: cover;
+  background-position: center;
+}
+/* 主题字体只在这个作用域里接管：数字用 ark-bender，中文标题用 ark-cn-heavy，正文用 ark-cn-medium。 */
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] {
+  font-family: 'ac-closur-cn', 'ac-closur-wide', system-ui, sans-serif;
+}
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .num,
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .topbar__ping {
+  font-family: 'ac-closur-bender', 'ac-closur-wide', monospace;
+}
+
+/* ---- 规程对局 ------------------------------------------------------------------------------------------- */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] {
+  font-family: 'ac-closur-cn', 'ac-closur-wide', system-ui, sans-serif;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .num,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop__round,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .shopbar__funds {
+  font-family: 'ac-closur-bender', 'ac-closur-wide', monospace;
+}
+/* 棋盘底板与回合牌底（board_main / img_tv / turn_tvs）：只换材质，不动任何几何 —— 尺寸、位置、点击区域不变。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__vignette {
+  background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/board_shadow.png');
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .turn-banner {
+  background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/turn_tvs.png');
+}
+
+/* ---- 画布商店（骨架；卡框 / 刷新 / 冻结三件来自 closure-shop-revision，与 closure 主题同名件不重复引用） ---- */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card {
+  background-image: url('/closure-shop-revision/img/chess_frame_shop.png');
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card[data-tier="5"] {
+  background-image: url('/closure-shop-revision/img/chess_frame_shop_t5.png');
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card[data-tier="6"] {
+  background-image: url('/closure-shop-revision/img/chess_frame_shop_t6.png');
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__refresh {
+  background-image: url('/closure-shop-revision/img/refresh_bg_normal.png');
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__refresh-icon {
+  background-image: url('/closure-shop-revision/img/refresh_icon.png');
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card.is-frozen {
+  background-image: url('/closure-shop-revision/img/frozen_bg_normal.png');
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__card.is-locked {
+  background-image: url('/closure-shop-revision/img/frozen_bg_unlock.png');
+}

@@ -2099,9 +2099,15 @@ function MatchScreen() {
   const detailBonds = detailOwner === strip.ownerId ? stripBonds : playerBonds({ pub, priv, myId, ownerId: detailOwner, live: liveLayers });
   // bonds this mode never activates (标准: 10 of 23, 奥术 among them) — shown 本局禁用 on cards, chips and the popup
   const offBonds = modeOffBonds(getMode(pub?.modeId));
+  // 规程主题 (task-9 阶段 2): `data-season` is the version gate and `data-theme` the skin, and BOTH must be present for
+  // css/screens/regulation-theme.css to match. They come from the data this page loaded (`gd.config.version`), the same
+  // source fieldHost.js uses to pick the renderer — so a 盟约 match carries neither and matches none of the skin.
+  const gmSeason = gd.config?.version?.family === 'regulation' ? 'act3autochess' : null;
+  const gmTheme = useStore((s) => (s.regulationTheme === 'closure' ? 'ac_s_closur' : null), Object.is, settingsStore);
+  const gmThemeAttr = gmSeason ? gmTheme : null;
 
   return html`<div class=${cx('screen', 'gm', `gm--${mode}`, isMultiRoom(pub) && 'has-multi', drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice || offerBlocksPrep(pub?.offers)) && 'has-sp', sp && 'has-spdraft', pen && 'is-pen', readyWhy && 'has-readywhy')}
-      data-camera=${pen ? 'pen' : camKind}>
+      data-camera=${pen ? 'pen' : camKind} data-season=${gmSeason} data-theme=${gmThemeAttr}>
     <div class="gm__field" ref=${hostRef} onContextMenu=${(e) => e.preventDefault()}></div>
     ${viewKind === 'loading' ? html`<div class="gm__loading"><${Spinner} label="LOADING FIELD" /></div>` : null}
     <div class="gm__vignette" aria-hidden="true"></div>

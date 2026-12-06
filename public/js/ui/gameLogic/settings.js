@@ -53,7 +53,15 @@ export const TEXT_SIZES = Object.freeze(['sm', 'md', 'lg', 'xl']);
 /** Opt-in, local-only in-match appearance; the neutral official HUD is always the default. */
 export const UI_SKINS = Object.freeze(['neutral', 'crimson-troupe']);
 
-export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'jp', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', uiSkin: 'neutral', classicUi: false, keys: DEFAULT_HOTKEYS });
+/**
+ * 设置「规程主题」 (task-9 阶段 2): which 规程 skin the 规程 screens wear. `initial` is the original's unskinned
+ * default look and applies NO art at all (this build's own 规程 appearance); `closure` applies the
+ * `ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/` set. `iron` ships only a thumbnail and is not offered.
+ * **A 盟约 match never reads this** — the skin is keyed on `data-theme`, which only a 规程 root carries.
+ */
+export const REGULATION_THEMES = Object.freeze(['initial', 'closure']);
+
+export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'jp', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', uiSkin: 'neutral', classicUi: false, regulationTheme: 'initial', keys: DEFAULT_HOTKEYS });
 /**
  * The values 设置「画面质量」 accepts, weakest first (the dialog's display order is LOW / MEDIUM / HIGH / ULTRA /
  * EXTREME = 低 / 中 / 高 / 超清 / 极致, ui/settings.js QUALITY). `high` is the default, so a profile stored before
@@ -90,7 +98,7 @@ function ammoEnergyCountOf(r) {
  * Sanitize persisted settings. Retired keys `ammoCount` and `mysticEnergy` are read here and never returned.
  * @param {any} raw
  * @returns {{ bgm: number, sfx: number, voice: number, voiceLang: 'cn'|'jp'|'en'|'kr', voiceNative: boolean, voiceOverrides: Record<string, string>, muted: boolean, damageNumbers: boolean, officialDamageNumbers: boolean, ammoEnergyCount: boolean, fullscreenWakeLock: boolean, bondTimers: boolean, combatMetrics: boolean, prepDeployFold: boolean, quality: 'low'|'medium'|'high'|'ultra'|'extreme', officialFx: 'auto'|'off'|'lite'|'full', otherSkins: boolean,
- *   textSize: 'sm'|'md'|'lg'|'xl', compatMode: 'auto'|'smooth'|'hd', classicUi: boolean, keys: Record<'buy'|'refresh'|'freeze'|'levelUp'|'retreat'|'sell'|'ready', string> }}
+ *   textSize: 'sm'|'md'|'lg'|'xl', compatMode: 'auto'|'smooth'|'hd', classicUi: boolean, regulationTheme: 'initial'|'closure', keys: Record<'buy'|'refresh'|'freeze'|'levelUp'|'retreat'|'sell'|'ready', string> }}
  */
 export function sanitizeSettings(raw) {
   const r = isObj(raw) ? raw : {};
@@ -119,6 +127,9 @@ export function sanitizeSettings(raw) {
     // 经典界面: the remake's own 规程 screens only when the player asks for them (the upstream look is the default).
     // A 盟约 match never reads this — the upstream look is gated on the lobby's `data-season`.
     classicUi: r.classicUi === true,
+    // 规程主题: `initial` (no art, this build's own look) unless the profile names `closure`. Junk and a missing key
+    // stay `initial`. A 盟约 match never reads this — the skin is keyed on `data-theme`, which only a 规程 root carries.
+    regulationTheme: REGULATION_THEMES.includes(r.regulationTheme) ? r.regulationTheme : DEFAULT_SETTINGS.regulationTheme,
     keys: sanitizeHotkeys(r.keys),
   };
 }

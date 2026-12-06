@@ -378,6 +378,31 @@ function InmatchSkinRow({ value, onSet }) {
 }
 
 /**
+ * 规程主题 (task-9 阶段 2; the owner's ruling of 2026-12-06): which skin the 规程 screens wear. `initial` is the
+ * original's unskinned default and applies NO art; `closure` applies the `almighty_closure` set. Thumbnails are the
+ * theme selector's own (`ui-art-20261112-r1/selector/`), so the two options look like the game's own picker.
+ * **仅规程**: a 盟约 match never reads this — the skin is keyed on `data-theme`, which only a 规程 root carries.
+ */
+const REGULATION_THEME_OPTIONS = Object.freeze([
+  { id: 'initial', label: '初始', thumb: 'ui-art-20261112-r1/selector/thumbnail_ac_n_initial.png' },
+  { id: 'closure', label: 'closure', thumb: 'ui-art-20261112-r1/selector/thumbnail_ac_s_closur.png' },
+]);
+
+function RegulationThemeRow({ value, onSet }) {
+  return html`<div class="set-row set-row--regtheme" data-testid="regulation-theme">
+    <span class="set-row__label">${t('规程主题')}<${MicroLabel}>REGULATION THEME<//></span>
+    <div class="set-seg set-seg--regtheme" role="radiogroup" aria-label=${t('规程主题')}>
+      ${REGULATION_THEME_OPTIONS.map((o) => html`<button key=${o.id} type="button" role="radio"
+        aria-checked=${value === o.id ? 'true' : 'false'}
+        class=${value === o.id ? 'is-on' : ''} onClick=${() => onSet(o.id)}>
+        <img class="set-seg__thumb" src=${o.thumb} alt="" aria-hidden="true" loading="lazy" />
+        <span class="set-seg__name">${t(o.label)}</span>
+      <//>`)}
+    </div>
+  </div>`;
+}
+
+/**
  * 界面插件 (DESIGN §32.8): each loaded ui plugin of scope `personal`, switched on in this browser only
  * (`sp.pref.ui-plugins`). It cannot play the match and it does not change what anyone else sees.
  */
@@ -584,6 +609,8 @@ export function SettingsModal({ open, onClose }) {
       <${HotkeySection} keys=${s.keys} touchUi=${touchUi} />
       <${InmatchSkinRow} value=${s.uiSkin} onSet=${(v) => updateSettings({ uiSkin: v })} />
       <p class="set-hint">${t('仅更换局内界面材质，所有元素的大小、位置、字号与点击区域保持不变；战场保留引擎原色。')}</p>
+      <${RegulationThemeRow} value=${s.regulationTheme} onSet=${(v) => updateSettings({ regulationTheme: v })} />
+      <p class="set-hint">${t('仅规程：只影响规程版本（第三期下半）的大厅与对局界面，盟约四期不生效。初始 = 原版无皮肤默认外观；closure = 官方 closure 皮肤。')}</p>
       <${CosmeticSection} />
       <${UiPluginSection} />
       <${StorageSection} />

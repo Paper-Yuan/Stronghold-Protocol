@@ -1072,6 +1072,11 @@ export function LobbyScreen() {
   // lobby wears this build's own ground and title, and the `.lobby-hub[data-season="act3autochess"]` CSS scope (the red
   // ground, the mint→red tokens) must not match it either.
   const lookSeason = official ? season : null;
+  // 设置「规程主题」(task-9 阶段 2): `closure` → the official closure skin's `data-theme`; `initial` → no attribute at
+  // all, so css/screens/regulation-theme.css matches nothing and the lobby keeps this build's own 规程 look. Only a
+  // 规程 root ever carries it — a 盟约 lobby has no data-season to pair it with.
+  const regTheme = useStore((s) => (s.regulationTheme === 'closure' ? 'ac_s_closur' : null), Object.is, settingsStore);
+  const themeAttr = season === REGULATION ? regTheme : null;
   // 规程的 个人模拟 | 联合模拟 切换（RegulationEntries），记住本机的选择
   const [sim, setSim] = useState(() => (loadPref(SIM_KIND_PREF, 'coop') === 'solo' ? 'solo' : 'coop'));
   const pickSim = (v) => { setSim(v); savePref(SIM_KIND_PREF, v); };
@@ -1082,7 +1087,7 @@ export function LobbyScreen() {
     else setAllyOpen(true);
   };
 
-  return html`<div class="screen lobby-screen lobby-hub" data-season=${lookSeason}>
+  return html`<div class="screen lobby-screen lobby-hub" data-season=${lookSeason} data-theme=${themeAttr}>
     <${HubBackdrop} season=${lookSeason} />
     <header class="topbar">
       <div class="topbar__left">
