@@ -117,6 +117,29 @@ test('classicUi fully rolls the upstream look back: the root attribute follows `
   assert.doesNotMatch(src, /data-season=\$\{season\}/, 'the raw season never reaches the root attribute');
 });
 
+test('the 规程 briefing keeps 准备就绪 reachable: the enemy list scrolls inside the side column, the ready block is pinned', () => {
+  // Owner 2026-12-06: 「规程局内的『准备就绪』被挡住」. Upstream's `.brief--reg .brief__side` is a fixed-height
+  // `overflow: hidden` flex column, and a 规程 enemy list runs past 2800px — it pushed `.lo-entry` / `.reg-ready`
+  // out of the column while `body` is `overflow: hidden`, so the button could never be reached.
+  const css = read('public/css/screens/briefing.css');
+  // the enemy list is the scroll container of that column
+  assert.match(css, /\.brief--reg \.brief__side > \.brief-enemies \{ flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;/,
+    'the enemy list scrolls inside the side column');
+  // and the blocks around it do not shrink, so the ready button stays at the bottom of the visible column
+  assert.match(css, /\.brief--reg \.brief__side > \.reg-stage,\s*\n\.brief--reg \.brief__side > \.lo-entry,\s*\n\.brief--reg \.brief__side > \.reg-ready \{ flex: none; \}/,
+    'stage / 干员调配 / 准备就绪 keep their height');
+  // EVERY rule this fix added is scoped to `.brief--reg`: a 盟约 briefing (`.screen.brief`) matches none of them
+  const added = execFileSync('git', ['diff', '--', 'public/css/screens/briefing.css'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8 })
+    .split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++'))
+    .map((l) => l.slice(1).trim())
+    .filter((l) => l && !l.startsWith('/*') && !l.startsWith('*') && !l.startsWith('//'));
+  const unscoped = added.filter((l) => /[^{}]*\{/.test(l) && !/^\.brief--reg\b/.test(l) && l !== '}' && !/^\s/.test(l));
+  assert.deepEqual(unscoped, [], 'no rule of this fix can match a 盟约 briefing');
+  // and nothing before it moved: the ported upstream block is still intact above
+  assert.match(css, /\.brief--reg \.brief__side \{\s*\n\s*display: flex; flex-direction: column; gap: \.06rem; overflow: hidden;/,
+    'the ported upstream rule is still there, unchanged');
+});
+
 test('the two lobbies never coexist: classic cards are the else branch of the season gate', () => {
   const src = read(LOBBY);
   assert.match(src, /const official = season === REGULATION && !classicUi;/, 'the gate is season AND not classicUi');

@@ -252,9 +252,11 @@ test('超限盟约回填: the five read the inf overlay, a record without inf st
     assert.equal(overlimitBondPending(rec, false), false, `${rec.bondId}: official view never shows a placeholder`);
   }
   // 赛季版本也带超限数据（业主 2026-11-02）：第二期上半 8 条，第一期上/下没有【卡西米尔】/【叙拉古】，各 6 条。
-  // 规程（2026-12-06 业主裁决「超限只在盟约四期」）：规程构建（tools/build-data.mjs OURS_PLAY_SETS）不含超限
-  // 装备与 inf 覆盖块，所以 V3_1_1 目录的 inf 覆盖是 0 条 —— 具名数字，不是缺数据。
-  const EXPECT_VERSION_INF = { 'act2autochess-v2_1': 8, act1autochess: 6, 'act1autochess-v1_1': 6, 'act3autochess-v3_1_1': 0 };
+  // 规程：业主 2026-12-06 的裁决先是「超限只在盟约四期」，规程构建不含超限装备与 inf 覆盖块（V3_1_1 目录 0 条）；
+  // 随后业主要求三个玩法在规程下可玩（playsets task-15，提交 8051f9815），规程构建重新带上超限数据，
+  // 现在 V3_1_1 有 7 条 inf 覆盖（7 个「舰船」盟约：yanShip / sargonShip / victoriaShip / kjeragShip / egirShip /
+  // siracusaShip / kazimierzShip）—— 具名数字，不是缺数据。
+  const EXPECT_VERSION_INF = { 'act2autochess-v2_1': 8, act1autochess: 6, 'act1autochess-v1_1': 6, 'act3autochess-v3_1_1': 7 };
   for (const v of readdirSync(path.join(ROOT, 'data/versions'))) {
     const recs = Object.values(JSON.parse(read(`data/versions/${v}/bonds.json`)));
     assert.equal(overlimitConfiguredCount(recs), EXPECT_VERSION_INF[v], `${v}: inf overlays`);

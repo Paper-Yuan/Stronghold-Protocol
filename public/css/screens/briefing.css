@@ -492,3 +492,15 @@
   .brief--reg .reg-preview, .brief--reg .reg-preview > .reg-map { max-height: 1.35rem; }
   .brief--reg .reg-boss .brief-boss__art { width: .64rem; height: .64rem; }
 }
+
+/* ----------------------------------------------------------------------------------------------------------
+   规程简报：敌人清单在侧列内滚动，「干员调配 / 准备就绪」永远留在可视区（业主 2026-12-06 报「准备就绪被挡住」）。
+   上游 v0.4.2 的 `.brief--reg .brief__side` 是 `overflow: hidden` 的定高 flex 列，而规程的敌人清单可以长到
+   2800px 以上，把后面的 `.lo-entry` / `.reg-ready` 整个挤出侧列；`body` 又是 `overflow: hidden`，整页滚不动，
+   于是「准备就绪」永远点不到。修法：让敌人清单自己成为滚动容器（`flex: 1 1 auto; min-height: 0` + `overflow-y: auto`），
+   其余块 `flex: none` 钉在列底。
+   全部规则都以 `.brief--reg` 开头：盟约简报（`.screen.brief`，不带这个修饰类）一条都不匹配，逐字节不变。 */
+.brief--reg .brief__side > .brief-enemies { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.brief--reg .brief__side > .reg-stage,
+.brief--reg .brief__side > .lo-entry,
+.brief--reg .brief__side > .reg-ready { flex: none; }

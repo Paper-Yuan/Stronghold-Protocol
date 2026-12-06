@@ -2,7 +2,7 @@
 // 业主口径：保持本仓 19×21（不引 iso 的 36×55 复合关卡）；门控 isRegulationVersion(version)；盟约四期逐字节不变。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isRegulationVersion } from '../../public/js/ui/regulation.js';
@@ -99,6 +99,41 @@ test('the ported renderer resolves inside this repo: no missing module, and no a
   const eq = read('public/js/render-guicheng/equipment.js');
   assert.match(eq, /const stem = equipmentModels\[info\.trapId\];/);
   assert.match(eq, /if \(!stem \|\| !this\.store\) return;/, 'no model → no draw, no throw');
+});
+
+test('the ported renderer draws this repo\'s prep pieces as they come: no adapter, no rewrite of iso', () => {
+  // Both engines derive a hand piece's slot from its ARRAY POSITION, not from an `idx` field, so the private view this
+  // server publishes (uid/kind/id/golden/tier/items/count/ownerUid — no idx) is already what render-guicheng reads.
+  // Verified live on 2026-12-06: a 规程 match (act3autochess_m01) mounts the iso engine and reports
+  // pieceScreenRect(uid) = {x:972, y:396, w:56, h:102} for a bought operator — the same shape our engine gives.
+  const iso = read('public/js/render-guicheng/app.js');
+  assert.match(iso, /else list\.push\(\{ piece: pc, area, idx: i, uid: pc\.uid \}\);/,
+    'iso derives idx from the array position, like this build');
+  // a board piece needs row/col, which this server publishes — no mapping required
+  assert.match(iso, /if \(!Number\.isInteger\(pc\.row\) \|\| !Number\.isInteger\(pc\.col\)\) return;/);
+  // NO adapter file exists: the port is the iso tree itself, byte for byte
+  assert.equal(existsSync(path.join(ROOT, 'public/js/ui/prep-view-adapter.js')), false,
+    'no prep adapter — the pieces draw without one');
+  // and every ported file is still byte-identical to the iso source
+  const walk = (d) => readdirSync(d).flatMap((n) => { const p = path.join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
+  const ported = walk(path.join(ROOT, 'public/js/render-guicheng'));
+  let checked = 0;
+  for (const f of ported) {
+    const rel = path.relative(path.join(ROOT, 'public/js/render-guicheng'), f).split(path.sep).join('/');
+    const src = path.join(ROOT, 'tmp/iso-server/public/js/render-guicheng', rel);
+    if (!existsSync(src)) continue;                       // a chunk we deliberately did not port
+    assert.ok(readFileSync(f).equals(readFileSync(src)), `render-guicheng/${rel} is byte-identical to the iso source`);
+    checked++;
+  }
+  assert.ok(checked > 80, `the renderer tree is really compared (${checked} files)`);
+});
+
+test('without art a piece still shows: iso draws the avatar-in-rarity-diamond fallback', () => {
+  // 本机没有规程美术；缺美术只让画面回落成菱形头像，绝不能让棋子消失或白屏（task-9 阶段 1 的验收项）
+  const units = read('public/js/render-guicheng/units.js');
+  assert.match(units, /avatar-in-rarity-diamond fallback/, 'the fallback is the documented behaviour');
+  // the engine never blocks on a missing model: the fallback shows at once and cross-fades when Spine lands
+  assert.match(units, /The fallback shows at once and\s*\n\/\/ cross-fades to the Spine model when it has loaded/);
 });
 
 test('client-shared is iso\'s own copy: this repo\'s shared/ is not referenced by the ported renderer', () => {
