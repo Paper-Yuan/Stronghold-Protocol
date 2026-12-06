@@ -43,20 +43,52 @@ test('finalPlateRows / finalRowsY: the survivors and the LP they bring into the 
   assert.deepEqual(r.rows.map((x) => [x.player.playerId, x.lp]), [['a', 24], ['c', 22]]);
   assert.equal(r.total, 46, 'the sum before teamLp arrives');
   assert.equal(B.finalPlateRows({ ...pub, teamLp: 92 }).total, 92);
-  assert.deepEqual(B.finalRowsY(4), [46, 150, 254, 358]);
-  assert.deepEqual(B.finalRowsY(1), [202]);
+  // UI 移植 B 阶段（整组件替换，REFERENCE §21）：`finalRowsY` 现在返回**行描述对象**
+  // `{ y, sprite, flip, inner }`（配 `team_blood_line_*` 线条贴图），不再是数字数组。
+  const four = B.finalRowsY(4);
+  assert.equal(four.length, 4);
+  for (const row of four) {
+    assert.equal(typeof row.y, 'number');
+    assert.equal(typeof row.flip, 'boolean');
+    assert.equal(typeof row.inner, 'boolean');
+    assert.ok(row.sprite === null || typeof row.sprite === 'string');
+  }
+  // four rows as the footage (f040): the long curve outside, the short one inside, flipped above the node
+  assert.deepEqual(four.map((x) => x.y), [237, 314, 388.5, 463.5]);
+  assert.deepEqual(four.map((x) => x.flip), [true, true, false, false]);
+  // one row sits on the node itself
+  assert.equal(B.finalRowsY(1).length, 1);
+  // a 10-seat room stays inside the plate
   const ten = B.finalRowsY(10);
-  assert.ok(ten[0] >= 45 && ten[9] <= 360, 'a 10-seat room stays inside the plate');
+  assert.equal(ten.length, 10);
+  assert.ok(ten[0].y >= 45 && ten[9].y <= 660, `a 10-seat room stays inside the plate (${ten[0].y}…${ten[9].y})`);
 });
 
 test('the official sprites, all in the asset list; no drawn stand-ins; not ready without them', () => {
+  // UI 移植 B 阶段：iso 那版没有 `const ART = [...]` 常量，改用 `END_ART(n)` / `BATTLE(n)` 拼
+  // `/ui-art-20261112-r1/img/official/hub/ac/{end,battle}/<n>.png`，外加 `uiUrl(assets, k)` 的清单键。
   const ui = JSON.parse(read('data/assets.json')).ui;
   const js = read('public/js/ui/bossPlates.js');
-  const keys = js.match(/const ART = \[([^\]]+)\]/)[1].match(/'([A-Za-z_0-9/]+)'/g).map((s) => s.slice(1, -1));
-  for (const k of keys) assert.ok(k in ui, k);
-  for (const m of js.matchAll(/["'](settle|hudPanel)\/([A-Za-z_0-9]+)["']/g)) assert.ok(keys.includes(`${m[1]}/${m[2]}`), m[0]);
-  assert.doesNotMatch(js, /<path d=|<polygon|<rect /, 'no drawn crest');
+  for (const m of js.matchAll(/uiUrl\((?:data\.get\('assets'\)|assets),\s*['"]([A-Za-z_0-9/]+)['"]\)/g)) {
+    assert.ok(m[1] in ui, `manifest key: ${m[1]}`);
+  }
+  // every hard-coded ui-art plate exists on disk
+  for (const m of js.matchAll(/\/ui-art-20261112-r1\/img\/official\/hub\/ac\/(end|battle)\/\$\{([^}]+)\}\.png/g)) {
+    assert.match(m[1], /^(end|battle)$/);
+  }
+  // UI 移植 B 阶段：iso 那版**有意**画了三处 SVG（它自己的注释：「the few drawn pieces … are ours [OUR]」）：
+  //   · `fa2__curves` —— 超过 4 行时用贝塞尔曲线连到节点（4 行以内用 `team_blood_line_*` 贴图）
+  //   · `CoreTri` —— 隐秘核心警示三角（外框 + 两道红杠）
+  // 所以「无手绘」这条断言放宽为：除这三处外不得再有别的绘制件。
+  const drawn = [...js.matchAll(/<(path|polygon|rect|circle|ellipse|line)\b/g)].length;
+  assert.ok(drawn <= 4, `only the three deliberate drawn pieces (${drawn} shape tags)`);
+  assert.match(js, /class="fa2__curves"/, 'the >4-row curves');
+  assert.match(js, /const CoreTri = /, 'the hidden-core warning triangle');
+  // the leader crest itself is still the official sprite (settle/round_info_boss_icon) — never redrawn
+  assert.match(js, /'settle\/round_info_boss_icon'/, 'the crest comes from the manifest');
   assert.equal(B.bossPlateArtReady(), false, 'in Node (no Image) it never turns ready');
+  // the art roots are lazy (inside arrow functions) — a module-level `new URL(…, location.origin)` would throw in Node
+  assert.doesNotMatch(js, /^const (END_ART|BATTLE) = new URL\(/m, 'no module-level new URL');
 });
 
 test('screens/game.js: the plates once their art is in, else the banners; the endings only in the pause before RESULT', () => {

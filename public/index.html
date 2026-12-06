@@ -57,6 +57,20 @@
   <link rel="stylesheet" href="/css/room-chat.css" />
   <link rel="stylesheet" href="/css/room-voice.css" />
   <link rel="stylesheet" href="/css/screens/bossPhaseWarn.css" />
+  <!-- isomerpoi `initial` skin (task-21, the owner's ruling 2026-12-06): every version wears iso's shell by default.
+       AFTER the base sheets so it wins where both style the same element. It cannot reach the 经典界面 (settings.classicUi):
+       its non-iso selectors are prefixed :where(.lobby-hub--official, .brief--split), which the classic DOM never has,
+       and its .oh-* classes exist only in the iso shell. -->
+  <link rel="stylesheet" href="/css/iso-skin/ark-fonts.css" />
+  <link rel="stylesheet" href="/css/iso-skin/hub-official.css" />
+  <link rel="stylesheet" href="/css/iso-skin/official-pages.css" />
+  <!-- B 阶段（task-22，对局屏）的 iso 皮肤层，linked below：boss-plates / goal-banner 的类族与本仓基础 CSS **零重叠**
+       （实测：本仓 70 个类 vs iso 226 个，共享的 43 个全是两边逐字相同的公共底座 `.bpl / .bpl__*`；iso 多出的
+       `fa2__ / core2__ / win2__ / bst__ / abt__` 与本仓旧 `fa__ / end__ / core__` 不重名），所以**不需要作用域**即可直接 link。
+       `game.css`（整套对局屏替换）还没 link：它现在零作用域（裸 `.gm { … }`），要先加 `:where(.gm[data-ui="iso"])` 前缀。
+       `settle` / `draft` / `match-popups` 也没 link：那三屏等 A 阶段换完屏文件再 link，避免半套。 -->
+  <link rel="stylesheet" href="/css/iso-skin/boss-plates.css" />
+  <link rel="stylesheet" href="/css/iso-skin/goal-banner.css" />
   <!-- Opt-in cosmetic layer: no rule matches until settings → 局内皮肤 chooses crimson-troupe. -->
   <link rel="stylesheet" href="/css/screens/crimson-troupe.css" />
   <!-- Opt-in 规程 skin: every rule needs [data-season="act3autochess"][data-theme="ac_s_closur"], which only a 规程
