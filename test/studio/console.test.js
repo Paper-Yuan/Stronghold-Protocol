@@ -422,9 +422,11 @@ test('keyed console API: no key, wrong key, foreign origin/Host, public/forwarde
   assert.equal((await request(studio, 'build', { body: { ...newScenario(), version: 'nope' } })).status, 400);
   assert.equal((await request(studio, 'options', { body: { version: 'nope' } })).status, 400);
   const optionsBody = JSON.parse((await request(studio, 'options', { body: {} })).body);
-  // 业主口径 2026-12-06：LOBBY_DEFAULT_VERSION 仍是 第二期下半（= DEFAULT_VERSION），而 freshScenario 对默认版本
-  // 省略 `version`（根 scenario 与旧的 newScenario() 逐字节相同），所以一个未点名版本的新请求没有该键。
-  assert.equal(optionsBody.scenario.version, undefined);
+  // 业主口径 2026-12-06：大厅默认版本改为 第三期下半（LOBBY_DEFAULT_VERSION = act3autochess@V3_1_1），它与记录默认
+  // DEFAULT_VERSION（act2autochess）不同，所以 freshScenario 把 `version` 明确写进新场景（console.js:
+  // 「the default version omits `version` unless the author picked it explicitly」——只有等于 DEFAULT_VERSION 才省略）。
+  // 这是真实行为变化：一个未点名版本的新 studio 场景现在自带规程版本（房间/数据都按它加载）。
+  assert.equal(optionsBody.scenario.version, 'act3autochess@V3_1_1');
   assert.equal(optionsBody.versions.length, 5, 'four 盟约 + 规程第三期下半');
   assert.deepEqual(optionsBody.versions.map((v) => v.id), ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1', 'act3autochess@V3_1_1']);
   assert.equal((await request(studio, 'build', { body: ' '.repeat(SCENARIO_BYTES + 1) })).status, 413);

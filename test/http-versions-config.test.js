@@ -1,7 +1,7 @@
 // test/http-versions-config.test.js — which official versions a server offers (DESIGN §35.23, M1, §35.23.11;
 // server/http/config.js versionsFrom): the `versions` option, else SP_VERSIONS / SP_VERSION_DEFAULT /
-// SP_MAX_VERSION_HOSTS. Nothing set enables every registry id (default act2autochess); a set list narrows it.
-// Unknown ids and a default that is not enabled are warned about.
+// SP_MAX_VERSION_HOSTS. Nothing set enables every registry id (lobby default 第三期下半, 2026-12-06 owner rule);
+// a set list narrows it. Unknown ids and a default that is not enabled are warned about.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,15 +28,16 @@ function run(opts = {}, env = {}) {
 }
 
 // 2026-12-06 业主裁决 C：注册表含盟约四期 + 规程第三期下半（act3autochess@V3_1_1）。
-// V3_1（上半）暂未登记，等 pin 6f63c14e；LOBBY_DEFAULT_VERSION 仍为 第二期下半（业主口径）。
+// V3_1（上半）暂未登记，等 pin 6f63c14e；**大厅默认版本改为 第三期下半**（LOBBY_DEFAULT_VERSION =
+// act3autochess@V3_1_1，业主 2026-12-06 决定）；DEFAULT_VERSION（记录/无版本消息的默认）仍是 act2autochess。
 const ALL = ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1', 'act3autochess@V3_1_1'];
 
-test('nothing set enables every version in registry order; the lobby preselects 第二期下半 (LOBBY_DEFAULT_VERSION)', () => {
+test('nothing set enables every version in registry order; the lobby preselects 第三期下半 (LOBBY_DEFAULT_VERSION)', () => {
   const r = run();
   assert.deepEqual(r, run({}, { SP_VERSIONS: 'all' }));
   assert.deepEqual(r, run({ versions: {} }));
   assert.deepEqual(r.enabled, ALL);
-  assert.equal(r.default, 'act2autochess');
+  assert.equal(r.default, 'act3autochess@V3_1_1', 'the lobby default is 规程 第三期下半');
   assert.equal(r.maxHosts, ALL.length - 1);
   assert.deepEqual(r.warnings, []);
 });
@@ -50,8 +51,8 @@ test('SP_VERSIONS=act2autochess, or that one id in the option, narrows to 第二
 test("SP_VERSIONS=all enables every version in registry order, one host each beyond the default", () => {
   const r = run({}, { SP_VERSIONS: 'all' });
   assert.deepEqual(r.enabled, ALL);
-  assert.equal(r.default, 'act2autochess');
-  // the unset default is 第二期下半 (LOBBY_DEFAULT_VERSION), whichever versions are enabled — 规程 does not take it
+  assert.equal(r.default, 'act3autochess@V3_1_1');
+  // a list that does NOT include the lobby default falls back to the first enabled id in registry order
   assert.equal(run({}, { SP_VERSIONS: 'act2autochess,act1autochess' }).default, 'act2autochess');
   assert.equal(r.maxHosts, ALL.length - 1);
   assert.deepEqual(r.warnings, []);

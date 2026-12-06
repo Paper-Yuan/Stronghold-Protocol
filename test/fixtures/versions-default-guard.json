@@ -42,8 +42,7 @@
       "roomModes": [
         "solo",
         "coop"
-      ],
-      "default": true
+      ]
     },
     {
       "id": "act2autochess@V2_1",
@@ -83,7 +82,8 @@
       "roomModes": [
         "solo",
         "coop"
-      ]
+      ],
+      "default": true
     }
   ]
 }
