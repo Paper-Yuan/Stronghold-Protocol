@@ -339,6 +339,38 @@ function enterStepSeconds(config, step) {
 }
 
 /**
+ * The pre-game steps the step header counts (upstream v0.4.2 `pregameSteps`): the data's `timers.enterSteps` without
+ * BATTLE_CHECK (规程 3 — 确认本局信息 / 选择策略 / 选择自编; 盟约 2). The four 盟约 versions' configs name two, so their
+ * header reads "1/2" and "2/2" exactly as before.
+ * @param {any} config data/config.json
+ * @returns {string[]}
+ */
+export function pregameSteps(config) {
+  const steps = config?.timers?.enterSteps;
+  if (!Array.isArray(steps) || !steps.length) return ['INFO_CHECK', 'BAND_CHECK'];
+  return steps.map((s) => s && s.step).filter((s) => s && s !== 'BATTLE_CHECK');
+}
+
+/** How many pre-game steps the header counts (规程 3, 盟约 2). @param {any} config */
+export function pregameStepCount(config) {
+  return pregameSteps(config).length || 2;
+}
+
+/**
+ * 1-based index of a pre-game step. BAND_DRAFT is the table's BAND_CHECK.
+ * @param {any} config @param {string} step
+ */
+export function pregameStepIndex(config, step) {
+  const key = step === 'BAND_DRAFT' ? 'BAND_CHECK' : step;
+  const steps = pregameSteps(config);
+  const i = steps.indexOf(key);
+  if (i >= 0) return i + 1;
+  if (key === 'INFO_CHECK') return 1;
+  if (key === 'BAND_CHECK') return 2;
+  return steps.length || 2;
+}
+
+/**
  * Nominal length (s) of the current timed phase from data/config.json, or null when unknown/untimed.
  * @param {any} pub m.public
  * @param {any} config data/config.json

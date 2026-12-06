@@ -66,7 +66,7 @@ import { ZhajingRulesDialog } from '../ui/zhajingRules.js';
 import { AnnSettingsView, annModRows, annModsWire, sendAnnMods } from '../ui/annihilationSettings.js';
 import { net, identity } from '../net.js';
 import { store, useStore, shallowEqual, loadPref, savePref } from '../store.js';
-import { data, getConfig, getMode, getStage, useData } from '../data.js';
+import { data, getConfig, getMode, getStage, localAsset, useData } from '../data.js';
 import { t, tc, N_ } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
 import { NoticesButton } from '../ui/notices.js';
@@ -75,6 +75,12 @@ import { contentSet, retryContentSet } from '../content.js';
 import { DEFAULT_VERSION, lobbyVersion, offeredDifficulties, fallbackDifficulty, seasonOf, soloTimedOf, soloTimeMsgid, versionLabel } from '../versions.js';
 // 规程 (act3autochess): its own official mode list for a laddered room mode, in our own 选择模拟协议 shell
 import { isRegulationVersion, regulationModes, ladderModeId, regulationModeName, REGULATION_LABELS } from '../ui/regulation.js';
+// 上游 v0.4.2 的规程大厅外观（业主 2026-12-06 裁决：规程版本限定引入）。门控是 lobby 根的 data-season
+// （seasonOf(version)），只有规程版本带它；设置「经典界面」(settings.classicUi) 打开则退回我方原有的大厅。
+import { RegulationBackdrop, REGULATION, REGULATION_ART } from '../ui/regulationBackdrop.js';
+import { RegSimSwitch, RegSlab } from '../ui/regulationLobby.js';
+// 设置「经典界面」(settings.classicUi): ON = 我方原有的规程大厅；OFF（默认）= 上游 v0.4.2 的规程大厅外观。
+import { settingsStore } from '../ui/settingsStore.js';
 import { isSoloRoomMode, isInfiniteMode } from '../../../shared/infiniteMode.js';
 // 湮灭模拟's difficulty is not in DIFFICULTIES (that list draws the official four-card selector); the constant lives with
 // the play set's own values, so the client and the server name it the same way. EROSION_ENDLESS bounds its 蚀流 tiers.
@@ -289,6 +295,8 @@ const FALLBACK_TIPS = [
   N_('只有达成完美作战的队友可以进行联防'),
 ];
 const TIP_ROTATE_MS = 5000; // matchingTipRotateInterval
+/** 本机记住的规程「个人模拟 | 联合模拟」选择（上游 v0.4.2 的 `SIM_KIND_PREF`）。 */
+const SIM_KIND_PREF = 'lobby.simKind';
 
 /** Rotating tactical tips (config.json `tips`, weighted list of { tip, weight }). */
 function TipsPanel() {
@@ -518,8 +526,11 @@ function SweepPlate({ onClick }) {
 /**
  * The event entry's backdrop: the official glow (`entry/entry_bkg_01`) and Rhodes Island hologram (`entry/entry_bkg_02`)
  * over a dark field with a faint grid; without the art pack only the field and the grid.
+ * `season`: the upstream 规程 ground (ui/regulationBackdrop.js, ported from v0.4.2) when the lobby wears it; the hub's
+ * own for every 盟约 version — a 盟约 lobby takes this branch unchanged.
  */
-function HubBackdrop() {
+function HubBackdrop({ season = null }) {
+  if (season === REGULATION) return html`<${RegulationBackdrop} />`;
   return html`<div class="hub-bg" aria-hidden="true">
     <${Sprite} k="entry/entry_bkg_01" class="hub-bg__glow" />
     <${Sprite} k="entry/entry_bkg_02" class="hub-bg__ship" />
@@ -540,8 +551,31 @@ function HubRadar() {
   </div>`;
 }
 
-/** The emblem (official `entry/season_logo`, the title's dot emblem without the art pack) in its radar, and the title. */
-function HubTitle() {
+/**
+ * 规程's title (upstream v0.4.2 `RegulationTitle`): the raised-fist emblem when the season art is extracted, the
+ * `РЕГЛАМЕНТ` wordmark (art or drawn text) and the 【规程】 lockup / bracketed title. Ported from the tag; every art
+ * layer is a `localAsset` that is simply absent without the extraction, so the drawn text stands alone.
+ */
+function RegulationTitle() {
+  const version = useStore(lobbyVersion);
+  const art = (name) => localAsset(REGULATION_ART, name);
+  const chinese = scriptOf(t('卫戍协议')) !== 'alphabetic' && /^zh/i.test(document.documentElement.lang || 'zh');
+  const [logo, word, lockup] = [art('entry_anim_season_logo') || art('entry_anim_season_logo_2'), art('entry_anim_season_logo_text_2'), art('common_title')];
+  return html`<div class="hub-center hub-center--reg" data-testid="hub-regulation-title">
+    <div class="hub-center__mark"><${HubRadar} />${logo ? html`<img class="hub-center__logo hub-center__fist" src=${logo} alt="" />` : html`<${Emblem} />`}</div>
+    ${word ? html`<img class="hub-reg__word" src=${word} alt="РЕГЛАМЕНТ · STRONGHOLD PROTOCOL REGULATION" />` : html`<div class="hub-reg__wordtext" lang="ru">РЕГЛАМЕНТ</div>`}
+    ${chinese && lockup ? html`<h1 class="hub-reg__lockup"><img src=${lockup} alt=${t('卫戍协议·规程')} /></h1>`
+      : html`<h1 class="hub-center__title hub-reg__title"><span class="hub-reg__brk">[</span>${t('卫戍协议·规程')}<span class="hub-reg__brk">]</span></h1>`}
+    <div class="hub-center__ver" data-testid="hub-version">· ${versionLabel(version)}</div>
+  </div>`;
+}
+
+/**
+ * The emblem (official `entry/season_logo`, the title's dot emblem without the art pack) in its radar, and the title.
+ * `season`: 规程's own title (RegulationTitle) when the lobby wears it; the hub's own for every 盟约 version.
+ */
+function HubTitle({ season = null }) {
+  if (season === REGULATION) return html`<${RegulationTitle} />`;
   // a title in an alphabetic script (English …) is set like the title screen's: no wordmark above it, ": " between
   const alphabetic = scriptOf(t('卫戍协议')) === 'alphabetic';
   // another official version (DESIGN §35.23): its name under the title
@@ -552,6 +586,23 @@ function HubTitle() {
     <h1 class=${`hub-center__title${alphabetic ? ' hub-center__title--latin' : ''}`}>${t('卫戍协议')}<span>${alphabetic ? ': ' : '：'}</span><em>${t('盟约')}</em></h1>
     ${version !== DEFAULT_VERSION ? html`<div class="hub-center__ver" data-testid="hub-version">· ${versionLabel(version)}</div>` : null}
   </div>`;
+}
+
+/**
+ * 规程's mode entries (upstream v0.4.2 `RegulationEntries`): the 个人模拟 | 联合模拟 switch above the slabs — 极速模拟 +
+ * 独立模拟 for a solo run, 同盟模拟 for a co-op one. `onOpen` gets 'fast' | 'solo' | 'ally'.
+ */
+export function RegulationEntries({ sim, onSim, onOpen }) {
+  const solo = sim === 'solo';
+  return html`<section class="hub-entries hub-entries--reg" aria-label=${t('模拟方式')} data-sim=${sim} data-script=${scriptOf(t('卫戍协议'))} data-testid="regulation-entries">
+    <${RegSimSwitch} value=${sim} onChange=${onSim} labels=${{ solo: tc('simKind', '个人模拟'), coop: tc('simKind', '联合模拟'), group: t('模拟方式') }} />
+    <div class="reg-slabs" key=${sim}>
+      ${solo ? [
+        html`<${RegSlab} key="fast" kind="fast" name=${t('极速模拟')} onClick=${() => onOpen('fast')} />`,
+        html`<${RegSlab} key="solo" kind="solo" name=${t('独立模拟')} primary=${true} mode="solo" onClick=${() => onOpen('solo')} />`,
+      ] : html`<${RegSlab} kind="ally" name=${t('同盟模拟')} primary=${true} mode="coop" onClick=${() => onOpen('ally')} />`}
+    </div>
+  </section>`;
 }
 
 /** File names of the official 选择模拟协议 pictures (assets `modeChoice/<name>_rhodes_island`). */
@@ -1009,8 +1060,30 @@ export function LobbyScreen() {
     store.set((s) => ({ session: { ...s.session, entered: false } }));
   };
 
-  return html`<div class="screen lobby-screen lobby-hub">
-    <${HubBackdrop} />
+  // 上游 v0.4.2 的规程大厅外观（业主 2026-12-06 裁决：规程版本限定引入）。门控是**两根**：
+  //   * `season` = seasonOf(version)：只有规程版本是 'act3autochess'，写进 lobby 根的 data-season，上游 CSS 的
+  //     `.lobby-hub[data-season="act3autochess"]` 作用域靠它生效 —— 盟约四期不带这个属性，选择器天然不匹配；
+  //   * `classicUi`（设置 → 外观「经典界面」，默认关）：打开就退回我方原有的规程大厅（RegulationSelect + 三张卡）。
+  // 盟约四期两条都不命中，大厅逐字节不变。
+  const season = useStore((s) => seasonOf(lobbyVersion(s)));
+  const classicUi = useStore((s) => s.classicUi === true, Object.is, settingsStore);
+  const official = season === REGULATION && !classicUi;
+  // The root attribute carries the UPSTREAM look, so it follows `official`, not the season alone: with 经典界面 on the
+  // lobby wears this build's own ground and title, and the `.lobby-hub[data-season="act3autochess"]` CSS scope (the red
+  // ground, the mint→red tokens) must not match it either.
+  const lookSeason = official ? season : null;
+  // 规程的 个人模拟 | 联合模拟 切换（RegulationEntries），记住本机的选择
+  const [sim, setSim] = useState(() => (loadPref(SIM_KIND_PREF, 'coop') === 'solo' ? 'solo' : 'coop'));
+  const pickSim = (v) => { setSim(v); savePref(SIM_KIND_PREF, v); };
+  // 规程大厅的 slab：极速模拟 / 独立模拟 / 同盟模拟 → 复用下面同一个 dialog（'fast' 直接建极速房）
+  const openReg = (kind) => {
+    if (kind === 'fast') { setRegModeId('mode_single_funny'); setSoloOpen(true); return; }
+    if (kind === 'solo') setSoloOpen(true);
+    else setAllyOpen(true);
+  };
+
+  return html`<div class="screen lobby-screen lobby-hub" data-season=${lookSeason}>
+    <${HubBackdrop} season=${lookSeason} />
     <header class="topbar">
       <div class="topbar__left">
         <${Button} variant="ghost" size="sm" icon="chevronLeft" onClick=${backToTitle} title=${t('返回标题')}>${t('返回')}<//>
@@ -1032,7 +1105,7 @@ export function LobbyScreen() {
     </header>
 
     <main class="hub-stage">
-      <${HubTitle} />
+      <${HubTitle} season=${lookSeason} />
       <aside class="hub-side">
         <${AchievementCard} onOpen=${() => setAchOpen(true)} />
         <${HubTile} icon="key" label=${t('密钥加入')} en="JOIN WITH KEY" class="hub-tile--key" onClick=${() => setAllyOpen(true)} />
@@ -1043,14 +1116,17 @@ export function LobbyScreen() {
         <${LoadoutButton} from="lobby" size="lg" class="hub-plate hub-plate--loadout lobby-loadout" label=${t('干员调配')} />
         <${AchievementPlate} onOpen=${() => setAchOpen(true)} />
       </aside>
-      <section class="hub-entries" aria-label=${t('模拟方式')}>
+      ${official
+        // 规程 + 非经典界面：上游 v0.4.2 的规程入口（个人/联合模拟切换 + slab）。我方三张卡此时**不画** —— 两套大厅不许并存。
+        ? html`<${RegulationEntries} sim=${sim} onSim=${pickSim} onOpen=${openReg} />`
+        : html`<section class="hub-entries" aria-label=${t('模拟方式')} data-testid="hub-entries-classic">
         ${MODE_CARDS.map((c) => {
           const timedCard = c.id === 'solo';
           const timePoint = timedCard ? soloTimeMsgid('card', { timed: soloTimed, unlimited: soloFree }) : '';
           const timeShort = timedCard ? soloTimeMsgid('short', { timed: soloTimed, unlimited: soloFree }) : '';
           return html`<${HubEntry} key=${c.id} card=${c} onOpen=${openMode} timePoint=${timePoint || null} timeShort=${timeShort || null} />`;
         })}
-      </section>
+      </section>`}
     </main>
 
     ${allyOpen ? html`<${AllianceSelect} onClose=${() => setAllyOpen(false)} onCreate=${() => create('coop')} difficulty=${shownCoop}

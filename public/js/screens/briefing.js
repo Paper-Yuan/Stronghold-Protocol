@@ -22,7 +22,11 @@ import { LoadoutButton } from './loadout.js';
 import { UnofficialMark, VersionTag } from '../ui/pluginTag.js';
 import { SetupReroll } from '../ui/setupReroll.js';
 // 规程 solo · 核心盟约二选一 (g.bondGroup): draws nothing unless m.public.bondChoice is published.
+// 我方版本（设置「经典界面」打开时用）；上游规程简报用它自己的 MatchBondGroups，两者永不同时渲染。
 import { BondGroupPicker } from '../ui/bondGroupPicker.js';
+// 上游 v0.4.2 的规程简报（业主 2026-12-06 裁决：规程版本限定引入）。只在「本页数据是规程族 + 经典界面关」时接。
+import { RegulationBriefing, regulationBriefingLayout } from '../ui/regulationBriefing.js';
+import { settingsStore } from '../ui/settingsStore.js';
 import { actions } from '../ui/gameActions.js';
 import { sortedPlayers, phaseTotalSeconds } from '../ui/gameLogic.js';
 // 炸惊模拟（ZHAJING）：简报里只写玩法包自己的名字/简介与**阶段名**，不写惊变卡面 —— 卡面要到惊变阶段当场才揭晓
@@ -46,6 +50,12 @@ export function BriefingScreen() {
   const gd = useGameData();
   const [exit, setExit] = useState(false);
   const [busy, setBusy] = useState(false);
+  // 规程 briefing（业主 2026-12-06 裁决：规程版本限定引入上游 v0.4.2 界面代）。两根门控：
+  //   * `regulationBriefingLayout(gd.config)` — 只有本页数据是规程族（config.version.family === 'regulation'）才为真；
+  //   * 设置「经典界面」(classicUi，默认关) — 打开就回到我方原有的简报（含我自己的 BondGroupPicker）。
+  // 盟约四期第一条恒假，简报逐字节不变。
+  const classicUi = useStore((s) => s.classicUi === true, Object.is, settingsStore);
+  const [bondId, setBondId] = useState(null);
   if (!pub) return null;
 
   const players = sortedPlayers(pub);
@@ -54,6 +64,19 @@ export function BriefingScreen() {
   const mode = gd.config?.modes?.[pub.modeId];
   // (+ the own 自选 pieces this match leaves out of the shop: m.private.diyBanned)
   const info = matchInfoModel(pub, { bonds: officialBonds(gd.list('bonds'), pub?.modeId ?? pub?.difficulty), chess: gd.chess, mode, priv, diyData: { chess: data.get('chess'), backups: data.get('backups') } });
+
+  const ready = async () => {
+    if (busy || me?.ready) return;
+    setBusy(true);
+    await actions.infoReady(pub.setupRevision ?? 0);
+    setBusy(false);
+  };
+  // 上游规程简报：核心盟约二选一是它的 MatchBondGroups（g.bondGroup），我方 BondGroupPicker 此时不渲染。
+  if (!classicUi && regulationBriefingLayout(gd.config)) {
+    return html`<${RegulationBriefing} pub=${pub} gd=${gd} room=${room} solo=${solo} info=${info} players=${players} me=${me} readyN=${readyN}
+      myId=${myId} exit=${exit} setExit=${setExit} busy=${busy} bondId=${bondId} setBondId=${setBondId} ready=${ready} priv=${priv}
+      pickGroup=${(idx) => actions.bondGroup(idx, pub.setupRevision ?? 0)} />`;
+  }
   // 炸惊模拟: its own name / description, and the special 阶段 by NAME only — the 惊变 cards are drawn when the phase opens,
   // so the briefing has nothing to leak and prints nothing but the round and the kind (spPhaseKinds: 1→jibian …).
   const zhajing = mode && mode.difficulty === ZHAJING_DIFFICULTY ? mode : null;
@@ -62,13 +85,6 @@ export function BriefingScreen() {
     ? Object.entries(zhajing.spPhaseKinds).map(([r, k]) => ({ round: Number(r), kind: k }))
       .filter((x) => Number.isInteger(x.round)).sort((a, b) => a.round - b.round)
     : [];
-
-  const ready = async () => {
-    if (busy || me?.ready) return;
-    setBusy(true);
-    await actions.infoReady(pub.setupRevision ?? 0);
-    setBusy(false);
-  };
 
   return html`<div class="screen brief">
     <div class="brief__bg" aria-hidden="true"></div>

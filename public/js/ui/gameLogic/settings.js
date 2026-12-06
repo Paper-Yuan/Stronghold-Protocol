@@ -44,11 +44,16 @@ export const TEXT_SIZES = Object.freeze(['sm', 'md', 'lg', 'xl']);
  *  'off', 'lite' (精简), 'full' (完整); only shown when effects were extracted from the local client.
  *  otherSkins: 设置「显示其他玩家的皮肤」 (docs/SKINS.md), ON by default — draw the appearance another player chose instead
  *  of the operator's own model. A pure client preference (never sent): off, only this player's own pieces wear a skin.
+ *  classicUi: 设置 → 外观「经典界面」 — the remake's own 规程 screens instead of the upstream v0.4.2 official-look ones
+ *  (handoff/regulation-upstream-ui/INVENTORY.md, the owner's ruling of 2026-12-06): ON keeps this build's 规程 lobby
+ *  (独立模拟 / 同盟模拟 cards + our RegulationSelect) and our BondGroupPicker in the briefing; OFF (the default) wears the
+ *  upstream 规程 lobby / briefing. **A 盟约 match is never affected by either value** — the upstream look is gated on the
+ *  lobby's `data-season` (screens/lobby.js), which only a 规程 version carries. Only an explicit `true` turns it on.
  */
 /** Opt-in, local-only in-match appearance; the neutral official HUD is always the default. */
 export const UI_SKINS = Object.freeze(['neutral', 'crimson-troupe']);
 
-export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'jp', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', uiSkin: 'neutral', keys: DEFAULT_HOTKEYS });
+export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'jp', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: false, prepDeployFold: true, quality: 'high', officialFx: 'auto', otherSkins: true, textSize: 'sm', compatMode: 'auto', uiSkin: 'neutral', classicUi: false, keys: DEFAULT_HOTKEYS });
 /**
  * The values 设置「画面质量」 accepts, weakest first (the dialog's display order is LOW / MEDIUM / HIGH / ULTRA /
  * EXTREME = 低 / 中 / 高 / 超清 / 极致, ui/settings.js QUALITY). `high` is the default, so a profile stored before
@@ -85,7 +90,7 @@ function ammoEnergyCountOf(r) {
  * Sanitize persisted settings. Retired keys `ammoCount` and `mysticEnergy` are read here and never returned.
  * @param {any} raw
  * @returns {{ bgm: number, sfx: number, voice: number, voiceLang: 'cn'|'jp'|'en'|'kr', voiceNative: boolean, voiceOverrides: Record<string, string>, muted: boolean, damageNumbers: boolean, officialDamageNumbers: boolean, ammoEnergyCount: boolean, fullscreenWakeLock: boolean, bondTimers: boolean, combatMetrics: boolean, prepDeployFold: boolean, quality: 'low'|'medium'|'high'|'ultra'|'extreme', officialFx: 'auto'|'off'|'lite'|'full', otherSkins: boolean,
- *   textSize: 'sm'|'md'|'lg'|'xl', compatMode: 'auto'|'smooth'|'hd', keys: Record<'buy'|'refresh'|'freeze'|'levelUp'|'retreat'|'sell'|'ready', string> }}
+ *   textSize: 'sm'|'md'|'lg'|'xl', compatMode: 'auto'|'smooth'|'hd', classicUi: boolean, keys: Record<'buy'|'refresh'|'freeze'|'levelUp'|'retreat'|'sell'|'ready', string> }}
  */
 export function sanitizeSettings(raw) {
   const r = isObj(raw) ? raw : {};
@@ -111,6 +116,9 @@ export function sanitizeSettings(raw) {
     textSize: TEXT_SIZES.includes(r.textSize) ? r.textSize : DEFAULT_SETTINGS.textSize,
     compatMode: COMPAT_MODES.includes(r.compatMode) ? r.compatMode : DEFAULT_SETTINGS.compatMode,
     uiSkin: UI_SKINS.includes(r.uiSkin) ? r.uiSkin : DEFAULT_SETTINGS.uiSkin,
+    // 经典界面: the remake's own 规程 screens only when the player asks for them (the upstream look is the default).
+    // A 盟约 match never reads this — the upstream look is gated on the lobby's `data-season`.
+    classicUi: r.classicUi === true,
     keys: sanitizeHotkeys(r.keys),
   };
 }

@@ -2,7 +2,7 @@
 
 import { int, isObj } from './shared.js';
 import { diyPicks } from './diy.js';
-import { t } from '../../../../shared/i18n.js';
+import { t, N_ } from '../../../../shared/i18n.js';
 import { grantedBondsByMorph } from '../../../../shared/plugins/rules.js';
 import { zjEquipCombos, equipComboBonds } from '../../../../shared/zjBonds.js';
 
@@ -158,6 +158,12 @@ export function morphPairings(itemRecs, bondRecs, { off = null, carried = null, 
  * entry's `harmony`, DESIGN §21.26).
  */
 export const HARMONY_BOND = 'maniShip';
+
+// 规程 briefing texts (upstream v0.4.2 ui/gameLogic/bonds.js, ported verbatim): the two-group hint and the legend the
+// regulation briefing's head chip / legend line read. N_ so tools/i18n.mjs sees them; no 盟约 screen reads them.
+export const BOND_GROUP_HINT = N_('请选择一组在本次模拟中激活的盟约，未被选择的盟约将不会出现在本次模拟中');
+export const REGULATION_BOND_LEGEND = N_('有核心盟约的干员，仅当其核心盟约全部置灰时无法出现；仅有附加盟约的干员，仅当其附加盟约全部置灰时无法出现');
+export const REGULATION_LEGEND_CHIP = N_('部分盟约所含干员阵容不完整');
 
 /**
  * The 调和 operators on a board, distinct (normal and elite copies of one operator once): who activates the +1 a bond

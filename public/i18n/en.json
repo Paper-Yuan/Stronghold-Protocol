@@ -2804,5 +2804,17 @@
   "选择商店的一格": "Choose a shop slot",
   "选择战场的一格": "Choose a battlefield tile",
   "点击高亮的目标发动指令；再次点击或按 Esc 取消": "Tap a highlighted target to fire the command; tap again or press Esc to cancel",
-  "该目标不可用": "That target is not available"
+  "该目标不可用": "That target is not available",
+  "个人模拟": "Solo Simulation",
+  "卫戍协议·规程": "Stronghold Protocol · Regulation",
+  "本局战场": "This match's battlefield",
+  "查看战场「{name}」": "View battlefield \"{name}\"",
+  "准备就绪！": "Ready!",
+  "第 {n} 组": "Group {n}",
+  "激活第 {n} 组": "Activate group {n}",
+  "部分盟约所含干员阵容不完整": "Some bonds have an incomplete operator roster",
+  "请选择一组在本次模拟中激活的盟约，未被选择的盟约将不会出现在本次模拟中": "Choose one group of bonds to activate in this simulation; the bonds you do not choose will not appear in it",
+  "有核心盟约的干员，仅当其核心盟约全部置灰时无法出现；仅有附加盟约的干员，仅当其附加盟约全部置灰时无法出现": "An operator with core bonds cannot appear only when all of its core bonds are greyed out; an operator with add-on bonds only, only when all of its add-on bonds are greyed out",
+  "simKind::个人模拟": "Solo Simulation",
+  "simKind::联合模拟": "Joint Simulation"
 }
