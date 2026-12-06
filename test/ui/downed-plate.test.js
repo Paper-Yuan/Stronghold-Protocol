@@ -1,5 +1,9 @@
-// 「协议已失效」 (ui/downedPlate.js, css/screens/game.css .downm): when it is due, the face drawings, the project's Modal,
+// 「协议已失效」 (ui/downedPlate.js, css/screens/game.css .downm): when it is due, the official art, the project's Modal,
 // the wiring in screens/game.js and the stylesheet's rules. In a browser: test/ui/downed-plate.e2e.test.js.
+//
+// UI 移植 B 阶段（整组件替换，Lead 2026-12-06 裁决 ①，参照 REFERENCE）：iso initial 版用**官方贴图**取代我方原先
+// 自绘的像素脸（`PIX` / `pixPath` 两个导出随之删除，全仓无其它 import 方），并加入两段式时序
+// （`DOWNED_WAIT_MS` / `DOWNED_GAP_MS`）与 `holdBlob` 预载。这是「按原版」的有意变更，不是回归。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,20 +26,29 @@ test('downedDue: the own alive turning false with a teammate still in; not a rel
   assert.equal(D.downedDue({ was: true, alive: false, spectator: false, pub: pub([{ playerId: 'b', alive: false }]), myId: 'me' }), false, 'nobody left: the match ends');
 });
 
-test('the faces: equal rows, the knocked-out one with X eyes; one path of whole pixels', () => {
-  for (const k of ['calm', 'downed']) {
-    const rows = D.PIX[k];
-    assert.ok(rows.every((r) => r.length === rows[0].length), k);
-  }
-  assert.match(D.PIX.downed[4], /#\.#/, 'an X');
-  assert.equal(D.pixPath(['.##.', '#..#']), 'M1 0h2v1h-2zM0 1h1v1h-1zM3 1h1v1h-1z');
+test('the faces are the official art now, not our own pixel drawings (the whole-component replacement)', () => {
+  // the two self-drawn exports are gone with the component
+  assert.equal(D.PIX, undefined, 'our PIX table is gone');
+  assert.equal(D.pixPath, undefined, 'our pixPath is gone');
+  // and nothing else in the repo imported them (checked across public/js and test/ui)
+  const js = read('public/js/ui/downedPlate.js');
+  assert.doesNotMatch(js, /Object\.freeze\(\{[\s\S]*?calm:/, 'no pixel-face table in the module');
+  assert.doesNotMatch(js, /<path d=\$\{pixPath/, 'no pixel path rendered');
+  // iso's own two-stage timing is exported
+  assert.equal(typeof D.DOWNED_WAIT_MS, 'number');
+  assert.equal(typeof D.DOWNED_GAP_MS, 'number');
 });
 
 test('the official map, the project\'s Modal, no drawn crest; not ready without the art', () => {
   const js = read('public/js/ui/downedPlate.js');
   assert.ok('settle/settlemen_personal_fail' in JSON.parse(read('data/assets.json')).ui);
-  assert.match(js, /<\$\{Modal\} open=\$\{open\} onClose=\$\{onWatch\}/, 'focus trap and Esc');
-  assert.match(js, /data-autofocus=\$\{true\} onClick=\$\{onWatch\}/, '继续观战 has the focus');
+  // UI 移植 B 阶段：iso 那版的 Modal 多带 `closeOnBackdrop=${false}`（点背景不关）与 `tone="red"`，
+  // 并且把两颗按钮放在 Modal **外面**（`.downm__btns`），所以 `onClose` 仍是 `watch`。
+  assert.match(js, /<\$\{Modal\} open=\$\{open\} onClose=\$\{watch\} closeOnBackdrop=\$\{false\}/, 'focus trap and Esc, backdrop does not close');
+  assert.match(js, /data-autofocus=\$\{true\} onClick=\$\{watch\}/, '继续观战 has the focus');
+  // the face is official art now (robo_head + icon_dead), set as CSS custom properties from ui-art
+  assert.match(js, /'--down-head': 'outer\/robo_head'/, 'the calm face is the official robo_head');
+  assert.match(js, /'--down-dead': 'battle\/icon_dead'/, 'the knocked-out face is the official icon_dead');
   assert.equal(D.downedArtReady(), false, 'in Node (no Image) it never turns ready');
 });
 

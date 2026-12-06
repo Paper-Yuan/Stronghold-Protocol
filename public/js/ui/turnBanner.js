@@ -12,8 +12,6 @@
 // takes a click (pointer-events none). Styles: css/screens/protocol-boot.css (.tbanner).
 import { useEffect } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
-import { uiUrl } from './assetUrls.js';
-import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 
 /** How long the band stays (its animation's length). */
@@ -27,9 +25,24 @@ export const TURN_BANNER_MS = 1700;
  */
 export const TURN_BANNER_LATE_MS = 5000;
 
+// 2026-10-27 round 6: the sprites come from the Arkdays pack's copies in img/official/hub/ac/ (the same art under the
+// same names: [uc]autochessouter bg_terrain / rhodes_outline / bg_ring / common_logo, [uc]autochessbattle
+// round_emoji_head), not the resource pack — the band no longer depends on the pack being admitted.
+// **懒算**（UI 移植 B 阶段）：本仓的 test/ui 直接 import 这个模块，模块级 `new URL(…, location.origin)` 在 Node 里会抛
+// `Cannot read properties of undefined (reading 'origin')` —— 改成函数。
+const AC = () => (globalThis.location?.origin || '') + '/ui-art-20261112-r1/img/official/hub/ac/';
+const AC_FILE = {
+  'battleReady/bg_terrain': 'outer/bg_terrain.png', 'battleReady/rhodes_outline': 'outer/rhodes_outline.png',
+  'battleReady/bg_ring': 'outer/bg_ring.png', 'settle/common_logo': 'outer/common_logo.png',
+  'roundStartDialog/round_emoji_head': 'battle/round_emoji_head.png',
+  // the robot's square at the band's right end (video 6:46): the panel, the winking cube with its spark, the pixel line
+  emoji_back: 'outer/emoji_back.png', square_1: 'battle/square_1.png', emoji_spark: 'outer/emoji_spark.png',
+  cube_subtitle: 'outer/cube_subtitle.png', plus: 'battle/plus.png',
+};
+
 /** An official sprite: an image, or (`mask`) a box its shape is painted through in the CSS colour. */
 function Art({ k, class: cls, mask = false }) {
-  const src = uiUrl(data.get('assets'), k);
+  const src = AC_FILE[k] ? AC() + AC_FILE[k] : null;
   if (!src) return null;
   return mask
     ? html`<i class=${cls} style=${`--src:url("${src}")`}></i>`
@@ -45,7 +58,9 @@ export function TurnBanner({ onDone }) {
     const id = setTimeout(() => onDone?.(), TURN_BANNER_MS);
     return () => clearTimeout(id);
   }, []);
-  const cross = (pos) => html`<i class=${`tbanner__cross tbanner__cross--${pos}`}></i>`;
+  const cross = (pos) => html`<${Art} k="plus" class=${`tbanner__cross tbanner__cross--${pos}`} mask=${true} />`;
+  // `tbanner--turn`：本仓 `css/screens/protocol-boot.css` 的每条规则都挂在 `.tbanner--turn` 上（`pointer-events: none`
+  // 也在那里），iso 那版只写 `class="tbanner"` —— 直接照搬会让整条横幅**没有任何样式**（含 pointer-events）。
   return html`<div class="tbanner tbanner--turn" role="status" aria-live="polite" data-testid="turn-banner">
     <div class="tbanner__dim"></div>
     <div class="tbanner__band">
@@ -58,13 +73,15 @@ export function TurnBanner({ onDone }) {
         </div>
         <div class="tbanner__teal">
           <${Art} k="battleReady/bg_terrain" class="tbanner__topo" mask=${true} />
+          <${Art} k="battleReady/rhodes_outline" class="tbanner__ship" mask=${true} />
           <${Art} k="battleReady/bg_ring" class="tbanner__ring" mask=${true} />
           <span class="tbanner__text">${t('请选择策略')}</span>
           <span class="tbanner__sub" aria-hidden="true">STRONGHOLD PROTOCOL</span>
           ${cross('tl')}${cross('bl')}${cross('tr')}${cross('br')}
         </div>
       </div>
-      <span class="tbanner__bot" aria-hidden="true"><${Art} k="roundStartDialog/round_emoji_head" class="tbanner__head" /></span>
+      <span class="tbanner__bot" aria-hidden="true"><${Art} k="emoji_back" class="tbanner__botbg" /><${Art} k="square_1" class="tbanner__head" />
+        <${Art} k="emoji_spark" class="tbanner__spark" /><${Art} k="cube_subtitle" class="tbanner__subtitle" /></span>
     </div>
   </div>`;
 }

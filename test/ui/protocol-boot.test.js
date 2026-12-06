@@ -4,7 +4,7 @@
 // test/ui/protocol-boot.e2e.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,14 +26,28 @@ test('bootLayout: 01 / 03 left, 02 / 04 right with a line each into the ship; a 
 });
 
 test('the official sprites, all in the asset list; no drawn stand-ins; not ready without them', () => {
-  const ui = JSON.parse(read('data/assets.json')).ui;
+  // UI 移植 B 阶段（整组件替换）：iso initial 版不再走美术清单的 `battleReady/*` 键 —— `ART` 变成
+  // `Object.keys(AC_FILE)`，每个值是 `/ui-art-20261112-r1/img/official/hub/ac/` 下的硬编码路径。
+  // 所以这里校验的是**这些文件真的在盘上**，不再是清单键。
   const js = read('public/js/ui/protocolBoot.js');
-  const keys = js.match(/const ART = \[([^\]]+)\]/)[1].match(/'([A-Za-z_0-9/]+)'/g).map((s) => s.slice(1, -1));
-  assert.deepEqual(keys.sort(), ['battleReady/bg_mountain1', 'battleReady/bg_mountain2', 'battleReady/bg_ring', 'battleReady/bg_terrain',
-    'battleReady/rhodes', 'battleReady/rhodes_outline', 'roundStartDialog/round_emoji_head', 'settle/common_logo']);
-  for (const k of keys) assert.ok(k in ui, k);
   const banner = read('public/js/ui/turnBanner.js');
-  for (const src of [js, banner]) for (const m of src.matchAll(/<\$\{Art\} k="([^"]+)"/g)) assert.ok(keys.includes(m[1]), m[1]);
+  const artOf = (src) => {
+    const block = src.match(/const AC_FILE = \{([\s\S]*?)\n\};/);
+    assert.ok(block, 'AC_FILE table');
+    return [...block[1].matchAll(/'?([A-Za-z_0-9/]+)'?:\s*'([^']+\.png)'/g)].map((m) => ({ key: m[1], file: m[2] }));
+  };
+  const bootArt = artOf(js);
+  const bannerArt = artOf(banner);
+  assert.ok(bootArt.length >= 12, `${bootArt.length} boot plates`);
+  assert.ok(bannerArt.length >= 8, `${bannerArt.length} band plates`);
+  for (const { key, file } of [...bootArt, ...bannerArt]) {
+    assert.ok(existsSync(path.join(ROOT, 'public/ui-art-20261112-r1/img/official/hub/ac', file)), `${key} → ${file}`);
+  }
+  // every <Art k="…"> a component asks for is a key of its own AC_FILE
+  for (const [src, table] of [[js, bootArt], [banner, bannerArt]]) {
+    const keys = table.map((x) => x.key);
+    for (const m of src.matchAll(/<\$\{Art\} k="([^"]+)"/g)) assert.ok(keys.includes(m[1]), `${m[1]} is in AC_FILE`);
+  }
   assert.doesNotMatch(banner, /<svg/, 'no drawn mark');
   assert.doesNotMatch(js, /<svg[^>]*>\s*<path/, 'no drawn logo');
   assert.equal(B.bootArtReady(), false, 'in Node (no Image) it never turns ready');
@@ -95,8 +109,14 @@ test('screens/bandDraft.js: the 请选择策略 band and the 轮到你 sound, co
   assert.match(banner, /\[ASSUMED\] for solo/);
   const boot = read('public/js/ui/protocolBoot.js');
   assert.match(boot, /export function onBootArt\(fn\) \{/);
-  // an early call before the art list is in starts nothing and leaves the next call free to start it
-  assert.match(boot, /if \(bootArt !== null \|\| typeof Image !== 'function'\) return;\n\s+const assets = data\.get\('assets'\);\n\s+if \(!assets\) return;[^\n]*\n\s+bootArt = false;/);
+  // UI 移植 B 阶段（整组件替换）：iso initial 版不再等美术清单 —— 贴图直接来自
+  // `/ui-art-20261112-r1/img/official/hub/ac/`（`AC_FILE`），所以 `preloadBootArt` 里没有
+  // `data.get('assets')` 那一段早退；`bootArt` 仍是「取过一次就不再取」的单次语义。
+  assert.match(boot, /if \(bootArt !== null \|\| typeof Image !== 'function'\) return;\n\s+bootArt = false;/,
+    'fetched once per page; a missing pack never turns ready');
+  // the art root must be lazy — a module-level `new URL(…, location.origin)` throws in Node (this test imports the module)
+  assert.doesNotMatch(boot, /^const AC = new URL\(/m, 'no module-level new URL');
+  assert.match(boot, /const AC = \(\) => \(globalThis\.location\?\.origin \|\| ''\) \+ '\/ui-art-20261112-r1\/img\/official\/hub\/ac\/';/);
   // main.js: a room entered (a match is near) starts them once the art list is in
   assert.match(read('public/js/main.js'), /data\.loadAll\(GAME_FILES\)\.then\(\(\) => preloadBootArt\(\), \(\) => \{\}\);/);
   assert.match(d, /<\$\{TurnBanner\} key=\$\{turnBanner\} onDone=\$\{\(\) => setTurnBanner\(0\)\} \/>/);

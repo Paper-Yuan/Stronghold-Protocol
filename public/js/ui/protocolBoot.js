@@ -7,10 +7,8 @@
 // One 1920×1080 stage in `--u` (1 design px = 0.01 --u, fitted to the viewport). Without the art pack the 0.3.0 banner
 // stays (screens/game.js asks bootArtReady); with prefers-reduced-motion the screen shows at once, without the motion.
 // Styles: css/screens/protocol-boot.css.
-import { html, Icon } from './components.js';
+import { html } from './components.js';
 import { PlayerAvatar } from './gameComponents.js';
-import { uiUrl } from './assetUrls.js';
-import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -18,9 +16,19 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
 /** How long the screen takes to fade once BATTLE_CHECK is over (screens/game.js keeps it mounted meanwhile). */
 export const BOOT_LEAVE_MS = 350;
 
-// the pre-game's sprites: this screen's, and the 请选择策略 band's (ui/turnBanner.js) — fetched and judged together
-const ART = ['battleReady/rhodes', 'battleReady/bg_terrain', 'battleReady/bg_mountain1', 'battleReady/bg_mountain2', 'battleReady/bg_ring',
-  'settle/common_logo', 'battleReady/rhodes_outline', 'roundStartDialog/round_emoji_head'];
+// the pre-game's sprites: this screen's, and the 请选择策略 band's (ui/turnBanner.js) — fetched and judged together.
+// 2026-10-27 round 6: straight from the eight-page pack's copy (img/official/hub/ac/, file names as in the game), no longer
+// through the art list's battleReady/* keys; bg_deco1–3, title_deco, card_tick and rhodes_island_mask are new layers.
+// **懒算**（UI 移植 B 阶段）：本仓的 test/ui 直接 import 这个模块，模块级 `new URL(…, location.origin)` 在 Node 里会抛
+// `Cannot read properties of undefined (reading 'origin')` —— 改成函数。
+const AC = () => (globalThis.location?.origin || '') + '/ui-art-20261112-r1/img/official/hub/ac/';
+const AC_FILE = {
+  rhodes: 'outer/rhodes.png', bg_terrain: 'outer/bg_terrain.png', bg_mountain1: 'outer/bg_mountain1.png', bg_mountain2: 'outer/bg_mountain2.png',
+  bg_ring: 'outer/bg_ring.png', bg_deco1: 'outer/bg_deco1.png', bg_deco2: 'outer/bg_deco2.png', bg_deco3: 'outer/bg_deco3.png',
+  title_deco: 'outer/title_deco.png', card_tick: 'outer/card_tick.png', rhodes_island_mask: 'outer/rhodes_island_mask.png',
+  rhodes_outline: 'outer/rhodes_outline.png', common_logo: 'outer/common_logo.png', square_1: 'battle/square_1.png',
+};
+const ART = Object.keys(AC_FILE);
 
 /** Whether every sprite has loaded (preloadBootArt): null = not fetched yet, false = missing or still loading. */
 let bootArt = null;
@@ -50,11 +58,8 @@ export function onBootArt(fn) {
  */
 export function preloadBootArt() {
   if (bootArt !== null || typeof Image !== 'function') return;
-  const assets = data.get('assets');
-  if (!assets) return; // the art list is not in yet: a later call starts it
   bootArt = false;
-  const urls = ART.map((k) => uiUrl(assets, k));
-  if (!urls.every(Boolean)) return;
+  const urls = ART.map((k) => AC() + AC_FILE[k]);
   let left = urls.length;
   // held until every sprite is in: an Image nothing refers to may be collected mid-load, which cancels its request
   const imgs = [];
@@ -96,7 +101,7 @@ export function bootLayout(n) {
 
 /** An official sprite as a positioned image (no lazy loading: the screen lasts about 2.3 s). */
 function Art({ k, class: cls, mask = false }) {
-  const src = uiUrl(data.get('assets'), k);
+  const src = AC_FILE[k] ? AC + AC_FILE[k] : null;
   if (!src) return null;
   return mask
     ? html`<i class=${cls} style=${`--src:url("${src}")`}></i>`
@@ -114,15 +119,17 @@ export function ProtocolBoot({ players, myId, leaving = false }) {
       data-testid="protocol-boot">
     <div class="pboot__stage">
       <div class="pboot__scene" aria-hidden="true">
-        <${Art} k="battleReady/bg_mountain1" class="pboot__mtn pboot__mtn--1" />
-        <${Art} k="battleReady/bg_mountain2" class="pboot__mtn pboot__mtn--2" />
-        <${Art} k="battleReady/bg_terrain" class="pboot__terrain" mask=${true} />
-        <${Art} k="battleReady/bg_ring" class="pboot__ring" />
-        <${Art} k="settle/common_logo" class="pboot__logo" mask=${true} />
+        <${Art} k="bg_mountain1" class="pboot__mtn pboot__mtn--1" />
+        <${Art} k="bg_mountain2" class="pboot__mtn pboot__mtn--2" />
+        <${Art} k="bg_terrain" class="pboot__terrain" mask=${true} />
+        <${Art} k="bg_ring" class="pboot__ring" />
+        <${Art} k="bg_deco3" class="pboot__logo" />
+        <${Art} k="bg_deco2" class="pboot__logo2" />
+        <${Art} k="bg_deco1" class="pboot__logo2txt" />
         ${[[117, 393], [117, 732], [1800, 393], [1800, 732]].map(([x, y]) => html`<i key=${`${x}-${y}`} class="pboot__cross"
           style=${`--x:${x};--y:${y}`}></i>`)}
       </div>
-      <div class="pboot__ship" aria-hidden="true"><${Art} k="battleReady/rhodes" class="pboot__shipimg" /><${Art} k="battleReady/rhodes" class="pboot__shipimg pboot__shipimg--hot" /></div>
+      <div class="pboot__ship" aria-hidden="true"><${Art} k="rhodes" class="pboot__shipimg" /><${Art} k="rhodes" class="pboot__shipimg pboot__shipimg--hot" /></div>
       <svg class="pboot__lines" viewBox="0 0 1920 1080" aria-hidden="true">
         ${spots.filter((s) => s.from).map((s, i) => html`<g key=${i} style=${`--i:${i}`}>
           <line x1=${s.from[0]} y1=${s.from[1]} x2=${s.to[0]} y2=${s.to[1]} pathLength="1" />
@@ -134,16 +141,17 @@ export function ProtocolBoot({ players, myId, leaving = false }) {
         const s = spots[i];
         return html`<div key=${p.playerId ?? i} class=${cx('pboot__card', `pboot__card--${s.side}`, p.playerId === myId && 'is-self')}
             style=${`--x:${s.x};--y:${s.y};--i:${i}`}>
+          <${Art} k="rhodes_island_mask" class="pboot__cardart" mask=${true} />
           <span class="pboot__txt">
             <b class="pboot__num num">${String(i + 1).padStart(2, '0')}</b>
             <span class="pboot__done">COMPLETE</span>
-            <i class="pboot__check"><${Icon} name="check" /></i>
+            <${Art} k="card_tick" class="pboot__check" />
           </span>
           <span class="pboot__face"><${PlayerAvatar} player=${p} self=${p.playerId === myId} /></span>
         </div>`;
       })}
       <h2 class="pboot__title">${t('协议启动！')}</h2>
-      <span class="pboot__sub">STRONGHOLD PROTOCOL</span>
+      <span class="pboot__sub" role="img" aria-label="STRONGHOLD PROTOCOL"><${Art} k="title_deco" class="pboot__subimg" /></span>
       <span class="pboot__conn">${t('正在连接')}<i class="pboot__dots"></i></span>
     </div>
     <div class="pboot__veil" aria-hidden="true"></div>
