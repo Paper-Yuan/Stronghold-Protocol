@@ -128,7 +128,7 @@ import { CommandDraftOverlay, CommandAimBanner } from '../ui/commandPanel.js';
 import { commandAimKind, commandAimTargets, commandAimOpen, commandAimMessage, COMMAND_LABELS } from '../ui/commandModel.js';
 // 规程 策略主动技能面板（协议 2b，PROTOCOL-2B.md §6）：只读 m.private.bandSkill，只发 g.bandSkill。
 // 与 ui/commandPanel.js 同时刻只渲染一套：规程局用本面板，盟约局两者都不画。
-import { BandSkillPanel, bandSkillOf, bandSkillAimKind, bandSkillAimTargets, bandSkillAimOpen, bandSkillAimMessage } from '../ui/bandSkill.js';
+import { BandSkillPanel, bandSkillOf, bandSkillAimKind, bandSkillAimTargets, bandSkillAimOpen, bandSkillAimMessage, subscribeBandSkill } from '../ui/bandSkill.js';
 import { Ticker } from '../ui/ticker.js';
 import { EmoteWheel } from '../ui/emotes.js';
 import { EffectsList } from '../ui/effectsList.js';
@@ -1872,6 +1872,15 @@ function MatchScreen() {
     if (!msg || msg.seq !== statsSeqRef.current || !Array.isArray(msg.units)) return;
     setUnitStats({ seq: msg.seq, round: msg.round, units: new Map(msg.units.filter((u) => u && Number.isInteger(u.uid)).map((u) => [u.uid, u])) });
   }), []);
+  // 规程 策略主动技能的广播（协议 2b §6.1）：自己的使用（seq 变大）播技能音效，别人的使用进侧栏播报。
+  // 种子取快照里的 bandSkill.seq，重连后不会把已经播过的再用一遍。盟约局没有这个键，订阅也不产生任何效果。
+  const bsSeedSeq = bandSkillOf(priv)?.seq ?? 0;
+  useEffect(() => subscribeBandSkill({
+    myId,
+    seedSeq: bsSeedSeq,
+    onMine: () => { audio.sfx('confirm', { volume: 0.7 }); },
+    onOther: (msg) => { toast(`${pub?.players?.[msg.playerId]?.name || msg.playerId} · ${t(COMMAND_LABELS.use)}`, 'info'); },
+  }), [myId, bsSeedSeq]);
   const prepStatsUid = (phase === PHASE.PREP || phase === PHASE.SP_DRAFT || phase === PHASE.ROUND_START) && showPrep && alive
     && !!resolved?.piece && (resolved.type === 'chess' || resolved.type === 'token') && placeCtx.pieces.get(resolved.piece.uid)?.area === 'board'
     ? resolved.piece.uid : null;
@@ -2144,6 +2153,8 @@ function MatchScreen() {
   const gmSeason = gd.config?.version?.family === 'regulation' ? 'act3autochess' : null;
   const gmTheme = useStore((s) => (s.regulationTheme === 'closure' ? 'ac_s_closur' : null), Object.is, settingsStore);
   const gmThemeAttr = gmSeason ? gmTheme : null;
+  // closure 局内件的同一把双属性门控（ui/shopUpFigure.js 的收起态立绘只在这个主题下挂；initial 不挂）。
+  const gmClosure = gmSeason === 'act3autochess' && gmThemeAttr === 'ac_s_closur';
   // 版本资源回落（UI 移植 B 阶段，PLAN §4A）：规程新增的 charId 不在默认清单 `data/assets.json` 里，卡面立绘要从
   // 版本资源目录取（ui/assetSource.js）。版本 id 只有这一页加载了数据才知道，所以在这里读一次索引并缓存；
   // 非规程版本它直接关闭回落、不发请求 —— 盟约四期逐字节不变。索引缺失也只是回落关闭（不猜 hash、不 404）。
@@ -2236,7 +2247,8 @@ function MatchScreen() {
         onDetailClose=${() => setDetail((d) => (d?.kind === 'chess' || d?.kind === 'item' ? null : d))}
         onRefuse=${(reason) => { toast(reason, 'warn'); audio.sfx('error', { volume: 0.5 }); }}
         reward=${phase === PHASE.PREP && !rewardMin ? priv?.shop?.rewardOffer || null : null}
-        onReward=${(i) => actions.reward(i)} onRewardLater=${() => setRewardMin(true)} onArm=${setArmedCard} />
+        onReward=${(i) => actions.reward(i)} onRewardLater=${() => setRewardMin(true)} onArm=${setArmedCard}
+        closure=${gmClosure} />
         <${ShopMaterialLayer} season=${gmSeason} theme=${gmThemeAttr} />` : null}
 
       ${phase === PHASE.PREP && priv?.shop?.rewardOffer ? html`<${RewardOverlay} priv=${priv} minimized=${rewardMin || barCollapsed}

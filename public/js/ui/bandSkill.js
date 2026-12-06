@@ -18,6 +18,7 @@ import { html, Icon, MicroLabel } from './components.js';
 import { BandIcon, RichText } from './gameComponents.js';
 import { actions } from './gameActions.js';
 import { COMMAND_LABELS } from './commandModel.js';
+import { net } from '../net.js';
 import { t } from '../../../shared/i18n.js';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -154,6 +155,25 @@ export function bandSkillUse(msg, myId, lastSeq = 0) {
   if (!msg || typeof msg.playerId !== 'string') return { kind: 'stale', seq: 0 };
   if (msg.playerId !== myId) return { kind: 'other', seq };
   return seq > lastSeq ? { kind: 'mine', seq } : { kind: 'stale', seq };
+}
+
+/**
+ * Subscribe to the `m.bandSkill` broadcast (§6.1): my own use (a greater `seq`) plays the skill cue; another player's
+ * use goes to the side report. `seq` is remembered per player so a replayed frame never fires twice, and a reconnect
+ * continues from the snapshot's own `bandSkill.seq`.
+ *
+ * @param {{ myId: string|null, onMine?: (msg:any)=>void, onOther?: (msg:any)=>void, seedSeq?: number }} opts
+ *   `seedSeq` is the snapshot's `bandSkill.seq` (the highest own use already in the frame this client holds).
+ * @returns {() => void} unsubscribe
+ */
+export function subscribeBandSkill({ myId, onMine = null, onOther = null, seedSeq = 0 }) {
+  let lastSeq = Number.isInteger(seedSeq) ? seedSeq : 0;
+  return net.on('m.bandSkill', (msg) => {
+    const use = bandSkillUse(msg, myId, lastSeq);
+    if (use.kind === 'stale') return;
+    if (use.kind === 'mine') { lastSeq = use.seq; onMine?.(msg); return; }
+    onOther?.(msg);
+  });
 }
 
 /**
