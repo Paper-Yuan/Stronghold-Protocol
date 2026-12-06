@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bandSkillOf, bandSkillMessage, bandSkillMeta, needsTarget } from '../../public/js/ui/bandSkill.js';
+import { bandSkillOf, bandSkillMessage, bandSkillMeta, needsTarget, bandSkillUse,
+  bandSkillAimKind, bandSkillAimTargets, bandSkillAimOpen, bandSkillAimMessage } from '../../public/js/ui/bandSkill.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -105,11 +106,62 @@ test('the panel imports nothing closure-ui owns (hud.js / components.js are read
   assert.match(src, /import \{ BandIcon, RichText \} from '\.\/gameComponents\.js';/);
 });
 
-test('the failure codes are the existing ones: the panel forwards the server\'s code, it invents none', () => {
+test('failures need no handling here: act() toasts the existing ERR_TEXT, and this panel adds no i18n at all', () => {
   const src = read('public/js/ui/bandSkill.js');
-  assert.match(src, /onError\?\.\(e\?\.code \|\| 'BAD_MSG'\);/, 'the server\'s own code is surfaced');
-  // §6.1: ALREADY / RATE / NO_FUNDS / WRONG_PHASE / BAD_TARGET / BAD_TILE / BAD_MSG — no new code is minted here
-  for (const code of ['ALREADY', 'RATE', 'NO_FUNDS', 'WRONG_PHASE', 'BAD_TILE']) {
-    assert.doesNotMatch(src, new RegExp(`['"\`]${code}['"\`]`), `the panel never mints ${code}`);
+  // PROTOCOL-2B §6.1: ALREADY / RATE / NO_FUNDS / WRONG_PHASE / BAD_TARGET / BAD_TILE / BAD_MSG are all existing
+  // entries, surfaced by `act()` → `toastError(err)` → shared/constants.js ERR_TEXT. The panel neither catches nor mints.
+  assert.match(src, /try \{ await actions\.bandSkill\(msg\); \} finally \{ setBusy\(false\); \}/,
+    'no catch: act() never throws, it toasts the failure itself');
+  assert.doesNotMatch(src, /onError/, 'no error callback is needed');
+  // the codes are named in the comments, so the check runs on the code with comments stripped
+  const code = src.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const c of ['ALREADY', 'RATE', 'NO_FUNDS', 'WRONG_PHASE', 'BAD_TARGET', 'BAD_TILE', 'BAD_MSG']) {
+    assert.doesNotMatch(code, new RegExp(`['"\`]${c}['"\`]`), `the panel never mints ${c}`);
   }
+  // …and it introduces no new msgid: every label comes from COMMAND_LABELS, so `N_(` appears nowhere
+  assert.doesNotMatch(src, /N_\(/, 'no new i18n entry is introduced');
+  assert.match(src, /import \{ COMMAND_LABELS \} from '\.\/commandModel\.js';/);
+  // the existing entries really do cover all seven codes (shared/constants.js ERR_TEXT)
+  const errText = read('shared/constants.js');
+  for (const code of ['ALREADY', 'RATE', 'NO_FUNDS', 'WRONG_PHASE', 'BAD_TARGET', 'BAD_TILE', 'BAD_MSG']) {
+    assert.match(errText, new RegExp(`\\b${code}:`), `ERR_TEXT already has ${code}`);
+  }
+});
+
+test('the broadcast is classified by playerId and seq: own use replays, a repeat is stale, others report', () => {
+  // seq is the dedupe / ordering key (§6.1); a frame whose seq is not greater than the last one seen is a replay
+  assert.deepEqual(bandSkillUse({ playerId: 'p1', seq: 1 }, 'p1', 0), { kind: 'mine', seq: 1 });
+  assert.deepEqual(bandSkillUse({ playerId: 'p1', seq: 1 }, 'p1', 1), { kind: 'stale', seq: 1 }, 'a repeat does not replay');
+  assert.deepEqual(bandSkillUse({ playerId: 'p1', seq: 2 }, 'p1', 1), { kind: 'mine', seq: 2 }, 'seq only grows');
+  assert.deepEqual(bandSkillUse({ playerId: 'p2', seq: 5 }, 'p1', 0), { kind: 'other', seq: 5 });
+  assert.deepEqual(bandSkillUse({}, 'p1', 0), { kind: 'stale', seq: 0 }, 'a frame without playerId is ignored');
+  assert.deepEqual(bandSkillUse(null, 'p1', 0), { kind: 'stale', seq: 0 });
+});
+
+test('target selection: the four modes read the server whitelist and send only a legal pick', () => {
+  const mk = (targetType, targets) => ({ effectId: 'e', type: 'ACTIVE', targetType, usable: true, targets });
+  // the picker speaks the same channel as ui/commandModel.js: piece / slot / tile
+  assert.equal(bandSkillAimKind(mk('COMMON_CHESS', { uids: [7] })), 'piece');
+  assert.equal(bandSkillAimKind(mk('SHOP_SLOT', { slots: [3] })), 'slot');
+  assert.equal(bandSkillAimKind(mk('MAP_TILE', { tiles: [{ row: 4, col: 5 }] })), 'tile');
+  assert.equal(bandSkillAimKind(mk('NO_TARGET', {})), null, 'NO_TARGET needs no pick');
+  assert.equal(bandSkillAimKind({ type: 'PASSIVE', targetType: 'COMMON_CHESS' }), null, 'a PASSIVE never aims');
+  // the whitelist is the server's iso shape (`{uids}` / `{slots}` / `{tiles}`), read into the picker channel
+  assert.deepEqual(bandSkillAimTargets(mk('COMMON_CHESS', { uids: [7, 9] })), [{ uid: 7 }, { uid: 9 }]);
+  assert.deepEqual(bandSkillAimTargets(mk('SHOP_SLOT', { slots: [3] })), [{ slot: 3 }]);
+  assert.deepEqual(bandSkillAimTargets(mk('MAP_TILE', { tiles: [{ row: 4, col: 5 }] })), [{ row: 4, col: 5 }]);
+  assert.deepEqual(bandSkillAimTargets(mk('COMMON_CHESS', {})), [], 'no whitelist → nothing to aim at');
+  // open only when usable, aiming, and the server listed something
+  assert.equal(bandSkillAimOpen(mk('COMMON_CHESS', { uids: [7] })), true);
+  assert.equal(bandSkillAimOpen({ ...mk('COMMON_CHESS', { uids: [7] }), usable: false }), false);
+  assert.equal(bandSkillAimOpen(mk('COMMON_CHESS', { uids: [] })), false);
+  // a legal pick becomes the exclusive message; anything else sends nothing
+  assert.deepEqual(bandSkillAimMessage(mk('COMMON_CHESS', { uids: [7, 9] }), { uid: 7 }), { uid: 7 });
+  assert.equal(bandSkillAimMessage(mk('COMMON_CHESS', { uids: [7, 9] }), { uid: 42 }), null, 'not in the whitelist');
+  assert.equal(bandSkillAimMessage(mk('COMMON_CHESS', { uids: [7] }), { slot: 7 }), null, 'wrong kind of pick');
+  assert.equal(bandSkillAimMessage({ ...mk('COMMON_CHESS', { uids: [7] }), usable: false }, { uid: 7 }), null);
+  assert.deepEqual(bandSkillAimMessage(mk('SHOP_SLOT', { slots: [3] }), { slot: 3 }), { slot: 3 });
+  assert.equal(bandSkillAimMessage(mk('SHOP_SLOT', { slots: [3] }), { slot: 4 }), null);
+  assert.deepEqual(bandSkillAimMessage(mk('MAP_TILE', { tiles: [{ row: 4, col: 5 }] }), { row: 4, col: 5 }), { row: 4, col: 5 });
+  assert.equal(bandSkillAimMessage(mk('MAP_TILE', { tiles: [{ row: 4, col: 5 }] }), { row: 1, col: 1 }), null);
 });

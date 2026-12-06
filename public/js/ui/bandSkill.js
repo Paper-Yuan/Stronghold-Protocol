@@ -9,12 +9,16 @@
 //
 // `bandSkill === null`（该策略没有主动技能）→ 整块不显示；`type !== 'ACTIVE'` → 画 passive 态。
 // 盟约局没有这个键（server/match/player/views.js 只在规程局下发），所以盟约局一个元素都不画。
+//
+// **不加任何 i18n 条目**：本文件用到的每个文案都是既有 msgid（ui/commandModel.js COMMAND_LABELS，或 shared/constants.js
+// 的 ERR_TEXT —— 失败由 `act()` 自己弹）。PROTOCOL-2B §6.1 明确「不加新错误码、不加新 i18n 文案」。
 
 import { useState } from '../../vendor/hooks.module.js';
 import { html, Icon, MicroLabel } from './components.js';
 import { BandIcon, RichText } from './gameComponents.js';
 import { actions } from './gameActions.js';
-import { t, N_ } from '../../../shared/i18n.js';
+import { COMMAND_LABELS } from './commandModel.js';
+import { t } from '../../../shared/i18n.js';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -28,21 +32,22 @@ export function bandSkillOf(priv) {
   return isObj(s) && typeof s.effectId === 'string' ? s : null;
 }
 
-/** The server's `reason` as the line under the button (null = usable). Keys are the server's own (§6.1). */
+/** The server's `reason` as the line under the button (null = usable). Keys are the server's own (§6.1);
+ *  every label is an existing msgid (ui/commandModel.js COMMAND_LABELS) — this panel adds no i18n entry. */
 const REASON_TEXT = {
-  locked: N_('未解锁'),
-  passive: N_('被动技能'),
-  cooldown: N_('冷却中，还需 {n} 回合'),
-  exhausted: N_('本轮次数已用完'),
-  specialRecruit: N_('特殊招募窗口中'),
-  funds: N_('资金不足'),
+  locked: COMMAND_LABELS.reasonLocked,
+  passive: COMMAND_LABELS.reasonPassive,
+  cooldown: COMMAND_LABELS.reasonCooldown,
+  exhausted: COMMAND_LABELS.reasonExhausted,
+  specialRecruit: COMMAND_LABELS.reasonSpecialRecruit,
+  funds: COMMAND_LABELS.reasonFunds,
 };
 
 /** What the meta line says: the remaining uses, else the cooldown, else nothing (a PASSIVE has neither). */
 export function bandSkillMeta(s) {
   if (!s) return '';
-  if (Number.isInteger(s.usesLeft)) return s.usesLeft > 0 ? t(N_('剩余 {n} 次'), { n: s.usesLeft }) : t(N_('次数已用完'));
-  if (Number.isInteger(s.cooldownLeft) && s.cooldownLeft > 0) return t(N_('冷却 {n} 回合'), { n: s.cooldownLeft });
+  if (Number.isInteger(s.usesLeft)) return s.usesLeft > 0 ? t(COMMAND_LABELS.usesLeft, { n: s.usesLeft }) : t(COMMAND_LABELS.noUsesLeft);
+  if (Number.isInteger(s.cooldownLeft) && s.cooldownLeft > 0) return t(COMMAND_LABELS.cooldown, { n: s.cooldownLeft });
   return '';
 }
 
@@ -73,11 +78,95 @@ export function needsTarget(s) {
 }
 
 /**
- * 策略技能面板。`null` 快照（无主动技能）整块不画。
- * @param {{ priv: any, onAim?: (s: any) => void, onError?: (code: string) => void }} props
- *   `onAim` opens the target picker for a skill that needs one; `onError` receives the server's failure code.
+ * The aiming kind the existing channel speaks, or null when this skill needs no pick (NO_TARGET / PASSIVE / unknown).
+ * Mirrors ui/commandModel.js commandAimKind so the same taps (`{uid}` / `{slot}` / `{row,col}`) drive both panels.
+ * @param {any} s the bandSkill snapshot
+ * @returns {'piece'|'slot'|'tile'|null}
  */
-export function BandSkillPanel({ priv, onAim = null, onError = null }) {
+export function bandSkillAimKind(s) {
+  if (!s || s.type !== 'ACTIVE') return null;
+  if (s.targetType === 'COMMON_CHESS') return 'piece';
+  if (s.targetType === 'SHOP_SLOT') return 'slot';
+  if (s.targetType === 'MAP_TILE') return 'tile';
+  return null;
+}
+
+/**
+ * The legal targets of the skill's own kind, in the picker channel's shape — the server's whitelist (`targets`), nothing
+ * else. `targets` is iso-shaped (`{ uids }` / `{ slots }` / `{ tiles: [{row,col}] }`), so it is read here.
+ * @param {any} s the bandSkill snapshot
+ * @returns {Array<{uid:number}> | Array<{slot:number}> | Array<{row:number,col:number}>}
+ */
+export function bandSkillAimTargets(s) {
+  const kind = bandSkillAimKind(s);
+  const t = s?.targets;
+  if (!kind || !isObj(t)) return [];
+  if (kind === 'piece') return (Array.isArray(t.uids) ? t.uids : []).filter(Number.isInteger).map((uid) => ({ uid }));
+  if (kind === 'slot') return (Array.isArray(t.slots) ? t.slots : []).filter(Number.isInteger).map((slot) => ({ slot }));
+  return (Array.isArray(t.tiles) ? t.tiles : [])
+    .filter((x) => isObj(x) && Number.isInteger(x.row) && Number.isInteger(x.col))
+    .map(({ row, col }) => ({ row, col }));
+}
+
+/**
+ * Whether the picker may be armed at all: the skill is usable, asks for a target, and the server listed at least one.
+ * @param {any} s the bandSkill snapshot
+ */
+export function bandSkillAimOpen(s) {
+  return !!s && s.usable === true && bandSkillAimKind(s) !== null && bandSkillAimTargets(s).length > 0;
+}
+
+/**
+ * The target a pick of the picker's own kind resolves to, or null when it is not in the server's whitelist. A pick of the
+ * wrong kind never resolves, so a stray tap cannot become a message.
+ * @param {any} s the bandSkill snapshot @param {any} pick `{uid}` / `{slot}` / `{row,col}`
+ */
+export function bandSkillAimResolve(s, pick) {
+  if (!bandSkillAimOpen(s) || !isObj(pick)) return null;
+  const kind = bandSkillAimKind(s);
+  const wanted = kind === 'piece' ? { uid: pick.uid } : kind === 'slot' ? { slot: pick.slot } : { row: pick.row, col: pick.col };
+  if (Object.values(wanted).some((v) => !Number.isInteger(v))) return null;
+  return bandSkillAimTargets(s).some((t) => Object.keys(wanted).every((k) => t[k] === wanted[k])) ? wanted : null;
+}
+
+/**
+ * The message a confirmed aim sends, or null when the pick is not legal (the server would answer BAD_TARGET; the page
+ * does not even send). `bandSkillAimResolve` already filtered the pick, so this is the single place the wire shape is built.
+ * @param {any} s the bandSkill snapshot @param {any} pick
+ * @returns {Record<string, number>|null}
+ */
+export function bandSkillAimMessage(s, pick) {
+  const target = bandSkillAimResolve(s, pick);
+  return target ? bandSkillMessage(s.targetType, target) : null;
+}
+
+/**
+ * Whether a broadcast `m.bandSkill` is this player's own use (and therefore plays the skill animation) or somebody
+ * else's (which goes to the side report). `seq` is the dedupe / ordering key: a player's own `seq` only grows, so a
+ * frame whose `seq` is not greater than the last one seen is a replay and is ignored (§6.1).
+ * @param {any} msg the `m.bandSkill` broadcast
+ * @param {string|null} myId this player's id
+ * @param {number} lastSeq the highest own `seq` already handled
+ * @returns {{ kind: 'mine'|'other'|'stale', seq: number }}
+ */
+export function bandSkillUse(msg, myId, lastSeq = 0) {
+  const seq = Number.isInteger(msg?.seq) ? msg.seq : 0;
+  if (!msg || typeof msg.playerId !== 'string') return { kind: 'stale', seq: 0 };
+  if (msg.playerId !== myId) return { kind: 'other', seq };
+  return seq > lastSeq ? { kind: 'mine', seq } : { kind: 'stale', seq };
+}
+
+/**
+ * 策略技能面板。`null` 快照（无主动技能）整块不画。
+ *
+ * 失败不自己处理：`actions.bandSkill` 走 `act()`，它**从不抛错**，并已用 `shared/constants.js` 的既有 `ERR_TEXT`
+ * 把 `ALREADY` / `RATE` / `NO_FUNDS` / `WRONG_PHASE` / `BAD_TARGET` / `BAD_TILE` / `BAD_MSG` 弹成 toast
+ * （PROTOCOL-2B §6.1「都是既有条目，无需新增文案」）。所以本面板不新增任何错误码、也不新增任何 i18n 文案。
+ *
+ * @param {{ priv: any, onAim?: (s: any) => void }} props
+ *   `onAim` opens the target picker for a skill that needs one; the picker sends the chosen target.
+ */
+export function BandSkillPanel({ priv, onAim = null }) {
   const s = bandSkillOf(priv);
   const [busy, setBusy] = useState(false);
   if (!s) return null;
@@ -91,7 +180,7 @@ export function BandSkillPanel({ priv, onAim = null, onError = null }) {
     const msg = bandSkillMessage(s.targetType);
     if (!msg) return;
     setBusy(true);
-    try { await actions.bandSkill(msg); } catch (e) { onError?.(e?.code || 'BAD_MSG'); } finally { setBusy(false); }
+    try { await actions.bandSkill(msg); } finally { setBusy(false); }   // act() never throws; it toasts the failure itself
   };
   return html`<section class="bskill" data-testid="band-skill-panel" data-effect=${s.effectId} data-state=${active ? (s.usable ? 'usable' : (s.reason || 'blocked')) : 'passive'}>
     <header class="bskill__head">
@@ -104,11 +193,11 @@ export function BandSkillPanel({ priv, onAim = null, onError = null }) {
       <button type="button" class=${'bskill__go' + (s.usable ? '' : ' is-disabled')} data-testid="band-skill-go"
         disabled=${!s.usable || busy} aria-disabled=${!s.usable || busy} onClick=${fire}
         title=${reason || s.targetTip || undefined}>
-        <${Icon} name="bolt" /><span>${t(N_('使用技能'))}</span>
+        <${Icon} name="bolt" /><span>${t(COMMAND_LABELS.use)}</span>
         ${s.cost > 0 ? html`<b class="bskill__cost num">${s.cost}</b>` : null}
       </button>
       ${meta ? html`<span class="bskill__meta">${meta}</span>` : null}
       ${reason ? html`<span class="bskill__reason" data-testid="band-skill-reason">${reason}</span>` : null}
-    </div>` : html`<p class="bskill__passive" data-testid="band-skill-passive">${t(N_('被动技能'))}</p>`}
+    </div>` : html`<p class="bskill__passive" data-testid="band-skill-passive">${t(COMMAND_LABELS.reasonPassive)}</p>`}
   </section>`;
 }

@@ -99,6 +99,7 @@ import { MultiHud, isMultiRoom } from '../ui/multiHud.js';
 import { ShopBar } from '../ui/shopBar.js';
 // 商店材质层（task-9 阶段 2）：只画贴图的 canvas，三根门控（规程 + closure + 素材全载）缺一就不渲染。
 import { ShopMaterialLayer } from '../ui/canvasShop.js';
+import { loadVersionAssetDir } from '../ui/assetSource.js';
 import { selectedBondTimers } from '../ui/bondTimers.js';
 import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
 import { RewardOverlay } from '../ui/rewardOverlay.js';
@@ -125,6 +126,9 @@ import { EnemyDrawer } from '../ui/enemyDrawer.js';
 // 规程 指令链的「选择指令」浮层（g.commandChoice）与瞄准横幅；指令入口在抽屉里（ui/commandPanel.js）。盟约局两者都不画。
 import { CommandDraftOverlay, CommandAimBanner } from '../ui/commandPanel.js';
 import { commandAimKind, commandAimTargets, commandAimOpen, commandAimMessage, COMMAND_LABELS } from '../ui/commandModel.js';
+// 规程 策略主动技能面板（协议 2b，PROTOCOL-2B.md §6）：只读 m.private.bandSkill，只发 g.bandSkill。
+// 与 ui/commandPanel.js 同时刻只渲染一套：规程局用本面板，盟约局两者都不画。
+import { BandSkillPanel, bandSkillOf, bandSkillAimKind, bandSkillAimTargets, bandSkillAimOpen, bandSkillAimMessage } from '../ui/bandSkill.js';
 import { Ticker } from '../ui/ticker.js';
 import { EmoteWheel } from '../ui/emotes.js';
 import { EffectsList } from '../ui/effectsList.js';
@@ -1745,9 +1749,32 @@ function MatchScreen() {
   const aimLive = !!aim && !!aimKind && commandAimOpen(priv) && aim.effectId === priv?.command?.effectId;
   useEffect(() => { if (aim && !aimLive) setAim(null); }, [aim, aimLive]);
   const cancelAim = useCallback(() => setAim(null), []);
+  // 策略主动技能的瞄准（协议 2b）：与上面的指令瞄准共用同一批拾取通道（商店格 / 棋子 / 战场格），
+  // 只在规程局、且该技能的 targetType 需要目标时武装；发的是 g.bandSkill，**不是** g.command。
+  const [bsAim, setBsAim] = useState(false);
+  const bsSkill = bandSkillOf(priv);
+  const bsAimKind = bsAim ? bandSkillAimKind(bsSkill) : null;
+  const bsAimTargets = bsAim ? bandSkillAimTargets(bsSkill) : [];
+  const bsAimLive = !!bsAim && !!bsAimKind && bandSkillAimOpen(bsSkill);
+  useEffect(() => { if (bsAim && !bsAimLive) setBsAim(false); }, [bsAim, bsAimLive]);
+  const cancelBsAim = useCallback(() => setBsAim(false), []);
+  /** A pick of the aiming kind: legal → g.bandSkill; illegal → nothing is sent (the server would refuse it too). */
+  const bsAimPick = useCallback((pick) => {
+    const L = live.current;
+    if (!L.bsAim) return false;
+    const msg = bandSkillAimMessage(L.bsSkill, pick);
+    if (!msg) { toast(t(COMMAND_LABELS.aimRefused), 'warn'); audio.sfx('error', { volume: 0.5 }); return true; }
+    setBsAim(false);
+    actions.bandSkill(msg);
+    return true;
+  }, []);
+  live.current.bsAim = bsAimLive ? { kind: bsAimKind, targets: bsAimTargets } : null;
+  live.current.bsSkill = bsSkill;
+  live.current.bsAimPick = bsAimPick;
   /** A pick of the aiming kind: legal → g.command; illegal → nothing is sent (the server would refuse it too). */
   const aimPick = useCallback((pick) => {
     const L = live.current;
+    if (L.bsAim) return L.bsAimPick?.(pick) ?? false;
     if (!L.aim) return false;
     const msg = commandAimMessage(L.priv, pick);
     if (!msg) { toast(t(COMMAND_LABELS.aimRefused), 'warn'); audio.sfx('error', { volume: 0.5 }); return true; }
@@ -1767,6 +1794,15 @@ function MatchScreen() {
     view.highlightTiles(tiles, 'target');
     return () => { try { view.highlightTiles(null); } catch { /* ignore */ } };
   }, [view, aimLive, aimKind, priv?.command?.effectId, placeCtx]);
+  // The same renderer channel for the 策略主动技能 aim (only one of the two aims is ever live, so they never fight).
+  useEffect(() => {
+    if (!view || !bsAimLive || bsAimKind === 'slot') return undefined;
+    const tiles = bsAimKind === 'piece'
+      ? bsAimTargets.map((t) => placeCtx.pieces.get(t.uid)).filter(Boolean).map((e) => pieceTile(e, placeCtx.handSize)).filter(Boolean)
+      : bsAimTargets.map((t) => ({ row: t.row, col: t.col }));
+    view.highlightTiles(tiles, 'target');
+    return () => { try { view.highlightTiles(null); } catch { /* ignore */ } };
+  }, [view, bsAimLive, bsAimKind, bsSkill?.effectId, bsSkill?.seq, placeCtx]);
   useEffect(() => () => { try { view?.highlightTiles(null); } catch { /* ignore */ } }, [view]);
   // the selected piece's underframe on screen: the detail card docks on the side away from it (user playtest #2
   // item 8 — at some aspect ratios a bench unit's 出售 sat under the left card); the underframe is drawn above every
@@ -1912,6 +1948,7 @@ function MatchScreen() {
       }
       if (act === 'escape') {
         // 规程 指令瞄准中：Esc backs out of the aim first (a target must always be refusable)
+        if (L.bsAim) { setBsAim(false); e.preventDefault(); return; }
         if (L.aim) { setAim(null); e.preventDefault(); return; }
         if (L.emoteOpen) setEmoteOpen(false);
         else if (L.pen && !L.detail) togglePenRef.current(false);
@@ -2107,6 +2144,17 @@ function MatchScreen() {
   const gmSeason = gd.config?.version?.family === 'regulation' ? 'act3autochess' : null;
   const gmTheme = useStore((s) => (s.regulationTheme === 'closure' ? 'ac_s_closur' : null), Object.is, settingsStore);
   const gmThemeAttr = gmSeason ? gmTheme : null;
+  // 版本资源回落（UI 移植 B 阶段，PLAN §4A）：规程新增的 charId 不在默认清单 `data/assets.json` 里，卡面立绘要从
+  // 版本资源目录取（ui/assetSource.js）。版本 id 只有这一页加载了数据才知道，所以在这里读一次索引并缓存；
+  // 非规程版本它直接关闭回落、不发请求 —— 盟约四期逐字节不变。索引缺失也只是回落关闭（不猜 hash、不 404）。
+  // `versionAssets` 是这一页的渲染依赖：索引到位后 bump 一次，商店卡面才会按新 URL 重画（否则首帧就停在 null）。
+  const gmVersionId = gd.config?.version?.id ?? null;
+  const [, setVersionAssets] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    loadVersionAssetDir(gmVersionId).then(() => { if (alive) setVersionAssets((n) => n + 1); });
+    return () => { alive = false; };
+  }, [gmVersionId]);
 
   return html`<div class=${cx('screen', 'gm', `gm--${mode}`, isMultiRoom(pub) && 'has-multi', drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice || offerBlocksPrep(pub?.offers)) && 'has-sp', sp && 'has-spdraft', pen && 'is-pen', readyWhy && 'has-readywhy')}
       data-camera=${pen ? 'pen' : camKind} data-season=${gmSeason} data-theme=${gmThemeAttr}>
@@ -2175,6 +2223,11 @@ function MatchScreen() {
 
       ${/* 规程 指令瞄准（g.command 的目标）：只在一条例程对局、一条需要目标的指令、且服务端给了合法目标时出现。 */ null}
       ${aimLive ? html`<${CommandAimBanner} kind=${aimKind} count=${aimTargets.length} onCancel=${cancelAim} />` : null}
+      ${bsAimLive ? html`<${CommandAimBanner} kind=${bsAimKind} count=${bsAimTargets.length} onCancel=${cancelBsAim} />` : null}
+
+      ${/* 规程 策略主动技能面板（协议 2b）。盟约局没有 m.private.bandSkill，组件自己不画任何东西；
+           与 ui/commandPanel.js 同时刻只渲染一套 —— 规程局用这一套。 */ null}
+      <${BandSkillPanel} priv=${priv} onAim=${() => { setDrawer(null); setSel(null); setDetail(null); setBsAim(true); }} />
 
       ${showShop ? html`<${ShopBar} priv=${priv} editable=${editable} collapsed=${barCollapsed} refreshBusy=${refreshBusy} onCollapse=${setCollapsed}
         barRef=${barRef} offBonds=${offBonds}
