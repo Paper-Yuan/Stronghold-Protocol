@@ -29,44 +29,26 @@ test('game.js writes data-ui="iso" only when classicUi is off, and freezes it at
     'classicUi on ⇒ the attribute is not written at all');
 });
 
-test('every B-phase sheet is either anchored on the shell flag or cannot reach the classic DOM', () => {
-  // Two kinds of sheet, both safe for the classic UI:
-  //  (a) ANCHORED — every match-screen rule carries :where(.gm[data-ui="iso"]) (or the lobby anchor). The attribute
-  //      is absent under classicUi, so nothing matches. game.css (1080) and official-pages.css (595) are these.
-  //  (b) UNANCHORED but harmless — boss-plates.css / goal-banner.css / match-popups.css carry NO anchor, yet they
-  //      cannot change the classic UI because:
-  //        · match-popups.css has 0 iso-only top-level selectors — it is a superset of our base sheet (the shared
-  //          rules are byte-identical, e.g. .mpop--orange's three custom properties), so linking it changes nothing;
-  //        · boss-plates.css's 211 iso-only selectors are the NEW class families (fa2__ / core2__ / win2__ / bst__ /
-  //          abt__ / cf2__) that only the replaced bossPlates.js emits — the classic DOM has no such elements.
-  //      Verified in the browser: with classicUi on, .gm has no data-ui and capsule / roundbox__num / readybtn__box
-  //      all compute background-image: none.
-  const anchored = { 'game.css': 1, 'official-pages.css': 1 };
+test('every B-phase sheet anchors its match-screen rules on the shell flag', () => {
+  // All five sheets carry :where(.gm[data-ui="iso"]) (closure-src re-ran its scoping tool after this test was first
+  // written: boss-plates 277, goal-banner 25, match-popups 75, game 1080, official-pages 578). The attribute is
+  // absent under classicUi, so nothing matches. Verified in the browser: with classicUi on, .gm has no data-ui and
+  // capsule / roundbox__num / readybtn__box all compute background-image: none.
   for (const f of B_SHEETS) {
     const p = `public/css/iso-skin/${f}`;
     assert.ok(existsSync(path.join(ROOT, p)), `${f} exists`);
     const css = read(p);
     const count = (css.match(/:where\(\.gm\[data-ui="iso"\]\)/g) || []).length;
-    if (anchored[f]) {
-      assert.ok(count > 0, `${f} anchors on the shell flag (${count} rules)`);
-      // a bare match-screen selector at the top level would leak into the classic UI
-      const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
-      for (const m of body.matchAll(/^(\.[a-zA-Z][^{,]*)\{/gm)) {
-        const sel = m[1].trim();
-        if (!/^\.(gm|gtop|shopbar|scard|lvcard|toolbtn|readybtn|roundbox|capsule|countdown|ctv|croom|chud)\b/.test(sel)) continue;
-        assert.match(sel, /:where\(\.gm\[data-ui="iso"\]\)|:where\(\.lobby-hub--official\)/,
-          `${f}: a match-screen rule must carry the shell anchor: ${sel.slice(0, 90)}`);
-      }
-    } else {
-      assert.equal(count, 0, `${f} is the unanchored kind`);
+    assert.ok(count > 0, `${f} anchors on the shell flag (${count} rules)`);
+    // a bare match-screen selector at the top level would leak into the classic UI
+    const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of body.matchAll(/^(\.[a-zA-Z][^{,]*)\{/gm)) {
+      const sel = m[1].trim();
+      if (!/^\.(gm|gtop|shopbar|scard|lvcard|toolbtn|readybtn|roundbox|capsule|countdown|ctv|croom|chud|mpop|pboot|downm|bpl|gbn)\b/.test(sel)) continue;
+      assert.match(sel, /:where\(\.gm\[data-ui="iso"\]\)|:where\(\.lobby-hub--official\)/,
+        `${f}: a match-screen rule must carry the shell anchor: ${sel.slice(0, 90)}`);
     }
   }
-  // (b) proof for match-popups: it adds no selector our base sheet lacks
-  const tops = (src) => [...src.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/^([.#][^{]+)\{/gm)].map((m) => m[1].trim());
-  const isoPopups = new Set(tops(read('public/css/iso-skin/match-popups.css')));
-  const ourPopups = new Set(tops(read('public/css/screens/match-popups.css')));
-  const isoOnlyPopups = [...isoPopups].filter((s) => !ourPopups.has(s));
-  assert.deepEqual(isoOnlyPopups, [], 'match-popups.css introduces no selector our base sheet lacks');
 });
 
 test('the classic UI is reachable: the setting exists, defaults to off, and junk never turns it on', async () => {
