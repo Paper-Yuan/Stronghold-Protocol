@@ -63,14 +63,23 @@
        and its .oh-* classes exist only in the iso shell. -->
   <link rel="stylesheet" href="/css/iso-skin/ark-fonts.css" />
   <link rel="stylesheet" href="/css/iso-skin/hub-official.css" />
-  <link rel="stylesheet" href="/css/iso-skin/official-pages.css" />
-  <!-- B 阶段（task-22，对局屏）的 iso 皮肤层，linked below：boss-plates / goal-banner 的类族与本仓基础 CSS **零重叠**
-       （实测：本仓 70 个类 vs iso 226 个，共享的 43 个全是两边逐字相同的公共底座 `.bpl / .bpl__*`；iso 多出的
-       `fa2__ / core2__ / win2__ / bst__ / abt__` 与本仓旧 `fa__ / end__ / core__` 不重名），所以**不需要作用域**即可直接 link。
-       `game.css`（整套对局屏替换）还没 link：它现在零作用域（裸 `.gm { … }`），要先加 `:where(.gm[data-ui="iso"])` 前缀。
-       `settle` / `draft` / `match-popups` 也没 link：那三屏等 A 阶段换完屏文件再 link，避免半套。 -->
-  <link rel="stylesheet" href="/css/iso-skin/boss-plates.css" />
+  <!-- B 阶段（task-22，对局屏）的 iso 皮肤层。全部锚在零特异性的 `:where(.gm[data-ui="iso"])` 上 ——
+       `game.js` 只在 `!classicUi` 时给 `.gm` 根写 `data-ui="iso"`（挂载时取一次、局内冻结），所以「经典界面」
+       打开时这些**一条都不生效**，我方 `screens/*.css` 原样（已实测：capsule / roundbox / readybtn / scard::before
+       全部回退 `none`）。
+       **顺序照 iso initial profile 的 `profiles.initial.css`**（closure-src 实测 manifest）：
+         band-skill → hub-official → game → match-popups → goal-banner → boss-plates → draft → settle → official-pages
+       两者同为 `:where(.gm[data-ui="iso"])` 零特异性前缀，同选择器时**后 link 者赢**；`official-pages.css` 是
+       「八页官方化」的细修层，设计上就压 `game.css` 这个基础层，所以它**必须最后**。反过来（game.css 在后）时，
+       `game.css:202/287` 那两条从基础版搬过去的纯色 `background` 简写会把 `official-pages.css:924` 的
+       `bg_round.png` 重置成 `none`（已实测复现，Lead 2026-12-06 裁决 ① 改顺序）。
+       `draft` / `settle` 还没 link：那两屏等 A 阶段换完屏文件再 link，避免半套（接上后同样要放在
+       `official-pages.css` 之前）。 -->
+  <link rel="stylesheet" href="/css/iso-skin/game.css" />
+  <link rel="stylesheet" href="/css/iso-skin/match-popups.css" />
   <link rel="stylesheet" href="/css/iso-skin/goal-banner.css" />
+  <link rel="stylesheet" href="/css/iso-skin/boss-plates.css" />
+  <link rel="stylesheet" href="/css/iso-skin/official-pages.css" />
   <!-- Opt-in cosmetic layer: no rule matches until settings → 局内皮肤 chooses crimson-troupe. -->
   <link rel="stylesheet" href="/css/screens/crimson-troupe.css" />
   <!-- Opt-in 规程 skin: every rule needs [data-season="act3autochess"][data-theme="ac_s_closur"], which only a 规程
