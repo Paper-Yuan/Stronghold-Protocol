@@ -70,6 +70,7 @@ import { itemTextForbidsDiy } from '../shared/itemRules.js';
 import { commitNote, commitShaError, gamedataReport, gamedataSummary, loadProfile, originOf, tableSpecError, TABLE_NAMES } from './versions/profiles.mjs';
 import { applyAdapters } from './versions/adapters.mjs';
 import { applyOverlimitBonds, applyOverlimitItems, buildOverlimitNegativeRelics, buildOverlimitRelics } from './overlimit-data.mjs';
+import { adaptPlaySetContent, checkPlaySetModes, derivePlaySetMode, rebindBondMembers } from './playsets-data.mjs';
 import { officialGarrisonTypeIcons, richTextPlain } from './research-normalize.mjs';
 import { normalizeMirror, sourceOfProfile, SOURCES } from './versions/sources.mjs';
 import { cannonDistance, composeRegulationStage, placeRegulationTemplate, regulationArena } from './versions/layouts.mjs';
@@ -143,15 +144,19 @@ const GAMEDATA_COMMIT = OPTS.gamedataCommit;
 const { entry: VERSION, profile: PROFILE, slug: VERSION_SLUG } = await loadProfile(OPTS.version ?? DEFAULT_VERSION);
 const IS_DEFAULT = VERSION.id === DEFAULT_VERSION;
 /**
- * 我方自有玩法（超限 / 炸惊 / 湮灭）只属于盟约四期：规程（profile.layout === 'regulation'）从官方数据构建，
- * 这些模式与记录引用的是盟约的关卡、盟约和四期调过的数值。业主 2026-12-06「超限只在盟约四期」同口径，
- * 炸惊 / 湮灭同理（它们的记录从来只在默认版本的 IS_DEFAULT 分支里并入，这里把模式与超限产物一并关掉）。
+ * 我方三个玩法（超限 / 炸惊 / 湮灭）是否随本版本一起构建。
  *
- * 例外：`relicsOverlimit.json` / `relicsOverlimitNegative.json` 仍照常生成 —— 它们是 `server/data.js`
- * `VERSION_DATA_FILES` 的固定文件集（见下方 relics 生成处），去掉会让每个版本的数据哈希移动；规程局读不到
- * 它们：`offered()` 挡掉超限房，`GameData.relicsOverlimit` 又按 `overlimit` 开关收口。
+ * 盟约四期（非 regulation）：是 —— 与改前完全一致（research 15/17/18/19/22/25 原样并入，字节不变）。
+ * 规程（profile.layout === 'regulation'）：由 profile 的 `playSets` 开关决定（业主 2026-12-06：三个玩法要在第三期下也能玩，
+ * handoff/regulation-playsets/DESIGN.md）。开着时模式对象与内容记录**按本版本派生 / 过滤**（tools/playsets-data.mjs），
+ * 不是把盟约 id 抄进来 —— 回合 / 地图 / 盟约 / 领袖取本版本官方绝境骨架，盟约干员的玩法副本按 charId 过滤。
+ * 没开关的规程版本保持旧行为（排除）。
+ *
+ * `relicsOverlimit.json` / `relicsOverlimitNegative.json` 不受此门控（server/data.js VERSION_DATA_FILES 的固定文件集）。
  */
-const OURS_PLAY_SETS = PROFILE.layout !== 'regulation';
+const OURS_PLAY_SETS = PROFILE.layout !== 'regulation' || PROFILE.playSets === true;
+/** 规程下派生（而不是原样并入）玩法内容。 */
+const DERIVE_PLAY_SETS = PROFILE.layout === 'regulation' && OURS_PLAY_SETS;
 // the default version's profile: a mirror file's empty {} are checked against its Kengxxiao copies (referenceFiles)
 const DEFAULT_PROFILE = IS_DEFAULT ? PROFILE : (await loadProfile(DEFAULT_VERSION)).profile;
 OPTS.out ??= join(ROOT, 'data', VERSION.dir);
@@ -3741,35 +3746,41 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
   // modeId, so its two mode objects come from docs/research/15-annihilation-mode.json already in this function's shape
   // (the play set computed its rounds/enemyScale/boss tables itself, from the same official levels). Everything below stays
   // additive: with the research file absent the build is byte-identical to before.
-  const annihilation = OURS_PLAY_SETS ? ctx.research.annihilationMode : null;
+  // 规程下（DERIVE_PLAY_SETS）：两个玩法的模式对象在 main 里按本版本官方绝境骨架派生（tools/playsets-data.mjs
+  // derivePlaySetModes —— leaders 那时才建好），这里不并入 research 的 rounds / stages / activeBondIds（它们是盟约 id）。
+  const annihilation = OURS_PLAY_SETS && !DERIVE_PLAY_SETS ? ctx.research.annihilationMode : null;
   if (annihilation) {
     for (const [modeId, m] of Object.entries(annihilation.modes || {})) {
       if (modes[modeId]) throw new Error(`annihilation mode ${modeId} collides with an official mode`);
       modes[modeId] = m;
     }
-  } else if (OURS_PLAY_SETS) warn('config: docs/research/15-annihilation-mode.json missing — 湮灭模拟 absent');
+  } else if (OURS_PLAY_SETS && !annihilation && !DERIVE_PLAY_SETS) warn('config: docs/research/15-annihilation-mode.json missing — 湮灭模拟 absent');
   // 炸惊模拟 (ZHAJING) — the hall's second play set, same shape: its two mode records come from
   // docs/research/17-zhaijing-mode.json, and its 惊变 pools (99 + 21 cards) from 19-zhaijing-jibian.json, where they are
   // kept out of the mode object so that the card faces live in one place. `jibian` / `enemyJibian` are the only keys the
   // two sources jointly own: the mode record carries everything else.
-  const zhaijing = OURS_PLAY_SETS ? ctx.research.zhaijingMode : null;
+  const zhaijing = OURS_PLAY_SETS && !DERIVE_PLAY_SETS ? ctx.research.zhaijingMode : null;
   const zhajingCards = OURS_PLAY_SETS ? ctx.research.zhaijingJibian : null;
+  // 规程派生：两个玩法的 bans / hiddenCore 难度 / 奖励系数仍然取 research（玩法自己的规则，Lead 2026-12-06 批）
+  const annihilationRules = OURS_PLAY_SETS ? ctx.research.annihilationMode : null;
+  const zhaijingRules = OURS_PLAY_SETS ? ctx.research.zhaijingMode : null;
   if (zhaijing) {
     for (const [modeId, m] of Object.entries(zhaijing.modes || {})) {
       if (modes[modeId]) throw new Error(`zhajing mode ${modeId} collides with an official mode`);
       modes[modeId] = { ...m, ...(zhajingCards?.jibian ? { jibian: zhajingCards.jibian } : {}), ...(zhajingCards?.enemyJibian ? { enemyJibian: zhajingCards.enemyJibian } : {}) };
     }
     if (!zhajingCards) throw new Error('docs/research/17-zhaijing-mode.json present without 19-zhaijing-jibian.json: the 惊变 pools would be empty');
-  } else if (OURS_PLAY_SETS && (zhajingCards || ctx.research.zhaijingContent)) warn('config: docs/research/17-zhaijing-mode.json missing — 炸惊模拟 absent (18/19 ignored)');
-  const hiddenCoreDifficulties = ['NORMAL', 'HARD', 'ABYSS', ...(annihilation?.hiddenCoreDifficulties || []), ...(zhaijing?.hiddenCoreDifficulties || [])];
+  } else if (OURS_PLAY_SETS && !DERIVE_PLAY_SETS && (zhajingCards || ctx.research.zhaijingContent)) warn('config: docs/research/17-zhaijing-mode.json missing — 炸惊模拟 absent (18/19 ignored)');
+  // 规程派生：两个玩法的 bans / hiddenCore 难度 / 奖励系数仍然取 research（玩法自己的规则，Lead 2026-12-06 批）
+  const hiddenCoreDifficulties = ['NORMAL', 'HARD', 'ABYSS', ...(annihilationRules?.hiddenCoreDifficulties || []), ...(zhaijingRules?.hiddenCoreDifficulties || [])];
   // the ban counts are the mode's fallback; gamedata.bans() recomputes them by erosion (the play set's own rule)
   const bans = {
     FUNNY: { core: 0, addon: 1 }, NORMAL: { core: 3, addon: 4 }, HARD: { core: 3, addon: 4 }, ABYSS: { core: 3, addon: 4 }, TRAINING: { core: 0, addon: 0 },
-    ...(annihilation?.bans || {}),
-    ...(zhaijing?.bans || {}),
+    ...(annihilationRules?.bans || {}),
+    ...(zhaijingRules?.bans || {}),
     rule: 'banned iff every bond of a visible non-DIY chess is in (drawn set D ∪ mode.inactiveBondIds); core = isCore bonds, addon = other bonds with weight > 0; uniform draw',
   };
-  const difficultyFactor = { ...act.difficultyFactorInfo, ...(annihilation?.rewardsDifficultyFactor || {}) };
+  const difficultyFactor = { ...act.difficultyFactorInfo, ...(annihilationRules?.rewardsDifficultyFactor || {}) };
 
   const priceTable = act.shopCharChessInfoData || {};
   const chessPrice = {}, chessSell = {}, chessStatus = {};
@@ -3870,7 +3881,11 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
           ? Object.fromEntries(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'TRAINING'].map((d) => [d, { core: PROFILE.config.bans.core, addon: PROFILE.config.bans.addon }]))
           : PROFILE.config.bans)
         // 我方 湮灭/炸惊: the play sets' own counts (the `bans` table above) — the version profile's override wins when set.
+        // 规程 + playSets：profile 的 bans 只写官方难度，玩法自己的 {core,addon} 仍要叠上（Lead 2026-12-06 批：炸惊沿用
+        // 玩法自己的禁用规则，不走规程 bondDraw）。
         : bans),
+      // (非规程的 profile 覆盖分支不叠玩法 bans —— 与改前逐字节相同；只有规程派生时叠)
+      ...(DERIVE_PLAY_SETS && PROFILE.config.bans ? { ANNIHILATION: bans.ANNIHILATION, ZHAJING: bans.ZHAJING } : {}),
       rule: PROFILE.config.rules?.bondDraw === 'regulation'
         ? 'solo chooses one of two shuffled core groups; multi greys floor(n/2) cores; banned iff any core is off OR all add-ons are off; add-on counts from recordings (终极 / 规程等级20 5 of 16, 规程等级1 / 极速 2 of 10), the other modes [ASSUMED] alike'
         : 'banned iff every bond of a visible non-DIY chess is in (drawn set D ∪ mode.inactiveBondIds); core = isCore bonds, addon = other bonds with weight > 0; uniform draw',
@@ -4142,6 +4157,47 @@ function validateAll(f) {
     if (s.name !== s.id && /[A-Za-z]/.test(s.name)) err(`stage ${s.id}: Latin text in player-facing name "${s.name}"`);
   }
   return errors;
+}
+
+/**
+ * 默认版（盟约四期）data/garrisons.json 的特质记录，or null when the file cannot be read. 只给规程派生用：mod 整条带来的
+ * 干员引用的**官方**特质（红豆 garrison_04_a/b）随干员一起进版本数据。它是本仓的构建产物（不是手改），读它比为一个
+ * 规程版本再跑一遍默认构建便宜得多。
+ */
+function readDefaultGarrisons() {
+  try {
+    const g = JSON.parse(readFileSync(join(ROOT, 'data', 'garrisons.json'), 'utf8'));
+    return g && typeof g === 'object' ? g : null;
+  } catch (e) {
+    warn(`play sets: data/garrisons.json unreadable (${e.message}) — carried official garrisons are not available`);
+    return null;
+  }
+}
+
+/**
+ * 规程派生：两个玩法的模式对象按本版本官方绝境骨架生成（tools/playsets-data.mjs derivePlaySetMode），写进 config.modes。
+ * research 的模式字段（时长 / SP 回合 / 经济 / 奖励 / 湮灭规则块）原样用；rounds / stages / activeBondIds / 领袖权重来自
+ * 骨架；炸惊的惊变池来自 19 号文件（与 buildConfig 的默认分支同一口径）。activeBondIds 另含 research 即将并入的
+ * zjOnly / annOnly 盟约（那时它们还没进 bonds，checkPlaySetModes 在全部并入之后才核）。
+ * @param {any} config buildConfig 的产物（mutated: modes）
+ * @param {any} ctx @param {Record<string, any>} stages @param {Record<string, any>} bosses
+ */
+function derivePlaySetModes(config, ctx, files, extraBonds) {
+  const modes = config.modes;
+  const version = { modes, stages: Object.fromEntries(Object.entries(files.stages).filter(([, s]) => s && s.active)), bosses: files.bosses, bonds: files.bonds };
+  const cards = ctx.research.zhaijingJibian || {};
+  const derive = (research, kind) => {
+    if (!research || !research.modes) { warn(`play sets: research ${kind} mode table missing — ${kind} absent`); return; }
+    for (const [modeId, m] of Object.entries(research.modes)) {
+      if (modes[modeId]) throw new Error(`${kind} mode ${modeId} collides with an official mode`);
+      const { mode, report } = derivePlaySetMode(m, kind, version, m.type === 'SINGLE', { warn, extraBonds: extraBonds[kind] || [] });
+      if (kind === 'zhajing') Object.assign(mode, cards.jibian ? { jibian: cards.jibian } : {}, cards.enemyJibian ? { enemyJibian: cards.enemyJibian } : {});
+      modes[modeId] = mode;
+      log(`play set ${modeId}: ${report.notes.join('; ')}`);
+    }
+  };
+  derive(ctx.research.annihilationMode, 'annihilation');
+  derive(ctx.research.zhaijingMode, 'zhajing');
 }
 
 // ===== main =====================================================================================
@@ -4653,11 +4709,22 @@ async function main() {
   const config = buildConfig(ctx, waves, stages, bands, chess, items);
   const files = { config, chess, bonds, garrisons, items, bands, effects, choices, enemies, factions, waves, stages, bosses, tokens, backups };
   // 炸惊模拟's content records (207 chess / 248 garrisons / 5 bonds + 21 `zj` blocks / 11 items / 15 tokens / 2 bands and
-  // the 惊变羁绊 file), merged by record marker — default build only: a version directory's file set
-  // (server/data.js VERSION_DATA_FILES) stays unchanged, so no version's data hash moves (the same rule as
-  // 湮灭模拟's relics below).
-  if (IS_DEFAULT && ctx.research.zhaijingContent) {
-    const content = ctx.research.zhaijingContent;
+  // the 惊变羁绊 file), merged by record marker — the default build as before; a 规程 build with playSets (DERIVE_PLAY_SETS)
+  // merges the SAME records filtered to this version (tools/playsets-data.mjs adaptPlaySetContent: a 盟约 operator's 炸惊 copy
+  // whose charId the season does not have is dropped, every drop named in the build report).
+  // 规程下要保留的研究记录先过一遍过滤；盟约四期与改前逐字节相同（content 直接用）。
+  const playSetAdapt = DERIVE_PLAY_SETS && (ctx.research.zhaijingContent || ctx.research.annihilationMods)
+    ? adaptPlaySetContent(ctx.research.zhaijingContent, ctx.research.annihilationMods, { chess, bonds, garrisons }, {
+      warn,
+      // 默认版（盟约四期）的官方特质：mod 整条带来的干员（红豆）引用的「购买价格为 1」在那里，本版本没有这名干员
+      defaultGarrisons: readDefaultGarrisons(),
+      backupUnits: backups.units,
+      tokenIds: new Set(Object.keys(tokens)),
+    })
+    : null;
+  if (playSetAdapt) log(`play sets (derived): ${Object.entries(playSetAdapt.counts).map(([k, v]) => `${k}=${v}`).join(' ')} | dropped ${playSetAdapt.dropped.length}: ${playSetAdapt.dropped.join('; ')}`);
+  if (OURS_PLAY_SETS && ctx.research.zhaijingContent && (!DERIVE_PLAY_SETS || playSetAdapt)) {
+    const content = DERIVE_PLAY_SETS ? playSetAdapt.zhajing : ctx.research.zhaijingContent;
     // A few imported records carry `rangeId` but no grid (虎狼丸 / 结城理: the package's builder left `rangeGrid: null`).
     // The official range table is right here, so resolve it exactly as buildChess does for a produced record — a
     // derivation from official data, not a guess.
@@ -4696,9 +4763,23 @@ async function main() {
     zjDroppedTokens.restored = droppedTokens.restored;
     zjDroppedTokens.stillDropped = droppedTokens.stillDropped;
   }
+  // 规程派生：湮灭 / 炸惊的模式对象（要在 applyAnnihilationMods 的 schedule 校验之前存在；activeBondIds 里尚未并入的
+  // zjOnly / annOnly 盟约由 extraBonds 点名，随 applyZhajingContent / applyAnnihilationMods 一起进 bonds）
+  if (DERIVE_PLAY_SETS) {
+    derivePlaySetModes(config, ctx, files, {
+      zhajing: Object.keys(playSetAdapt?.zhajing.bonds || {}),
+      annihilation: Object.keys(playSetAdapt?.annihilation.bonds || {}),
+    });
+  }
   // 湮灭专属 mod 的数据（两条新盟约 + 既有盟约的 `ann` 覆盖 + chess 的 `annBonds`）：默认版本，纯加法，官方记录不动。
-  if (IS_DEFAULT && ctx.research.annihilationMods) {
-    const mods = ctx.research.annihilationMods;
+  // 规程派生（DERIVE_PLAY_SETS）：同一份 research 过滤到本版本（adaptPlaySetContent），两条新盟约的 members 按
+  // 实际并入的棋重算（rebindBondMembers）。它的 schedule 条目要求 config.modes 里先有湮灭两条模式 —— 规程派生的
+  // 模式对象在它之前就已生成（derivePlaySetModes）。
+  if (OURS_PLAY_SETS && ctx.research.annihilationMods && (!DERIVE_PLAY_SETS || playSetAdapt)) {
+    let mods = DERIVE_PLAY_SETS ? playSetAdapt.annihilation : ctx.research.annihilationMods;
+    if (DERIVE_PLAY_SETS) {
+      mods = { ...mods, bonds: Object.fromEntries(Object.entries(mods.bonds || {}).map(([id, b]) => [id, rebindBondMembers(b, { ...files.chess, ...mods.chess })])) };
+    }
     const ann = applyAnnihilationMods(files, mods);
     // The per-rank passes were built before this merge, and `annBonds` is not potential-dependent: put it on every rank so
     // attachPotential's round-trip comparison holds (a record whose rank-4 copy lacked the key would look like a potential
@@ -4742,16 +4823,20 @@ async function main() {
   // the unit forms rebuild every PRESET chess at every rank (before the annotation: each pass as built)
   const errors = [...validateAll(files), ...passes.flatMap((p) => checkUnitFormParity(p.ctx, p.chess).map((e) => `${e} (potential rank ${p.ctx.potRank})`))];
   errors.push(...attachPotential(passes));
-  // 炸惊模拟的默认模组装配表：生成 data/zjDefaultLoadout.json（默认版本专属；每一个棋子位都在生成期校验，见函数注释）
-  if (IS_DEFAULT && ctx.research.zhajingLoadout) {
+  // 规程派生的构建期护栏：玩法模式的每一处引用都要在本版本里闭合（关卡 / 地图 / 盟约 / 领袖）。
+  if (DERIVE_PLAY_SETS) errors.push(...checkPlaySetModes(config.modes, files));
+  // 炸惊模拟的默认模组装配表：生成 data/zjDefaultLoadout.json（每一个棋子位都在生成期校验，见函数注释）。规程派生下
+  // 同样生成（它的键是 chess_zj_* 玩法原创棋位，与版本无关）。
+  if (OURS_PLAY_SETS && ctx.research.zhajingLoadout && (!DERIVE_PLAY_SETS || playSetAdapt)) {
     const loadout = buildZhajingDefaultLoadout(files, ctx.research.zhajingLoadout);
     errors.push(...loadout.errors);
     log(`炸惊默认装配: ${Object.entries(loadout.counts).map(([k, v]) => `${k}=${v}`).join(' ')}`);
   }
   // 湮灭模拟's relic table (the play set's own, 87 relics): generated from docs/research/16-annihilation-relics.json so that
-  // data/ stays a build product rather than a hand-edited directory. Default build only — a version directory's file set
-  // (server/data.js VERSION_DATA_FILES) is unchanged, so no version's data hash moves.
-  if (IS_DEFAULT && ctx.research.annihilationRelics) files.relics = ctx.research.annihilationRelics;
+  // data/ stays a build product rather than a hand-edited directory. The default build as before; a 规程 build with playSets
+  // writes the same table (relics.json is OPTIONAL_VERSION_DATA_FILES there, server/data.js). 藏品表不引用盟约 id
+  // （research 16 的 fx 是数值 / 装备 id），所以不需要按版本过滤（handoff/regulation-playsets/DESIGN.md §9-3）。
+  if (OURS_PLAY_SETS && ctx.research.annihilationRelics) files.relics = ctx.research.annihilationRelics;
   // 超限模拟「词条」（饰品）表：业主手写表的固化（docs/research/23-overlimit-relics.json）。**四份官方数据都有**
   // （业主 2026-11-02）：版本档也因此多出 relicsOverlimit.json / relicsOverlimitNegative.json 两个文件，
   // 数据哈希随文件集改变；内容与默认版本同源（research 与模式规则都不按版本分叉）。

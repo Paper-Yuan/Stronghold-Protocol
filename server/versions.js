@@ -36,6 +36,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DIFFICULTIES, modeIdFor } from '../shared/constants.js';
+import { ANNIHILATION_DIFFICULTY } from '../shared/annihilation-constants.js';
+import { ZHAJING_DIFFICULTY } from '../shared/zhajing-constants.js';
 import { DEFAULT_VERSION, VERSIONS, versionById, versionSlug } from '../shared/versions.js';
 import { canonicalJson, csUrlPart } from '../shared/plugins/identity.js';
 import { officialBoundsOf } from '../shared/plugins/officialBounds.js';
@@ -48,14 +50,37 @@ const JSON_TYPE = 'application/json; charset=utf-8';
 /** @typedef {{ id: string, type: string, difficulty: string, name: string, code: string, sortId: number }} ModeInfo */
 
 /**
+ * 我方三个玩法在一个版本里的可用性（welcome.versions[].playSets，task-15 / 前端 task-16 的入口开关）：
+ *   overlimit     同队型的官方绝境存在（超限对局跑它）；`data` 给了时还要求两张词条表在
+ *   zhajing       config.modes 有 mode_single_zhajing / mode_multi_zhajing 之一
+ *   annihilation  config.modes 有 mode_single_annihilation / mode_multi_annihilation 之一
+ * 按数据判，不按 family：盟约四期（默认版）三样都有；不带玩法包的规程版本三样都没有。
+ * @param {any} config 该版本的 config.json
+ * @param {Readonly<Record<string, any>> | null} [data] 该版本已加载的数据（词条表存在性；缺省只按 config 判）
+ * @returns {string[]}
+ */
+export function playSetsOf(config, data = null) {
+  const modes = config?.modes && typeof config.modes === 'object' ? config.modes : {};
+  const has = (prefix) => Object.keys(modes).some((id) => id.startsWith(prefix));
+  const out = [];
+  const abyss = Object.values(modes).some((m) => m && m.difficulty === 'ABYSS' && /^mode_(single|multi)_/.test(m.modeId || ''));
+  if (abyss && (!data || (data.relicsOverlimit && data.relicsOverlimitNegative))) out.push('overlimit');
+  if (has('mode_single_zhajing') || has('mode_multi_zhajing')) out.push('zhajing');
+  if (has('mode_single_annihilation') || has('mode_multi_annihilation')) out.push('annihilation');
+  return out;
+}
+
+/**
  * The compact mode list of a config.json (the room modes the lobby offers; never the LOCAL tutorial), sortId order.
+ * 我方玩法模式（difficulty ZHAJING / ANNIHILATION）**不进这张表**：它们不是官方难度阶梯的一档，`offered()` /
+ * `laddered()` / `ladderMode()` 只读官方模式（玩法房走 difficulty 路径，见 server/lobby.js）。
  * @param {any} config
  * @returns {ModeInfo[]}
  */
 function modeInfoOf(config) {
   const modes = config?.modes && typeof config.modes === 'object' ? config.modes : {};
   return Object.entries(modes)
-    .filter(([, m]) => m && (m.type === 'SINGLE' || m.type === 'MULTI'))
+    .filter(([, m]) => m && (m.type === 'SINGLE' || m.type === 'MULTI') && m.difficulty !== ZHAJING_DIFFICULTY && m.difficulty !== ANNIHILATION_DIFFICULTY)
     .map(([id, m]) => ({ id, type: m.type, difficulty: m.difficulty, name: m.name, code: m.code ?? '', sortId: Number.isFinite(m.sortId) ? m.sortId : 0 }))
     .sort((a, b) => a.sortId - b.sortId || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
@@ -80,9 +105,9 @@ export function createVersionSets({ enabled, defaultId = DEFAULT_VERSION, dataDi
     const dir = versionDataDir(id, dataDir);
     if (!entry || !dir) continue;
     const slug = versionSlug(entry);
-    let modes, modeInfo;
+    let modes, modeInfo, config;
     try {
-      const config = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+      config = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
       modes = new Set(Object.keys(config?.modes && typeof config.modes === 'object' ? config.modes : {}));
       modeInfo = modeInfoOf(config);
     } catch (e) {
@@ -95,12 +120,14 @@ export function createVersionSets({ enabled, defaultId = DEFAULT_VERSION, dataDi
       log.warn(`[versions] ${id} disabled: ${content ? `${missing.map((f) => `${f}.json`).join(', ')} missing` : 'no data file'} in ${dir}`);
       continue;
     }
-    others.set(id, { entry, dir, slug, content, modes, modeInfo });
+    others.set(id, { entry, dir, slug, content, modes, modeInfo, config });
   }
   const ids = wanted.filter((id) => id === DEFAULT_VERSION || others.has(id));
   if (!ids.length) ids.push(DEFAULT_VERSION);
   const def = ids.includes(defaultId) ? defaultId : ids[0];
   if (def !== defaultId) log.warn(`[versions] default version "${defaultId}" is not available, using ${def}`);
+  /** A non-default version's config.json as read at boot (null for the default / unknown). */
+  const configOf = (id) => (id !== DEFAULT_VERSION && others.get(id)) ? /** @type {any} */ (others.get(id)).config : null;
   const byCs = new Map([...others].map(([id, v]) => [v.content.cs, id]));
   const defaultModes = () => {
     const modes = (defaultData || getData())?.config?.modes;
@@ -260,7 +287,10 @@ export function createVersionSets({ enabled, defaultId = DEFAULT_VERSION, dataDi
         const v = id === DEFAULT_VERSION ? null : others.get(id);
         const i18n = v && fs.existsSync(path.join(v.dir, 'i18n', 'en.json')) ? ['en'] : null;
         return { id, cs: id === DEFAULT_VERSION ? vanilla.cs : /** @type {any} */ (others.get(id)).content.cs, family: entry.family,
-          label: entry.label, roomModes: [...entry.roomModes], ...(i18n ? { i18n } : {}), ...(id === shownDef ? { default: true } : {}) };
+          label: entry.label, roomModes: [...entry.roomModes], ...(i18n ? { i18n } : {}),
+          // 我方三个玩法在该版本下是否可玩（task-15，前端 task-16 的入口开关）；默认版按其已加载数据判
+          playSets: playSetsOf(id === DEFAULT_VERSION ? (defaultData || getData())?.config : configOf(id), id === DEFAULT_VERSION ? (defaultData || getData()) : null),
+          ...(id === shownDef ? { default: true } : {}) };
       });
     },
     /**

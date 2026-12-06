@@ -120,6 +120,13 @@ export function resetData() {
  * listing them here makes a version directory that lost them warn at load time.
  */
 export const VERSION_DATA_FILES = Object.freeze([...DATA_FILES.filter((f) => f !== 'assets'), 'relicsOverlimit', 'relicsOverlimitNegative']);
+/**
+ * 我方玩法的表，**只在一个版本带玩法包时**存在（tools/versions/<slug>.mjs `playSets: true`，2026-12-06 业主裁决：三个玩法
+ * 在第三期下也能玩）：湮灭藏品 `relics`、炸惊惊变羁绊 `jibianBonds`、炸惊默认装配 `zjDefaultLoadout`。缺失不禁用版本
+ * （一个不带玩法的官方版本本来就没有它们），只在版本数据加载时 warn 一次；带玩法的版本若丢了它们，建房时由
+ * server/lobby.js `playSetsOf` 按 config.modes 判定，不会读到半张表。
+ */
+export const OPTIONAL_PLAY_SET_FILES = Object.freeze(['relics', 'jibianBonds', 'zjDefaultLoadout']);
 
 /**
  * The data directory of an official version: `root` itself for the default, root/<entry.dir> for another, null for an

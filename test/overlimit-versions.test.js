@@ -65,7 +65,8 @@ for (const v of VERSIONS) {
     assert.deepEqual(read(`${dir}/relicsOverlimitNegative.json`), negative.file, `${v.id}: 17 条负面表`);
     // every inf block keeps the version's own base text and satisfies the repo's text rule
     const infIds = Object.keys(committed.bonds).filter((id) => committed.bonds[id].inf);
-    const want = v.id === DEFAULT_VERSION || v.id === 'act2autochess@V2_1' ? 8 : 6;
+    // 盟约四期 8 / 6；规程 V3_1_1 = 7（2026-12-06 playSets 后并入 research 22 的 8 条，规程没有 lateranoShip ⇒ 7）。
+    const want = v.id === DEFAULT_VERSION || v.id === 'act2autochess@V2_1' ? 8 : v.id === 'act3autochess@V3_1_1' ? 7 : 6;
     assert.equal(infIds.length, want, `${v.id}: ${want} inf overlays`);
     for (const id of infIds) {
       const inf = committed.bonds[id].inf;

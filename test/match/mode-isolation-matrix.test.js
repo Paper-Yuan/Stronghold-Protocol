@@ -326,11 +326,13 @@ test('超限房（solo_infinite / coop_infinite）：推出的 modeId = base 房
 // ---------------------------------------------------------------------------------------------------------------
 // 6. data/versions/*：3 个历史版本目录不得长出任何玩法包字段（缺省版本 = data/*，zj 记录按设计留在里面）
 // ---------------------------------------------------------------------------------------------------------------
-test('data/versions/*：每个非默认版本目录零 zj 记录、零玩法包 mode、无 jibianBonds.json 镜像', () => {
+test('data/versions/*（盟约版本目录）：零 zj 记录、零玩法包 mode、无 jibianBonds.json 镜像', () => {
   const quiet = { warn() {}, info() {}, error() {}, log() {} };
   const checked = [];
-  for (const v of VERSIONS) {
-    if (v.id === DEFAULT_VERSION) continue;
+  // 2026-12-06 业主：三个玩法（超限/炸惊/湮灭）在规程版本下可玩 → 规程目录（family 'regulation'）的模式由
+  // playsets 的派生构建负责（tools/playsets-data.mjs），不适用「盟约版本目录零玩法包」这条；这里只锁盟约四期。
+  const covenant = VERSIONS.filter(v => v.id !== DEFAULT_VERSION && v.family !== 'regulation');
+  for (const v of covenant) {
     const dir = versionDataDir(v.id);
     const vd = loadData(dir, { expected: VERSION_DATA_FILES, log: quiet });
     const vmodes = vd.config.modes;
@@ -352,8 +354,9 @@ test('data/versions/*：每个非默认版本目录零 zj 记录、零玩法包 
     }
     checked.push(v.id);
   }
-  // 每个非默认版本目录都检查过（登记过几个就检查几个：2026-12-06 起含规程第三期下半 → 4 个）
-  assert.equal(checked.length, VERSIONS.length - 1, '每个非默认版本目录都检查过');
+  // 三个盟约版本目录都检查过（规程目录不在这一条里：它的玩法包模式由 playsets 派生构建，见上面的 filter）
+  assert.equal(checked.length, covenant.length, '每个盟约版本目录都检查过');
+  assert.equal(checked.length, 3);
 });
 
 test('缺省版本（data/*）：4 个官方/训练模式仍然干净，玩法包模式只有 4 条', () => {

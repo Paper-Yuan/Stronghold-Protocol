@@ -18,7 +18,7 @@ import { loadProfile, pinGroupOf, pinnedShaOf } from '../tools/versions/profiles
 import { bondActiveType, selfBackupPreset, launchModes, launchMilestones, applyAdapters } from '../tools/versions/adapters.mjs';
 import { validateReferences } from '../shared/plugins/validate.js';
 import { richTextPlain } from '../public/js/ui/richText.js';
-import { DATA_DIR, VERSION_DATA_FILES, getData, getVersionData, loadData, resetVersionData, versionDataDir } from '../server/data.js';
+import { DATA_DIR, OPTIONAL_PLAY_SET_FILES, VERSION_DATA_FILES, getData, getVersionData, loadData, resetVersionData, versionDataDir } from '../server/data.js';
 import { createStaticHandler, startServer } from '../server/index.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,8 +41,10 @@ const PINNED = Object.freeze({
   'act2autochess@V2_1': { bonds: 23, bands: 36, visibleNonDiy: 115, chess: 240, items: 116, effects: 362, hiddenCore: [350, 1200], milestones: 35 },
   act1autochess: { bonds: 18, bands: 30, visibleNonDiy: 95, chess: 200, items: 90, effects: 282, hiddenCore: [300, 1000], milestones: 60 },
   'act1autochess@V1_1': { bonds: 18, bands: 20, visibleNonDiy: 95, chess: 200, items: 90, effects: 282, hiddenCore: [300, 1000], milestones: 35 },
-  // 规程第三期下半（pin 9a712102）：官方赛季自己的记录集，无我方玩法包、无 功勋 milestones
-  'act3autochess@V3_1_1': { bonds: 26, bands: 61, visibleNonDiy: 142, chess: 312, items: 116, effects: 467, hiddenCore: [350, 1200], milestones: 0 },
+  // 规程第三期下半（pin 9a712102）：官方赛季自己的记录集，无 功勋 milestones。2026-12-06 我方三玩法随本版本构建
+  // （profile playSets，task-15）：+5 炸惊盟约 +2 湮灭盟约 = 33 bonds，+2 炸惊策略 = 63 bands，+206 炸惊棋 +26 湮灭 mod 棋
+  // = 544 chess（visibleNonDiy 不变：玩法记录 visible:false），+11 炸惊装备 +8 湮灭装备 +1 超限装备 = 136 items。
+  'act3autochess@V3_1_1': { bonds: 33, bands: 63, visibleNonDiy: 142, chess: 544, items: 136, effects: 474, hiddenCore: [350, 1200], milestones: 0 },
 });
 
 const readJson = (dir, name) => JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8'));
@@ -153,6 +155,9 @@ for (const v of OTHERS) {
     const config = readJson(join(ROOT, 'data', v.dir), 'config');
     const builtBonds = readJson(join(ROOT, 'data', v.dir), 'bonds');
     for (const [id, mode] of Object.entries(config.modes)) {
+      // 我方玩法模式（profile playSets，task-15）不是官方表里的行：它们的回合 / 地图 / 盟约按本版本官方骨架派生
+      // （tools/playsets-data.mjs），这里不与 modeDataDict 对拍 —— 那四条由 test/playsets-act3.test.js 钉。
+      if (mode.difficulty === 'ZHAJING' || mode.difficulty === 'ANNIHILATION') { assert.equal(act.modeDataDict[id], undefined, `${id} is not an official mode`); continue; }
       const official = act.modeDataDict[id];
       for (const [field, input] of Object.entries({ name: 'name', code: 'code', sortId: 'sortId', type: 'modeType',
         difficulty: 'modeDifficulty', desc: 'desc', effectDescList: 'effectDescList', specialPhaseTime: 'specialPhaseTime',
@@ -192,14 +197,16 @@ for (const v of OTHERS) {
     }
   });
 
-  test(`data/${v.dir}: the 18 files, under 6 MB, config.version, the profile's counts, no effectRef, the trigger deviations of its profile, references resolve`, async () => {
+  test(`data/${v.dir}: the built files, under its size cap, config.version, the profile's counts, no effectRef, the trigger deviations of its profile, references resolve`, async () => {
     const { profile } = await loadProfile(v.id);
     const dir = join(ROOT, 'data', v.dir);
     const names = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
-    assert.deepEqual(names, [...BUILT, 'tuning'].sort(), 'exactly the 17 built files and tuning.json');
+    // 我方玩法包（profile playSets，task-15）：该版本另带三张玩法表（server/data.js OPTIONAL_PLAY_SET_FILES）
+    const optional = profile.playSets === true ? OPTIONAL_PLAY_SET_FILES : [];
+    assert.deepEqual(names, [...BUILT, ...optional, 'tuning'].sort(), 'exactly the built files (+ the play set tables when the version carries them) and tuning.json');
     for (const n of VERSION_DATA_FILES) assert.ok(names.includes(n), `${n}.json: server/data.js VERSION_DATA_FILES expects it`);
-    const total = BUILT.reduce((n, f) => n + statSync(join(dir, `${f}.json`)).size, 0);
-    // 盟约四期的版本目录 < 6 MB；规程赛季更大，profile 自己声明上限（act3：7 MB）
+    const total = names.filter((n) => n !== 'tuning').reduce((n, f) => n + statSync(join(dir, `${f}.json`)).size, 0);
+    // 盟约四期的版本目录 < 6 MB；规程赛季更大，profile 自己声明上限（act3：10 MB，含玩法包）
     const maxMB = profile.expect?.maxMB ?? 6;
     assert.ok(total < maxMB * 1024 * 1024, `${v.id}: ${total} bytes < ${maxMB} MB`);
     const f = Object.fromEntries(BUILT.map((n) => [n, readJson(dir, n)]));
@@ -236,19 +243,20 @@ for (const v of OTHERS) {
     assert.deepEqual(f.config.rewards.milestones.map((m) => m.level), Array.from({ length: pin.milestones }, (_, i) => i + 1), `${v.id}: the 功勋 levels 1…n`);
     // 超限模拟（业主 2026-11-02：作为普通模式，四份官方数据都带它）：词条两张表 / FGO-SP 的装备 / 盟约 `inf` 覆盖块。
     // 第一期没有【卡西米尔】与【叙拉古】，所以它只有 6 条 inf；其余盟约版本 8 条。
-    // 规程（2026-12-06 业主裁决「超限只在盟约四期」）：没有 FGO-SP 装备、没有 inf 覆盖块；两张词条表仍是
-    // server/data.js VERSION_DATA_FILES 要求的文件（内容与默认版本同源，不参与规程模式）。
+    // 规程：2026-12-06 业主裁决「三个玩法要在第三期下也能玩」（task-15，profile playSets）—— 超限产物随版本并入：
+    // FGO-SP 装备 + effect 各 1，inf 覆盖块 7 条（research 22 的 8 条减去规程没有的 lateranoShip）。
+    // 不带玩法包的规程版本仍是三样都没有（两张词条表照常是 VERSION_DATA_FILES 要求的文件）。
     assert.equal(f.relicsOverlimit.entries.length, 36, `${v.id}: 超限词条 36 条`);
     assert.equal(f.relicsOverlimitNegative.count, 17, `${v.id}: 超限负面词条 17 条`);
-    if (v.family === 'regulation') {
-      assert.equal(Object.values(f.items).filter((x) => x.olOnly).length, 0, `${v.id}: 超限只在盟约四期（无 olOnly 装备）`);
-      assert.equal(Object.values(f.effects).filter((x) => x.olOnly).length, 0, `${v.id}: 超限只在盟约四期（无 olOnly effect）`);
-      assert.equal(Object.keys(f.bonds).filter((id) => f.bonds[id].inf).length, 0, `${v.id}: 超限只在盟约四期（无 inf 覆盖块）`);
+    if (v.family === 'regulation' && profile.playSets !== true) {
+      assert.equal(Object.values(f.items).filter((x) => x.olOnly).length, 0, `${v.id}: 不带玩法包的规程没有超限（无 olOnly 装备）`);
+      assert.equal(Object.values(f.effects).filter((x) => x.olOnly).length, 0, `${v.id}: 不带玩法包的规程没有超限（无 olOnly effect）`);
+      assert.equal(Object.keys(f.bonds).filter((id) => f.bonds[id].inf).length, 0, `${v.id}: 不带玩法包的规程没有超限（无 inf 覆盖块）`);
     } else {
       assert.equal(f.items.chess_item_ol_01_e_a?.olOnly, true, `${v.id}: FGO-SP 的装备在 items.json`);
       assert.equal(f.effects.eff_ol_core?.olOnly, true, `${v.id}: 它的 effect 在 effects.json`);
       const infIds = Object.keys(f.bonds).filter((id) => f.bonds[id].inf);
-      assert.equal(infIds.length, v.id === 'act1autochess' || v.id === 'act1autochess@V1_1' ? 6 : 8, `${v.id}: 超限盟约覆盖块条数`);
+      assert.equal(infIds.length, v.id === 'act1autochess' || v.id === 'act1autochess@V1_1' ? 6 : v.id === 'act3autochess@V3_1_1' ? 7 : 8, `${v.id}: 超限盟约覆盖块条数`);
       for (const id of infIds) {
         const inf = f.bonds[id].inf;
         assert.ok(/【超限模拟】/.test(inf.desc) && /【超限模拟】/.test(inf.descRaw), `${v.id} ${id}: inf 带超限专属行`);

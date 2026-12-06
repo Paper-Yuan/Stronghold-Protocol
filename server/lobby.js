@@ -273,14 +273,14 @@ import { encode, isErrCode, sendRaw, sendSession } from './net.js';
 import { getData as defaultGetData, lookup } from './data.js';
 import { Match as DefaultMatch } from './match/Match.js';
 // 湮灭模拟的「干员调配」名册：与 GameData.visibleChess 同一份口径（官方可见棋 − 被关掉的 mod 带进来的棋）
-import { annihilationRoster } from './match/gamedata.js';
+import { annihilationRoster, abyssModeIdOf } from './match/gamedata.js';
 import { KITTED_CHARS } from './sim/content/kits/index.js';
 
 const VANILLA_KITTED = new Set(KITTED_CHARS);
 import { isContentHash } from '../shared/plugins/identity.js';
 import { ruleOption } from '../shared/plugins/rules.js';
 import { msg, wireMessage } from '../shared/i18n.js';
-import { DEFAULT_VERSION, baseRoomMode, versionById } from '../shared/versions.js';
+import { DEFAULT_VERSION, baseRoomMode } from '../shared/versions.js';
 import { CARD_ROSTER, cardEntries, parseCardRoster } from '../shared/cardRoster.js';
 import { parseTestModeEnv, testModeGate, unrecognizedTestMode } from './testMode.js';
 
@@ -1084,15 +1084,36 @@ export class Lobby {
   // ---------------------------------------------------------------------------------------------------
 
   /**
+   * Does a version's data carry the play set of a difficulty (handoff/regulation-playsets/DESIGN.md §4.3)?
+   * 按数据判，不按 family：`config.modes` 有对应玩法的模式对象。默认版恒有；不带玩法包的规程版本没有。
+   * @param {string} v @param {string} difficulty @returns {boolean}
+   */
+  playSetIn(v, difficulty) {
+    if (difficulty !== ZHAJING_DIFFICULTY && difficulty !== ANNIHILATION_DIFFICULTY) return false;
+    if (v === DEFAULT_VERSION) return true;
+    const prefix = difficulty === ZHAJING_DIFFICULTY ? 'mode_single_zhajing' : 'mode_single_annihilation';
+    try {
+      const data = this.versions?.data ? this.versions.data(v) : null;
+      return !!(data && data.config && data.config.modes && data.config.modes[prefix]);
+    } catch { return false; }
+  }
+
+  /**
    * The version an extension PLAY SET room is pinned to, else null. 业主 2026-10-28: 「拓展模式开启房间后不应该进行大厅版本
-   * 检测，即使大厅版本改变，对应模式的版本应该锁死且被房间使用」. A play set ships with the base data set (its chess / bonds /
-   * 惊变 records live in `data/`), so its rooms always play `DEFAULT_VERSION`; `defaultVersion()` (the lobby's own default,
-   * which the server owner can move in the welcome frame) never reaches them. `null` = an ordinary room, untouched.
+   * 检测，即使大厅版本改变，对应模式的版本应该锁死且被房间使用」. A play set room never follows the lobby default
+   * afterwards: it is pinned when the room becomes a play set room, and `room.state` always names it
+   * (`version` + `versionLocked`). `null` = an ordinary room, untouched.
+   *
+   * 2026-12-06（业主裁决，task-15）：炸惊 / 湮灭也能在**规程（act3autochess@V3_1_1）**下玩 —— 该版本的 config.modes 带
+   * `mode_*_zhajing` / `mode_*_annihilation`（tools/build-data.mjs 规程派生）。玩法房锁在**建房时选定的**版本：大厅默认是规程
+   * 就走规程，是盟约四期就走默认版（与改前相同）。一个没有该玩法的版本不能开玩法房（`offered()` 答空 ⇒ VERSION_UNSUPPORTED）。
+   * @param {string} version the version to pin (the room's, or the lobby default when the ask left it out)
    * @param {string} difficulty
    * @returns {string|null}
    */
-  playSetVersion(difficulty) {
-    return difficulty === ZHAJING_DIFFICULTY || difficulty === ANNIHILATION_DIFFICULTY ? DEFAULT_VERSION : null;
+  playSetVersion(version, difficulty) {
+    if (difficulty !== ZHAJING_DIFFICULTY && difficulty !== ANNIHILATION_DIFFICULTY) return null;
+    return this.playSetIn(version, difficulty) ? version : DEFAULT_VERSION;
   }
 
   create(session, { mode, difficulty: asked, test, version: askedVersion, soloUnlimited, erosion: askedErosion, annMods, modeId: askedMode, plugins } = {}) {
@@ -1101,7 +1122,7 @@ export class Lobby {
     // the official version (header "Official versions"): left out, the server's default. A play set pins it BEFORE that
     // lookup, so neither the ask nor the lobby default can move it (playSetVersion above).
     const askedDiff = DIFFICULTIES.includes(asked) || asked === ANNIHILATION_DIFFICULTY || asked === ZHAJING_DIFFICULTY ? asked : DEFAULT_DIFFICULTY;
-    const version = this.playSetVersion(askedDiff) ?? askedVersion ?? this.defaultVersion();
+    const version = this.playSetVersion(askedVersion ?? this.defaultVersion(), askedDiff) ?? askedVersion ?? this.defaultVersion();
     if (!this.versionEnabled(version)) return fail(ERR.VERSION_UNKNOWN);
     if (!this.offered(version, mode).length) return fail(ERR.VERSION_UNSUPPORTED, `${version} has no ${mode} rooms`);
     if (!this.versionAvailable(version)) return fail(ERR.VERSION_UNSUPPORTED, 'the data of this version is not available');
@@ -1159,7 +1180,10 @@ export class Lobby {
     }
     // a laddered version (规程's solo): the asked official mode, else the first of the difficulty (标准 → 规程等级1); the
     // room's difficulty follows the mode (极速模拟's FAST counts as 标准). Dormant while no laddered version is registered.
-    if (this.laddered(version, mode)) {
+    // 我方玩法（炸惊 / 湮灭）不是官方阶梯的一档：它们的 modeId 由 difficulty 定（mode_*_zhajing / mode_*_annihilation），
+    // 不走这条 ladder 分支 —— 否则规程单人玩法房会被降到「规程等级1」（task-15）。
+    const playSet = difficulty === ZHAJING_DIFFICULTY || difficulty === ANNIHILATION_DIFFICULTY;
+    if (this.laddered(version, mode) && !playSet) {
       room.modeId = this.ladderMode(version, mode, difficulty, askedMode ?? null);
       const m = this.versionModes(version, mode).find((x) => x.id === room.modeId);
       if (m) room.difficulty = DIFFICULTIES.includes(m.difficulty) ? m.difficulty : 'FUNNY';
@@ -1372,8 +1396,9 @@ export class Lobby {
     if (room.difficulty !== difficulty || room.content?.modeId || room.modeId !== modeId) {
       room.difficulty = difficulty;
       // 业主 2026-10-28: the version is pinned by the PLAY SET, not by the lobby default. Entering / leaving one re-pins it
-      // (an annihilation room always plays the play set's own version), so the pair (difficulty, version) can never drift.
-      const pin = this.playSetVersion(difficulty);
+      // (an annihilation room always plays a version that carries the play set), so the pair (difficulty, version) can never
+      // drift: the room's current version carries it ⇒ stay; else the default version (which always does).
+      const pin = this.playSetVersion(room.version, difficulty);
       if (pin || room.versionLocked !== (pin !== null)) {
         room.versionLocked = pin !== null;
         if (pin) room.version = pin;
@@ -1863,15 +1888,30 @@ export class Lobby {
    * @param {string} v @param {string} mode @returns {readonly string[]}
    */
   offered(v, mode) {
-    // 超限模拟只在盟约四期（业主 2026-12-06 裁决）：超限是我们自己的模式，只按四期盟约调过；规程有自己的
-    // 难度阶梯（极速 / 等级 1–20），混用没有验证过，不能默认放开。门控放在这里，create（VERSION_UNSUPPORTED）、
-    // setDifficulty、ladderMode 三条路径一次覆盖。baseRoomMode 只做模式归一（超限 → solo/coop），不是版本门，不动。
-    if (isInfiniteMode(mode) && versionById(v)?.family === 'regulation') return [];
+    // 超限模拟（2026-12-06 业主裁决，覆盖「超限只在盟约四期」）：按**数据**判，不按 family —— 版本的 config.modes 有同队型
+    // 的官方绝境（超限对局跑它：abyssModeIdOf）且两张词条表在，就提供；没有的版本答 []（VERSION_UNSUPPORTED），门控放在
+    // 这里，create / setDifficulty / ladderMode 三条路径一次覆盖。baseRoomMode 只做模式归一（超限 → solo/coop），不是版本门，不动。
+    if (isInfiniteMode(mode) && !this.overlimitIn(v, baseRoomMode(mode))) return [];
     // 超限模拟在版本数据里没有独立条目：单人（solo_infinite）沿用单人的难度表，
     // 同盟（coop_infinite）沿用同盟的难度表。映射只在 shared/versions.js baseRoomMode 一处，
     // 否则房间版本投票/结算会判 VERSION_UNSUPPORTED，而 match 层四版本 × 超限是能跑的。
     if (!this.versions || v === DEFAULT_VERSION) return DIFFICULTIES;
     return this.versions.offered(v, /** @type {'solo' | 'coop'} */ (baseRoomMode(mode)));
+  }
+
+  /**
+   * Can this version run an 超限 room of that party (handoff/regulation-playsets/DESIGN.md §4.3)? It needs a same-party
+   * official 绝境 mode (the run plays it) and the two 词条 tables. The default version always does; another only when its
+   * data loaded with both. A missing / unloaded version answers false (it cannot be offered anyway).
+   * @param {string} v @param {'solo' | 'coop'} party @returns {boolean}
+   */
+  overlimitIn(v, party) {
+    if (v === DEFAULT_VERSION) return true;
+    let data = null;
+    try { data = this.versions?.data ? this.versions.data(v) : null; } catch { data = null; }
+    if (!data) return false;
+    if (!data.relicsOverlimit || !data.relicsOverlimitNegative) return false;
+    return abyssModeIdOf(data.config?.modes, party === 'solo') !== null;
   }
 
   /** The official modes of a version's room mode (versions.modesOf), [] without the service. */
@@ -1904,6 +1944,26 @@ export class Lobby {
       this.log.error(`[lobby] the solo timer of ${id} failed`, e);
       return false;
     }
+  }
+
+  /**
+   * The official mode an 超限 room plays (handoff/regulation-playsets/DESIGN.md §4.1-2). Normally `modeIdFor` of the party
+   * and difficulty (`mode_single_abyss` / `mode_multi_abyss`) — the answer every covenant version gives, byte for byte as
+   * before. 规程 has no `mode_single_abyss`: there the run plays the version's own same-party 绝境 (abyssModeIdOf:
+   * `mode_single_15`, the lowest 等级 with difficulty ABYSS). Only a version whose config lacks the usual id takes the
+   * derived one; nothing changes for a version that has it.
+   * @param {string} v @param {string} mode @param {string} difficulty
+   */
+  infiniteModeId(v, mode, difficulty) {
+    const usual = modeIdFor(mode, difficulty);
+    // the default version (盟约四期) has both ids: the usual answer, untouched
+    if (v === DEFAULT_VERSION) return usual;
+    const modes = this.versions?.data ? this.versions.data(v)?.config?.modes : null;
+    if (modes && !modes[usual]) {
+      const derived = abyssModeIdOf(modes, baseRoomMode(mode) === 'solo');
+      if (derived) return derived;
+    }
+    return usual;
   }
 
   /**
@@ -2690,7 +2750,7 @@ export class Lobby {
         difficulty: matchDifficulty,
         // a plugin mode the host chose (header "Gameplay plugins"), a laddered room's official mode (规程's solo), else the
         // official mode of the difficulty
-        modeId: room.content?.modeId || room.modeId || modeIdFor(room.mode, matchDifficulty),
+        modeId: room.content?.modeId || room.modeId || this.infiniteModeId(room.version, room.mode, matchDifficulty),
         // 「AI 队友最后选择」 (GitHub #338): fixed for the match
         aiPicksLast: !isSoloRoomMode(room.mode) && room.aiPicksLast === true,
         seats,

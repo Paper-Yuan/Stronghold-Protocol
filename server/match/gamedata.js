@@ -16,7 +16,7 @@ import { ANNIHILATION_DIFFICULTY, EROSION_ENDLESS, EROSION_MAX } from '../../sha
 import { ANN_CONTENT_NAMES, ANN_RULE_NAMES } from '../../shared/protocol.js';
 import { RULE_SWITCHES } from '../../shared/plugins/rules.js';
 import { isZhajingDifficulty, isZhajingMode } from '../../shared/zhajing-constants.js';
-import { INFINITE_BOND_LAYER_CAP } from '../../shared/infiniteMode.js';
+import { INFINITE_BOND_LAYER_CAP, OVERLIMIT_DIFFICULTY } from '../../shared/infiniteMode.js';
 import { isShopItem } from '../sim/simdata.js';
 import { zjBondView, zjEquipCombos, overlayBondView } from '../../shared/zjBonds.js';
 import { mergeData } from '../../shared/plugins/dataUtils.js';
@@ -225,6 +225,29 @@ export const erosionExponent = (round, coop = false) => {
  * 无尽湮灭's 决策 (SP / 机变) cadence: up to R29 the mode's own rule stands (a 决策 after every even round, drafted on the
  * odd round after it), after it one opens every ENDLESS_DECISION_EVERY rounds — R33, R37, R41 …
  */
+/**
+ * 超限对局在一份 config.modes 里跑的那个官方模式 id（同队型的绝境）。纯函数：GameData.abyssModeId 与
+ * server/lobby.js startMatch（建 Match 之前就要定 modeId）读同一个答案。
+ *
+ * 盟约四期：`mode_single_abyss` / `mode_multi_abyss`（与 shared/constants.js modeIdFor 同一答案，零位移）。
+ * 规程（act3）：单人没有 `mode_single_abyss`，绝境是 `mode_single_15..20` 六档（同 difficulty ABYSS）——
+ * 取 sortId 最小者（规程等级15）[ASSUMED：六档只差盟约禁用与战场轮换，回合表 / 敌人数值同一份；
+ * 超限要的是回合表与 leader 模板，取第一档即可]。同盟仍是 `mode_multi_abyss`。
+ * 没有同队型的绝境官方模式时返回 null（调用方退回 modeIdFor 的旧答案，与改前一致）。
+ * @param {any} modes config.modes
+ * @param {boolean} solo
+ * @returns {string | null}
+ */
+export function abyssModeIdOf(modes, solo) {
+  if (!modes || typeof modes !== 'object') return null;
+  const legacy = solo ? 'mode_single_abyss' : 'mode_multi_abyss';
+  if (modes[legacy] && modes[legacy].difficulty === OVERLIMIT_DIFFICULTY) return legacy;
+  const prefix = solo ? 'mode_single_' : 'mode_multi_';
+  return Object.keys(modes)
+    .filter((id) => id.startsWith(prefix) && modes[id] && modes[id].difficulty === OVERLIMIT_DIFFICULTY && id !== legacy)
+    .sort((a, b) => (Number(modes[a].sortId) - Number(modes[b].sortId)) || (a < b ? -1 : 1))[0] || null;
+}
+
 const ENDLESS_DECISION_UNTIL = 29;
 const ENDLESS_DECISION_EVERY = 4;
 
@@ -1382,13 +1405,25 @@ export class GameData {
   }
 
   /**
-   * 超限用的绝境曲线表：**同队型**的 mode_single_abyss / mode_multi_abyss（config.modes）。
-   * 缺表（数据裁剪 / 老版本）返回 null，调用方退回本模式自己的 enemyScale。
+   * 超限对局在**本版本**里跑的那个官方模式 id（同队型的绝境）。
+   *
+   * 盟约四期：`mode_single_abyss` / `mode_multi_abyss`（与 shared/constants.js modeIdFor 同一答案，零位移）。
+   * 规程（act3）：单人没有 `mode_single_abyss`，绝境是 `mode_single_15..20` 六档（同 difficulty ABYSS）——
+   * 取 sortId 最小者（规程等级15）[ASSUMED：六档只差盟约禁用与战场轮换，回合表 / 敌人数值同一份；
+   * 超限要的是回合表与 leader 模板，取第一档即可]。同盟仍是 `mode_multi_abyss`。
+   * 版本里没有同队型的绝境官方模式时返回 null（调用方退回 modeIdFor 的旧答案，与改前一致）。
+   * @returns {string | null}
+   */
+  get abyssModeId() { return abyssModeIdOf(this.config && this.config.modes, this.isSolo); }
+
+  /**
+   * 超限用的绝境曲线表：**同队型**的官方绝境模式（abyssModeId：盟约 = mode_single_abyss / mode_multi_abyss，
+   * 规程 = mode_single_15 / mode_multi_abyss）。缺表（数据裁剪 / 老版本）返回 null，调用方退回本模式自己的 enemyScale。
    * @returns {Record<string, object> | null}
    */
   overlimitEnemyScale() {
-    const modes = this.config && this.config.modes && typeof this.config.modes === 'object' ? this.config.modes : null;
-    const rec = modes && modes[this.isSolo ? 'mode_single_abyss' : 'mode_multi_abyss'];
+    const id = this.abyssModeId;
+    const rec = id ? this.config.modes[id] : null;
     const table = rec && rec.enemyScale;
     return table && typeof table === 'object' ? table : null;
   }
