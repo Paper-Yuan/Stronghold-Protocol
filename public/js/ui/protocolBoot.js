@@ -101,7 +101,7 @@ export function bootLayout(n) {
 
 /** An official sprite as a positioned image (no lazy loading: the screen lasts about 2.3 s). */
 function Art({ k, class: cls, mask = false }) {
-  const src = AC_FILE[k] ? AC + AC_FILE[k] : null;
+  const src = AC_FILE[k] ? AC() + AC_FILE[k] : null;
   if (!src) return null;
   return mask
     ? html`<i class=${cls} style=${`--src:url("${src}")`}></i>`

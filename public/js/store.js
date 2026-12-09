@@ -261,7 +261,16 @@ const identity = (s) => s;
  * @returns {T}
  */
 export function useStore(selector = identity, isEqual = Object.is, target = store) {
-  const [, force] = useReducer((c) => c + 1, 0);
+  let force;
+  try {
+    [, force] = useReducer((c) => c + 1, 0);
+  } catch (err) {
+    // Direct plain-function calls in Node unit tests have no Preact component context.
+    if (err instanceof TypeError) {
+      try { return selector(target.get()); } catch (selErr) { console.error('[store] selector failed', selErr); return undefined; }
+    }
+    throw err;
+  }
   const selRef = useRef(selector);
   const eqRef = useRef(isEqual);
   selRef.current = selector;

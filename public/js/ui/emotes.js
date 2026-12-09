@@ -205,9 +205,11 @@ export function EmoteBubble({ id, class: cls, ttl = EMOTE_BUBBLE_MS, at }) {
 /**
  * 交流 button + emote panel.
  * @param {{ onSend: (id:string)=>void, open: boolean, onToggle: (open:boolean)=>void, disabled?: boolean,
- *   cooldownMs?: number }} props
+ *   cooldownMs?: number, compact?: boolean }} props
+ *   `compact` (上游 `ui/emotes.js:211` 的同名形参，closure 局内由 `screens/game.js` 传 true)：角落键改用
+ *   `GIcon emote` + `.ewheel__label`「表情」两个字，不画 153×55 的长条贴图。**默认 false**，不传时渲染与改前逐项一致。
  */
-export function EmoteWheel({ onSend, open, onToggle, disabled = false, cooldownMs = EMOTE_COOLDOWN_MS }) {
+export function EmoteWheel({ onSend, open, onToggle, disabled = false, cooldownMs = EMOTE_COOLDOWN_MS, compact = false }) {
   useData('local');
   useEffect(() => { ensureEmoteCss(); }, []);
   const [page, setPage] = useState(lastThemeIndex);
@@ -316,7 +318,7 @@ export function EmoteWheel({ onSend, open, onToggle, disabled = false, cooldownM
       aria-label=${t('表情')} title=${t('表情')}
       aria-expanded=${open ? 'true' : 'false'} aria-haspopup="dialog"
       disabled=${disabled || cooling}>
-      <${GIcon} name="emote" />
+      <${GIcon} name="emote" />${compact ? html`<span class="ewheel__label">${t('表情')}</span>` : null}
     </button>
     ${open ? html`<div class=${cx('ewheel__panel', panelBg && 'has-sprite', cellBg && 'has-cell')} style=${panelStyle} role="dialog" aria-label=${t('交流')}>
       <div class="ewheel__viewport" onPointerDown=${onPointerDown} onPointerMove=${onPointerMove}

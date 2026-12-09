@@ -14,6 +14,7 @@ const federationCounts = federationRooms;
 import { MatchmakingCount } from '../ui/matchmaking.js';
 import { Emblem } from './title.js';
 import { useHubBackdrop, HubBackdrop, HubRadar, BackdropSettings, BackdropGlyph, backdropTheme } from '../ui/hubBackdrop.js';
+import { mountAllianceBackdrop } from '../ui/allianceScene.js';
 // Lobby screen — a hub (owner's request, 2026-10-13): an original backdrop (ui/hubBackdrop.js: generated night scenes or
 // the player's own picture) with the game's dot-matrix emblem in the middle, a left column (密钥加入 · tips), a right
 // column (缺人同盟 card · S.W.E.E.P.报告 (screens/sweep.js) · 干员调配) and four big entries at the bottom right:
@@ -32,8 +33,9 @@ import { useHubBackdrop, HubBackdrop, HubRadar, BackdropSettings, BackdropGlyph,
 
 import { ResumeMatchButton } from '../ui/resumeMatch.js';
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, difficultyName, difficultyOptions, difficultyTheme, isDifficulty, ROOM_CODE_LEN, MAX_SEATS, MAX_SPECTATORS, modeIdFor, ERR, ERR_TEXT } from '../../client-shared/constants.js';
-import { RANDOM_MODE } from '../../client-shared/randomMode.js';
+import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, difficultyName, difficultyOptions, difficultyTheme, isDifficulty, ROOM_CODE_LEN, MAX_SEATS, MAX_SPECTATORS, modeIdFor, ERR, ERR_TEXT } from '../../../shared/constants.js';
+import { ANNIHILATION_DIFFICULTY } from '../../../shared/annihilation-constants.js';
+import { RANDOM_MODE } from '../../../shared/randomMode.js';
 import { html, Button, Icon, MicroLabel, Panel, TextField, PingPill, AvatarFrame, Tooltip, Spinner, DifficultyIcon, doctorNo } from '../ui/components.js';
 import { toast, toastError } from '../ui/toasts.js';
 import { GuideButton, openGuide } from '../ui/guide.js';
@@ -42,18 +44,23 @@ import { AchievementEntry, AchievementPanel } from '../ui/achievements.js';
 import { FriendsTile } from '../ui/friends.js';
 import { SettingsButton } from '../ui/settings.js';
 import { PwaInstallButton, fullscreen } from '../ui/device.js';
-import { LoadoutButton, openLoadout } from './loadout.js';
-import { HubNav, HubLogo, HubAchCard, HubPlate, HubInvite, HubEntries, useHubProgress, useToolsFold } from '../ui/officialHub.js';
+import { isInfiniteMode } from '../../../shared/infiniteMode.js';
+import { openLoadout } from '../ui/loadoutSync.js';
+import { ZhajingRulesDialog } from '../ui/zhajingRules.js';
+import { AnnSettingsView, annModRows, annModsWire, sendAnnMods } from '../ui/annihilationSettings.js';
+import { HubNav, HubLogo, HubAchCard, HubPlate, HubInvite, HubEntries, HubExtra, useHubProgress, useToolsFold } from '../ui/officialHub.js';
 import { SweepReport } from './sweep.js';
 import { VersionSwitch } from '../ui/versionPicker.js';
-import { lobbyVersion, roomVersion, versionLabel, seasonOf } from '../versions.js';
+import { contentSet } from '../content.js';
+import { DEFAULT_VERSION, lobbyVersion, roomVersion, versionLabel, seasonOf, soloTimedOf } from '../versions.js';
+import { ExtensionHall, extensionModeById, extensionModeCount, defaultExtensionPick, ZHAJING_DIFFICULTY } from './extensionModes.js';
 import { ProtocolScene } from '../ui/protocolScene.js';
 import { SearchPanel, RadarScene, CreateArt, JoinArt } from '../ui/matchFlow.js';
 import { useLeave } from '../ui/transitions.js';
 import { net, identity } from '../net.js';
 import { store, useStore, shallowEqual, loadPref, savePref } from '../store.js';
 import { getConfig, getMode, getStage, useData } from '../data.js';
-import { t, tc, N_ } from '../../client-shared/i18n.js';
+import { t, tc, N_ } from '../../../shared/i18n.js';
 // task-21 (UI port, owner's ruling 2026-12-06): every version wears isomerpoi's `initial` shell by default; the
 // 设置 → 外观「经典界面」 switch (settings.classicUi) brings this repo's own lobby back unchanged. Both live here:
 // the classic screen is screens/lobby-classic.js (a byte-for-byte copy of the former screens/lobby.js), and the
@@ -126,21 +133,21 @@ const MODE_CARDS = [
     points: [N_('1–{n} 名博士 · 邀请真人队友'), N_('联防阶段 · 最终攻势合并生命值')], pointParams: { n: MAX_SEATS },
   },
   {
-    id: 'firepower', name: '无限火力', badge: '1.1', en: 'UNLIMITED FIREPOWER', icon: 'dice',
-    desc: '强势干员、技能连发，迎战怪潮与悬赏首领，轻松体验阵营成型的快感。',
-    points: [`1–${MAX_SEATS} 名博士 · 邀请真人队友`, `${RANDOM_MODE.totalRounds} 回合娱乐乱斗 · 推荐标准难度`],
+    id: 'firepower', name: N_('无限火力'), badge: '1.1', en: 'UNLIMITED FIREPOWER', icon: 'dice',
+    desc: N_('强势干员、技能连发，迎战怪潮与悬赏首领，轻松体验阵营成型的快感。'),
+    points: [N_('1–{n} 名博士 · 邀请真人队友'), N_('{totalRounds} 回合娱乐乱斗 · 推荐标准难度')], pointParams: { n: MAX_SEATS, totalRounds: RANDOM_MODE.totalRounds },
   },
 ];
 
 /** 无限火力分支（随机模式 variant）：快速突袭 9 回合 / 持久鏖战 13 回合。 */
 const VARIANT_CARDS = [
   {
-    id: 'blitz', name: '快速突袭', en: 'BLITZ', desc: `固定 ${RANDOM_MODE.totalRounds} 回合短局，紧凑刺激的数值节奏。`,
+    id: 'blitz', name: N_('快速突袭'), en: 'BLITZ', desc: N_('固定 {totalRounds} 回合短局，紧凑刺激的数值节奏。'), descParams: { totalRounds: RANDOM_MODE.totalRounds },
   },
   {
-    id: 'endurance', name: '持久鏖战', en: 'ENDURANCE', desc: `固定 ${RANDOM_MODE.endurance.totalRounds} 回合长局，曲线平滑拉长，供深度养成构筑。`,
+    id: 'endurance', name: N_('持久鏖战'), en: 'ENDURANCE', desc: N_('固定 {totalRounds} 回合长局，曲线平滑拉长，供深度养成构筑。'), descParams: { totalRounds: RANDOM_MODE.endurance.totalRounds },
   },
-  { id: 'marathon', name: '最长时赛', en: 'MARATHON', desc: `固定 ${RANDOM_MODE.marathon.totalRounds} 回合超长局，逐回合悬赏，极限养成拉锯。` },
+  { id: 'marathon', name: N_('最长时赛'), en: 'MARATHON', desc: N_('固定 {totalRounds} 回合超长局，逐回合悬赏，极限养成拉锯。'), descParams: { totalRounds: RANDOM_MODE.marathon.totalRounds } },
 ];
 
 /** 随机模式分支偏好（localStorage）。 */
@@ -169,28 +176,28 @@ export function firepowerFeatures(variant = 'blitz') {
   const { multipliers, firepower, shop, lowTier, band, rounds, endurance, marathon, evolution, opening } = RANDOM_MODE;
   const v = variant === 'endurance' ? endurance : variant === 'marathon' ? marathon : { totalRounds: RANDOM_MODE.totalRounds, leaders: rounds.leaders };
   const leaderRounds = Object.keys(v.leaders).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-  const bossSpan = leaderRounds.length ? `第 ${leaderRounds[0]}–${leaderRounds.at(-1)} 回合` : '中后段回合';
+  const bossSpan = leaderRounds.length ? t('第 {0}–{1} 回合', { 0: leaderRounds[0], 1: leaderRounds.at(-1) }) : t('中后段回合');
   return [
-    { title: '强势阵营', text: `开局逐轮发放无限火力模组：装备后生命与攻击 ×${opening.modBuff.hpMul}，防御提升 ${Math.round((opening.modBuff.defMul - 1) * 100)}%，每场可复活一次；盟约层数无上限成长。` },
-    { title: '技能回转', text: `全员技力恢复加速 ${Math.round((firepower.spRecoveryMul - 1) * 100)}%，保留原生技能轴；再部署缩短 ${Math.round((1 - firepower.redeployMul) * 100)}%。` },
-    { title: '开局成型', text: `${shop.startLevel} 级商店、${shop.startFunds} 资金开局；干员盲盒 ${shop.revealChoices} 选 1，部署上限 9 人，每人 ${band.picksPerPlayer} 个策略。` },
-    { title: '阶段质变', text: `第 ${evolution.rounds.join('/')} 回合休整期三选一：层数共鸣 / 生机坚壁 / 军备充盈。` },
-    { title: '轻松也有挑战', text: `${v.totalRounds} 回合密集怪潮，${bossSpan}悬赏首领轮换；每回合随机效果，${lowTier.lowTierMax} 阶及以下干员也有额外强化。` },
+    { title: t('强势阵营'), text: t('开局逐轮发放无限火力模组：装备后生命与攻击 ×{hpMul}，防御提升 {1}%，每场可复活一次；盟约层数无上限成长。', { hpMul: opening.modBuff.hpMul, 1: Math.round((opening.modBuff.defMul - 1) * 100) }) },
+    { title: t('技能回转'), text: t('全员技力恢复加速 {0}%，保留原生技能轴；再部署缩短 {1}%。', { 0: Math.round((firepower.spRecoveryMul - 1) * 100), 1: Math.round((1 - firepower.redeployMul) * 100) }) },
+    { title: t('开局成型'), text: t('{startLevel} 级商店、{startFunds} 资金开局；干员盲盒 {revealChoices} 选 1，部署上限 9 人，每人 {picksPerPlayer} 个策略。', { startLevel: shop.startLevel, startFunds: shop.startFunds, revealChoices: shop.revealChoices, picksPerPlayer: band.picksPerPlayer }) },
+    { title: t('阶段质变'), text: t('第 {0} 回合休整期三选一：层数共鸣 / 生机坚壁 / 军备充盈。', { 0: evolution.rounds.join('/') }) },
+    { title: t('轻松也有挑战'), text: t('{totalRounds} 回合密集怪潮，{bossSpan}悬赏首领轮换；每回合随机效果，{lowTierMax} 阶及以下干员也有额外强化。', { totalRounds: v.totalRounds, bossSpan, lowTierMax: lowTier.lowTierMax }) },
   ];
 }
 
 function FirepowerBrief({ variant, onVariant }) {
   const rounds = variant === 'endurance' ? RANDOM_MODE.endurance.totalRounds : variant === 'marathon' ? RANDOM_MODE.marathon.totalRounds : RANDOM_MODE.totalRounds;
-  return html`<aside class="firepower-brief brackets" aria-label="无限火力模式特点">
+  return html`<aside class="firepower-brief brackets" aria-label=${t('无限火力模式特点')}>
     <div class="firepower-brief__head">
-      <span class="firepower-brief__title">无限火力</span><span class="mode-beta">1.1</span>
-      <span class="firepower-brief__hint">从标准难度开始，享受阵营成型与技能清场</span>
+      <span class="firepower-brief__title">${t('无限火力')}</span><span class="mode-beta">1.1</span>
+      <span class="firepower-brief__hint">${t('从标准难度开始，享受阵营成型与技能清场')}</span>
     </div>
-    <div class="firepower-variants" role="radiogroup" aria-label="模式分支">
+    <div class="firepower-variants" role="radiogroup" aria-label=${t('模式分支')}>
       ${VARIANT_CARDS.map((c) => html`<button key=${c.id} type="button" role="radio" aria-checked=${variant === c.id ? 'true' : 'false'}
           class=${`firepower-variant${variant === c.id ? ' is-selected' : ''}`} onClick=${() => onVariant(c.id)}>
         <span class="firepower-variant__name">${c.name}<span class="firepower-variant__en">${c.en}</span></span>
-        <span class="firepower-variant__desc">${c.desc}</span>
+        <span class="firepower-variant__desc">${t(c.desc, c.descParams)}</span>
       </button>`)}
     </div>
     <div class="firepower-features">${firepowerFeatures(variant).map((f) => html`<div key=${f.title} class="firepower-feature">
@@ -198,6 +205,14 @@ function FirepowerBrief({ variant, onVariant }) {
     </div>`)}</div>
   </aside>`;
 }
+
+/**
+ * 拓展玩法（湮灭 / 炸惊）的难度不是 DIFFICULTIES 的一档，client-shared 的 difficultyName 只认官方四档与规程等级，
+ * 所以这里补一张名字表；房间、简报、协议页都按 difficulty 的值取名字。
+ */
+const PLAY_SET_NAMES = { [ANNIHILATION_DIFFICULTY]: N_('湮灭模拟'), [ZHAJING_DIFFICULTY]: N_('炸惊模拟') };
+const playSetOf = (d) => (d === ANNIHILATION_DIFFICULTY || d === ZHAJING_DIFFICULTY ? d : null);
+const difficultyLabel = (d) => (playSetOf(d) ? t(PLAY_SET_NAMES[d]) : difficultyName(d));
 
 /**
  * Text for a difficulty card, preferring data/config.json.
@@ -218,7 +233,7 @@ export function availableDifficulties(roomMode) {
 function protocolDifficultyInfo(roomMode, difficulty, { random = false, variant = 'blitz' } = {}) {
   const fallback = MODE_TEXT[roomMode === 'single' || roomMode === 'solo' ? 'single' : 'multi'][difficulty] || { code: '', desc: '', effects: [] };
   // modeIdFor() lower-cases the difficulty: never call it with a value the server did not validate.
-  const m = isDifficulty(difficulty) ? getMode(modeIdFor(roomMode, difficulty)) : null;
+  const m = isDifficulty(difficulty) || playSetOf(difficulty) ? getMode(modeIdFor(roomMode, difficulty)) : null;
   const effects = Array.isArray(m?.effectDescList)
     ? m.effectDescList.map((e) => String(e).replace(/^[·•\s]+/, '')).filter(Boolean)
     : fallback.effects;
@@ -348,7 +363,7 @@ export function recruitingRooms(rooms) {
 
 
 const roomDifficultyKey = room => String(room?.difficulty ?? '');
-const roomDifficultyLabel = value => value === '' ? t('未标注难度') : difficultyName(value) || String(value);
+const roomDifficultyLabel = value => value === '' ? t('未标注难度') : difficultyLabel(value) || String(value);
 const roomVersionText = room => versionLabel(roomVersion(room));
 function RoomVersionBadge({ room, compact = false }) {
   const label = roomVersionText(room);
@@ -371,11 +386,11 @@ function RecruitCard({ rooms, online, onJoin, onAll, onCreate, onRefresh, refres
   return html`<section class=${`hub-recruit${collapsed ? ' is-collapsed' : ''}`} aria-label=${t('大厅房间')} aria-busy=${!!refreshing}>
     <header class="hub-recruit__head">
       <button type="button" class="hub-recruit__toggle" onClick=${toggle}
-          aria-expanded=${collapsed ? 'false' : 'true'} aria-controls="hub-public-rooms" aria-label=${t(collapsed ? '展开大厅房间' : '收起大厅房间')}>
+          aria-expanded=${collapsed ? 'false' : 'true'} aria-controls="hub-public-rooms" aria-label=${collapsed ? t('展开大厅房间') : t('收起大厅房间')}>
         <span class=${`hub-recruit__pulse${open.length ? ' is-live' : ''}`} aria-hidden="true"></span>
         <span class="hub-recruit__title">${t('大厅房间')}</span>
         <span class="hub-recruit__n num">${open.length}</span>
-        <span class="hub-recruit__fold">${t(collapsed ? '展开' : '收起')}</span>
+        <span class="hub-recruit__fold">${collapsed ? t('展开') : t('收起')}</span>
       </button>
       <button type="button" class="hub-recruit__refresh" disabled=${!online || refreshing} onClick=${onRefresh} aria-label=${refreshing ? t('正在刷新同盟列表') : t('刷新同盟列表')} title=${refreshing ? t('正在刷新同盟列表') : t('刷新同盟列表')}><${Icon} name="refresh" class=${refreshing ? 'is-spinning' : ''} /></button>
       <button type="button" class="hub-recruit__all" onClick=${onAll}>${t('全部')}<${Icon} name="chevronRight" /></button>
@@ -383,15 +398,15 @@ function RecruitCard({ rooms, online, onJoin, onAll, onCreate, onRefresh, refres
     <div class="hub-recruit__list" id="hub-public-rooms" hidden=${collapsed}>
       ${open.length ? open.slice(0, 3).map((r) => {
         const max = r.maxSeats || MAX_SEATS;
-        const name = r.name || `同盟 #${r.code}`;
+        const name = r.name || t('同盟 #{code}', { code: r.code });
         return html`<div key=${`${r.node || ''}:${r.code}`} class=${`hub-recruit__row`} style=${`--d-color:${DIFFICULTY_COLORS[difficultyTheme(r.difficulty)] || 'var(--mint-500)'}`}>
           <span class="hub-recruit__info">
             <span class="hub-recruit__name-row"><${RoomTitle} room=${r} name=${name} className="hub-recruit__name"/><${RoomVersionBadge} room=${r} compact=${true}/></span>
             <span class=${`hub-recruit__policy${r.allowReverse === true ? ' is-on' : ''}`}>${reversePolicyLabel(r)}</span>
             <span class="hub-recruit__meta">
               <${DifficultyIcon} difficulty=${r.difficulty} class="diff-glyph" />
-              <span>${difficultyName(r.difficulty) || r.difficulty}</span>
-              ${r.random ? html`<span class="hub-recruit__fp">无限火力</span>` : null}
+              <span>${difficultyLabel(r.difficulty) || r.difficulty}</span>
+              ${r.random ? html`<span class="hub-recruit__fp">${t('无限火力')}</span>` : null}
               
             </span>
           </span>
@@ -484,7 +499,7 @@ function HubDialog({ open, micro, title, onClose, wide = false, children }) {
         <${MicroLabel} tone="mint">${micro}<//>
         <div class="hub-dialog__title-row">
           <h2 class="modal__title">${title}</h2>
-          <button type="button" class="mm-modal__close" onClick=${onClose} aria-label="关闭"><${Icon} name="close" /></button>
+          <button type="button" class="mm-modal__close" onClick=${onClose} aria-label=${t('关闭')}><${Icon} name="close" /></button>
         </div>
       </header>
       <div class="hub-dialog__body">${children}</div>
@@ -556,7 +571,7 @@ export function ProtoCard({ roomMode, difficulty, selected, onSelect, matchmakin
  * (ui/transitions.js); the picture is redrawn for each difficulty.
  */
 function ProtocolSheet({ card, roomMode, random, variant, difficulty, onDifficulty, onClose, matchmaking, brief, privateRoom, onPrivate,
-  online, maint, busy, isSearching, onCreate, onQueue, purpose = 'create', onSearch, onCancel, mm, onBrowse, chained = false }) {
+  online, maint, busy, isSearching, onCreate, onQueue, purpose = 'create', onSearch, onCancel, mm, onBrowse, chained = false, soloTime = null }) {
   const [leaving, leave] = useLeave(onClose);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.modal, .guide')) leave(); };
@@ -585,7 +600,7 @@ function ProtocolSheet({ card, roomMode, random, variant, difficulty, onDifficul
           <${SearchPanel} elapsed=${mm?.elapsed || 0} onStop=${onCancel} stopping=${busy === 'cancel'}
             note=${t('已找到 {matched}/{target} 名博士', { matched: mm?.matched || 1, target: mm?.target || 4 })}
             tags=${[{ key: 'mode', label: t('精确搜寻'), icon: html`<${Icon} name="search" />` },
-              { key: 'diff', label: difficultyName(d), color: DIFFICULTY_COLORS[difficultyTheme(d)], icon: html`<${DifficultyIcon} difficulty=${d} />` }]} />
+              { key: 'diff', label: difficultyLabel(d), color: DIFFICULTY_COLORS[difficultyTheme(d)], icon: html`<${DifficultyIcon} difficulty=${d} />` }]} />
         </section>
       </div>
     </div>`;
@@ -605,7 +620,7 @@ function ProtocolSheet({ card, roomMode, random, variant, difficulty, onDifficul
         <${ProtocolScene} key=${difficulty} difficulty=${difficulty} />
         <div class="proto-brief">
           <span class="proto-brief__code num">${info.code}</span>
-          <b class="proto-brief__name">${difficultyName(difficulty)}</b>
+          <b class="proto-brief__name">${difficultyLabel(difficulty)}</b>
           <p>${t(card.desc, card.params)}</p>
         </div>
         ${brief ? html`<div class="proto-fp">${brief}</div>` : null}
@@ -619,7 +634,9 @@ function ProtocolSheet({ card, roomMode, random, variant, difficulty, onDifficul
           ${search ? html`<div class="proto-opts">
             <span class="proto-mode-chip"><${Icon} name="search" />${t('精确搜寻')}</span>
             <${Button} variant="secondary" size="md" icon="users" onClick=${onBrowse}>${t('浏览公开同盟')}<//>
-          </div>` : roomMode !== 'solo' ? html`<div class="proto-opts">
+          </div>` : (roomMode !== 'solo' || soloTime) ? html`<div class="proto-opts">
+            ${soloTime ? html`<label class="proto-private" data-testid="solo-unlimited" title=${t('关闭本局休整与机变的计时。官方为休整期每轮 300 秒、机变 150 秒。')}>
+              <input type="checkbox" role="switch" checked=${soloTime.on} onChange=${(e) => soloTime.onToggle(e.currentTarget.checked)} /><span>${t('不限时')}</span></label>` : null}
             ${roomMode !== 'solo' ? html`<label class="proto-private" title=${t('不在公开大厅显示，仅通过房间码或邀请加入')}>
               <input type="checkbox" checked=${privateRoom} onChange=${(e) => onPrivate(e.currentTarget.checked)} /><span>${t('私密房间')}</span></label>` : null}
             ${roomMode === 'coop' ? html`<${Button} variant="secondary" size="md" icon="refresh" loading=${busy === 'queue'} disabled=${!online || maint?.active || isSearching}
@@ -791,28 +808,28 @@ function MatchmakingModal({ open, onClose, onJoin, onSpectate }) {
       <header class="modal__head mm-modal__head">
         <${MicroLabel} tone="mint">LOBBY<//>
         <div class="mm-modal__title-row">
-          <h2 class="modal__title mm-modal__title">大厅</h2>
-          <button type="button" class="mm-modal__close" onClick=${onClose} aria-label="关闭">
+          <h2 class="modal__title mm-modal__title">${t('大厅')}</h2>
+          <button type="button" class="mm-modal__close" onClick=${onClose} aria-label=${t('关闭')}>
             <${Icon} name="close" />
           </button>
         </div>
       </header>
 
       <div class="mm-modal__body">
-        <div class="mm-room-filters" role="group" aria-label="筛选大厅房间">
+        <div class="mm-room-filters" role="group" aria-label=${t('筛选大厅房间')}>
           <label class="mm-room-filter"><span>${t('难度')}</span>
-            <select aria-label="筛选难度" value=${difficultyFilter} onChange=${e => setDifficultyFilter(e.currentTarget.value)}>
+            <select aria-label=${t('筛选难度')} value=${difficultyFilter} onChange=${e => setDifficultyFilter(e.currentTarget.value)}>
               <option value="all">${t('全部难度')}</option>
               ${difficulties.map(value => html`<option key=${value} value=${value}>${roomDifficultyLabel(value)}</option>`)}
             </select>
           </label>
           <label class="mm-room-filter"><span>${t('倒转规则')}</span>
-            <select aria-label="筛选倒转规则" value=${reverseFilter} onChange=${e => setReverseFilter(e.currentTarget.value)}>
+            <select aria-label=${t('筛选倒转规则')} value=${reverseFilter} onChange=${e => setReverseFilter(e.currentTarget.value)}>
               <option value="all">${t('全部倒转规则')}</option><option value="allowed">${t('允许倒转')}</option><option value="disallowed">${t('不允许倒转')}</option>
             </select>
           </label>
           <label class="mm-room-filter"><span>${t('版本')}</span>
-            <select aria-label="筛选版本" value=${versionFilter} onChange=${e => setVersionFilter(e.currentTarget.value)}>
+            <select aria-label=${t('筛选版本')} value=${versionFilter} onChange=${e => setVersionFilter(e.currentTarget.value)}>
               <option value="all">${t('全部版本')}</option>
               ${versions.map(value => html`<option key=${value} value=${value}>${versionLabel(value)}</option>`)}
             </select>
@@ -826,26 +843,26 @@ function MatchmakingModal({ open, onClose, onJoin, onSpectate }) {
         </div>
         <div class="mm-filter-result" role="status">${t('显示')} <b class="num">${filteredRooms.length}</b> / ${allRooms.length} ${t('个房间')}</div>
 
-        ${data.partial ? html`<p>部分节点暂未连通，当前列表可能不完整。</p>` : null}
+        ${data.partial ? html`<p>${t('部分节点暂未连通，当前列表可能不完整。')}</p>` : null}
         <div class="mm-room-list">
           ${filteredRooms.length > 0
             ? filteredRooms.map((r) => html`<div key=${`${r.node || ''}:${r.code}`} class=${`mm-room-card`}>
                 <div class="mm-room-code num">${r.publicCode || r.code}</div>
                 <div class="mm-room-info">
-                  <div class="mm-room-name"><${RoomTitle} room=${r} name=${r.name || `同盟 #${r.code}`} className="mm-room-title"/><${RoomVersionBadge} room=${r}/>${isOwnerName(r.hostName || r.name) ? html`<span class="mm-owner-badge" title="服主" style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 6px;border:1px solid #e4bd60;color:#e4bd60;font-size:11px;line-height:1.4;white-space:nowrap;vertical-align:middle"><${Icon} name="crown" />服主</span>` : null}</div>
+                  <div class="mm-room-name"><${RoomTitle} room=${r} name=${r.name || t('同盟 #{code}', { code: r.code })} className="mm-room-title"/><${RoomVersionBadge} room=${r}/>${isOwnerName(r.hostName || r.name) ? html`<span class="mm-owner-badge" title=${t('服主')} style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 6px;border:1px solid #e4bd60;color:#e4bd60;font-size:11px;line-height:1.4;white-space:nowrap;vertical-align:middle"><${Icon} name="crown" />${t('服主')}</span>` : null}</div>
                   <div class=${`mm-room-policy${r.allowReverse === true ? ' is-on' : ''}`}>${reversePolicyLabel(r)}</div>
                   <div class="mm-room-meta">
                     <span class="mm-room-diff" style=${`--d-color:${DIFFICULTY_COLORS[difficultyTheme(r.difficulty)] || 'var(--mint)'}`}>
                       <${DifficultyIcon} difficulty=${r.difficulty} class="diff-glyph" />
-                      <span>${difficultyName(r.difficulty) || r.difficulty}</span>
+                      <span>${difficultyLabel(r.difficulty) || r.difficulty}</span>
                     </span>
-                    ${r.random ? html`<span class="mm-room-rm">无限火力 · 1.1 · ${r.variant === 'endurance' ? '持久鏖战' : r.variant === 'marathon' ? '最长时赛' : '快速突袭'}</span>` : null}
+                    ${r.random ? html`<span class="mm-room-rm">${t('无限火力 · 1.1 ·')} ${r.variant === 'endurance' ? t('持久鏖战') : r.variant === 'marathon' ? t('最长时赛') : t('快速突袭')}</span>` : null}
                     <span class="mm-room-players">
                       <${Icon} name="users" />
                       <span class="num">${r.humans} / ${r.maxSeats || MAX_SEATS}</span>
                     </span>
                     <span class=${`mm-room-status ${r.inMatch ? 'is-in-match' : 'is-waiting'}`}>
-                      ${r.inMatch ? '进行中' : '等待中'}
+                      ${r.inMatch ? t('进行中') : t('等待中')}
                     </span>
                   </div>
                 </div>
@@ -857,7 +874,7 @@ function MatchmakingModal({ open, onClose, onJoin, onSpectate }) {
                     class=${`mm-btn-join ${r.inMatch ? 'is-disabled-match' : ''}`}
                     disabled=${r.inMatch}
                     onClick=${() => { onClose(); onJoin(r.code,r.node); }}>
-                    加入
+                   ${t('加入')}
                   <//>
                   <${Button}
                     variant="secondary"
@@ -865,7 +882,7 @@ function MatchmakingModal({ open, onClose, onJoin, onSpectate }) {
                     icon="eye"
                     class="mm-btn-spectate"
                     onClick=${() => { onClose(); onSpectate(r.code,r.node); }}>
-                    观战
+                   ${t('观战')}
                   <//>
                 </div>
               </div>`)
@@ -879,7 +896,7 @@ function MatchmakingModal({ open, onClose, onJoin, onSpectate }) {
 
         <footer class="mm-modal__foot">
           <div class="mm-foot-tag"><${MicroLabel}>AUTO-REFRESH 8S<//></div>
-          <div class="mm-foot-text">列表每 8 秒自动刷新并保留筛选；观战不占博士席位。</div>
+          <div class="mm-foot-text">${t('列表每 8 秒自动刷新并保留筛选；观战不占博士席位。')}</div>
         </footer>
       </div>
     </div>
@@ -892,6 +909,7 @@ export function LobbyScreen() {
   // the same two attributes the classic lobby writes (lobby-classic.js: data-season = seasonOf(version), which is
   // 'act3autochess' only for a 规程 version; the closure skin needs the season too, so a 盟约 lobby carries neither
   // and matches no themed rule)
+  const version = useStore(lobbyVersion);
   const seasonAttr = seasonOf(lobbyVersion(store.get())) === 'act3autochess' ? 'act3autochess' : null;
   const themeAttr = useStore((s) => (s.regulationTheme === 'closure' ? 'ac_s_closur' : null), Object.is, settingsStore);
   const localMatchmakingCounts = useStore(s => s.presence.matchmaking);
@@ -900,13 +918,29 @@ export function LobbyScreen() {
   const me = useStore((s) => s.me, shallowEqual);
   const testModeOn = useStore((s) => s.testMode === true);
   const conn = useStore((s) => s.connection, shallowEqual);
-  useData('config');
+  useData('config', 'assets');
+  const cfg = getConfig();
+  const versionLoading = useStore((c) => version !== DEFAULT_VERSION && (c.kind !== 'version' || c.version !== version || c.status !== 'ready'), Object.is, contentSet);
+  const soloTimed = soloTimedOf(versionLoading ? null : cfg, version);
+  const [soloFree, setSoloFree] = useState(() => loadPref('lobby.soloUnlimited', false) === true);
+  const setSoloFreePref = (on) => { const next = on === true; setSoloFree(next); savePref('lobby.soloUnlimited', next); };
   const [simulation, setSimulation] = useState(lobbySimulationPreference);
   const [preferredLevel, setDifficulty] = useState(() => preferredDifficulty(lobbySimulationPreference()));
+  // 拓展玩法（湮灭 / 炸惊）选中时它自己的 wire 值：不是 DIFFICULTIES 的一档，所以不能放进 preferredLevel
+  // （下面 offered 的夹取会把不认识的值换成标准模拟，房间就建成了「标准模拟 AC-TB-1」）。
+  // 选官方模式（pickMode）或协议页里换档（chooseDifficulty）时清掉。
+  const [extDifficulty, setExtDifficulty] = useState(null);
   const [fpVariant, setFpVariant] = useState(firepowerVariantPreference);
   const roomMode = simulation === 'solo' ? 'solo' : 'coop';
   const offered = availableDifficulties(roomMode);
-  const difficulty = offered.includes(preferredLevel) ? preferredLevel : offered[0];
+  const difficulty = extDifficulty ?? (offered.includes(preferredLevel) ? preferredLevel : offered[0]);
+  const liveRoom = useStore((s) => s.room ?? null, Object.is);
+  const overlimitCtx = isInfiniteMode(liveRoom?.mode) || difficulty === INFINITE_OPTION;
+  const [extRulesOpen, setExtRulesOpen] = useState(false);
+  const [extAnnMods, setExtAnnMods] = useState({});
+  const [annSettingsOpen, setAnnSettingsOpen] = useState(false);
+  const annModsShown = (liveRoom && liveRoom.annMods) || extAnnMods;
+  const annLocked = !!liveRoom && (liveRoom.inMatch === true || (!!liveRoom.hostId && liveRoom.hostId !== identity.playerId));
   const randomMode = simulation === 'firepower';
   const variant = randomMode ? fpVariant : 'blitz';
   const [code, setCode] = useState('');
@@ -946,12 +980,12 @@ export function LobbyScreen() {
     if (!nativeShell || roomMode !== 'coop' || !codeOk) { setLanRoom(null); return undefined; }
     let cancelled = false;
     setLanRoom(null);
-    setLanNote('正在局域网中查找该房间…');
+    setLanNote(t('正在局域网中查找该房间…'));
     globalThis.__onRoomFound = (list) => {
       if (cancelled) return;
       const host = (list || []).find((h) => !h.self);
-      if (host) { setLanRoom(host); setLanNote(`已找到房主 ${host.ip}（${host.humans || 0} 人在房）· 点「加入同盟」进入`); }
-      else setLanNote('局域网里没有这个房间：确认房主已创建同盟模拟房间，且两台设备在同一网络');
+      if (host) { setLanRoom(host); setLanNote(t('已找到房主 {ip}（{1} 人在房）· 点「加入同盟」进入', { ip: host.ip, 1: host.humans || 0 })); }
+      else setLanNote(t('局域网里没有这个房间：确认房主已创建同盟模拟房间，且两台设备在同一网络'));
     };
     nativeShell.findRoom(code);
     return () => { cancelled = true; delete globalThis.__onRoomFound; };
@@ -977,7 +1011,7 @@ export function LobbyScreen() {
       if (!alive.current || !isCurrent()) return;
       if (Number.isFinite(res.online)) setOnlineCount(res.online);
       setRooms(res.rooms);
-      if (manual) toast(t(res.partial ? '部分节点暂不可用，已更新可用同盟' : '同盟列表已刷新'), res.partial ? 'warn' : 'info');
+      if (manual) toast(t(res.partial ? t('部分节点暂不可用，已更新可用同盟') : t('同盟列表已刷新')), res.partial ? 'warn' : 'info');
     } catch (error) {
       // Keep the previous list visible on transient failures.
       if (manual && alive.current && isCurrent()) toastError(error);
@@ -1001,12 +1035,14 @@ export function LobbyScreen() {
     if (!MODE_CARDS.some((c) => c.id === m)) return;
     // Normal modes share their difficulty; firepower remembers its own explicitly chosen difficulty.
     if ((m === 'firepower') !== randomMode) setDifficulty(preferredDifficulty(m));
+    setExtDifficulty(null);
     setSimulation(m);
     savePref('lobby.simulation', m);
     savePref('lobby.mode', m === 'solo' ? 'solo' : 'coop');
     savePref('lobby.random', m === 'firepower');
   };
   const pickDifficulty = (d) => {
+    setExtDifficulty(null);
     setDifficulty(d);
     savePref(randomMode ? 'lobby.firepowerDifficulty' : 'lobby.difficulty', d);
   };
@@ -1027,19 +1063,32 @@ export function LobbyScreen() {
   };
 
   // SP-TESTMODE-20261102: only the test node sends welcome.testMode; then every room is a test room on this node.
-  const create = () => run('create', () => net.request('room.create', { mode: roomMode, difficulty, version: lobbyVersion(store.get()), random: randomMode, private: roomMode !== 'solo' && privateRoom, ...(randomMode ? { variant } : {}), ...(store.get().testMode === true ? { test: true, federationDirect: true } : {}) }));
+  const create = () => run('create', () => net.request('room.create', { mode: roomMode, difficulty, version: lobbyVersion(store.get()), random: randomMode, private: roomMode !== 'solo' && privateRoom, ...(randomMode ? { variant } : {}), ...(roomMode === 'solo' && soloFree && soloTimed === true ? { soloUnlimited: true } : {}), ...(store.get().testMode === true ? { test: true, federationDirect: true } : {}) }));
+  const createExtension = (id, erosion, party) => {
+    const entry = extensionModeById(id);
+    const kind = party === 'coop' ? 'coop' : 'solo';
+    const difficulty = entry?.difficulty || ANNIHILATION_DIFFICULTY;
+    const tiers = Number.isInteger(entry?.erosionTiers) && entry.erosionTiers > 1;
+    return run('create', () => net.request('room.create', {
+      mode: kind, difficulty, ...(tiers ? { erosion: Number.isInteger(erosion) ? erosion : 1 } : {}),
+      ...(Object.keys(extAnnMods).length ? { annMods: annModsWire(extAnnMods) } : null),
+      version: lobbyVersion(store.get()),
+      ...(store.get().testMode === true ? { test: true, federationDirect: true } : {}),
+      ...(kind === 'solo' && soloFree && soloTimed === true ? { soloUnlimited: true } : {}),
+    }));
+  };
   const queueMatch = () => run('queue', () => net.request('match.queue', { mode: roomMode, difficulty, version: lobbyVersion(store.get()), random: randomMode, ...(randomMode ? { variant } : {}), fillBots: false }));
   const cancelMatch = () => run('cancel', () => net.request('match.cancel'));
   const join = (c = code, federationNode) => {
     // `onClick=${join}` hands the click EVENT as the first argument, and a default parameter only applies to
     // `undefined` — codeArg keeps an event target out of the key and falls back to the input field
     const k = codeArg(c, code);
-    if (!CODE_RE.test(k)) { toast(`请输入 5 位统一房间码（兼容旧的 4 位密钥）`, 'warn'); return; }
+    if (!CODE_RE.test(k)) { toast(t('请输入 5 位统一房间码（兼容旧的 4 位密钥）'), 'warn'); return; }
     // A room found on another phone is a different origin: hand the WebView over to it instead of asking the
     // server we are on, which by definition does not have that room.
     if (nativeShell && lanRoom) {
       nativeShell.connectToHost(lanRoom.ip, k);
-      setLanNote(`正在进入 ${lanRoom.ip} 的房间…`);
+      setLanNote(t('正在进入 {ip} 的房间…', { ip: lanRoom.ip }));
       return;
     }
     run('join', () => net.request('room.join', { code: k, ...(federationNode ? { federationNode } : {}) }));
@@ -1048,7 +1097,7 @@ export function LobbyScreen() {
   const spectate = (c = code, federationNode) => {
     // same guard as join: `onClick=${spectate}` passes the click event, not a code
     const k = codeArg(c, code);
-    if (!k) { toast(`请输入 5 位统一房间码（兼容旧的 4 位密钥）`, 'warn'); return; }
+    if (!k) { toast(t('请输入 5 位统一房间码（兼容旧的 4 位密钥）'), 'warn'); return; }
     run('spectate', () => net.request('room.spectate', { code: k, ...(federationNode ? { federationNode } : {}) }).catch((err) => {
       // Clearer than the bare ERR_TEXT: the usual cause is a code that is not the host's (a remembered one from an
       // earlier room, or another machine's) — the server can only answer "no such room".
@@ -1074,6 +1123,17 @@ export function LobbyScreen() {
   const [sheetChained, setSheetChained] = useState(false);    // opened from 选择同盟方式: no darkening of the hub between
   const [joinOpen, setJoinOpen] = useState(false);
   const [achOpen, setAchOpen] = useState(false);
+  const [extOpen, setExtOpen] = useState(false);
+  // 拓展玩法的「二级界面 → 主题大厅」两级状态（与 lobby-classic.js 同一套 props）：
+  // 没有 entered/onEnter，主题大厅永远不会挂载，「进入」按钮点了没反应。
+  const [extPick, setExtPick] = useState(defaultExtensionPick);
+  const [extEntered, setExtEntered] = useState(false);
+  const [extEnterCount, setExtEnterCount] = useState(0);
+  const [extErosion, setExtErosion] = useState(1);
+  const [extParty, setExtParty] = useState('solo');
+  // 规程大厅的官方背景：`ui/allianceScene.js` 的 20 s 夜/黄昏场景（`mountAllianceBackdrop`，与入场影片同一套贴图）。
+  // 非规程版本（四个盟约版本）继续用程序化的 `HubBackdrop`，一行都不变。
+  const allianceRef = useRef(null);
   const prog = useHubProgress();
   const barRef = useRef(null);
   const toolsFolded = useToolsFold(barRef);
@@ -1095,13 +1155,21 @@ export function LobbyScreen() {
   // Left out on the owner's word (same day): 首页 / ⓘ / the 关键目标 medal / the 防卫目标刷新 clock / 报酬说明 /
   // 每日防卫目标 / 关键目标 / 功勋兑换处 (this server has no 卫戍认证 rewards).
   // The classic look is chosen once per mount (a screen is not re-skinned mid-visit): settings.classicUi.
+  // 规程大厅的官方背景挂载（与渲染同一个 root，卸载时 destroy，切版本/离开大厅都干净）
+  useEffect(() => {
+    const host = allianceRef.current;
+    if (!seasonAttr || !host) return undefined;
+    const handle = mountAllianceBackdrop(host, { assumeReady: true });
+    return () => handle?.destroy?.();
+  }, [seasonAttr]);
+
   if (classicUi) return html`<${ClassicLobbyScreen} />`;
   // data-season (the version's season, only a 规程 version carries it) stays on the root under either look: the
   // closure theme (css/screens/regulation-theme.css) is keyed on `.lobby-hub[data-season][data-theme]`.
   return html`<div class="screen lobby-screen lobby-hub lobby-hub--official" data-hub-theme=${backdropTheme(bg)}
     data-season=${seasonAttr} data-theme=${themeAttr}>
       ${testModeOn ? html`<div class="sp-testmode-banner" data-testid="testmode-banner" role="status" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;padding:6px 14px;border:1px solid #e4bd60;background:rgba(20,16,8,.88);color:#e4bd60;font-size:13px;letter-spacing:.04em;pointer-events:none"><${Icon} name="crown" /> ${t('测试模式 · 仅服主账号')} · ${t('房间均为测试对局，不计入等级与排行；对局内按 ` 打开「测试」面板设置资金（上限 99999）')}</div>` : null}
-    <${HubBackdrop} bg=${bg} />
+    ${seasonAttr ? html`<div class="hub-alliance" ref=${allianceRef} aria-hidden="true"></div>` : html`<${HubBackdrop} bg=${bg} />`}
     <header ref=${barRef} class=${`topbar hub-topbar oh-topbar${toolsFolded ? ' oh-topbar--folded' : ''}${toolsFolded && toolsOpen ? ' oh-topbar--open' : ''}`}>
       <div class="topbar__left">
         <span class="lobby-connection" role="status" title=${t('网络延迟')}><${Icon} name="signal"/>${online ? Number.isFinite(conn.ping) ? `${Math.round(conn.ping)} ms` : t('已连接') : t('连接中')}</span>
@@ -1121,7 +1189,7 @@ export function LobbyScreen() {
     </header>
 
 
-    <aside class="oh-sidebar" aria-label="账号与大厅房间">
+    <aside class="oh-sidebar" aria-label=${t('账号与大厅房间')}>
       <div class="oh-profilebar">
         <${AccountMeChip} player=${me} onStats=${openStats} />
         <div class="ui-theme-friend-stack"><${FriendsTile} /></div>
@@ -1130,7 +1198,7 @@ export function LobbyScreen() {
       <${RecruitCard} rooms=${rooms} online=${online && !busy} onJoin=${join} onAll=${() => setModalOpen(true)}
         onCreate=${() => openMode('coop')} onRefresh=${() => refreshRecruitRooms(true)} refreshing=${roomsRefreshing} />
       <div class="oh-sidebar-actions">
-      <${HubPlate} kind="sweep" label="S.W.E.E.P.报告" onClick=${() => setSweepOpen(true)} />
+      <${HubPlate} kind="sweep" label=${t('S.W.E.E.P.报告')} onClick=${() => setSweepOpen(true)} />
       <${HubPlate} kind="pool" label=${t('物资调配处')} onClick=${() => openLoadout('lobby')} />
       </div>
     </aside>
@@ -1146,20 +1214,33 @@ export function LobbyScreen() {
         ${isSearching ? html`<div class="matchmaking-hud brackets hub-searching">
             <div class="matchmaking-hud__info">
               <${Spinner} size="sm" />
-              <span class="matchmaking-hud__text">正在匹配同盟 (${mm?.matched || 1}/${mm?.target || 4})...</span>
+              <span class="matchmaking-hud__text">${t('正在匹配同盟 (')}(${mm?.matched || 1}/${mm?.target || 4})...</span>
               <span class="matchmaking-hud__time num">${String(Math.floor((mm?.elapsed || 0) / 60)).padStart(2, '0')}:${String((mm?.elapsed || 0) % 60).padStart(2, '0')}</span>
             </div>
-            <${Button} variant="danger" size="md" loading=${busy === 'cancel'} onClick=${cancelMatch}>取消匹配<//>
+            <${Button} variant="danger" size="md" loading=${busy === 'cancel'} onClick=${cancelMatch}>${t('取消匹配')}<//>
           </div>` : null}
         ${maint?.active ? html`<div class="hub-maint">${t('服务器即将维护，暂停开启新的模拟')}</div>` : null}
       </div>
       <${HubEntries} onSolo=${() => openMode('solo')} onCoop=${() => openMode('coop')} onSearch=${openSearch} coopCount=${matchmakingCounts?.total} />
+      <${HubExtra} onOpen=${() => setExtOpen(true)} count=${extensionModeCount()} />
     </main>
 
+    ${extOpen ? html`<${ExtensionHall} selected=${extPick} onSelect=${setExtPick}
+      onClose=${() => { setExtEntered(false); setExtPick(null); setExtOpen(false); }}
+      entered=${extEntered} enterKey=${extEnterCount}
+      onEnter=${(id) => { if (id) setExtPick(id); setExtEnterCount((n) => n + 1); setExtEntered(true); }}
+      onBack=${() => { setExtEntered(false); setExtPick(null); }}
+      erosion=${extErosion} onErosion=${setExtErosion} party=${extParty} onParty=${setExtParty}
+      onPick=${createExtension}
+      onPoolEdit=${(id) => openLoadout('ext', null, 'loadout', id === 'annihilation' ? 'annihilation' : 'zhajing')}
+      onRules=${() => setExtRulesOpen(true)}
+      onFeatureSettings=${() => setAnnSettingsOpen(true)}
+      online=${online} busy=${busy} />` : null}
     ${sheetOpen ? html`<${ProtocolSheet} card=${modeCard} roomMode=${roomMode} random=${randomMode} variant=${variant} difficulty=${difficulty}
       onDifficulty=${pickDifficulty} onClose=${() => setSheetOpen(false)} matchmaking=${matchmakingCounts}
       brief=${randomMode ? html`<${FirepowerBrief} variant=${fpVariant} onVariant=${pickVariant} />` : null}
       privateRoom=${privateRoom} onPrivate=${setPrivateRoom} online=${online} maint=${maint} busy=${busy} isSearching=${isSearching}
+      soloTime=${roomMode === 'solo' && soloTimed === true && !randomMode ? { on: soloFree, onToggle: setSoloFreePref } : null}
       onCreate=${create} onQueue=${async () => { await queueMatch(); setSheetOpen(false); }}
       purpose=${sheetPurpose} onSearch=${queueMatch} onCancel=${cancelMatch} mm=${mm} onBrowse=${() => setModalOpen(true)} chained=${sheetChained} />` : null}
 
@@ -1193,7 +1274,17 @@ export function LobbyScreen() {
 
     <${MatchmakingModal} open=${modalOpen} onClose=${() => setModalOpen(false)} onJoin=${join} onSpectate=${spectate} />
     ${achOpen ? html`<${AchievementPanel} me=${me} onClose=${() => setAchOpen(false)} />` : null}
-    ${sweepOpen ? html`<${SweepReport} onClose=${() => setSweepOpen(false)} />` : null}
+    ${extRulesOpen ? html`<${ZhajingRulesDialog} onClose=${() => setExtRulesOpen(false)} />` : null}
+    ${annSettingsOpen ? html`<${AnnSettingsView} rows=${annModRows(annModsShown)} readOnly=${!online || annLocked}
+        hint=${annLocked ? t('由创建者设置') : null}
+        onToggle=${(id, on) => setExtAnnMods((prev) => ({ ...prev, [id]: on }))}
+        onSave=${async () => {
+          const inRoom = !!store.get()?.room;
+          if (inRoom) { try { await sendAnnMods(net, annModsShown); } catch (err) { toastError(err); return; } }
+          setAnnSettingsOpen(false);
+        }}
+        onClose=${() => setAnnSettingsOpen(false)} />` : null}
+    ${sweepOpen ? html`<${SweepReport} variant=${overlimitCtx ? 'overlimit' : 'official'} onClose=${() => setSweepOpen(false)} />` : null}
   </div>`;
 }
 

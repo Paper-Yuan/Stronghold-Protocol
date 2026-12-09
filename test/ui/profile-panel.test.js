@@ -176,15 +176,22 @@ test('accounts.js: one panel, two zones, a card preview and the chip that opens 
   assert.match(acct, /onClick=\$\{\(\) => openAccountPanel\(\{ onStats \}\)\}/);
 });
 
-test('lobby.js mounts the chip in topbar__right; room.js replays my own card on my seat plate only', () => {
+test('lobby.js mounts the chip in .oh-profilebar (classic in topbar__right); room.js replays my own card on my seat plate only', () => {
   const lobby = read('public/js/screens/lobby.js');
-  assert.match(lobby, /import \{ AccountMeChip \} from '\.\.\/ui\/accounts\.js'/);
-  // 只在大厅顶栏右侧那一段里挂一次
-  const rightStart = lobby.indexOf('<div class="topbar__right">');
-  assert.ok(rightStart > 0, 'the topbar right block exists');
-  const right = lobby.slice(rightStart, lobby.indexOf('</header>', rightStart));
-  assert.match(right, /<\$\{AccountMeChip\} \/>/, 'the chip sits in topbar__right');
-  assert.equal(lobby.split('<${AccountMeChip} />').length - 1, 1, 'mounted exactly once');
+  assert.match(lobby, /import \{ AccountMeChip[^}]*\} from '\.\.\/ui\/accounts\.js'/);
+  const profileAt = lobby.indexOf('<div class="oh-profilebar">');
+  assert.ok(profileAt > 0, 'the oh-profilebar block exists');
+  const profileBar = lobby.slice(profileAt, lobby.indexOf('</aside>', profileAt));
+  assert.match(profileBar, /<\$\{AccountMeChip\}[^>]*\/>/, 'the chip sits in oh-profilebar');
+  assert.equal(lobby.split('<${AccountMeChip}').length - 1, 1, 'mounted exactly once in lobby.js');
+
+  const classic = read('public/js/screens/lobby-classic.js');
+  assert.match(classic, /import \{ AccountMeChip \} from '\.\.\/ui\/accounts\.js'/);
+  const rightStart = classic.indexOf('<div class="topbar__right">');
+  assert.ok(rightStart > 0, 'the classic topbar right block exists');
+  const right = classic.slice(rightStart, classic.indexOf('</header>', rightStart));
+  assert.match(right, /<\$\{AccountMeChip\} \/>/, 'the classic chip sits in topbar__right');
+  assert.equal(classic.split('<${AccountMeChip} />').length - 1, 1, 'mounted exactly once in lobby-classic.js');
 
   const room = read('public/js/screens/room.js');
   assert.match(room, /import \{ NameCardLayer \} from '\.\.\/ui\/namecards\.js'/);

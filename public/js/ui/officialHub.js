@@ -27,8 +27,8 @@ const milestonesOf = () => {
 };
 import { openGuide } from './guide.js';
 import { toast } from './toasts.js';
-import { DIFFICULTIES, DIFFICULTY_NAMES } from '../../client-shared/constants.js';
-import { t } from '../../client-shared/i18n.js';
+import { DIFFICULTIES, DIFFICULTY_NAMES } from '../../../shared/constants.js';
+import { t, N_ } from '../../../shared/i18n.js';
 
 // The hub's art base. [PORT] iso builds it with `new URL(path, globalThis.location.origin)`, which throws when a Node
 // test loads this module (no `location`); with one, the value is the same absolute URL; without, the root-relative
@@ -46,15 +46,15 @@ const DIFF_ICON = { FUNNY: 'img_diff_funny', NORMAL: 'img_diff_normal', HARD: 'i
  * `reward` is the 卫戍认证 the official task shows.
  */
 export const KEY_GOALS = [
-  { id: 'clear10', text: N('活动期间，累计通关任意模拟10次'), need: 10, reward: 400, of: (s) => s.clears },
-  { id: 'bond20', text: N('任意模拟中，单个盟约的层数达到20层'), need: 1, reward: 50, of: (s) => (s.bondPeak >= 20 ? 1 : 0) },
-  { id: 'funny2', text: N('在【标准模拟】中通过第2回合'), need: 1, reward: 50, of: (s) => (s.best.FUNNY >= 2 ? 1 : 0) },
-  { id: 'funny4', text: N('在【标准模拟】中通过第4回合'), need: 1, reward: 50, of: (s) => (s.best.FUNNY >= 4 ? 1 : 0) },
-  { id: 'funny6', text: N('在【标准模拟】中通过第6回合'), need: 1, reward: 100, of: (s) => (s.best.FUNNY >= 6 ? 1 : 0) },
-  { id: 'funny9', text: N('在【标准模拟】中通过第9回合'), need: 1, reward: 100, of: (s) => (s.best.FUNNY >= 9 ? 1 : 0) },
-  { id: 'normal12', text: N('在【险境模拟】中通过第12回合'), need: 1, reward: 150, of: (s) => (s.best.NORMAL >= 12 ? 1 : 0) },
-  { id: 'hard12', text: N('在【绝境模拟】中通过第12回合'), need: 1, reward: 200, of: (s) => (s.best.HARD >= 12 ? 1 : 0) },
-  { id: 'abyss12', text: N('在【终极模拟】中通过第12回合'), need: 1, reward: 300, of: (s) => (s.best.ABYSS >= 12 ? 1 : 0) },
+  { id: 'clear10', text: N(N_('活动期间，累计通关任意模拟10次')), need: 10, reward: 400, of: (s) => s.clears },
+  { id: 'bond20', text: N(N_('任意模拟中，单个盟约的层数达到20层')), need: 1, reward: 50, of: (s) => (s.bondPeak >= 20 ? 1 : 0) },
+  { id: 'funny2', text: N(N_('在【标准模拟】中通过第2回合')), need: 1, reward: 50, of: (s) => (s.best.FUNNY >= 2 ? 1 : 0) },
+  { id: 'funny4', text: N(N_('在【标准模拟】中通过第4回合')), need: 1, reward: 50, of: (s) => (s.best.FUNNY >= 4 ? 1 : 0) },
+  { id: 'funny6', text: N(N_('在【标准模拟】中通过第6回合')), need: 1, reward: 100, of: (s) => (s.best.FUNNY >= 6 ? 1 : 0) },
+  { id: 'funny9', text: N(N_('在【标准模拟】中通过第9回合')), need: 1, reward: 100, of: (s) => (s.best.FUNNY >= 9 ? 1 : 0) },
+  { id: 'normal12', text: N(N_('在【险境模拟】中通过第12回合')), need: 1, reward: 150, of: (s) => (s.best.NORMAL >= 12 ? 1 : 0) },
+  { id: 'hard12', text: N(N_('在【绝境模拟】中通过第12回合')), need: 1, reward: 200, of: (s) => (s.best.HARD >= 12 ? 1 : 0) },
+  { id: 'abyss12', text: N(N_('在【终极模拟】中通过第12回合')), need: 1, reward: 300, of: (s) => (s.best.ABYSS >= 12 ? 1 : 0) },
 ];
 function N(s) { return s; }
 
@@ -120,11 +120,16 @@ export function useToolsFold(ref) {
       const max = parseFloat(getComputedStyle(bar).maxWidth);
       setFolded(Number.isFinite(max) && need > max + 0.5);
     };
+    let frame = null;
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => { frame = null; measure(); });
+    };
     measure();
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
     ro?.observe(bar);
-    addEventListener('resize', measure);
-    return () => { ro?.disconnect(); removeEventListener('resize', measure); };
+    addEventListener('resize', schedule);
+    return () => { ro?.disconnect(); if (frame !== null) cancelAnimationFrame(frame); removeEventListener('resize', schedule); };
   }, []);
   return folded;
 }
@@ -274,6 +279,22 @@ export function HubEntries({ onSolo, onCoop, onSearch, coopCount = null, isNew =
         extra=${Number.isFinite(coopCount) && coopCount > 0 ? html`<small class="oh-entry__count num">${t('{n} 人匹配中', { n: coopCount })}</small>` : null} />
       <${Entry} k="search" art="btn_match.png" label=${t('搜寻队友')} onClick=${onSearch} />
     </div>
+  </section>`;
+}
+
+/**
+ * 拓展玩法入口（本仓新增）：官方大厅只有「独立 / 同盟 / 搜寻」三张卡，湮灭 / 炸惊 / 无限火力 这些模式
+ * 在官方版本里要钻进「选择模拟协议」二十多张卡里找。这里只放**一枚**入口，点开的是既有的「选择拓展玩法」
+ * 第二界面（screens/extensionModes.js 的 `ExtensionHall`），与经典大厅同一条路。
+ * @param {{ onOpen?: () => void, count?: number }} props
+ */
+export function HubExtra({ onOpen, count = 0 }) {
+  return html`<section class="oh-extra" aria-label=${t('拓展玩法')}>
+    <button type="button" class="oh-extra__btn oh-extra__btn--extra" onClick=${() => onOpen?.()}>
+      <b class="oh-extra__code num">EXT</b>
+      <span class="oh-extra__name">${t('拓展玩法')}</span>
+      ${count > 0 ? html`<span class="oh-extra__n num">${count}</span>` : null}
+    </button>
   </section>`;
 }
 

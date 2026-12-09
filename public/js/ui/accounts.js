@@ -69,6 +69,13 @@ export function useAccount(playerId) {
   const { me } = useCurrentAccount();
   return isMe(playerId) ? me : null;
 }
+/** A player's display name (the upstream accounts module's `PlayerName`). This build keeps no per-player account
+ *  service, so the name is the match's own; `className` keeps the caller's box (team panel's `.team__name`, which
+ *  carries the ellipsis), `readable` is accepted for signature parity. */
+export function PlayerName({ name, className = null }) {
+  const text = name || t('博士');
+  return className ? html`<span class=${className}>${text}</span>` : text;
+}
 /** The small "#1234" after a name when that player has an account. */
 export function AccountTag({ playerId }) {
   const info = useAccount(playerId);

@@ -125,7 +125,7 @@ small.starget__down { font-family: var(--font-display); font-size: calc(.14 * va
 .smode__bg--css .icon { width: .32rem; height: .32rem; color: var(--d-color); }
 .smode__name { font-size: calc(.22 * var(--t)); font-weight: 700; color: #fff; white-space: nowrap; text-shadow: 0 .02rem .04rem rgba(0, 0, 0, .5); }
 .sself__mode { position: absolute; left: 2.4rem; top: 2.24rem; display: flex; align-items: center; gap: .12rem; animation: sself-slide 420ms var(--ease-out) 260ms both; }
-.sself__title { position: absolute; left: 2.42rem; top: 2.8rem; width: 7.8rem; height: 1.04rem; margin: 0; white-space: nowrap; font-size: calc(.9 * var(--t)); font-weight: 900; letter-spacing: .03em; line-height: 1.15;
+.sself__title { position: absolute; left: 2.42rem; top: 2.8rem; width: 7.8rem; height: 1.04rem; margin: 0; white-space: nowrap; font-size: calc(.82 * var(--t)); font-weight: 900; letter-spacing: .03em; line-height: 1.15;
   color: #4af2c4; text-shadow: 0 0 .2rem rgba(30, 240, 180, .45), 0 .03rem 0 rgba(0, 0, 0, .5); animation: sself-title 560ms var(--ease-out) 300ms both; }
 .sself.is-lose .sself__title { color: #ff4b3e; text-shadow: 0 0 .2rem rgba(255, 60, 50, .45), 0 .03rem 0 rgba(0, 0, 0, .5); }
 @keyframes sself-slide { from { opacity: 0; transform: translateX(-.3rem); } }

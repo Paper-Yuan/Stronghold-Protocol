@@ -23,7 +23,7 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
  *  `relicsOverlimitNegative`: 超限's 负面词条 table (业主 2026-10-31 第二批), read by the same panel and by the negative
  *  three-choice overlay — same reason, ids only in the wire). */
 export const GAME_FILES = ['config', 'assets', 'chess', 'bonds', 'items', 'bands', 'enemies', 'bosses', 'stages', 'tokens',
-  'choices', 'effects', 'garrisons', 'factions', 'local', 'backups', 'jibianBonds', 'relicsOverlimit', 'relicsOverlimitNegative'];
+  'choices', 'effects', 'garrisons', 'factions', 'local', 'backups', 'jibianBonds', 'relicsOverlimit', 'relicsOverlimitNegative', 'namecards'];
 
 /**
  * Load every in-match data file; returns lookups (sync, null until loaded).

@@ -95,7 +95,8 @@
 @keyframes end-in-r { from { opacity: 0; transform: translateX(calc(60 * var(--px))); } }
 
 @media (prefers-reduced-motion: reduce) {
-   :where(.gm[data-ui="iso"]) .bpl, :where(.gm[data-ui="iso"]) .bpl *, :where(.gm[data-ui="iso"]) .bpl *::after { animation: none; }
+   :where(.gm[data-ui="iso"]) .bpl, :where(.gm[data-ui="iso"]) .bpl *, :where(.gm[data-ui="iso"]) .bpl *::after,
+   :where(.gm[data-ui="iso"]) .bst, :where(.gm[data-ui="iso"]) .bst *, :where(.gm[data-ui="iso"]) .bst *::after { animation: none; }
    :where(.gm[data-ui="iso"]) .bpl .core__ghost { opacity: 0; }}
 
 /* ---- round 12: 隐秘核心已解锁 / 击败了全部领袖！ on a 1280 × 720 stage (--fp = one px of the 1280 × 720 recording) ----
@@ -598,6 +599,10 @@
 @keyframes abt-dash { 0% { opacity: 0 } 6.542% { opacity: 1 } 91.835% { opacity: 0 } 100% { opacity: 0 } }
 
 @media (prefers-reduced-motion: reduce) {
+   :where(.gm[data-ui="iso"]) .bst .bst__stage,
+   :where(.gm[data-ui="iso"]) .bst .bst__stage *,
+   :where(.gm[data-ui="iso"]) .bst .bst__stage *::before,
+   :where(.gm[data-ui="iso"]) .bst .bst__stage *::after { animation: none; }
    :where(.gm[data-ui="iso"]) .bst .core2__ghost, :where(.gm[data-ui="iso"]) .bst .core3__gl { opacity: 0; }
    :where(.gm[data-ui="iso"]) .bst .core2__halo { opacity: .14; }
    :where(.gm[data-ui="iso"]) .bst .core2__warn { opacity: .9; }

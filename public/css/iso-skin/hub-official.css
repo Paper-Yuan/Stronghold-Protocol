@@ -161,13 +161,15 @@
  .oh-layer .oh-plate--sweep { right: calc(var(--p) * 34); bottom: calc(var(--p) * 357); }
  .oh-layer .oh-plate--pool { right: calc(var(--p) * 32); bottom: calc(var(--p) * 278); width: calc(var(--p) * 254); height: calc(var(--p) * 74); }
  .oh-plate span { position: absolute; font-weight: 700; white-space: nowrap; color: #1c1c1c; }
- .oh-plate--sweep span { left: calc(var(--p) * 96); top: calc(var(--p) * 5); font-size: calc(var(--p) * 18); letter-spacing: .01em; }
- .oh-plate--pool span { left: calc(var(--p) * 113); top: calc(var(--p) * 15); font-size: calc(var(--p) * 20); }
+ /* 文字一律竖向居中、并往右让出左侧按钮内的图标位（业主 2026-12-06：不要压住贴图）。
+    原先 sweep 的 top 只有 5p、pool 的 15p，文字贴在上缘；长标签还会顶到右侧的角标。 */
+ .oh-plate--sweep span { left: calc(var(--p) * 104); top: 50%; translate: 0 -50%; font-size: calc(var(--p) * 18); letter-spacing: .01em; }
+ .oh-plate--pool span { left: calc(var(--p) * 120); top: 50%; translate: 0 -50%; font-size: calc(var(--p) * 20); }
  .oh-plate .lo-n { position: absolute; right: calc(var(--p) * 2); top: calc(var(--p) * -8); min-width: calc(var(--p) * 18); padding: 0 calc(var(--p) * 4); font-size: calc(var(--p) * 12); line-height: calc(var(--p) * 18);
   border-radius: calc(var(--p) * 9); background: var(--oh-green); color: #062018; text-align: center; font-weight: 700; }
  .oh-layer .oh-invite { right: calc(var(--p) * 11); bottom: calc(var(--p) * 163); width: calc(var(--p) * 233); height: calc(var(--p) * 80); }
  .oh-invite img { inset: 0; width: 100%; height: 100%; }
- .oh-invite span { position: absolute; left: calc(var(--p) * 49); top: calc(var(--p) * 18); font-size: calc(var(--p) * 19); line-height: calc(var(--p) * 26); color: #ececec; }
+ .oh-invite span { position: absolute; left: calc(var(--p) * 56); top: 50%; translate: 0 -50%; font-size: calc(var(--p) * 19); line-height: calc(var(--p) * 26); color: #ececec; }
  .oh-invite__n { position: absolute; left: calc(var(--p) * 136); top: calc(var(--p) * 20); min-width: calc(var(--p) * 22); height: calc(var(--p) * 22); padding: 0 calc(var(--p) * 5); border-radius: calc(var(--p) * 11);
   background: #f07a26; color: #1b0c02; font-size: calc(var(--p) * 13); line-height: calc(var(--p) * 22); text-align: center; }
 
@@ -973,7 +975,7 @@
  .oh-sidebar .hub-recruit__n { font-size:12px; padding:2px 5px; min-width:18px; }
  .oh-sidebar .hub-recruit__refresh { margin-left:0; width:32px; min-width:32px; height:36px; min-height:36px; padding:7px; }
  .oh-sidebar .hub-recruit__all { min-width:36px; height:36px; padding:0 2px; font-size:11px; }
- .oh-sidebar .hub-recruit__list { height:auto; min-height:0; flex:1; overflow-y:auto; overscroll-behavior:contain; padding:4px; gap:4px; --row-h:72px; }
+ .oh-sidebar .hub-recruit__list { display:flex; flex-direction:column; height:auto; min-height:0; flex:1; overflow-y:auto; overscroll-behavior:contain; padding:4px; gap:4px; --row-h:72px; }
  .oh-sidebar .hub-recruit__list[hidden] { display:none; }
  .oh-sidebar .hub-recruit__row { height:auto; min-height:72px; padding:5px 4px 5px 8px; gap:5px; box-sizing:border-box; }
  .oh-sidebar .hub-recruit__row:nth-child(n) { display:flex; }
@@ -987,17 +989,21 @@
  .oh-sidebar .hub-recruit__pips i { width:auto; min-width:0; height:5px; }
  .oh-sidebar .hub-recruit__need { font-size:10px; }
  .oh-sidebar .hub-recruit__join { width:44px; min-width:44px; height:44px; min-height:44px; padding:0; font-size:13px; }
- .oh-sidebar .hub-recruit__empty { min-height:64px; gap:4px; font-size:12px; }
+ /* 0 间房时列表区原来只在左上角贴一行小字、下面留 70 多 px 空白，看起来像「面板没画出来」：
+    空态撑满整块列表区并居中（业主 2026-12-06 反馈「右上大厅房间缺了」）。 */
+ .oh-sidebar .hub-recruit__empty { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center;
+   justify-content:center; text-align:center; gap:8px; font-size:12px; }
  .oh-sidebar .hub-recruit__create { font-size:12px; min-height:36px; }
  .oh-sidebar-actions { flex:none; display:flex; flex-direction:column; gap:6px; }
  .oh-sidebar-actions .oh-plate { position:relative; display:block; width:100%; height:auto; aspect-ratio:252 / 75; min-height:44px; padding:0; border:0; background:none; cursor:pointer; }
  .oh-sidebar-actions .oh-plate--pool { aspect-ratio:254 / 74; }
  .oh-sidebar-actions .oh-plate img { position:absolute; width:100%; height:100%; inset:0; object-fit:contain; pointer-events:none; }
- .oh-sidebar-actions .oh-plate span { left:33%; top:50%; transform:translateY(-50%); font-size:18px; }
+ .oh-sidebar-actions .oh-plate span { left:39%; top:50%; font-size:18px;
+   max-width:58%; overflow:hidden; text-overflow:ellipsis; }
 @media(max-height:600px), (max-width:900px) {
    .oh-sidebar-actions { flex-direction:row; gap:4px; }
    .oh-sidebar-actions .oh-plate { width:calc(50% - 2px); height:auto; }
-   .oh-sidebar-actions .oh-plate span { left:28%; font-size:11px; }}
+   .oh-sidebar-actions .oh-plate span { left:34%; font-size:11px; max-width:56%; }}
 @media(max-height:420px) {
    .lobby-hub--official { --hub-edge:8px; }
    .oh-sidebar .hub-recruit__head { height:36px; min-height:36px; }
@@ -1088,3 +1094,187 @@
    owner wants at least 16p, so the groups are lifted to 16p and nothing else moves: same x, same card sizes, same
    160p band. */
 :where(.lobby-hub--official) .oh-group { bottom: calc(var(--p) * 16); }
+
+/* ---- 拓展玩法（湮灭模拟 / 炸惊模拟 / 无限火力）：官方大厅左下那一排（本仓新增） -------------------------
+   官方大厅只有「独立 / 同盟 / 搜寻」三张卡，这三个模式在官方版本里要钻进「选择模拟协议」的二十多张卡里找。
+   放左下角：`.oh-entries` 占 right 0 bottom 0 的 735 宽，`.oh-nav` 在左上，下面这块 300×150 是空的。 */
+:where(.lobby-hub--official) .oh-extra {
+  position: absolute; left: calc(var(--p) * 32); bottom: calc(var(--p) * 34);
+  width: calc(var(--p) * 300); display: flex; flex-direction: column; gap: calc(var(--p) * 7); pointer-events: auto;
+}
+:where(.lobby-hub--official) .oh-extra__head {
+  margin: 0 0 calc(var(--p) * 3) calc(var(--p) * 6); font-size: calc(var(--p) * 15); font-weight: 500; letter-spacing: .12em; color: #9aa4a8;
+}
+:where(.lobby-hub--official) .oh-extra__btn {
+  display: flex; align-items: center; gap: calc(var(--p) * 10); height: calc(var(--p) * 42); padding: 0 calc(var(--p) * 12);
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: calc(var(--p) * 3); background: rgba(10, 14, 18, .62);
+  color: #e8eeef; font: inherit; font-size: calc(var(--p) * 19); cursor: pointer; text-align: left;
+  transition: border-color 120ms, background 120ms, translate 120ms;
+}
+:where(.lobby-hub--official) .oh-extra__btn:hover { translate: calc(var(--p) * 3) 0; background: rgba(18, 26, 32, .82); }
+:where(.lobby-hub--official) .oh-extra__code {
+  flex: none; min-width: calc(var(--p) * 46); padding: calc(var(--p) * 2) calc(var(--p) * 6); text-align: center;
+  font-size: calc(var(--p) * 13); font-weight: 700; letter-spacing: .06em; border-radius: calc(var(--p) * 2); color: #0b0f12;
+}
+:where(.lobby-hub--official) .oh-extra__btn--red { border-color: rgba(229, 74, 92, .55); }
+:where(.lobby-hub--official) .oh-extra__btn--red:hover { border-color: #ff6b7d; box-shadow: 0 0 calc(var(--p) * 12) rgba(229, 74, 92, .35); }
+:where(.lobby-hub--official) .oh-extra__btn--red .oh-extra__code { background: #e54a5c; }
+:where(.lobby-hub--official) .oh-extra__btn--mint { border-color: rgba(23, 217, 160, .5); }
+:where(.lobby-hub--official) .oh-extra__btn--mint:hover { border-color: #2ff0b8; box-shadow: 0 0 calc(var(--p) * 12) rgba(23, 217, 160, .35); }
+:where(.lobby-hub--official) .oh-extra__btn--mint .oh-extra__code { background: #17d9a0; }
+:where(.lobby-hub--official) .oh-extra__btn--violet { border-color: rgba(166, 78, 251, .5); }
+:where(.lobby-hub--official) .oh-extra__btn--violet:hover { border-color: #b477ff; box-shadow: 0 0 calc(var(--p) * 12) rgba(166, 78, 251, .35); }
+:where(.lobby-hub--official) .oh-extra__btn--violet .oh-extra__code { background: #a64efb; color: #fff; }
+:where(.lobby-hub--official) .oh-extra__name { font-size: calc(var(--p) * 19); letter-spacing: .04em; }
+/* 窄屏：右下的三张入口卡会往左长，左下这排跟着缩，不压卡片 */
+@media (max-width: 1100px) {
+  :where(.lobby-hub--official) .oh-extra { width: calc(var(--p) * 250); gap: calc(var(--p) * 5); }
+  :where(.lobby-hub--official) .oh-extra__btn { height: calc(var(--p) * 36); font-size: calc(var(--p) * 17); }
+}
+
+/* ---- 右上侧栏（个人资料 / 大厅房间 / 两块牌）的观感统一（业主 2026-12-06「参考仓库优化一下样式」）----------
+   参考仓的这块没有任何底框，空房间时整列只剩几行小字，读起来像「面板没画出来」。这里不加新美术，
+   只用大厅既有的语言把它收成一块面板：1px 冷白描边 + 极暗的半透明底 + 同色发丝分隔线，
+   绿色只留给「创建房间」（与大厅主色 --oh-green 一致）。 */
+:where(.lobby-hub--official) .hub-recruit__empty span { color: rgba(232, 238, 239, .72); letter-spacing: .04em; }
+:where(.lobby-hub--official) .oh-sidebar > .hub-recruit + .oh-sidebar-actions { margin-top: 8px; }
+:where(.lobby-hub--official) .oh-sidebar-actions { gap: 6px; }
+
+/* 「大厅房间」标题栏右侧的刷新 / 全部：参考仓只给了尺寸（32×36 / min-width 36），视觉全靠别处的通用按钮类，
+   在本仓这两颗就是两个裸图标（业主 2026-12-06「全部和刷新没有设计」）。这里补成与面板同一套语言：
+   1px 冷白描边 + 暗底，悬停转大厅主色；图标本身仍是原来的 svg，只调色与命中区。 */
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__refresh,
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__all {
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  color: rgba(226, 236, 236, .82); transition: color 120ms;
+}
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__refresh:hover,
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__all:hover { color: #d9fff4; }
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__refresh:active,
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__all:active { translate: 0 1px; }
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__refresh .icon,
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__all .icon { width: 14px; height: 14px; }
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__all { font-size: 12px; letter-spacing: .04em; padding: 0 6px; }
+
+/* 拓展玩法：一枚入口（点开是「选择拓展玩法」第二界面），不再在大厅上并排三颗 */
+:where(.lobby-hub--official) .oh-extra { width: calc(var(--p) * 300); }
+:where(.lobby-hub--official) .oh-extra__btn--extra { height: calc(var(--p) * 46); border-color: rgba(89, 243, 254, .42); }
+:where(.lobby-hub--official) .oh-extra__btn--extra:hover { border-color: #59f3fe; box-shadow: 0 0 calc(var(--p) * 14) rgba(89, 243, 254, .35); }
+:where(.lobby-hub--official) .oh-extra__btn--extra .oh-extra__code { background: #59f3fe; color: #06232a; }
+:where(.lobby-hub--official) .oh-extra__n {
+  margin-left: auto; min-width: calc(var(--p) * 22); padding: 0 calc(var(--p) * 6); height: calc(var(--p) * 22);
+  display: inline-grid; place-items: center; border-radius: calc(var(--p) * 11);
+  background: rgba(89, 243, 254, .18); color: #bff6ff; font-size: calc(var(--p) * 13); font-weight: 700;
+}
+
+/* 右上三个入口（S.W.E.E.P.报告 / 物资调配处 / 拓展玩法）统一成一列：同宽 285p、间距 8p，
+   拓展玩法与两块牌同高 85p，边框、圆角、hover 语言与牌一致（业主 2026-12-06）。 */
+:where(.lobby-hub--official) .oh-sidebar-actions .oh-extra { display: none; }
+:where(.lobby-hub--official) .oh-sidebar-actions .oh-extra__btn {
+  width: 100%; height: calc(var(--p) * 56); padding: 0 calc(var(--p) * 16); gap: calc(var(--p) * 12);
+  justify-content: flex-start; border-radius: 0;
+}
+:where(.lobby-hub--official) .oh-sidebar-actions .oh-extra__btn .oh-extra__code {
+  min-width: calc(var(--p) * 56); padding: calc(var(--p) * 4) calc(var(--p) * 10); font-size: calc(var(--p) * 15);
+}
+:where(.lobby-hub--official) .oh-sidebar-actions .oh-extra__name { font-size: calc(var(--p) * 20); }
+:where(.lobby-hub--official) .oh-sidebar-actions .oh-extra__n { margin-left: auto; }
+
+/* 三个入口同列后，房间面板要留出足够高度，否则 flex 会把它的列表区压塌（空态会盖到标题上） */
+:where(.lobby-hub--official) .oh-sidebar > .hub-recruit { min-height: calc(var(--p) * 104); flex: 0 0 auto; }
+:where(.lobby-hub--official) .oh-sidebar { overflow-y: auto; overscroll-behavior: contain; }
+
+/* ---- 官方式大厅的字面（业主 2026-12-06「字体对吗」）---------------------------------------------------------
+   上游 theme.css 在 :root 就把 --font-cjk / --font-num 指向 ArkCN / ArkWide，本仓 theme.css 指的是 Noto Sans SC，
+   于是大厅里所有文字（两块牌、房间面板、入口卡）都在用经典字体。这里按上游的值补在大厅根上——
+   ArkCN 的字重映射：<750 用 Medium、≥750 用 Heavy，所以牌面文字是 500 而不是 700。 */
+:where(.lobby-hub--official) {
+  --font-cjk: 'ArkCN', var(--cjk-faces), sans-serif;
+  --font-num: 'ArkWide', 'Bender', var(--cjk-faces), sans-serif;
+  --font-display: 'ArkWide', 'Novecento Wide', var(--cjk-faces), sans-serif;
+  font-synthesis: none;
+}
+:where(.lobby-hub--official) .oh-plate span { font-family: var(--font-cjk); font-weight: 500; }
+:where(.lobby-hub--official) .oh-plate--sweep span { font-size: calc(var(--p) * 19); }
+:where(.lobby-hub--official) .oh-plate--pool span { font-size: calc(var(--p) * 21); }
+:where(.lobby-hub--official) .oh-extra__name,
+:where(.lobby-hub--official) .hub-recruit__title { font-family: var(--font-cjk); font-weight: 500; }
+
+/* 两块牌的文字大小跟牌面走（业主 2026-12-06「大小也不对」）：宽屏竖排 85/83 高 → 19 / 21 px，
+   窄屏横排仍按原来的 11px。字体族/字重见上面那组 ArkCN 规则。 */
+@media (min-height: 601px) and (min-width: 901px) {
+  :where(.lobby-hub--official) .oh-sidebar-actions .oh-plate--sweep span { font-size: 19px; }
+  :where(.lobby-hub--official) .oh-sidebar-actions .oh-plate--pool span { font-size: 21px; }
+}
+
+/* ---- 拓展玩法入口（左下）的美术：一块 300×56 的青色玻璃片 + EXT 徽标 + 右侧角标 -------------------- */
+:where(.lobby-hub--official) .oh-extra { width: calc(var(--p) * 300); left: calc(var(--p) * 32); bottom: calc(var(--p) * 34); }
+:where(.lobby-hub--official) .oh-extra__btn {
+  height: calc(var(--p) * 56); padding: 0 calc(var(--p) * 10) 0 calc(var(--p) * 8); gap: calc(var(--p) * 12);
+  border: 1px solid rgba(89, 243, 254, .38); border-radius: calc(var(--p) * 4);
+  background: linear-gradient(100deg, rgba(89, 243, 254, .16) 0%, rgba(10, 18, 24, .82) 42%, rgba(8, 14, 19, .72) 100%);
+  box-shadow: inset 0 0 calc(var(--p) * 12) rgba(89, 243, 254, .08);
+}
+:where(.lobby-hub--official) .oh-extra__btn::after {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 3); background: #59f3fe; opacity: .9;
+}
+:where(.lobby-hub--official) .oh-extra__btn:hover {
+  border-color: rgba(89, 243, 254, .85); box-shadow: 0 0 calc(var(--p) * 18) rgba(89, 243, 254, .28);
+  background: linear-gradient(100deg, rgba(89, 243, 254, .26) 0%, rgba(12, 22, 29, .9) 42%, rgba(8, 14, 19, .8) 100%);
+}
+:where(.lobby-hub--official) .oh-extra__code {
+  min-width: calc(var(--p) * 46); padding: calc(var(--p) * 3) 0; border-radius: calc(var(--p) * 2);
+  background: rgba(89, 243, 254, .18); color: #bff6ff; font-size: calc(var(--p) * 14); letter-spacing: .08em;
+}
+:where(.lobby-hub--official) .oh-extra__name { font-size: calc(var(--p) * 21); letter-spacing: .06em; color: #eafcff; }
+:where(.lobby-hub--official) .oh-extra__n {
+  margin-left: auto; min-width: calc(var(--p) * 22); height: calc(var(--p) * 22);
+  display: inline-grid; place-items: center; border-radius: calc(var(--p) * 11);
+  background: rgba(89, 243, 254, .2); color: #cbf9ff; font-size: calc(var(--p) * 13); font-weight: 700;
+}
+
+/* 「大厅房间」标题栏：三颗按键（收起/刷新/全部）原来会掉到第二行、压在列表上（实测刷新 y=128、列表 y=129）。
+   这里显式一行排开：标题左、两颗工具键靠右，never wrap；高度与列表区不再互相侵占（业主 2026-12-06）。 */
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__head {
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; padding: 0 4px;
+}
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__toggle { flex: 1 1 auto; min-width: 0; height: 32px; }
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__refresh,
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__all {
+  flex: none; height: 32px; min-height: 32px; margin-left: 0;
+}
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__refresh { width: 32px; min-width: 32px; padding: 0; }
+:where(.lobby-hub--official) .oh-sidebar .hub-recruit__all { min-width: 44px; padding: 0 6px; }
+
+/* ==========================================================================================================
+   拓展玩法入口（左下）——按 handoff/lobby-art-spec.md §3 实现（方舟语言：亚克力 + 半调网点 + 斜切 + 警戒黄）
+   尺寸不再与右侧大牌等高，改回「细长条」：宽 ≤ 240p、高 52；右上 12px 斜切；左侧 3px 警戒黄竖条。
+   ========================================================================================================== */
+:where(.lobby-hub--official) .oh-extra { width: min(calc(var(--p) * 240), 240px); left: calc(var(--p) * 32); bottom: calc(var(--p) * 34); }
+:where(.lobby-hub--official) .oh-extra__btn {
+  position: relative; width: 100%; height: 52px; padding: 0 12px 0 14px; gap: 10px;
+  border: 1px solid rgba(255, 255, 255, .10); border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  background-color: rgba(12, 14, 16, .72);
+  background-image: radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 6px 6px, auto;
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: none; cursor: pointer;
+}
+:where(.lobby-hub--official) .oh-extra__btn::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #ffc800;
+  transition: width 120ms, translate 120ms;
+}
+:where(.lobby-hub--official) .oh-extra__btn:hover { border-color: rgba(255, 255, 255, .22); background-color: rgba(16, 19, 22, .8); }
+:where(.lobby-hub--official) .oh-extra__btn:hover::before { width: 4px; translate: 1px 0; }
+:where(.lobby-hub--official) .oh-extra__btn:active { translate: 0 1px; }
+:where(.lobby-hub--official) .oh-extra__code {
+  min-width: 42px; padding: 0; border-radius: 0; background: none; text-align: left;
+  color: #ffc800; font-family: 'ArkWide', monospace; font-size: 15px; letter-spacing: .12em;
+}
+:where(.lobby-hub--official) .oh-extra__name { font-size: 19px; letter-spacing: .12em; color: #eef2f4; }
+:where(.lobby-hub--official) .oh-extra__n {
+  margin-left: auto; min-width: 20px; height: 20px; display: inline-grid; place-items: center;
+  border-radius: 0; background: #ffc800; color: #141414;
+  font-family: 'ArkWide', monospace; font-size: 11px; font-weight: 700;
+}

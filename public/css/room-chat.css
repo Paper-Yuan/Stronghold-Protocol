@@ -244,7 +244,7 @@
   /* 展开态空聊天时也别只剩一条输入行：至少留出约三行日志的高度（桌面 1.7rem；手机上 110px，且不超过 42vh）。 */
   min-height: min(max(1.7rem, 32px, calc(110px * var(--sp-ui, 1))), 42vh);
   /* 手机软键盘弹起时整块被 --chat-kb 抬起，这里再封顶一次：顶边永远不进顶栏（矮屏 + 键盘时日志自己缩）。 */
-  max-height: calc(100vh - var(--chat-bottom) - var(--chat-kb, 0px) - max(.3rem, 8px));
+  max-height: calc(100vh - var(--chat-bottom) - var(--chat-kb, 0px) - max(.3rem, calc(8px * var(--sp-ui, 1))));
   background: rgba(14, 18, 17, .8);
   border-color: rgba(255, 255, 255, .12);
   box-shadow: 0 4px 18px #0006;

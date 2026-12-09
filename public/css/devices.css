@@ -193,6 +193,28 @@ html[data-fit] {
 html[data-fit] :is(.app-root, .st, .lo, .guide) {
   left: var(--fit-l, 0px); right: var(--fit-r, 0px); top: var(--fit-t, 0px); bottom: var(--fit-b, 0px);
 }
+
+/* ---- 手机对局按电脑比例（2026-12-08，§3.5）---------------------------------------------------------------------
+   上游 `app-bundle-030587f664a966.css:1342-1348` 的同一段：布局根的 40px 地板让 1rem 在矮横屏上比 1920×1080 设计
+   允许的更大（844×390：36.11px 才合比例，40px 是 111%；756×366：33.89px，40px 是 118%），于是局内 HUD 占屏比例比
+   桌面大、整备相机（projection.js clearHud ← ui/fieldHost.js hudBands）要把棋盘挪小才能让出备战位。矮屏 + 粗指针的
+   对局里布局根跟随设计比例（地板 30px）。
+   与上游的三处差异（本仓没有对应物，按本仓既有变量写）：
+   · 上游用 `var(--ui-scale, var(--sp-ui, 1))`，本仓只有 `--sp-ui`（ui/screenFit.js:74 写的）→ 用 `--sp-ui`；
+   · 上游有 `html[data-match-scale="legacy"]` 开关（设置 → 手机对局比例 → 旧版），本仓 `ui/screenFit.js` 没有这个
+     属性 → 不写这个 `:not()`，本仓暂无「旧版」可退回；
+   · 上游这两条只在 `@media (orientation: landscape) and (max-height: 431px)` 下生效，本仓同条件。
+   实测（2026-12-08，closure 湮灭 PREP）：844×390 与 756×366 的 `<html>` 类都是
+   `sp-touch sp-coarse sp-hover sp-fs sp-in-match sp-rotatable`，`matchMedia('(max-height: 431px)')` 为 true，
+   所以这段在本仓**本该命中**；改前 `1rem` = 40px（两档），改后预期 36.11 / 33.89px。
+   ⚠ 与 §3.4 同批：`.ctool` 的 `--cp: max(calc(1rem / 66.6667), .66px)` 地板会在这两档开始生效
+   （36.11/66.6667 = 0.5417、33.89/66.6667 = 0.5083，都 < 0.66），所以改完必须复验 44px 命中区。 */
+@media (orientation: landscape) and (max-height: 431px) {
+  html.sp-in-match.sp-coarse {
+    font-size: calc(clamp(30px, min(calc((100vw - var(--fit-l, 0px) - var(--fit-r, 0px)) / 19.2), calc((100vh - var(--fit-t, 0px) - var(--fit-b, 0px)) / 10.8)), 240px) * var(--sp-ui, 1));
+    font-size: calc(clamp(30px, min(calc((100vw - var(--fit-l, 0px) - var(--fit-r, 0px)) / 19.2), calc((100svh - var(--fit-t, 0px) - var(--fit-b, 0px)) / 10.8)), 240px) * var(--sp-ui, 1));
+  }
+}
 .set-fit { display: flex; flex-direction: column; gap: .06rem; }
 .set-fit__row { grid-template-columns: minmax(0, 1.5rem) auto minmax(.8rem, 1fr) auto minmax(.36rem, auto); gap: .1rem; }
 .set-fit__row.is-disabled { opacity: .5; } /* 界面大小 at 文字大小 中 and above (ui/screenFit.js) */

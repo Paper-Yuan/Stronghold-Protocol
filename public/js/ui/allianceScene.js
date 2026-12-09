@@ -9,6 +9,7 @@
 import { data } from '../data.js';
 import { store } from '../store.js';
 import { CDN_VERSION } from '../resources/cdn.js';
+import { t } from '../../../shared/i18n.js';
 
 const SPRITES = {
   fog: 'entry/entry_bkg_01', ship: 'entry/entry_bkg_02', logo: 'entry/season_logo', night: 'entry/bkg_01',
@@ -108,7 +109,7 @@ function idcKeys() {
 }
 
 // ---- styles (injected once) ------------------------------------------------------------------------------------
-const CSS = `
+const CSS = ` // i18n-ignore
 .spa-stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%);transform-origin:50% 50%;overflow:hidden;background:#000;
   font-family:Bender,"Microsoft YaHei","Noto Sans SC",sans-serif;color:#dfe9ea;line-height:normal;text-align:left;contain:layout paint}
 .spa-stage *{box-sizing:border-box;margin:0;padding:0}
@@ -430,11 +431,13 @@ function cycleNow(now = performance.now()) {
  * Mount the lobby backdrop into `host` (its stage covers the host). Returns { destroy, setMotion }.
  * Motion off: the night, still. The loop sleeps through the still parts of the cycle and while the page is hidden.
  */
-export function mountAllianceBackdrop(host, { motion = true } = {}) {
-  // nothing is drawn before the pictures can load (the host shows its own ground colour meanwhile)
-  if (!resourcesReady()) {
+export function mountAllianceBackdrop(host, { motion = true, assumeReady = false } = {}) {
+  // nothing is drawn before the pictures can load (the host shows its own ground colour meanwhile).
+  // `assumeReady`: 大厅背景用 —— 它不等资源包预热（本仓的 entry/* 直接由 /assets 静态目录提供），
+  // 否则在资源工人没跑起来的部署里这一层会一直是空的。
+  if (!assumeReady && !resourcesReady()) {
     let inner = null, dead = false, want = motion;
-    whenResourcesReady(10 * 60 * 1000).then((ok) => { if (ok && !dead) inner = mountAllianceBackdrop(host, { motion: want }); });
+    whenResourcesReady(10 * 60 * 1000).then((ok) => { if (ok && !dead) inner = mountAllianceBackdrop(host, { motion: want, assumeReady: true }); });
     return { setMotion(on) { want = !!on; inner?.setMotion(on); }, destroy() { dead = true; inner?.destroy(); } };
   }
   ensureShared();
@@ -598,7 +601,7 @@ function sqStyle(el, L, light) {
 function introHTML() {
   const fog = spriteUrl('fog'), ship = spriteUrl('ship'), logo = spriteUrl('logo'), cross = spriteUrl('cross'), scan = spriteUrl('scan');
   const crossImg = `<img class="spa-cross" data-k="cross" src="${cross}" alt="">`;
-  return `<div class="spa-L" data-k="lobby">${lobbyHTML()}</div>
+  return (/* i18n-ignore */ `<div class="spa-L" data-k="lobby">${lobbyHTML()}</div>
   <div class="spa-L spa-intro" data-k="intro">
     <div class="spa-cam" data-k="cam">
       <div class="spa-bgTone"></div>
@@ -648,7 +651,7 @@ function introHTML() {
     <div class="spa-dot2" data-k="dotL"></div><div class="spa-dot2" data-k="dotR"></div>
     <div class="spa-a0 spa-blk" data-k="blk"><div class="spa-bars"><i></i><i></i></div><div class="spa-lines"><b><span>STRONGHOLD PROTOCOL</span></b><s>ALLIED OPERATIONS ·</s></div></div>
     <div class="spa-a0 spa-tline spa-tE" data-k="tE">卫戍协议: <em>规程</em></div>
-  </div>`;
+  </div>`)
 }
 
 /**

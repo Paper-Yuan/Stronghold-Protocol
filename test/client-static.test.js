@@ -1317,7 +1317,7 @@ describe('multi-device & browser compatibility (static)', () => {
   const HAS_FALLBACKS = [
     // subject (a substring the rule's selector must contain)   kind   where the fallback lives
     ['.gm__hud:has(.gm__watching) .gm__dead--spectator', 'same', 'game.css: .gm__hud .gm__dead--spectator { bottom }'],
-    ['.gm:not(.is-collapsed):has(.gm__dead--spectator) .gm__corner', 'base', 'screens/game.css, devices.css (.gm__corner)'],
+    [':where(.gm[data-ui="iso"]):not(.is-collapsed):has(.gm__dead--spectator) .gm__corner', 'base', 'screens/game.css, devices.css (.gm__corner)'],
     // shop card / funds / level widths by slot count — the subject may carry `.shopbar__row` between the two, so the
     // row is keyed on the CONDITION (the :nth-child) and the styled element, not on the full chain
     ['.shopbar:has(.shopbar__cards > :nth-child(4))', 'base', 'screens/game-shop.css (.scard / .funds / .lvcard width)'],

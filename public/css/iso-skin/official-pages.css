@@ -16,19 +16,19 @@
    room, so the layout here is OURS, inferred: the card as tall as the four-seat room's (87–581), the briefing panel
    beside it on info_bg (484 × 184, 1:1 at its top, its own dark below) between two info_frame brackets (10 × 108, 1:1,
    at mid height) — info_bg / info_frame are candidates (the pack could not tie them to a page). */
- :where(.lobby-hub--official) .rs--solo .rseat { height: calc(var(--p) * 494); align-self: flex-start; }
- :where(.lobby-hub--official) .rs--solo .rs-seats { align-items: flex-start; justify-content: center; }
- :where(.lobby-hub--official) .rs--solo .solo-brief { position: relative; flex: none; max-width: none; align-self: flex-start; width: calc(var(--p) * 484); height: calc(var(--p) * 494);
+ :where(.screen.room-screen.rs--solo) .rseat { height: calc(var(--p) * 494); align-self: flex-start; }
+ :where(.screen.room-screen.rs--solo) .rs-seats { align-items: flex-start; justify-content: center; }
+ :where(.screen.room-screen.rs--solo) .solo-brief { position: relative; flex: none; max-width: none; align-self: flex-start; width: calc(var(--p) * 484); height: calc(var(--p) * 494);
   padding: calc(var(--p) * 34) calc(var(--p) * 40); gap: calc(var(--p) * 12); border: 0; animation: none;
   background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/info_bg.png") 0 0 / 100% calc(var(--p) * 184) no-repeat,
     linear-gradient(rgba(9, 9, 9, .69), rgba(9, 9, 9, .69)) 0 calc(var(--p) * 184) / 100% 100% no-repeat; }
- :where(.lobby-hub--official) .rs--solo .solo-brief::before, :where(.lobby-hub--official) .rs--solo .solo-brief::after { content: ''; position: absolute; top: calc(50% - var(--p) * 54); width: calc(var(--p) * 10); height: calc(var(--p) * 108);
+ :where(.screen.room-screen.rs--solo) .solo-brief::before, :where(.screen.room-screen.rs--solo) .solo-brief::after { content: ''; position: absolute; top: calc(50% - var(--p) * 54); width: calc(var(--p) * 10); height: calc(var(--p) * 108);
   border: 0; background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/info_frame.png") 0 0 / 100% 100% no-repeat; pointer-events: none; inset-inline: auto; }
- :where(.lobby-hub--official) .rs--solo .solo-brief::before { left: calc(var(--p) * -14); }
- :where(.lobby-hub--official) .rs--solo .solo-brief::after { right: calc(var(--p) * -14); transform: scaleX(-1); }
- :where(.lobby-hub--official) .rs--solo .solo-brief h2 { font-size: calc(var(--p) * 34); }
- :where(.lobby-hub--official) .rs--solo .solo-brief p { font-size: calc(var(--p) * 18); }
- :where(.lobby-hub--official) .rs--solo .solo-brief ul { gap: calc(var(--p) * 10); font-size: calc(var(--p) * 16); }
+ :where(.screen.room-screen.rs--solo) .solo-brief::before { left: calc(var(--p) * -14); }
+ :where(.screen.room-screen.rs--solo) .solo-brief::after { right: calc(var(--p) * -14); transform: scaleX(-1); }
+ :where(.screen.room-screen.rs--solo) .solo-brief h2 { font-size: calc(var(--p) * 34); }
+ :where(.screen.room-screen.rs--solo) .solo-brief p { font-size: calc(var(--p) * 18); }
+ :where(.screen.room-screen.rs--solo) .solo-brief ul { gap: calc(var(--p) * 10); font-size: calc(var(--p) * 16); }
 
 /* ---- 4. 1/2 确认本局信息 (screens/briefing.js + ui/matchInfo.js), the recording 6:30 / 6:35 --------------------------
    Section bars img_group_title (648 × 48; its logo plate kept 1:1 at the right end: drawn at 45 / 48 with the right
@@ -649,35 +649,34 @@
    never starts with seats empty, this client lets the host start with AI at any time — and 开始搜寻 moves beside it as a
    170 × 56 cut of the same sprite (its right end: the teal and the machinery, not stretched); a disabled button is
    btn_match_grey with btn_match_host_grey. The drawn stripes (.proto-start__deco) are gone. ---- */
- :where(.lobby-hub--official) .rs .rs-foot { padding-right: 0; }
- :where(.lobby-hub--official) .rs .rs-foot__right { gap: calc(10 * var(--p)); margin-right: calc(-2 * var(--p)); align-items: flex-end; }
- :where(.lobby-hub--official) .rs .rs-go.proto-start, :where(.lobby-hub--official) .rs .rs-search { position: relative; flex: none; display: flex; align-items: center; border: 0; border-radius: 0; clip-path: none; box-shadow: none; overflow: visible;
+ :where(.screen.room-screen) .rs-foot { padding-right: 0; }
+ :where(.screen.room-screen) .rs-foot__right { gap: calc(10 * var(--p)); margin-right: calc(-2 * var(--p)); align-items: flex-end; }
+ :where(.screen.room-screen) .rs-go.proto-start, :where(.screen.room-screen) .rs-search { position: relative; flex: none; display: flex; align-items: center; border: 0; border-radius: 0; clip-path: none; box-shadow: none; overflow: visible;
   background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_normal.png") 0 0 / 100% 100% no-repeat; color: #0e2a22; font-weight: 900; filter: none; }
- :where(.lobby-hub--official) .rs .rs-go.proto-start { width: calc(320 * var(--p)); height: calc(72 * var(--p)); margin-bottom: calc(14 * var(--p)); padding: 0 0 0 calc(56 * var(--p)); gap: calc(12 * var(--p)); }
- :where(.lobby-hub--official) .rs .rs-go .proto-start__deco { display: none; }
- :where(.lobby-hub--official) .rs .rs-go .proto-start__mark { flex: none; width: calc(48 * var(--p)); height: calc(40 * var(--p)); background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/confirm_btn_icon_start.png") center / contain no-repeat; }
- :where(.lobby-hub--official) .rs .rs-go .proto-start__mark > * { display: none; }
- :where(.lobby-hub--official) .rs .rs-go .proto-start__label { font-size: calc(30 * var(--p)); letter-spacing: .04em; color: #0e2a22; }
- :where(.lobby-hub--official) .rs .rs-go__box { flex: none; width: calc(33 * var(--p)); height: calc(42 * var(--p)); border: 0; border-radius: 0; background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_guest_certain.png") center / contain no-repeat; }
- :where(.lobby-hub--official) .rs .rs-go__box .icon { display: none; }
- :where(.lobby-hub--official) .rs .rs-go.is-ready { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_cancel.png"); background-size: calc(317 * var(--p)) calc(70 * var(--p)); background-position: calc(1 * var(--p)) calc(1 * var(--p)); }
- :where(.lobby-hub--official) .rs .rs-go.is-ready .rs-go__box { visibility: hidden; }
- :where(.lobby-hub--official) .rs .rs-go.is-ready .proto-start__label { color: #1b1e1f; }
- :where(.lobby-hub--official) .rs .rs-go:disabled, :where(.lobby-hub--official) .rs .rs-search:disabled { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_grey.png"); filter: none; opacity: 1; cursor: default; }
- :where(.lobby-hub--official) .rs .rs-go:disabled .proto-start__label, :where(.lobby-hub--official) .rs .rs-search:disabled { color: #3a3d3e; }
- :where(.lobby-hub--official) .rs .rs-go:disabled .proto-start__mark { filter: grayscale(1) brightness(.5); }
- :where(.lobby-hub--official) .rs .rs-go:hover:not(:disabled), :where(.lobby-hub--official) .rs .rs-search:hover:not(:disabled) { filter: brightness(1.06); background-color: transparent; }
- :where(.lobby-hub--official) .rs .rs-search { width: calc(170 * var(--p)); height: calc(56 * var(--p)); margin-bottom: calc(22 * var(--p)); padding: 0 0 0 calc(14 * var(--p)); gap: calc(8 * var(--p));
+ :where(.screen.room-screen) .rs-go.proto-start { width: calc(320 * var(--p)); height: calc(72 * var(--p)); margin-bottom: calc(14 * var(--p)); padding: 0 0 0 calc(56 * var(--p)); gap: calc(12 * var(--p)); }
+ :where(.screen.room-screen) .rs-go .proto-start__deco { display: none; }
+ :where(.screen.room-screen) .rs-go .proto-start__mark { flex: none; width: calc(48 * var(--p)); height: calc(40 * var(--p)); background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/confirm_btn_icon_start.png") center / contain no-repeat; }
+ :where(.screen.room-screen) .rs-go .proto-start__mark > * { display: none; }
+ :where(.screen.room-screen) .rs-go .proto-start__label { font-size: calc(30 * var(--p)); letter-spacing: .04em; color: #0e2a22; }
+ :where(.screen.room-screen) .rs-go__box { flex: none; width: calc(33 * var(--p)); height: calc(42 * var(--p)); border: 0; border-radius: 0; background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_guest_certain.png") center / contain no-repeat; }
+ :where(.screen.room-screen) .rs-go__box .icon { display: none; }
+ :where(.screen.room-screen) .rs-go.is-ready { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_cancel.png"); background-size: calc(317 * var(--p)) calc(70 * var(--p)); background-position: calc(1 * var(--p)) calc(1 * var(--p)); }
+ :where(.screen.room-screen) .rs-go.is-ready .rs-go__box { visibility: hidden; }
+ :where(.screen.room-screen) .rs-go.is-ready .proto-start__label { color: #1b1e1f; }
+ :where(.screen.room-screen) .rs-go:disabled, :where(.screen.room-screen) .rs-search:disabled { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_grey.png"); filter: none; opacity: 1; cursor: default; }
+ :where(.screen.room-screen) .rs-go:disabled .proto-start__label, :where(.screen.room-screen) .rs-search:disabled { color: #3a3d3e; }
+ :where(.screen.room-screen) .rs-go:disabled .proto-start__mark { filter: grayscale(1) brightness(.5); }
+ :where(.screen.room-screen) .rs-go:hover:not(:disabled), :where(.screen.room-screen) .rs-search:hover:not(:disabled) { filter: brightness(1.06); background-color: transparent; }
+ :where(.screen.room-screen) .rs-search { width: calc(170 * var(--p)); height: calc(56 * var(--p)); margin-bottom: calc(22 * var(--p)); padding: 0 0 0 calc(14 * var(--p)); gap: calc(8 * var(--p));
   background-size: auto 100%; background-position: 100% 0; font-size: calc(22 * var(--p)); }
- :where(.lobby-hub--official) .rs .rs-search::before { content: ''; flex: none; width: calc(37 * var(--p)); height: calc(33 * var(--p)); background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_host_normal.png") center / contain no-repeat; }
- :where(.lobby-hub--official) .rs .rs-search:disabled::before { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_host_grey.png"); }
- :where(.lobby-hub--official) .rs .rs-search > .icon { display: none; }
+ :where(.screen.room-screen) .rs-search::before { content: ''; flex: none; width: calc(37 * var(--p)); height: calc(33 * var(--p)); background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_host_normal.png") center / contain no-repeat; }
+ :where(.screen.room-screen) .rs-search:disabled::before { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_host_grey.png"); }
+ :where(.screen.room-screen) .rs-search > .icon { display: none; }
 /* room for the compact 开始搜寻: the centre block (hint + pill) moves 60 left of centre while it is shown */
- :where(.lobby-hub--official) .rs .rs-foot:has(.rs-search) .rs-foot__center { transform: translateX(calc(-60 * var(--p))); }
 /* 1 + 5. the card's 已就绪 / 待命中 mark: the same ☑ sprite as the 准备就绪 button (btn_match_guest_certain 33 × 42, scaled to
    the line — the recording 5:45 shows ☑ 已就绪 on the cards; 待命中 on the solo card is OUR use of it) */
- :where(.lobby-hub--official) .rs:not(.rs--big) .rseat__box { width: calc(28 * var(--p)); height: calc(36 * var(--p)); border: 0; border-radius: 0; box-shadow: none; background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_guest_certain.png") center / contain no-repeat; }
- :where(.lobby-hub--official) .rs:not(.rs--big) .rseat__box .icon { display: none; }
+ :where(.screen.room-screen):not(.rs--big) .rseat__box { width: calc(28 * var(--p)); height: calc(36 * var(--p)); border: 0; border-radius: 0; box-shadow: none; background: url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_match_guest_certain.png") center / contain no-repeat; }
+ :where(.screen.room-screen):not(.rs--big) .rseat__box .icon { display: none; }
 
 /* ---- 9. 选择同盟方式 (screens/lobby.js AllianceSelect, ui/matchFlow.js RadarScene / CreateArt / JoinArt), the recording 5:26
    (1280-wide px; one --p = one px of that frame), the radar's motion off 5:22.5–5:30 at 0.25 s. Every sprite is from
@@ -895,7 +894,7 @@
  :where(.gm[data-ui="iso"]) .shopbar-tab .shopbar-tab__btn .icon { display: none; }
 
 /* the corner tools above the bar's left end while the shop is open */
- :where(.gm[data-ui="iso"]) .gm:not(.is-collapsed) .gm__corner { bottom: calc(200 * var(--p, .667px)); --p: min(calc(100vw / 1280), calc(100vh / 720)); }
+ :where(.gm[data-ui="iso"]):not(.is-collapsed) .gm__corner { bottom: calc(200 * var(--p, .667px)); --p: min(calc(100vw / 1280), calc(100vh / 720)); }
 
 /* ---- 11. 战斗顶栏 (五项·2, 2026-10-28; ui/hud.js TopBar / PhaseCapsule / ReadyToggle, ui/bondStrip.js), the user's original
    battle screenshot scaled to 1280 wide (1rem = 66.67 px there, one sprite px = .015rem): the phase capsule on its phase's
@@ -959,9 +958,9 @@
  :where(.gm[data-ui="iso"]) .gtop__frame::after { display: none; }
 
 /* the bond row */
- :where(.gm[data-ui="iso"]) .gm .gm__bonds { top: .93rem; }
+ :where(.gm[data-ui="iso"]) .gm__bonds { top: .93rem; }
 /* the event ticker (博士将调度中心等级提升… — 1rem down, under the old row) moves under the raised row so it never covers it */
- :where(.gm[data-ui="iso"]) .gm .ticker { top: 2.12rem; }
+ :where(.gm[data-ui="iso"]) .ticker { top: 2.12rem; }
  :where(.gm[data-ui="iso"]) .gm__bonds .bslot { width: 1.2rem; }
  :where(.gm[data-ui="iso"]) .gm__bonds .bslot .bond { --disc: .81rem; }
  :where(.gm[data-ui="iso"]) .gm__bonds .bond:not(.is-active) .bond__core { background: url("/ui-art-20261112-r1/img/official/hub/ac/battle/bond_icon_bg.png") center / 118% 118% no-repeat; box-shadow: none; }
@@ -1046,9 +1045,9 @@
    keeps bg_top_ready, the green fill and glow, player_card_ready and 已就绪 (section above). The host of this client is
    ready from the start (待命中): only a guest goes ready → not ready. Not placed: btn_card_detail (this card has no ⋯ menu;
    its 加好友 stays) and id_info_bg_single (its binding to this card is unknown). ---- */
- :where(.lobby-hub--official) .rs:not(.rs--big) .rseat:not(.is-ready):not(.rseat--empty) .rseat__state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
- :where(.lobby-hub--official) .rs:not(.rs--big) .rseat:not(.is-ready):not(.is-offline) .rseat__art img { filter: none; }
- :where(.lobby-hub--official) .rs:not(.rs--big) .rseat:not(.is-me) .rseat__plate:not(.has-nc):not(.rseat__plate--empty) {
+ :where(.screen.room-screen):not(.rs--big) .rseat:not(.is-ready):not(.rseat--empty) .rseat__state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ :where(.screen.room-screen):not(.rs--big) .rseat:not(.is-ready):not(.is-offline) .rseat__art img { filter: none; }
+ :where(.screen.room-screen):not(.rs--big) .rseat:not(.is-me) .rseat__plate:not(.has-nc):not(.rseat__plate--empty) {
   background: url("/ui-art-20261112-r1/img/official/hub/room/card_matte.png") 0 0 / 100% 100% no-repeat, #1c1d1f; }
 
 /* ---- 14. 成就统计 (五项·5, 2026-10-28; ui/achievements.js, its layout in hub-official.css), the event's achievement folder
@@ -1108,7 +1107,7 @@
  :where(.lobby-hub--official) .bpop--center .bpop__members { grid-template-columns: repeat(5, 1.23rem); justify-content: space-between; gap: .14rem 0; padding: 0 .12rem; }
  :where(.lobby-hub--official) .bpop--center .bpop__member .uthumb { --ut: 1.23rem; }
  :where(.lobby-hub--official) .bpop--center .bpop__member .uthumb__tier { transform: none; }
- :where(.lobby-hub--official) .bpop--center .bpop__mname { font-size: .21rem; color: var(--text-md); }
+ :where(.lobby-hub--official) .bpop--center .bpop__mname { font-size: calc(.21 * var(--t)); color: var(--text-md); }
 
 /* the top bar's countdown against the user's original at 1280 (a timed phase, proto/r9/cmp-timer.png): the digits
    upright (SevenSeg's -7° skew off), hollow — a mint outline round a dark segment, as the original's — about 48 tall; the
@@ -1266,7 +1265,7 @@
    top of the 80 px slot: 86.7), centre y 85 (ours 89) */
  :where(.gm[data-ui="iso"]) .gm__bonds .bond__board { width: calc(var(--disc) * 1.426); height: calc(var(--disc) * 1.426); }
  :where(.gm[data-ui="iso"]) .gm__bonds .bstrip { gap: 0; }
- :where(.gm[data-ui="iso"]) .gm .gm__bonds { top: .87rem; }
+ :where(.gm[data-ui="iso"]) .gm__bonds { top: .87rem; }
 
 /* ---- 22. 商店卡面 局部暗幕 (round 13) against the recording's 09:15 frame (buyable cards: 极光 / 琳琅诗怀雅 / 槐琥, at 1280;
    the 08:30 cards are all 整备区已满, the disabled wash on top — not used for the base). The original keeps the face and the
@@ -1451,7 +1450,7 @@
  :where(.gm[data-ui="iso"]) .gtop__right .countdown.is-warn .countdown__gauge i { background: rgba(240, 90, 38, .16); }
  :where(.gm[data-ui="iso"]) .gtop__right .countdown.is-warn .countdown__gauge i.on { background: #f05a26; box-shadow: 0 0 .05rem rgba(240, 90, 38, .5); }
  :where(.gm[data-ui="iso"]) .gtop__right .countdown__label { align-self: flex-start; margin: .075rem 0 0; font-family: 'ArkBender', var(--font-num); font-weight: 700;
-  font-size: .12rem; letter-spacing: .06em; line-height: 1; color: rgba(186, 190, 190, .62); }
+  font-size: calc(.12 * var(--t)); letter-spacing: .06em; line-height: 1; color: rgba(186, 190, 190, .62); }
 /* 27. 联防阶段 plate (round 16, video 10:35.30–10:38.07; js/ui/matchPopups.js PhasePopup `faces`, class .mpop--unite).
    Measured off the footage at 1280×720 (1 px = .015rem): the panel is round_bg_line's own 496×168 at 1:1, centred; the
    box 170×124 at (26, 23) with round_cross corners and round_frame brackets; assist_emoji_01 / 02 at 1:1 (68×76) at box
@@ -1517,7 +1516,7 @@
  :where(.gm[data-ui="iso"]) .mpop__ugrid i:nth-child(2) { opacity: .8; }
  :where(.gm[data-ui="iso"]) .mpop__ugrid i:nth-child(3) { opacity: .12; }
  :where(.gm[data-ui="iso"]) .mpop__ugrid i:nth-child(5) { opacity: .55; }
- :where(.gm[data-ui="iso"]) .mpop__usig { position: absolute; right: .225rem; top: 2.055rem; font-family: 'ArkBender', var(--font-num); font-weight: 400; font-size: .13rem;
+ :where(.gm[data-ui="iso"]) .mpop__usig { position: absolute; right: .225rem; top: 2.055rem; font-family: 'ArkBender', var(--font-num); font-weight: 400; font-size: calc(.13 * var(--t));
   line-height: 1; color: rgba(205, 175, 115, .42); }
 /* a dim track (801–823 in the frame) and the lit part (824–873), static through the hold */
  :where(.gm[data-ui="iso"]) .mpop__ubar { position: absolute; left: 6.135rem; top: 2.25rem; width: 1.08rem; height: .06rem;
@@ -1979,7 +1978,7 @@
  :where(.gm[data-ui="iso"]) .mpop--round .mpop__plus { display: flex; align-items: center; padding-left: .03rem; translate: 0 -.015rem; font-family: 'ArkWide', var(--font-num); font-weight: 500;
   font-size: calc(.385 * var(--t)); line-height: 1; letter-spacing: 0; white-space: nowrap; color: rgb(211, 174, 49);
   animation: mpop-rplus 117ms 750ms step-end backwards; }
- :where(.gm[data-ui="iso"]) .mpop__rplus { flex: none; width: .235rem; height: .243rem; overflow: hidden; translate: 0 .035rem; font-style: normal; font-size: .1rem;
+ :where(.gm[data-ui="iso"]) .mpop__rplus { flex: none; width: .235rem; height: .243rem; overflow: hidden; translate: 0 .035rem; font-style: normal; font-size: calc(.1 * var(--t));
   line-height: .243rem; color: transparent; background: rgb(224, 185, 52);
   -webkit-mask: var(--round-plus, url("/ui-art-20261112-r1/img/official/hub/ac/battle/round_plus.png")) 0 0 / 100% 100% no-repeat;
   mask: var(--round-plus, url("/ui-art-20261112-r1/img/official/hub/ac/battle/round_plus.png")) 0 0 / 100% 100% no-repeat; }
@@ -2253,36 +2252,36 @@
  :where(.lobby-hub--official) .spov:not(.offerov) .spcard.is-mine > :not(.spcard__taker) { opacity: 1; }
  :where(.lobby-hub--official) .spov:not(.offerov) .spcard.is-armed, :where(.lobby-hub--official) .spov:not(.offerov) .spcard.is-armed:hover { background: none; box-shadow: 0 0 0 2px #f2f5f4, 0 .14rem .32rem rgba(0, 0, 0, .6); }
  :where(.lobby-hub--official) .spov:not(.offerov) .spcard.is-pickable:hover { box-shadow: none; }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__grid { flex: none; grid-template-columns: repeat(3, calc(289 * var(--p))); grid-template-rows: repeat(2, calc(240 * var(--p)));
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__grid { flex: none; grid-template-columns: repeat(3, calc(289 * var(--p))); grid-template-rows: repeat(2, calc(240 * var(--p)));
   gap: calc(41 * var(--p)) calc(46 * var(--p)); padding: 0 0 0 .06rem; margin-top: calc(42 * var(--p)); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spcard { --tk: calc(42 * var(--p)); gap: 0; padding: calc(18 * var(--p)) calc(36 * var(--p)) 0 calc(10 * var(--p)); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spcard__head { gap: calc(20 * var(--p)); margin-left: calc(6 * var(--p)); height: calc(77 * var(--p)); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spcard__icon { width: calc(77 * var(--p)); height: calc(77 * var(--p)); border: 1px solid rgba(214, 214, 214, .55); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spcard__name { font-weight: 700; font-size: calc(19.5 * var(--p)); letter-spacing: .02em; color: #fff; }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spcard__desc { margin-top: calc(23 * var(--p)); font-size: calc(15 * var(--p)); line-height: calc(21 * var(--p)); color: #aeacaf; }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spcard__taker { right: calc(32 * var(--p)); top: calc(-16 * var(--p)); box-shadow: 0 0 0 1px rgba(8, 11, 10, .7); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spcard__taker .pavatar { border: 2px solid #d6d8d7; }
+ :where(.gm[data-ui="iso"]).has-spdraft .spcard { --tk: calc(42 * var(--p)); gap: 0; padding: calc(18 * var(--p)) calc(36 * var(--p)) 0 calc(10 * var(--p)); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spcard__head { gap: calc(20 * var(--p)); margin-left: calc(6 * var(--p)); height: calc(77 * var(--p)); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spcard__icon { width: calc(77 * var(--p)); height: calc(77 * var(--p)); border: 1px solid rgba(214, 214, 214, .55); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spcard__name { font-weight: 700; font-size: calc(19.5 * var(--p)); letter-spacing: .02em; color: #fff; }
+ :where(.gm[data-ui="iso"]).has-spdraft .spcard__desc { margin-top: calc(23 * var(--p)); font-size: calc(15 * var(--p)); line-height: calc(21 * var(--p)); color: #aeacaf; }
+ :where(.gm[data-ui="iso"]).has-spdraft .spcard__taker { right: calc(32 * var(--p)); top: calc(-16 * var(--p)); box-shadow: 0 0 0 1px rgba(8, 11, 10, .7); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spcard__taker .pavatar { border: 2px solid #d6d8d7; }
 /* the avatar sits above the card's top edge (用户图07), so a taken card's name keeps the whole row */
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spcard.is-taken .spcard__head { padding-right: 0; }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__head { margin-left: calc(-19 * var(--p)); margin-right: calc(-68 * var(--p)); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__title { color: rgb(99, 223, 196); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__desc { font-weight: 500; color: rgb(138, 216, 199); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__sub { font-size: calc(13 * var(--p)); color: rgb(167, 165, 167); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__tw b { font-size: calc(19 * var(--p)); color: rgb(225, 223, 225); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__tw small { font-size: calc(17 * var(--p)); color: rgb(200, 197, 199); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__turntxt.is-other .icon { width: calc(30 * var(--p)); height: calc(30 * var(--p)); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spcard.is-taken .spcard__head { padding-right: 0; }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__head { margin-left: calc(-19 * var(--p)); margin-right: calc(-68 * var(--p)); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__title { color: rgb(99, 223, 196); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__desc { font-weight: 500; color: rgb(138, 216, 199); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__sub { font-size: calc(13 * var(--p)); color: rgb(167, 165, 167); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__tw b { font-size: calc(19 * var(--p)); color: rgb(225, 223, 225); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__tw small { font-size: calc(17 * var(--p)); color: rgb(200, 197, 199); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__turntxt.is-other .icon { width: calc(30 * var(--p)); height: calc(30 * var(--p)); }
 /* the countdown is the top bar's (用户图07: the same 08 / COUNTDOWN / gauge at the same place, x 1152–1243, y 19–76 —
    section 26 / .gtop__right), the deciding player and the hourglass left of it */
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__inner { top: calc(28 * var(--p)); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__turn { align-self: flex-start; translate: 0 calc(-10 * var(--p)); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__turn .countdown { --cd-h: .705rem; align-items: flex-start; gap: .075rem; padding-left: calc(26 * var(--p)); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__turn .countdown__gauge { align-self: flex-start; width: .345rem; height: .795rem; margin: .03rem 0 0; }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__turn .countdown__gauge i { height: .075rem; background: rgba(7, 255, 198, .13); box-shadow: none; }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__turn .countdown__gauge i.on { background: #07ffc6; box-shadow: 0 0 .05rem rgba(7, 255, 198, .5); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__turn .countdown.is-warn .countdown__gauge i { background: rgba(240, 90, 38, .16); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__turn .countdown.is-warn .countdown__gauge i.on { background: #f05a26; box-shadow: 0 0 .05rem rgba(240, 90, 38, .5); }
- :where(.gm[data-ui="iso"]) .gm.has-spdraft .spov__turn .countdown__label { align-self: flex-start; margin: .075rem 0 0; font-family: 'ArkBender', var(--font-num); font-weight: 700;
-  font-size: .12rem; letter-spacing: .06em; line-height: 1; color: rgba(186, 190, 190, .62); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__inner { top: calc(28 * var(--p)); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__turn { align-self: flex-start; translate: 0 calc(-10 * var(--p)); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__turn .countdown { --cd-h: .705rem; align-items: flex-start; gap: .075rem; padding-left: calc(26 * var(--p)); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__turn .countdown__gauge { align-self: flex-start; width: .345rem; height: .795rem; margin: .03rem 0 0; }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__turn .countdown__gauge i { height: .075rem; background: rgba(7, 255, 198, .13); box-shadow: none; }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__turn .countdown__gauge i.on { background: #07ffc6; box-shadow: 0 0 .05rem rgba(7, 255, 198, .5); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__turn .countdown.is-warn .countdown__gauge i { background: rgba(240, 90, 38, .16); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__turn .countdown.is-warn .countdown__gauge i.on { background: #f05a26; box-shadow: 0 0 .05rem rgba(240, 90, 38, .5); }
+ :where(.gm[data-ui="iso"]).has-spdraft .spov__turn .countdown__label { align-self: flex-start; margin: .075rem 0 0; font-family: 'ArkBender', var(--font-num); font-weight: 700;
+  font-size: calc(.12 * var(--t)); letter-spacing: .06em; line-height: 1; color: rgba(186, 190, 190, .62); }
 
 /* ---- 35. round 17 touch-ups (the owner's images 47–50).
    准备阶段 bottom right: anchored to the right edge (it was placed from the left at 1280 and drifted into the bond names on
@@ -2300,8 +2299,8 @@
  .brief.brief--split .brief-reroll { left: calc(var(--p) * 545); right: calc(var(--p) * 150); top: calc(var(--p) * 12); bottom: auto; width: auto; max-width: calc(var(--p) * 620); }
 
 /* 2026-11-11: shared original / Closure briefing, measured on the 1280 x 720 reference. */
- :where(.gm[data-ui="iso"]) .gm .gm__bonds { scale: .8; transform-origin: 50% 0; left: 2.4rem; right: 2.4rem; justify-content: center; }
- :where(.gm[data-ui="iso"]) .gm .gm__bonds .bstrip { justify-content: center; }
+ :where(.gm[data-ui="iso"]) .gm__bonds { scale: .8; transform-origin: 50% 0; left: 50%; right: auto; translate: none; transform: translateX(-50%); justify-content: center; }
+ :where(.gm[data-ui="iso"]) .gm__bonds .bstrip { justify-content: center; }
  .brief.brief--split { --p: min(calc(100vw / 1280), calc(100dvh / 720)); }
  .brief--split .brief__bg { background:
   radial-gradient(ellipse at 100% 0, #0e746240, transparent 28%),
@@ -2545,3 +2544,23 @@
  .setup-speaker { background-image:url("/optional-art/omitted"); }
  :where(.lobby-hub--official) .setup-strategy { --group-icon:url("/ui-art-20261112-r1/img/official/hub/img_group_title_icon_perm_bond.png"); }
  .setup-diy { --ready-skin:url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_confirm.png"); --waiting-skin:url("/ui-art-20261112-r1/img/official/hub/ac/outer/btn_confirmed.png"); }
+
+/* ---- 房间屏的作用域修正（业主 2026-12-06「房间内 UI 优化」）--------------------------------------------
+   上游 §1 / §5 的房间规则挂在大厅根 `:where(.lobby-hub--official) .rs` 上，而本仓的房间屏根是
+   `.screen.room-screen.rs`（不在大厅里），所以那一整套（单人简报 484×494p、`.rs-go` 320×72 贴图按钮）
+   从来没命中过——实测 `.solo-brief` 只有 191×125。上面已把作用域改成房间根。
+   `.rs-pill`（把「标准模拟 / AC-TB-1 / 规程等级 1」三段挤在一条 360px 胶囊里）按 REFERENCE §13 去掉。 */
+.screen.room-screen .rs-pill { display: none; }
+.screen.room-screen { font-family: 'ArkCN', var(--cjk-faces), sans-serif; font-synthesis: none; }
+
+/* 房间根需要和官方式大厅同一套 --p（1280×720 设计网格的一个 px）——上游把它定义在大厅根上，
+   房间屏不在大厅里，所以 484p / 320p 这些尺寸原本都算不出来。 */
+.screen.room-screen {
+  --p: min(calc(100vw / 1280), calc(100vh / 720));
+}
+@supports (height: 100dvh) {
+  .screen.room-screen { --p: min(calc(100vw / 1280), calc(100dvh / 720)); }
+}
+
+/* 搜索房底部中列的让位（原规则随房间作用域整体改写时被删掉，这里按房间根补回，保持 HAS_FALLBACKS 表一致） */
+:where(.screen.room-screen) .rs .rs-foot:has(.rs-search) .rs-foot__center { transform: translateX(calc(-60 * var(--p))); }

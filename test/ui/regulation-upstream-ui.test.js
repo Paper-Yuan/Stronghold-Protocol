@@ -22,7 +22,8 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const BASE = 'f07b89650';
 const head = (p) => execFileSync('git', ['cat-file', 'blob', `${BASE}:${p}`], { cwd: ROOT, maxBuffer: 1e8, encoding: 'utf8' });
 const tag = (p) => execFileSync('git', ['cat-file', 'blob', `v0.4.2:${p}`], { cwd: ROOT, maxBuffer: 1e8, encoding: 'utf8' });
-const LOBBY = 'public/js/screens/lobby.js';
+const LOBBY = 'public/js/screens/lobby-classic.js';
+const LOBBY_SHELL = 'public/js/screens/lobby.js';
 const CSS = 'public/css/screens/lobby.css';
 const SETTINGS = 'public/js/ui/gameLogic/settings.js';
 /**
@@ -159,7 +160,12 @@ test('the two lobbies never coexist: classic cards are the else branch of the se
 });
 
 test('the briefing gate: upstream RegulationBriefing only for the 规程 data, and only while 经典界面 is off', () => {
-  const src = read('public/js/screens/briefing.js');
+  const dispatch = read('public/js/screens/briefing.js');
+  assert.match(dispatch, /if \(classicUi\) return html`<\$\{ClassicBriefingScreen\} \/>`;/);
+  const lobbyDispatch = read(LOBBY_SHELL);
+  assert.match(lobbyDispatch, /if \(classicUi\) return html`<\$\{ClassicLobbyScreen\} \/>`;/);
+  assert.match(lobbyDispatch, /data-season=\$\{seasonAttr\}/);
+  const src = read('public/js/screens/briefing-classic.js');
   // both conditions on the one branch; our own BondGroupPicker sits after it, so the two pickers never render together
   assert.match(src, /if \(!classicUi && regulationBriefingLayout\(gd\.config\)\) \{/, 'season gate AND classicUi off');
   const at = src.indexOf('if (!classicUi && regulationBriefingLayout');

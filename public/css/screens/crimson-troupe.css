@@ -305,7 +305,11 @@ body[data-ui-skin="crimson-troupe"] .bslot__count small { color: var(--sk-ink-di
 body[data-ui-skin="crimson-troupe"] :is(.bslot__count.is-max,.bslot.is-active .bslot__count) { border-color: var(--sk-accent); color: var(--sk-ink); }
 body[data-ui-skin="crimson-troupe"] .bslot.is-open .bond__core { box-shadow: 0 0 0 2px var(--sk-bone), 0 0 .18rem rgba(143,32,56,.4); }
 body[data-ui-skin="crimson-troupe"] :is(.bstrip--empty,.bstrip__more) { background: var(--sk-glass); border-color: var(--sk-line); color: var(--sk-ink-dim); }
-body[data-ui-skin="crimson-troupe"] .gm__bonds .bonds-toggle { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle::before { background: rgba(24,7,13,.92); border-color: var(--sk-line); }
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle:hover { color: var(--sk-ink); }
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle:hover::before { background: rgba(69,12,28,.96); border-color: var(--sk-accent); }
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle:focus-visible { outline-color: var(--sk-metal); }
 
 /* L4 · 后台票房：一块深红台面，一道绯红台口，齿孔只留在主容器与票根。 */
 body[data-ui-skin="crimson-troupe"] .shopbar__remain {

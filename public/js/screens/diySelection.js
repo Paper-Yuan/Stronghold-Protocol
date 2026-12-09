@@ -2,8 +2,9 @@ import { useState } from '../../vendor/hooks.module.js';
 import { html, Button } from '../ui/components.js';
 import { data } from '../data.js';
 import { useStore } from '../store.js';
-import { diyRecord, diySlot } from '../../client-shared/diy.js';
+import { diyRecord, diySlot } from '../../../shared/diy.js';
 import { actions } from '../ui/gameActions.js';
+import { t } from '../../../shared/i18n.js';
 
 export function DiySelectionScreen() {
   const pub = useStore(s => s.match.public);
@@ -30,25 +31,25 @@ export function DiySelectionScreen() {
   };
   return html`<div class="screen brief">
     <main class="brief__main" style="max-width:42rem;margin:auto;padding:1.5rem">
-      <h2>选择本局自选干员</h2>
-      <p>五本、六本各可携带最多 2 名。选中的干员会进入你本局的调度中心。</p>
+      <h2>${t('选择本局自选干员')}</h2>
+      <p>${t('五本、六本各可携带最多 2 名。选中的干员会进入你本局的调度中心。')}</p>
       ${[5, 6].map(tier => {
         const group = candidates.filter(row => row.tier === tier);
         const count = group.filter(row => checked.includes(row.id)).length;
         return html`<fieldset key=${tier} style="margin:1rem 0;padding:.75rem">
-          <legend>${tier} 本候选　${count}/2</legend>
+          <legend>${t('{tier} 本候选　{count}/2', { tier, count })}</legend>
           ${group.length ? group.map(row => {
             const on = checked.includes(row.id);
             return html`<label key=${row.id} style="display:inline-block;margin:.4rem">
               <input type="checkbox" checked=${on} disabled=${waiting || busy || row.banned || (!on && count >= 2)}
-                onChange=${() => toggle(row.id, on)} /> ${row.name}${row.banned ? '（本局禁用）' : ''}
+                onChange=${() => toggle(row.id, on)} /> ${row.name}${row.banned ? t('（本局禁用）') : ''}
             </label>`;
-          }) : html`<p>没有配置该档候选。</p>`}
+          }) : html`<p>${t('没有配置该档候选。')}</p>`}
         </fieldset>`;
       })}
-      ${pub.deadline ? html`<p>超时将从每档可用候选中带入前 2 名。</p>` : null}
+      ${pub.deadline ? html`<p>${t('超时将从每档可用候选中带入前 2 名。')}</p>` : null}
       <${Button} variant="primary" disabled=${waiting || busy} loading=${busy} onClick=${confirm}>
-        ${waiting ? '等待其他玩家' : '确认编队'}
+        ${waiting ? t('等待其他玩家') : t('确认编队')}
       <//>
     </main>
   </div>`;

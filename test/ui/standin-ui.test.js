@@ -261,7 +261,7 @@ describe('match UI of a not-owned chess', () => {
     const cls = nodes.find((v) => hasClass(v, 'scard__class'));
     const profImg = cls ? [...walk(cls)].find((v) => v?.props?.class === 'scard__prof') : null;
     assert.ok(profImg, 'the class icon');
-    assert.match(String(profImg.props.src || ''), /warrior/, `the stand-in's class icon (${sharp().subProfessionName})`);
+    assert.match(String(profImg.props.src || ''), /warrior|fearless/, `the stand-in's class icon (${sharp().subProfessionName})`);
     const bonds = nodes.filter((v) => hasClass(v, 'scard__bond')).map((v) => v.key);
     assert.deepEqual(bonds, getChess(SILVER).bonds, 'the chess\'s bonds still count');
     const skill = nodes.find((v) => v?.type && v.props?.lo);

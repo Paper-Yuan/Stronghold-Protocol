@@ -68,8 +68,8 @@ const NOT_SCALED = [
   // decorative wordmarks and boot/rotate overlays whose size is the composition (the top bar's deco type: the text
   // stand-in of the official hudPanel/frame_deco_txt* sprites, at their size)
   /\.title-cn/, /\.title-en/, /\.title-bg__target/, /\.brief-boss__q/, /\.boot__/, /\.rotate-hint/, /\.gtop__deco/,
-  // The cropped official next-button face uses layout rem for its label (§35.94).
-  /\.settle__next/,
+  // The cropped official next-button face and downed-plate artwork use layout rem for alignment (§35.94).
+  /\.settle__next/, /\.downm__/,
   // the join code's letter-spaced field, the px-floored 本局信息 dialog, the 16 px diagnostics box (iOS zoom guard)
   /\.field--code/, /\.minfo-dlg/, /\.set-diag__text/,
   // the keyboard hints of the 快捷键 list (a shared rule with the HUD's .toolbtn kbd)

@@ -51,7 +51,7 @@ test('short screens: the empty key field takes the placeholder\'s size; 同盟�
   assert.ok(short.includes(`.ally-key input:placeholder-shown { font-size: ${ph}; }`), 'the empty field at the same size');
   assert.match(lobby, /\.hub-entry__short \{ display: none; \}/);
   assert.match(short, /\.hub-entry__long \{ display: none; \}\s*\.hub-entry__short \{ display: inline; \}/);
-  const js = readFileSync(path.join(ROOT, 'public/js/screens/lobby.js'), 'utf8');
+  const js = readFileSync(path.join(ROOT, 'public/js/screens/lobby-classic.js'), 'utf8');
   assert.match(js, /pointShort: N_\('1–\{n\} 名博士'\)/);
   assert.match(js, /<span class="hub-entry__long">\$\{t\(card\.points\[0\], card\.pointParams\)\}<\/span><span class="hub-entry__short">\$\{t\(card\.pointShort, card\.pointParams\)\}<\/span>/);
   for (const lang of ['en', 'ja', 'ko', 'zh-TW']) {

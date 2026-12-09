@@ -32,6 +32,7 @@ const { DIFFICULTIES } = await import('../../shared/constants.js');
 const SRC = readFileSync(path.join(ROOT, 'public/js/screens/extensionModes.js'), 'utf8');
 const THEME_SRC = readFileSync(path.join(ROOT, 'public/js/screens/extensionThemeHall.js'), 'utf8');
 const LOBBY = readFileSync(path.join(ROOT, 'public/js/screens/lobby.js'), 'utf8');
+const LOBBY_CLASSIC = readFileSync(path.join(ROOT, 'public/js/screens/lobby-classic.js'), 'utf8');
 const CSS = readFileSync(path.join(ROOT, 'public/css/screens/lobby.css'), 'utf8');
 const THEME = readFileSync(path.join(ROOT, 'public/css/theme.css'), 'utf8');
 const CONFIG = JSON.parse(readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
@@ -406,42 +407,44 @@ test('选择拓展玩法: 单人 / 同盟 is the theme hall\'s state, and 开始
 });
 
 // ---- the hub's third card ---------------------------------------------------------------------------
-test('the hub: 拓展模式 is the third card, it opens the hall and never a 同盟 dialog', () => {
-  // the card table itself (lobby.js keeps MODE_CARDS module-private: read it as text)
-  const ids = [...LOBBY.matchAll(/^\s{4}id: '(\w+)', name: N_\('/gm)].map((m) => m[1]);
+test('the hub: 拓展模式 is mounted in both shells, opens the hall and never a 同盟 dialog', () => {
+  // classic shell: MODE_CARDS has three cards, 拓展模式 last
+  const ids = [...LOBBY_CLASSIC.matchAll(/^\s{4}id: '(\w+)', name: N_\('/gm)].map((m) => m[1]);
   assert.deepEqual(ids, ['solo', 'coop', 'ext'], 'three cards, 拓展模式 last');
-  assert.match(LOBBY, /id: 'ext', name: N_\('拓展模式'\), en: 'EXTENSION MODE', icon: 'expand',/);
-  assert.match(LOBBY, /pointParams: \{ n: extensionModeCount\(\) \}/, 'its line counts the play sets');
-  // openMode: an explicit branch — the else would open 选择同盟方式 (b/report.md §9.1)
-  assert.match(LOBBY, /if \(m === 'solo'\) setSoloOpen\(true\);\s*\n\s*else if \(m === 'ext'\) setExtOpen\(true\);\s*\n\s*else setAllyOpen\(true\);/);
-  // and the hall is mounted, fed by the lobby's own selection
-  assert.match(LOBBY, /const \[extOpen, setExtOpen\] = useState\(false\);/);
-  assert.match(LOBBY, /const \[extPick, setExtPick\] = useState\(defaultExtensionPick\);/);
-  assert.match(LOBBY, /extOpen \? html`<\$\{ExtensionHall\} selected=\$\{extPick\} onSelect=\$\{setExtPick\}/);
-  // 2026-10-28 更新：第二个玩法包（炸惊模拟）要按 id 查它自己的 difficulty，所以这条成了多导出的 import 行
-  assert.match(LOBBY, /import \{ ExtensionHall, extensionModeById, extensionModeCount, defaultExtensionPick, ZHAJING_DIFFICULTY \} from '\.\/extensionModes\.js';/);
+  assert.match(LOBBY_CLASSIC, /id: 'ext', name: N_\('拓展模式'\), en: 'EXTENSION MODE', icon: 'expand',/);
+  assert.match(LOBBY_CLASSIC, /pointParams: \{ n: extensionModeCount\(\) \}/, 'its line counts the play sets');
+  assert.match(LOBBY_CLASSIC, /if \(m === 'solo'\) setSoloOpen\(true\);\s*\n\s*else if \(m === 'ext'\) setExtOpen\(true\);\s*\n\s*else setAllyOpen\(true\);/);
+  // both shells mount the hall, fed by their own selection
+  for (const [name, src] of [['lobby.js', LOBBY], ['lobby-classic.js', LOBBY_CLASSIC]]) {
+    assert.match(src, /const \[extOpen, setExtOpen\] = useState\(false\);/, name);
+    assert.match(src, /const \[extPick, setExtPick\] = useState\(defaultExtensionPick\);/, name);
+    assert.match(src, /extOpen \? html`<\$\{ExtensionHall\} selected=\$\{extPick\} onSelect=\$\{setExtPick\}/, name);
+    assert.match(src, /import \{ ExtensionHall, extensionModeById, extensionModeCount, defaultExtensionPick, ZHAJING_DIFFICULTY \} from '\.\/extensionModes\.js';/, name);
+  }
+  assert.match(LOBBY, /<\$\{HubExtra\} onOpen=\$\{\(\) => setExtOpen\(true\)\} count=\$\{extensionModeCount\(\)\} \/>/);
 });
 
 test('lobby.js: the hall\'s 单人 / 同盟 switch reaches room.create — solo by default, coop on 同盟', () => {
-  // the form is the lobby's state, like the 蚀流 tier and the dossier
-  assert.match(LOBBY, /const \[extParty, setExtParty\] = useState\('solo'\);/);
-  assert.match(LOBBY, /party=\$\{extParty\} onParty=\$\{setExtParty\}/);
-  // 2026-10-28: createAnnihilation 变成了 createExtension —— 两个玩法包共用一个通道，难度取条目自己的 `difficulty`
-  // （湮灭 ANNIHILATION + 蚀流档位；炸惊 ZHAJING 且**不带** erosion，服务端按缺省 1）。形态仍是第三参。
-  const at = LOBBY.indexOf('const createExtension =');
-  assert.ok(at > 0, 'the create path is there');
-  const create = LOBBY.slice(at, LOBBY.indexOf('const join =', at));
-  assert.match(create, /\(id, erosion, party\)/, 'onPick\'s three arguments');
-  assert.match(create, /const entry = extensionModeById\(id\);/, 'the play set decides the difficulty');
-  assert.match(create, /const difficulty = entry\?\.difficulty \|\| ANNIHILATION_DIFFICULTY;/);
-  assert.match(create, /const kind = party === 'coop' \? 'coop' : 'solo';/);
-  assert.match(create, /mode: kind, difficulty,/, 'the room is created at the entry\'s own difficulty');
-  // 蚀流 only rides on a play set that declares tiers (炸惊 has none)
-  assert.match(create, /const tiers = Number\.isInteger\(entry\?\.erosionTiers\) && entry\.erosionTiers > 1;/);
-  assert.match(create, /\.\.\.\(tiers \? \{ erosion: Number\.isInteger\(erosion\) \? erosion : 1 \} : \{\}\)/);
-  // 不限时 rides along on solo rooms only (Lobby.create takes it when `mode === 'solo'`)
-  assert.match(create, /kind === 'solo' && soloFree && soloTimed === true \? \{ soloUnlimited: true \}/);
-  assert.doesNotMatch(create, /mode: 'solo'/, 'no fixed solo mode left on that path');
+  for (const [name, src] of [['lobby.js', LOBBY], ['lobby-classic.js', LOBBY_CLASSIC]]) {
+    assert.match(src, /const \[extParty, setExtParty\] = useState\('solo'\);/, name);
+    assert.match(src, /party=\$\{extParty\} onParty=\$\{setExtParty\}/, name);
+    const at = src.indexOf('const createExtension =');
+    assert.ok(at > 0, `${name}: the create path is there`);
+    const q = src.indexOf('const queueMatch =', at);
+    const j = src.indexOf('const join =', at);
+    const end = q > 0 && q < j ? q : j;
+    const create = src.slice(at, end);
+    assert.match(create, /\(id, erosion, party\)/, `${name}: onPick's three arguments`);
+    assert.match(create, /const entry = extensionModeById\(id\);/, `${name}: the play set decides the difficulty`);
+    assert.match(create, /const difficulty = entry\?\.difficulty \|\| ANNIHILATION_DIFFICULTY;/, name);
+    assert.match(create, /const kind = party === 'coop' \? 'coop' : 'solo';/, name);
+    assert.match(create, /mode: kind, difficulty,/, `${name}: the room is created at the entry's own difficulty`);
+    const tiers = /const tiers = Number\.isInteger\(entry\?\.erosionTiers\) && entry\.erosionTiers > 1;/;
+    assert.match(create, tiers, name);
+    assert.match(create, /\.\.\.\(tiers \? \{ erosion: Number\.isInteger\(erosion\) \? erosion : 1 \} : \{\}\)/, name);
+    assert.match(create, /kind === 'solo' && soloFree && soloTimed === true \? \{ soloUnlimited: true \}/, name);
+    assert.doesNotMatch(create, /mode: 'solo'/, `${name}: no fixed solo mode left on that path`);
+  }
 });
 
 test('炸惊模拟: the second play set — ready, its own difficulty, no 蚀流 ladder but both 单人 / 同盟 forms', () => {
@@ -658,7 +661,7 @@ test('lobby.css: 二级页的文字位置两边一致，手机端也画底图与
 
   // 4) 左下两枚白板与页脚那条红线（border-top）之间要有像素下限：原本 `.06rem` 在真机只有 2px，白底下沿被红线吃掉
   const cornerShort = mediaBlock(CSS, '(max-height: 520px)', '.ext-theme__corner');
-  const floor = cornerShort.match(/\.ext-theme__corner \{[^}]*bottom: calc\(100% \+ max\([^,]+?, (\d+)px\)\)/);
+  const floor = cornerShort.match(/\.ext-theme__corner \{[^}]*bottom: calc\(100% \+ max\([^,]+?, (?:calc\()?(\d+)px/);
   assert.ok(floor, 'the corner offset keeps a px floor (not just a rem)');
   assert.ok(Number(floor[1]) >= 8, `the white plates clear the red line by ≥8px (found ${floor[1]}px)`);
 });

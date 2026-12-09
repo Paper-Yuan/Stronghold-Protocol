@@ -34,9 +34,9 @@ import { officialBonds } from '../ui/zjView.js';
 import { ZHAJING_DIFFICULTY } from './extensionModes.js';
 import { settingsStore } from '../ui/settingsStore.js';
 import { useStore } from '../store.js';
-import { RANDOM_MODE, RANDOM_MODE_NAME } from '../../client-shared/randomMode.js';
+import { RANDOM_MODE, RANDOM_MODE_NAME } from '../../../shared/randomMode.js';
 import { data } from '../data.js';
-import { t } from '../../client-shared/i18n.js';
+import { t } from '../../../shared/i18n.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -103,7 +103,7 @@ function InitialBriefing() {
       <div class="brief__bonds-column">
       ${pub.randomMode ? html`<div class="brief-fire" data-testid="brief-firepower" style="--i:0">
         <b>${RANDOM_MODE_NAME}${pub.variant === 'endurance' ? t(' · 持久鏖战') : t(' · 快速突袭')}</b>
-        <span>干员生命 ×${RANDOM_MODE.multipliers.allyHp}、攻击 ×${RANDOM_MODE.multipliers.allyAtk}、防御 ×${RANDOM_MODE.multipliers.allyDef}；技力恢复加速 ${Math.round((RANDOM_MODE.firepower.spRecoveryMul - 1) * 100)}%（保留原生技能轴），再部署缩短 ${Math.round((1 - RANDOM_MODE.firepower.redeployMul) * 100)}%，部署上限 9 人。${(pub.variant === 'endurance' ? RANDOM_MODE.endurance.totalRounds : RANDOM_MODE.totalRounds)} 回合轻松乱斗，保持防线迎战复合怪潮与悬赏 BOSS；终局领袖关卡 ${RANDOM_MODE.finalLevel.seconds} 秒限时。</span>
+        <span>${t('干员生命 ×{allyHp}、攻击 ×{allyAtk}、防御 ×{allyDef}；技力恢复加速', { allyHp: RANDOM_MODE.multipliers.allyHp, allyAtk: RANDOM_MODE.multipliers.allyAtk, allyDef: RANDOM_MODE.multipliers.allyDef })} ${Math.round((RANDOM_MODE.firepower.spRecoveryMul - 1) * 100)}${t('%（保留原生技能轴），再部署缩短')} ${Math.round((1 - RANDOM_MODE.firepower.redeployMul) * 100)}${t('%，部署上限 9 人。')}${(pub.variant === 'endurance' ? RANDOM_MODE.endurance.totalRounds : RANDOM_MODE.totalRounds)} ${t('回合轻松乱斗，保持防线迎战复合怪潮与悬赏 BOSS；终局领袖关卡 {seconds} 秒限时。', { seconds: RANDOM_MODE.finalLevel.seconds })}</span>
       </div>` : null}
 
       <section class="brief-sec brief-sec--core" style="--i:2"><${MatchBondRow} title=${t('核心盟约')} micro="CORE BONDS" bonds=${info.core} model=${info} compactLegend=${true} /></section>

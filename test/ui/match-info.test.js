@@ -358,23 +358,27 @@ test('draftInfoStatus: the dialog repeats the turn and its seconds (warning at �
 });
 
 test('the briefing, the strategy draft and the in-game 本局信息 tab all read ui/matchInfo.js (no second copy to drift)', () => {
-  const brief = read('public/js/screens/briefing.js');
+  const classicBrief = read('public/js/screens/briefing-classic.js');
   // (PR #643: the blocks one by one, each in its own section of the one column)
-  assert.match(brief, /import \{ MatchBondRow, MatchLegend, BannedOperators, matchInfoModel \} from '\.\.\/ui\/matchInfo\.js';/);
-  assert.match(brief, /<\$\{MatchBondRow\} title=\$\{t\('核心盟约'\)\} micro="CORE BONDS" bonds=\$\{info\.core\} model=\$\{info\} \/>/);
-  assert.match(brief, /<\$\{MatchBondRow\} title=\$\{t\('附加盟约'\)\} micro="ADD-ON BONDS" bonds=\$\{info\.addon\} model=\$\{info\} \/>\s*<\$\{MatchLegend\} model=\$\{info\} \/>/);
-  assert.match(brief, /<\$\{BannedOperators\} model=\$\{info\} \/>/);
+  assert.match(classicBrief, /import \{ MatchBondRow, MatchLegend, BannedOperators, matchInfoModel \} from '\.\.\/ui\/matchInfo\.js';/);
+  assert.match(classicBrief, /<\$\{MatchBondRow\} title=\$\{t\('核心盟约'\)\} micro="CORE BONDS" bonds=\$\{info\.core\} model=\$\{info\} \/>/);
+  assert.match(classicBrief, /<\$\{MatchBondRow\} title=\$\{t\('附加盟约'\)\} micro="ADD-ON BONDS" bonds=\$\{info\.addon\} model=\$\{info\} \/>\s*<\$\{MatchLegend\} model=\$\{info\} \/>/);
+  assert.match(classicBrief, /<\$\{BannedOperators\} model=\$\{info\} \/>/);
+  const brief = read('public/js/screens/briefing.js');
+  assert.match(brief, /import \{ MatchBondRow, BannedOperators, matchInfoModel(?:, SetupTitle)? \} from '\.\.\/ui\/matchInfo\.js';/);
   // (+ the viewer's 自选 pieces out of the shop: priv / diyData, 0.2.0 WE2)
   // 炸惊模拟: the bond list goes through ui/zjView.js officialBonds() — the 5 `zjOnly` bonds must not reach an official
   // room's blocks (GameData already drops them; a raw data.list('bonds') bypasses it). test/ui/zj-bonds-view.test.js
   // owns that predicate; this line only guards the briefing's call.
-  assert.match(brief, /const info = matchInfoModel\(pub, \{ bonds: officialBonds\(gd\.list\('bonds'\), pub\?\.modeId \?\? pub\?\.difficulty\), chess: gd\.chess, mode, priv, diyData: \{ chess: data\.get\('chess'\), backups: data\.get\('backups'\) \} \}\);/);
-  assert.doesNotMatch(brief, /brief-legend|brief-banned|function BondRow|bannedPerBond|disabledBondSets/, 'no own copy of the blocks');
+  for (const bsrc of [brief, classicBrief]) {
+    assert.match(bsrc, /const info = matchInfoModel\(pub, \{ bonds: officialBonds\(gd\.list\('bonds'\), pub\?\.modeId \?\? pub\?\.difficulty\), chess: gd\.chess, mode, priv, diyData: \{ chess: data\.get\('chess'\), backups: data\.get\('backups'\) \} \}\);/);
+  }
+  assert.doesNotMatch(classicBrief, /brief-legend|brief-banned|function BondRow|bannedPerBond|disabledBondSets/, 'no own copy of the blocks');
   // (#484 / §35.6: the 本局遭遇敌方 section is ui/matchEnemies.js, also the draft dialog's enemy column)
-  assert.match(brief, /<section class="brief-sec brief-sec--enemy" style="--i:1">\s*<\$\{MatchEnemies\} pub=\$\{pub\} gd=\$\{gd\} \/>\s*<\/section>/);
-  assert.doesNotMatch(brief, /enemyIconUrl|factionIconUrl|brief-boss|brief-faction/, 'no own copy of the enemy section');
+  assert.match(classicBrief, /<section class="brief-sec brief-sec--enemy" style="--i:1">\s*<\$\{MatchEnemies\} pub=\$\{pub\} gd=\$\{gd\} \/>\s*<\/section>/);
+  assert.doesNotMatch(classicBrief, /enemyIconUrl|factionIconUrl|brief-boss|brief-faction/, 'no own copy of the enemy section');
   const draft = read('public/js/screens/bandDraft.js');
-  assert.match(draft, /import \{ MatchInfoDialog, matchInfoModel \} from '\.\.\/ui\/matchInfo\.js';/);
+  assert.match(draft, /import \{ MatchInfoDialog, matchInfoModel(?:, SetupTitle)? \} from '\.\.\/ui\/matchInfo\.js';/);
   // 炸惊模拟: same official-view filter as the briefing (test/ui/zj-bonds-view.test.js owns the predicate).
   assert.match(draft, /const info = infoOpen \? matchInfoModel\(pub, \{ bonds: officialBonds\(gd\.list\('bonds'\), pub\?\.modeId \?\? pub\?\.difficulty\), chess: gd\.chess, mode, priv, diyData: \{ chess: data\.get\('chess'\), backups: data\.get\('backups'\) \} \}\) : null;/);
   // (PR #643: 本局信息 in the step header, beside the difficulty)

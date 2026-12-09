@@ -59,7 +59,7 @@ describe('皮肤选择：仍是「默认 + 傀影与猩红孤钻」，非法值�
       assert.ok(read(html).includes(`/css/screens/crimson-troupe.css`), `${html} links the skin`);
     }
     assert.match(read('public/js/screens/game.js'), /const INMATCH_THEMES = new Set\(\['crimson-troupe'\]\);/, 'INMATCH_THEMES');
-    assert.match(read('public/js/ui/settings.js'), /\{ id: 'crimson-troupe', label: '傀影与猩红孤钻' \}/, '设置项');
+    assert.match(read('public/js/ui/settings.js'), /\{ id: 'crimson-troupe', label: (?:N_\()?'傀影与猩红孤钻'\)? \}/, '设置项');
     // 设置项的文案必须走 t()（四个语言包都有它）——皮肤不引入新的硬编码界面字符串
     assert.match(read('public/js/ui/settings.js'), /\$\{t\(o\.label\)\}/, '选项文案走 t()');
     for (const lang of ['en', 'ja', 'ko', 'zh-TW']) {

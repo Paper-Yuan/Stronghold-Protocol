@@ -50,7 +50,9 @@ const ABORT_FADE_MS = 266;
 // the original recording (video 11:25.6–11:28.0 and 11:30.2–11:32.6). Only the PNGs are original: their order, timing,
 // blends and the few drawn pieces (the core plate's halo and brackets) are ours [OUR], and the
 // AnimationClip itself was not found — this is a frame-by-frame imitation, not the restored clip.
-const END_ART = (n) => new URL(`/ui-art-20261112-r1/img/official/hub/ac/end/${n}.png`, globalThis.location.origin).href;
+const END_ART = (n) => globalThis.location?.origin
+  ? new URL(`/ui-art-20261112-r1/img/official/hub/ac/end/${n}.png`, globalThis.location.origin).href
+  : `/ui-art-20261112-r1/img/official/hub/ac/end/${n}.png`;
 const END_LIST = ['bg_type_01', 'bg_type_01_effect', 'bg_side_effect', 'boss_sp_icon', 'icon_boss_back', 'icon_win_boss',
   'icon_win_boss_sp', 'icon_boss_normal_white', 'icon_boss_sp_large', 'boss_clear', 'boss_clear_sp', 'img_text_win_all',
   'img_screen_line', 'bg_type_02'];
@@ -228,7 +230,9 @@ function Portrait({ src, done = false, core = false, class: cls }) {
 /** The node's count, the share of the team's LP each frame shows (video f029–f039, one per 33 ms from 0.7 s). */
 const FA_COUNT = [.1, .27, .42, .55, .66, .76, .85, .91, .96, .99, 1];
 /** A sprite of the event's battle HUD (img/official/hub/ac/battle/, copied byte for byte). */
-const BATTLE = (n) => new URL(`/ui-art-20261112-r1/img/official/hub/ac/battle/${n}.png`, globalThis.location.origin).href;
+const BATTLE = (n) => globalThis.location?.origin
+  ? new URL(`/ui-art-20261112-r1/img/official/hub/ac/battle/${n}.png`, globalThis.location.origin).href
+  : `/ui-art-20261112-r1/img/official/hub/ac/battle/${n}.png`;
 const FA_LIST = ['team_boss_start_bg', 'team_blood_line_l', 'team_blood_line_s', 'team_blood_line_2r', 'team_blood_line_3r_l',
   'team_blood_line_3r_s', 'team_blood_line_dot', 'team_boss_blood', 'team_boss_blood_frame', 'team_boss_blood_icon',
   'team_boss_blood_round', 'team_boss_dese_upper_02', 'team_boss_doc_text', 'team_boss_frame', 'team_boss_player_blood',

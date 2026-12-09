@@ -11,13 +11,13 @@
    ========================================================================================== */
 
 /* ---- screen shell ---------------------------------------------------------------------------- */
- :where(.gm[data-ui="iso"]) .gm { background: transparent; }
+ :where(.gm[data-ui="iso"]) { background: transparent; }
 /* Host test dock (public/js/ui/testDock.js DOCK_REM). Unitless rem, shared by the HUD and the dock.
    team-right = .team left .22 + avatar .8 + gap .1 + name 1.5 + info padding .18.
    bond-bottom = fieldHost.js HUD_REM.bondStripBottom. shop-top = HUD_REM.shopBarTop.
    hand-clear = prep hudPadding bottom 3.2 + the bench piece 1.56. top = bottom of .gtop.
    ready-h = .gtop padding .2 + clock --cd-h .7 + gap .1 + .readybtn .56. */
- :where(.gm[data-ui="iso"]) .gm, :where(.gm[data-ui="iso"]) .testconsole {
+ :where(.gm[data-ui="iso"]), :where(.gm[data-ui="iso"]) .testconsole {
   --dock-w: 3.6;
   --dock-margin: 0.08;
   --dock-team-left: 0.22;
@@ -55,8 +55,8 @@
  :where(.gm[data-ui="iso"]) .gm__hud > * { pointer-events: auto; }
 /* During 全局作战目标 the footage retains only exit + latency. Descendants with an explicit
    visibility/animation must stay hidden too; release the HUD only after the goal's exit finishes. */
- :where(.gm[data-ui="iso"]) .gm.is-goal .gm__hud, :where(.gm[data-ui="iso"]) .gm.is-goal .gm__hud * { visibility: hidden !important; pointer-events: none !important; }
- :where(.gm[data-ui="iso"]) .gm.is-goal .gtop__exit, :where(.gm[data-ui="iso"]) .gm.is-goal .gtop__exit *, :where(.gm[data-ui="iso"]) .gm.is-goal .gtop__net .ping, :where(.gm[data-ui="iso"]) .gm.is-goal .gtop__net .ping * { visibility: visible !important; pointer-events: auto !important; }
+ :where(.gm[data-ui="iso"]).is-goal .gm__hud, :where(.gm[data-ui="iso"]).is-goal .gm__hud * { visibility: hidden !important; pointer-events: none !important; }
+ :where(.gm[data-ui="iso"]).is-goal .gtop__exit, :where(.gm[data-ui="iso"]).is-goal .gtop__exit *, :where(.gm[data-ui="iso"]).is-goal .gtop__net .ping, :where(.gm[data-ui="iso"]).is-goal .gtop__net .ping * { visibility: visible !important; pointer-events: auto !important; }
  :where(.gm[data-ui="iso"]) .gload { align-items: center; justify-content: center; gap: .2rem; }
 
 /* Host test console (DESIGN §34.8). A floating field panel. Its default left/top is the dock home
@@ -248,11 +248,11 @@
 /* 战斗 2 倍速投票（ui/hud.js SpeedVoteButton） */
  :where(.gm[data-ui="iso"]) .speedvote {
   display: flex; align-items: center; gap: .06rem; height: .6rem; padding: 0 .12rem; flex: none;
-  background: rgba(10, 14, 12, .88); border: 2px solid rgba(242, 242, 242, .75); color: #fff; font-size: .16rem; white-space: nowrap;
+  background: rgba(10, 14, 12, .88); border: 2px solid rgba(242, 242, 242, .75); color: #fff; font-size: calc(.16 * var(--t)); white-space: nowrap;
   box-shadow: 0 .04rem .16rem rgba(0, 0, 0, .55);
   transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), box-shadow var(--t-fast);
 }
- :where(.gm[data-ui="iso"]) .speedvote__x { font-size: .22rem; line-height: 1; }
+ :where(.gm[data-ui="iso"]) .speedvote__x { font-size: calc(.22 * var(--t)); line-height: 1; }
  :where(.gm[data-ui="iso"]) .speedvote:hover:not(:disabled) { background: rgba(255, 255, 255, .14); border-color: #fff; }
  :where(.gm[data-ui="iso"]) .speedvote.is-mine { border-color: var(--mint-400); color: var(--mint-400); }
  :where(.gm[data-ui="iso"]) .speedvote.is-on { background: var(--mint-500); border-color: var(--mint-400); color: var(--text-on-mint); box-shadow: 0 0 .22rem rgba(23, 249, 183, .45); }
@@ -632,7 +632,7 @@
  :where(.gm[data-ui="iso"]) .gm__effects { position: absolute; right: .3rem; top: 2.4rem; }
 /* 准备就绪 refused (the temp row holds pieces): its reason shows under the button and pushes the ready count down —
    the effects column follows, or the count runs into it on phones */
- :where(.gm[data-ui="iso"]) .gm.has-readywhy .gm__effects { top: calc(2.4rem + max(.3rem, calc(16px * var(--sp-ui, 1)))); }
+ :where(.gm[data-ui="iso"]).has-readywhy .gm__effects { top: calc(2.4rem + max(.3rem, calc(16px * var(--sp-ui, 1)))); }
  :where(.gm[data-ui="iso"]) .effects { display: flex; flex-direction: column; align-items: flex-end; gap: .08rem; }
  :where(.gm[data-ui="iso"]) .effect {
   position: relative; width: .5rem; height: .5rem; display: grid; place-items: center;
@@ -1078,7 +1078,7 @@
  :where(.gm[data-ui="iso"]) .ff-float--miss { color: #ff9000; }
 @keyframes float-up { to { transform: translate(-50%, -.4rem); opacity: 0; } }
  :where(.gm[data-ui="iso"]) .ff-badge { position: absolute; left: 50%; bottom: .08rem; transform: translateX(-50%); font-family: var(--font-display); font-size: .1rem; letter-spacing: .3em; color: var(--text-dim); opacity: .5; pointer-events: none; }
- :where(.gm[data-ui="iso"]) .gm--combat .ff-badge { display: none; }
+ :where(.gm[data-ui="iso"]).gm--combat .ff-badge { display: none; }
 
 /* ---- small screens (1280×720 → root ≈ 66px) ------------------------------------------------------------------------ */
 @media (max-aspect-ratio: 16/10) {
@@ -1092,8 +1092,8 @@
 
 /* enemy preview pen view (research 09 §2): the bond strip and the effects column step aside for the pen */
  :where(.gm[data-ui="iso"]) .gm__bonds, :where(.gm[data-ui="iso"]) .gm__effects { transition: opacity var(--t-med) var(--ease-out); }
- :where(.gm[data-ui="iso"]) .gm.is-pen .gm__bonds, :where(.gm[data-ui="iso"]) .gm.is-pen .gm__effects { opacity: 0; pointer-events: none; }
- :where(.gm[data-ui="iso"]) .gm.is-pen .gm__bonds > *, :where(.gm[data-ui="iso"]) .gm.is-pen .gm__effects > *, :where(.gm[data-ui="iso"]) .gm.is-pen .gm__bonds .bslot, :where(.gm[data-ui="iso"]) .gm.is-pen .gm__bonds .bstrip__more { pointer-events: none; }
+ :where(.gm[data-ui="iso"]).is-pen .gm__bonds, :where(.gm[data-ui="iso"]).is-pen .gm__effects { opacity: 0; pointer-events: none; }
+ :where(.gm[data-ui="iso"]).is-pen .gm__bonds > *, :where(.gm[data-ui="iso"]).is-pen .gm__effects > *, :where(.gm[data-ui="iso"]).is-pen .gm__bonds .bslot, :where(.gm[data-ui="iso"]).is-pen .gm__bonds .bstrip__more { pointer-events: none; }
 
 /* solo pause overlay (screens/game.js PausedOverlay; m.public.paused): the field dims under an official matte plate */
  :where(.gm[data-ui="iso"]) .pauseov {
@@ -1167,7 +1167,7 @@
  :where(.gm[data-ui="iso"]) .pkany-modal__empty { grid-column: 1 / -1; text-align: center; color: var(--text-lo); font-size: calc(.14 * var(--t)); padding: .3rem 0; }
  :where(.gm[data-ui="iso"]) .pkany-modal__foot { display: flex; justify-content: flex-end; gap: .12rem; padding: .12rem .16rem; border-top: 1px solid var(--line-2); }
 
- :where(.gm[data-ui="iso"]) .damage-panel { position:absolute; right:max(.24rem,env(safe-area-inset-right)); bottom:calc(.3rem + max(.56rem,34px)); z-index:150; width:min(5.2rem,calc(100vw - 24px)); max-height:70vh; padding:max(.12rem,10px); background:rgba(9,19,16,.97); color:var(--text-hi); border:1px solid var(--mint-500); font-size:max(calc(.14 * var(--t)),11px); pointer-events:auto; }
+ :where(.gm[data-ui="iso"]) .damage-panel { position:absolute; right:max(.24rem,env(safe-area-inset-right)); bottom:calc(.3rem + max(.56rem,32px,calc(34px * var(--sp-ui, 1)))); z-index:150; width:min(5.2rem,calc(100vw - 24px)); max-height:70vh; padding:max(.12rem,calc(10px * var(--sp-ui, 1))); background:rgba(9,19,16,.97); color:var(--text-hi); border:1px solid var(--mint-500); font-size:max(calc(.14 * var(--t)),11px); pointer-events:auto; }
  :where(.gm[data-ui="iso"]) .damage-panel header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
  :where(.gm[data-ui="iso"]) .damage-panel header button { min-width:32px; min-height:32px; color:inherit; background:transparent; border:1px solid var(--line-2); cursor:pointer; }
  :where(.gm[data-ui="iso"]) .damage-panel p { font-size:max(calc(.11 * var(--t)),10px); line-height:1.5; color:var(--text-lo); margin:8px 0; }
@@ -1176,27 +1176,27 @@
  :where(.gm[data-ui="iso"]) .damage-panel th, :where(.gm[data-ui="iso"]) .damage-panel td { padding:7px 5px; text-align:right; border-bottom:1px solid var(--line-2); white-space:nowrap; }
  :where(.gm[data-ui="iso"]) .damage-panel th:first-child, :where(.gm[data-ui="iso"]) .damage-panel td:first-child { text-align:left; }
  :where(.gm[data-ui="iso"]) .damage-panel footer { padding-top:8px; font-size:max(calc(.11 * var(--t)),10px); color:var(--mint-400); }
- :where(.gm[data-ui="iso"]) .gm__gear.gm__damage { width:auto; min-width:max(.56rem,34px); padding:0 max(.08rem,6px); font-size:max(.12rem,10px); }
+ :where(.gm[data-ui="iso"]) .gm__gear.gm__damage { width:auto; min-width:max(.56rem,32px,calc(34px * var(--sp-ui, 1))); padding:0 max(.08rem,calc(6px * var(--sp-ui, 1))); font-size:max(.12rem,10px); }
 
 /* Visible tool names and compact damage report, 2026-10-12. */
- :where(.gm[data-ui="iso"]) .gm__corner .gm__gear { display:flex; align-items:center; justify-content:center; gap:6px; width:auto; min-width:34px; min-height:34px; padding:0 max(.1rem,7px); color:var(--text-hi); border-color:var(--mint-700); font-size:max(.14rem,11px); }
+ :where(.gm[data-ui="iso"]) .gm__corner .gm__gear { display:flex; align-items:center; justify-content:center; gap:6px; width:auto; min-width:34px; min-height:34px; padding:0 max(.1rem,calc(7px * var(--sp-ui, 1))); color:var(--text-hi); border-color:var(--mint-700); font-size:max(.14rem,11px); }
  :where(.gm[data-ui="iso"]) .gm__tool-label { white-space:nowrap; font-weight:700; }
  :where(.gm[data-ui="iso"]) .gm__corner .ewheel__label { display:inline !important; font-size:max(.14rem,11px); }
- :where(.gm[data-ui="iso"]) .damage-panel { left:max(.24rem,env(safe-area-inset-left)); right:auto; width:min(3.8rem,calc(100vw - 24px)); bottom:calc(.3rem + max(.56rem,34px)); }
+ :where(.gm[data-ui="iso"]) .damage-panel { left:max(.24rem,env(safe-area-inset-left)); right:auto; width:min(3.8rem,calc(100vw - 24px)); bottom:calc(.3rem + max(.56rem,32px,calc(34px * var(--sp-ui, 1)))); }
  :where(.gm[data-ui="iso"]) .damage-panel__tabs { display:flex; gap:4px; margin:10px 0; }
  :where(.gm[data-ui="iso"]) .damage-panel__tabs button { flex:1; padding:6px; color:var(--text-lo); background:transparent; border:1px solid var(--line-2); }
  :where(.gm[data-ui="iso"]) .damage-panel__tabs .is-on { color:var(--mint-400); border-color:var(--mint-500); }
  :where(.gm[data-ui="iso"]) .damage-panel__total { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
- :where(.gm[data-ui="iso"]) .damage-panel__total b { display:block; font-size:max(.3rem,24px); font-variant-numeric:tabular-nums; }
+ :where(.gm[data-ui="iso"]) .damage-panel__total b { display:block; font-size:max(calc(.3 * var(--t)),24px); font-variant-numeric:tabular-nums; }
  :where(.gm[data-ui="iso"]) .damage-panel__total small { text-align:right; color:var(--text-lo); }
  :where(.gm[data-ui="iso"]) .damage-panel__row { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:6px; padding:7px 0; border-top:1px solid var(--line-2); }
  :where(.gm[data-ui="iso"]) .damage-panel__row em { color:var(--gold); font-style:normal; }
  :where(.gm[data-ui="iso"]) .damage-panel__row > span { text-align:right; font-variant-numeric:tabular-nums; }
- :where(.gm[data-ui="iso"]) .damage-panel__row small { display:block; color:var(--text-lo); margin-top:4px; font-size:max(.1rem,10px); }
+ :where(.gm[data-ui="iso"]) .damage-panel__row small { display:block; color:var(--text-lo); margin-top:4px; font-size:max(calc(.1 * var(--t)),10px); }
  :where(.gm[data-ui="iso"]) .damage-panel__bar { height:4px; background:var(--line-2); margin-top:6px; }
  :where(.gm[data-ui="iso"]) .damage-panel__bar i { display:block; height:100%; background:var(--mint-400); }
  :where(.gm[data-ui="iso"]) .scard__stock { display:block; color:var(--mint-400); font-size:max(.1rem,10px); line-height:1.3; }
- :where(.gm[data-ui="iso"]) .room-damage-ranking { position:absolute; top:26%; right:max(.9rem,48px); width:min(2.6rem,210px); padding:8px; border:1px solid var(--mint-700); background:rgba(8,18,15,.84); font-size:max(.12rem,10px); pointer-events:none; }
+ :where(.gm[data-ui="iso"]) .room-damage-ranking { position:absolute; top:26%; right:max(.9rem,calc(48px * var(--sp-ui, 1))); width:min(2.6rem,210px); padding:8px; border:1px solid var(--mint-700); background:rgba(8,18,15,.84); font-size:max(calc(.12 * var(--t)),10px); pointer-events:none; }
  :where(.gm[data-ui="iso"]) .room-damage-ranking small { display:block; color:var(--text-lo); margin:5px 0; }
  :where(.gm[data-ui="iso"]) .room-damage-ranking > div { display:flex; gap:6px; align-items:center; padding:4px 0; }
  :where(.gm[data-ui="iso"]) .room-damage-ranking em { font-style:normal; color:var(--gold); }
@@ -1205,15 +1205,15 @@
  :where(.gm[data-ui="iso"]) .room-damage-ranking footer { border-top:1px solid var(--line-2); margin-top:4px; padding-top:5px; color:var(--mint-400); }
 @media (max-height:500px), (max-width:900px) {  :where(.gm[data-ui="iso"]) .gm__corner { gap:4px; max-width:calc(100% - 16px); }  :where(.gm[data-ui="iso"]) .gm__corner .gm__gear { gap:4px; padding:0 5px; }  :where(.gm[data-ui="iso"]) .gm__corner .gm__gear .icon { width:16px; height:16px; }  :where(.gm[data-ui="iso"]) .damage-panel__scroll { max-height:35vh; }  :where(.gm[data-ui="iso"]) .room-damage-ranking { width:160px; }}
 
- :where(.gm[data-ui="iso"]) .damage-panel { display:flex; flex-direction:column; box-sizing:border-box; max-height:min(70vh,calc(100vh - .3rem - max(.56rem,34px) - 16px)); }
+ :where(.gm[data-ui="iso"]) .damage-panel { display:flex; flex-direction:column; box-sizing:border-box; max-height:min(70vh,calc(100vh - .3rem - max(.56rem,32px,calc(34px * var(--sp-ui, 1))) - 16px)); }
  :where(.gm[data-ui="iso"]) .damage-panel > header, :where(.gm[data-ui="iso"]) .damage-panel__tabs, :where(.gm[data-ui="iso"]) .damage-panel__total, :where(.gm[data-ui="iso"]) .damage-panel > footer { flex-shrink:0; }
  :where(.gm[data-ui="iso"]) .damage-panel__scroll { flex:1; min-height:0; }
 
 /* Compact toolbar, collapsible ranking, 2026-10-12b. */
- :where(.gm[data-ui="iso"]) .gm__corner { gap:max(.06rem,5px); }
+ :where(.gm[data-ui="iso"]) .gm__corner { gap:max(.06rem,calc(5px * var(--sp-ui, 1))); }
  :where(.gm[data-ui="iso"]) .gm__corner .gm__gear, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn {
   position:relative; display:flex; align-items:center; justify-content:center; gap:5px;
-  height:max(.46rem,30px); min-height:0; min-width:max(.46rem,30px); padding:0 max(.12rem,9px) 0 max(.1rem,7px);
+  height:max(.46rem,30px); min-height:0; min-width:max(.46rem,30px); padding:0 max(.12rem,calc(9px * var(--sp-ui, 1))) 0 max(.1rem,calc(7px * var(--sp-ui, 1)));
   color:#dcefe8; font-size:max(.13rem,11px); font-weight:600; letter-spacing:.08em;
   background:linear-gradient(180deg,rgba(34,46,41,.94),rgba(11,16,14,.94));
   border:1px solid rgba(78,216,175,.34); border-radius:4px;
@@ -1234,14 +1234,14 @@
 }
 
  :where(.gm[data-ui="iso"]) .rdr {
-  position:absolute; top:24%; right:max(.9rem,48px); z-index:2; box-sizing:border-box; width:min(2.9rem,236px);
-  padding:max(.1rem,9px) max(.12rem,10px) max(.08rem,7px); color:var(--text-hi); font-size:max(.12rem,11px);
+  position:absolute; top:24%; right:max(.9rem,calc(48px * var(--sp-ui, 1))); z-index:2; box-sizing:border-box; width:min(2.9rem,236px);
+  padding:max(.1rem,calc(9px * var(--sp-ui, 1))) max(.12rem,calc(10px * var(--sp-ui, 1))) max(.08rem,calc(7px * var(--sp-ui, 1))); color:var(--text-hi); font-size:max(calc(.12 * var(--t)),11px);
   background:linear-gradient(180deg,rgba(14,28,23,.74),rgba(7,14,12,.8)); border:1px solid rgba(78,216,175,.45);
   -webkit-backdrop-filter:blur(8px) saturate(1.2); backdrop-filter:blur(8px) saturate(1.2);
   box-shadow:0 8px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); pointer-events:none;
 }
  :where(.gm[data-ui="iso"]) .rdr > header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
- :where(.gm[data-ui="iso"]) .rdr > header strong { min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:max(.1rem,9px); font-weight:600; letter-spacing:.16em; color:var(--text-lo); white-space:nowrap; }
+ :where(.gm[data-ui="iso"]) .rdr > header strong { min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:max(calc(.1 * var(--t)),9px); font-weight:600; letter-spacing:.16em; color:var(--text-lo); white-space:nowrap; }
  :where(.gm[data-ui="iso"]) .rdr__min {
   position:relative; flex:none; width:22px; height:22px; padding:0; display:grid; place-items:center; pointer-events:auto; cursor:pointer;
   color:var(--text-md); font-size:15px; line-height:1; background:transparent; border:1px solid var(--line-2);
@@ -1250,10 +1250,10 @@
  :where(.gm[data-ui="iso"]) .rdr__min::after { content:''; position:absolute; inset:-8px; }
  :where(.gm[data-ui="iso"]) .rdr__min:hover { color:var(--mint-400); border-color:var(--mint-500); }
  :where(.gm[data-ui="iso"]) .rdr__total { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; margin:8px 0 6px; }
- :where(.gm[data-ui="iso"]) .rdr__total div small { display:block; color:var(--text-lo); font-size:max(.1rem,9px); }
- :where(.gm[data-ui="iso"]) .rdr__total b { display:block; margin-top:2px; font-size:max(.24rem,20px); font-weight:700; line-height:1.05; font-variant-numeric:tabular-nums; }
- :where(.gm[data-ui="iso"]) .rdr__total > small { text-align:right; color:var(--text-lo); font-size:max(.09rem,9px); line-height:1.45; }
- :where(.gm[data-ui="iso"]) .rdr__cols { display:flex; justify-content:space-between; padding-bottom:4px; border-bottom:1px solid var(--line-2); color:var(--text-lo); font-size:max(.09rem,9px); }
+ :where(.gm[data-ui="iso"]) .rdr__total div small { display:block; color:var(--text-lo); font-size:max(calc(.1 * var(--t)),9px); }
+ :where(.gm[data-ui="iso"]) .rdr__total b { display:block; margin-top:2px; font-size:max(calc(.24 * var(--t)),20px); font-weight:700; line-height:1.05; font-variant-numeric:tabular-nums; }
+ :where(.gm[data-ui="iso"]) .rdr__total > small { text-align:right; color:var(--text-lo); font-size:max(calc(.09 * var(--t)),9px); line-height:1.45; }
+ :where(.gm[data-ui="iso"]) .rdr__cols { display:flex; justify-content:space-between; padding-bottom:4px; border-bottom:1px solid var(--line-2); color:var(--text-lo); font-size:max(calc(.09 * var(--t)),9px); }
  :where(.gm[data-ui="iso"]) .rdr ol { list-style:none; margin:0; padding:0; }
  :where(.gm[data-ui="iso"]) .rdr li { display:flex; align-items:center; gap:7px; padding:6px 0; border-bottom:1px solid rgba(62,75,69,.55); }
  :where(.gm[data-ui="iso"]) .rdr li > em { flex:none; width:12px; text-align:center; font-style:normal; font-weight:700; color:var(--text-md); font-variant-numeric:tabular-nums; }
@@ -1266,19 +1266,19 @@
  :where(.gm[data-ui="iso"]) .rdr li.is-first .rdr__bar i { background:linear-gradient(90deg,#d99b00,var(--gold)); }
  :where(.gm[data-ui="iso"]) .rdr__val { flex:none; text-align:right; }
  :where(.gm[data-ui="iso"]) .rdr__val b { display:block; font-weight:700; font-variant-numeric:tabular-nums; }
- :where(.gm[data-ui="iso"]) .rdr__val small { display:block; margin-top:2px; color:var(--text-lo); font-size:max(.09rem,9px); }
- :where(.gm[data-ui="iso"]) .rdr > footer { padding-top:6px; color:var(--text-lo); font-size:max(.09rem,9px); }
+ :where(.gm[data-ui="iso"]) .rdr__val small { display:block; margin-top:2px; color:var(--text-lo); font-size:max(calc(.09 * var(--t)),9px); }
+ :where(.gm[data-ui="iso"]) .rdr > footer { padding-top:6px; color:var(--text-lo); font-size:max(calc(.09 * var(--t)),9px); }
 
  :where(.gm[data-ui="iso"]) .damage-panel.dpx {
-  padding:max(.1rem,9px) max(.12rem,11px) max(.06rem,6px); font-size:max(.12rem,11px);
+  padding:max(.1rem,calc(9px * var(--sp-ui, 1))) max(.12rem,calc(11px * var(--sp-ui, 1))) max(.06rem,calc(6px * var(--sp-ui, 1))); font-size:max(calc(.12 * var(--t)),11px);
   background:linear-gradient(180deg,rgba(14,28,23,.74),rgba(7,14,12,.82)); border:1px solid rgba(78,216,175,.45);
   -webkit-backdrop-filter:blur(10px) saturate(1.2); backdrop-filter:blur(10px) saturate(1.2);
   box-shadow:0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
 }
  :where(.gm[data-ui="iso"]) .dpx > header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
- :where(.gm[data-ui="iso"]) .dpx > header strong { font-size:max(.1rem,9px); font-weight:600; letter-spacing:.18em; color:var(--text-lo); }
+ :where(.gm[data-ui="iso"]) .dpx > header strong { font-size:max(calc(.1 * var(--t)),9px); font-weight:600; letter-spacing:.18em; color:var(--text-lo); }
  :where(.gm[data-ui="iso"]) .dpx__acts { display:flex; gap:6px; }
- :where(.gm[data-ui="iso"]) .dpx > header .dpx__acts button { min-width:0; min-height:0; height:24px; cursor:pointer; font-size:max(.11rem,11px); }
+ :where(.gm[data-ui="iso"]) .dpx > header .dpx__acts button { min-width:0; min-height:0; height:24px; cursor:pointer; font-size:max(calc(.11 * var(--t)),11px); }
  :where(.gm[data-ui="iso"]) .dpx > header .dpx__live { display:flex; align-items:center; gap:5px; padding:0 9px; color:var(--mint-400); background:rgba(78,216,175,.12); border:1px solid var(--mint-700); }
  :where(.gm[data-ui="iso"]) .dpx__live i { width:6px; height:6px; border-radius:50%; background:var(--mint-400); box-shadow:0 0 6px var(--mint-400); animation:dpx-pulse 1.6s ease-in-out infinite; }
  :where(.gm[data-ui="iso"]) .dpx > header .dpx__live.is-paused { color:var(--amber, #f6a329); background:rgba(246,163,41,.1); border-color:rgba(246,163,41,.55); }
@@ -1291,10 +1291,10 @@
  :where(.gm[data-ui="iso"]) .dpx__tabs button:hover { color:var(--text-hi); }
  :where(.gm[data-ui="iso"]) .dpx__tabs .is-on { color:var(--mint-400); background:rgba(78,216,175,.16); border-color:var(--mint-700); }
  :where(.gm[data-ui="iso"]) .dpx__total { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; margin-bottom:8px; flex-shrink:0; }
- :where(.gm[data-ui="iso"]) .dpx__total div small { display:block; color:var(--text-lo); font-size:max(.1rem,10px); }
- :where(.gm[data-ui="iso"]) .dpx__total b { display:block; margin-top:2px; font-size:max(.3rem,26px); font-weight:700; line-height:1.05; font-variant-numeric:tabular-nums; }
- :where(.gm[data-ui="iso"]) .dpx__total > small { text-align:right; color:var(--text-lo); font-size:max(.095rem,9px); line-height:1.5; }
- :where(.gm[data-ui="iso"]) .dpx__cols { display:flex; justify-content:space-between; padding-bottom:5px; border-bottom:1px solid var(--line-2); color:var(--text-lo); font-size:max(.09rem,9px); flex-shrink:0; }
+ :where(.gm[data-ui="iso"]) .dpx__total div small { display:block; color:var(--text-lo); font-size:max(calc(.1 * var(--t)),10px); }
+ :where(.gm[data-ui="iso"]) .dpx__total b { display:block; margin-top:2px; font-size:max(calc(.3 * var(--t)),26px); font-weight:700; line-height:1.05; font-variant-numeric:tabular-nums; }
+ :where(.gm[data-ui="iso"]) .dpx__total > small { text-align:right; color:var(--text-lo); font-size:max(calc(.095 * var(--t)),9px); line-height:1.5; }
+ :where(.gm[data-ui="iso"]) .dpx__cols { display:flex; justify-content:space-between; padding-bottom:5px; border-bottom:1px solid var(--line-2); color:var(--text-lo); font-size:max(calc(.09 * var(--t)),9px); flex-shrink:0; }
  :where(.gm[data-ui="iso"]) .dpx__row { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid rgba(62,75,69,.55); }
  :where(.gm[data-ui="iso"]) .dpx__row > em { flex:none; width:12px; text-align:center; font-style:normal; font-weight:700; color:var(--text-md); font-variant-numeric:tabular-nums; }
  :where(.gm[data-ui="iso"]) .dpx__row.is-first > em { color:var(--gold); }
@@ -1306,9 +1306,9 @@
  :where(.gm[data-ui="iso"]) .dpx__row.is-first .dpx__bar i { background:linear-gradient(90deg,#d99b00,var(--gold)); }
  :where(.gm[data-ui="iso"]) .dpx__val { flex:none; text-align:right; }
  :where(.gm[data-ui="iso"]) .dpx__val b { display:block; font-weight:700; font-variant-numeric:tabular-nums; }
- :where(.gm[data-ui="iso"]) .dpx__val small { display:block; margin-top:3px; color:var(--text-lo); font-size:max(.09rem,9px); white-space:nowrap; }
+ :where(.gm[data-ui="iso"]) .dpx__val small { display:block; margin-top:3px; color:var(--text-lo); font-size:max(calc(.09 * var(--t)),9px); white-space:nowrap; }
  :where(.gm[data-ui="iso"]) .dpx .dpx__empty { margin:12px 0; }
- :where(.gm[data-ui="iso"]) .dpx__note { flex-shrink:0; padding-top:6px; color:var(--text-lo); font-size:max(.095rem,9px); }
+ :where(.gm[data-ui="iso"]) .dpx__note { flex-shrink:0; padding-top:6px; color:var(--text-lo); font-size:max(calc(.095 * var(--t)),9px); }
  :where(.gm[data-ui="iso"]) .dpx__note summary { list-style:none; cursor:pointer; user-select:none; }
  :where(.gm[data-ui="iso"]) .dpx__note summary::-webkit-details-marker { display:none; }
  :where(.gm[data-ui="iso"]) .dpx__note summary::before { content:'\25B8'; display:inline-block; margin-right:5px; transition:transform var(--t-fast); }
@@ -1319,7 +1319,7 @@
  :where(.gm[data-ui="iso"]) :is(.sp-touch, .sp-coarse) .shopbar .scard__stock { font-size:max(.075rem,6px); }
 
  :where(.gm[data-ui="iso"]) .room-damage-tab {
-  position:absolute; top:26%; right:max(.9rem,48px); z-index:2; pointer-events:auto; cursor:pointer;
+  position:absolute; top:26%; right:max(.9rem,calc(48px * var(--sp-ui, 1))); z-index:2; pointer-events:auto; cursor:pointer;
   display:flex; flex-direction:column; align-items:center; gap:4px; width:26px; padding:9px 0 8px;
   color:var(--mint-400); background:linear-gradient(180deg,rgba(26,38,33,.94),rgba(9,14,12,.94));
   border:1px solid rgba(78,216,175,.4); border-right:2px solid var(--mint-400); border-radius:6px 0 0 6px;
@@ -1331,10 +1331,14 @@
  :where(.gm[data-ui="iso"]) .room-damage-tab i { font-style:normal; font-size:14px; line-height:1; }
  :where(.gm[data-ui="iso"]) .room-damage-tab span { writing-mode:vertical-rl; letter-spacing:.25em; font-size:11px; font-weight:600; color:#dcefe8; }
 
-/* Bond strip centred under the top bar's centre (round / 休息一下 capsule). Symmetric side margins keep it clear of the
-   player list on the left and the countdown / ready column on the right; only the discs take the pointer. */
- :where(.gm[data-ui="iso"]) .gm .gm__bonds { left:2.4rem; right:2.4rem; justify-content:center; }
- :where(.gm[data-ui="iso"]) .gm .gm__bonds .bstrip { justify-content:center; max-width:100%; }
+/* Bond strip strictly centred under the top bar's centre (round / 休息一下 capsule) in every theme and version.
+   ★ 2026-12-07 (owner): `left/right: 2.4rem` looked symmetric but the base `max-width: min(62vw, 46rem)` caps the width
+   while `left` stays put, so a many-bond strip sat at the left edge of that box (measured [87,76,736,65] at 1187 px,
+   centre 455 vs the screen's 593.5). The strip is now placed by the base's own `left: 50%` + `translateX(-50%)` — the
+   shift is the element's own width, so a capped width stays centred, and the box keeps `max-width` from the base rule.
+   Only the discs take the pointer (.gm__bonds .bslot .bond__disc). */
+ :where(.gm[data-ui="iso"]) .gm__bonds { left:50%; right:auto; translate:none; transform:translateX(-50%); justify-content:center; }
+ :where(.gm[data-ui="iso"]) .gm__bonds .bstrip { justify-content:center; max-width:100%; }
 
 @media (max-height:500px), (max-width:900px) {
    :where(.gm[data-ui="iso"]) .gm__corner .gm__gear, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn { height:28px; min-width:28px; gap:4px; padding:0 7px 0 6px; font-size:11px; }
@@ -1374,32 +1378,34 @@
 /* Teammate build details and account avatar alignment, 2026-10-12. */
  :where(.gm[data-ui="iso"]) .team {
   width: clamp(190px, 3.4rem, 310px);
-  gap: max(.08rem, 3px);
+  gap: max(.08rem, calc(3px * var(--sp-ui, 1)));
 }
- :where(.gm[data-ui="iso"]) .team__row { align-items: center; gap: max(.08rem, 4px); }
+ :where(.gm[data-ui="iso"]) .team__row { align-items: center; gap: max(.08rem, calc(4px * var(--sp-ui, 1))); }
  :where(.gm[data-ui="iso"]) .team__btn { flex: none; align-self: center; }
  :where(.gm[data-ui="iso"]) .team__btn .pavatar { --pa: max(.66rem, 32px); }
  :where(.gm[data-ui="iso"]) .team__info {
-  flex: 1; min-width: 0; gap: max(.02rem, 1px);
-  padding: 2px max(.08rem, 4px) 2px 2px;
+  flex: 1; min-width: 0; gap: max(.02rem, calc(1px * var(--sp-ui, 1)));
+  padding: 2px max(.08rem, calc(4px * var(--sp-ui, 1))) 2px 2px;
   background: linear-gradient(90deg, rgba(8,11,10,.88), rgba(8,11,10,.6) 75%, transparent);
 }
  :where(.gm[data-ui="iso"]) .team__heading { display: flex; align-items: center; gap: 4px; min-width: 0; }
  :where(.gm[data-ui="iso"]) .team__heading .team__name {
-  flex: 0 1 auto; min-width: 0; max-width: none;
-  font-size: max(.15rem, 9px); line-height: 1.2; font-weight: 700;
+  display: flex; align-items: center; gap: 4px;
+  flex: 1 1 0; min-width: 0; max-width: none;
+  min-height: 1.5em;
+  font-size: max(.15rem, 11px); line-height: 1.5; font-weight: 700;
 }
  :where(.gm[data-ui="iso"]) .team__heading .sp-owner-name { font-weight: 800; text-shadow: none; }
  :where(.gm[data-ui="iso"]) .team__heading .sp-owner-badge {
   flex: none; align-self: center; margin: 0; padding: 0 3px;
   font-size: max(.09rem, 7px); line-height: 1.3; width: auto;
 }
- :where(.gm[data-ui="iso"]) .team__line { gap: max(.06rem, 3px); min-height: max(.22rem, 12px); }
+ :where(.gm[data-ui="iso"]) .team__line { gap: max(.06rem, calc(3px * var(--sp-ui, 1))); min-height: max(.22rem, 12px); }
  :where(.gm[data-ui="iso"]) .team__line .lp--sm { font-size: max(.19rem, 9px); }
  :where(.gm[data-ui="iso"]) .team__line .acct-tag { flex: none; margin: 0; font-size: max(.09rem, 7px); line-height: 1; }
  :where(.gm[data-ui="iso"]) .team__line .team__status { width: max(.21rem, 10px); height: max(.21rem, 10px); }
  :where(.gm[data-ui="iso"]) .team__line .team__status .icon { width: 80%; height: 80%; }
- :where(.gm[data-ui="iso"]) .team__build-bonds { display: flex; align-items: center; gap: max(.08rem, 4px); min-width: 0; }
+ :where(.gm[data-ui="iso"]) .team__build-bonds { display: flex; align-items: center; gap: max(.08rem, calc(4px * var(--sp-ui, 1))); min-width: 0; }
  :where(.gm[data-ui="iso"]) .team__build-bond {
   flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 2px;
   color: var(--mint-400); font-size: max(.11rem, 7.5px); line-height: 1.25;
@@ -1781,7 +1787,7 @@
  :where(.gm[data-ui="iso"]) .team__scroll-hint { position: sticky; top: -.08rem; z-index: 3; flex: none; padding: 3px 5px; background: rgba(9,25,20,.94); color: #8ce6c7; font-size: max(.12rem, 9px); line-height: 1.4; }
  :where(.gm[data-ui="iso"]) .team.team--scroll .team__bubble { left: auto; right: .04rem; top: .05rem; transform: none; max-width: calc(100% - .7rem); z-index: 4; }
 @media (orientation: landscape) and (max-height: 600px) {
-   :where(.gm[data-ui="iso"]) :is(.sp-touch, .sp-coarse) .gm__hud > .team.team--scroll { max-height: max(64px, calc(100% - 1.95rem - 120px - var(--sa-b, 0px))); }}
+   :where(.gm[data-ui="iso"]) :is(.sp-touch, .sp-coarse) .gm__hud > .team.team--scroll { max-height: max(calc(64px * var(--sp-ui, 1)), calc(100% - 1.95rem - 120px * var(--sp-ui, 1) - var(--sa-b, 0px))); }}
 
 /* 对局录制 button in the corner tools (screens/game.js RecordButton, js/demo/recorder.js) */
  :where(.gm[data-ui="iso"]) .gm__recdot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #6b7471; }
@@ -1831,7 +1837,7 @@
   pointer-events: auto; justify-content: flex-start; touch-action: pan-x; scrollbar-width: none; overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none; }
  :where(.gm[data-ui="iso"]) .gm__bonds .bstrip-scroll .bstrip::-webkit-scrollbar { display: none; }
  :where(.gm[data-ui="iso"]) .bstrip-scroll .bslot { flex: none; }
- :where(.gm[data-ui="iso"]) .gm.is-pen .gm__bonds .bstrip-scroll *, :where(.gm[data-ui="iso"]) .gm.has-sp .gm__bonds .bstrip-scroll * { pointer-events: none; }
+ :where(.gm[data-ui="iso"]).is-pen .gm__bonds .bstrip-scroll *, :where(.gm[data-ui="iso"]).has-sp .gm__bonds .bstrip-scroll * { pointer-events: none; }
 
  :where(.gm[data-ui="iso"]) .gm__bond-list > .tt-anchor { display: block; max-width: 100%; }
 
@@ -1864,30 +1870,30 @@
  :where(.gm[data-ui="iso"]) .bstrip-dock__toggle:hover { color:#d0ffed; }
  :where(.gm[data-ui="iso"]) .bstrip-dock__toggle:hover::before { background:#1e4437; }
  :where(.gm[data-ui="iso"]) .bstrip-dock__toggle:focus-visible { outline:2px solid #83ffcf; outline-offset:2px; }
- :where(.gm[data-ui="iso"]) .gm.is-pen .gm__bonds .bstrip-dock__toggle, :where(.gm[data-ui="iso"]) .gm.has-sp .gm__bonds .bstrip-dock__toggle { pointer-events:none; visibility:hidden; }
+ :where(.gm[data-ui="iso"]).is-pen .gm__bonds .bstrip-dock__toggle, :where(.gm[data-ui="iso"]).has-sp .gm__bonds .bstrip-dock__toggle { pointer-events:none; visibility:hidden; }
 @media (prefers-reduced-motion: reduce) {
    :where(.gm[data-ui="iso"]) .bstrip-dock__panel, :where(.gm[data-ui="iso"]) .bstrip-dock.is-folded .bstrip-dock__panel, :where(.gm[data-ui="iso"]) .gm__bonds .bstrip-dock__toggle, :where(.gm[data-ui="iso"]) .bstrip-dock__triangle, :where(.gm[data-ui="iso"]) .bstrip-dock__label, :where(.gm[data-ui="iso"]) .bstrip-dock__toggle::before { transition:none; }}
 
 /* DAMAGE REPORT on a phone (2026-11-04): the panel was min(3.8rem, …) = 152 px at the 40 px root, so the 26 px total
    left its caption one glyph wide — it ran down the panel as a column and pushed the operator list out of view.
    The panel keeps at least 232 px, and the caption stays on one line (it moves under the total when they do not fit). */
- :where(.gm[data-ui="iso"]) .damage-panel.dpx { width: min(max(3.8rem, 232px), calc(100vw - 24px)); }
+ :where(.gm[data-ui="iso"]) .damage-panel.dpx { width: min(max(3.8rem, 32px, calc(232px * var(--sp-ui, 1))), calc(100vw - 24px)); }
  :where(.gm[data-ui="iso"]) .dpx__total { flex-wrap: wrap; row-gap: 2px; }
  :where(.gm[data-ui="iso"]) .dpx__total > div { min-width: 0; }
  :where(.gm[data-ui="iso"]) .dpx__total > small { margin-left: auto; white-space: nowrap; }
 
 /* 2026-11-12: strategy above freeze, beside capacity; the paired controls scale together. */
- :where(.gm[data-ui="iso"]) html[data-ui-theme="initial"] .shopbar__status {
+html[data-ui-theme="initial"] :where(.gm[data-ui="iso"]) .shopbar__status {
   grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: .12rem;
 }
- :where(.gm[data-ui="iso"]) html[data-ui-theme="initial"] .shopbar__status .bskill-entry { flex: none; height: .36rem; }
- :where(.gm[data-ui="iso"]) html[data-ui-theme="initial"] .shopbar__action-pair {
+html[data-ui-theme="initial"] :where(.gm[data-ui="iso"]) .shopbar__status .bskill-entry { flex: none; height: .36rem; }
+html[data-ui-theme="initial"] :where(.gm[data-ui="iso"]) .shopbar__action-pair {
   grid-column: 1 / -1; justify-self: end; display: flex; align-items: center; gap: .12rem;
   scale: .85; transform-origin: right bottom;
 }
- :where(.gm[data-ui="iso"]) html[data-ui-theme="initial"] .shopbar__action-pair > button { pointer-events: auto; }
+html[data-ui-theme="initial"] :where(.gm[data-ui="iso"]) .shopbar__action-pair > button { pointer-events: auto; }
 
 /* The spectator has no shop. Keep the tools and watch status below the board. */
- :where(.gm[data-ui="iso"]) .gm:not(.is-collapsed):has(.gm__dead--spectator) .gm__corner { bottom: .24rem; }
+ :where(.gm[data-ui="iso"]):not(.is-collapsed):has(.gm__dead--spectator) .gm__corner { bottom: .24rem; }
  :where(.gm[data-ui="iso"]) .gm__hud .gm__dead--spectator { bottom: .4rem; }
- :where(.gm[data-ui="iso"]) .gm__hud:has(.gm__watching) .gm__dead--spectator { bottom: calc(.4rem + max(.48rem, 26px) + 4px); }
+ :where(.gm[data-ui="iso"]) .gm__hud:has(.gm__watching) .gm__dead--spectator { bottom: calc(.4rem + max(.48rem, calc(26px * var(--sp-ui, 1))) + 4px); }

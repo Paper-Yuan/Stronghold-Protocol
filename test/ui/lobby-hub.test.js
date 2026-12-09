@@ -21,7 +21,7 @@ globalThis.fetch = async (url) => {
 };
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
-const { HubEntry, ProtocolSelect, AllianceSelect, normalizeCode, codeArg, difficultyInfo, INFINITE_OPTION } = await import('../../public/js/screens/lobby.js');
+const { HubEntry, ProtocolSelect, AllianceSelect, normalizeCode, codeArg, difficultyInfo, INFINITE_OPTION } = await import('../../public/js/screens/lobby-classic.js');
 const { Modal, TextField } = await import('../../public/js/ui/components.js');
 const { ReplayWait, BondAchievement } = await import('../../public/js/screens/stats.js');
 const { DIFFICULTIES } = await import('../../shared/constants.js');
@@ -215,7 +215,7 @@ test('选择同盟方式: a recent key fills the field (it never joins by itself
   assert.ok(textOf(ally({})).includes('向同伴索取'), 'no recent key: the hint');
 });
 
-const lobbySrc = readFileSync(path.join(ROOT, 'public/js/screens/lobby.js'), 'utf8');
+const lobbySrc = readFileSync(path.join(ROOT, 'public/js/screens/lobby-classic.js'), 'utf8');
 // 本机账号（头像 + 名片）是**浏览器本地**的一套（ui/accounts.js: LOCAL_ACCOUNT = true，全部存 localStorage），
 // 不是这条守卫要拦的「服务端账号」；下面同时断言两者，防止有人把它换成真的账号服务。
 const accountsSrc = readFileSync(path.join(ROOT, 'public/js/ui/accounts.js'), 'utf8');
@@ -418,7 +418,7 @@ function mediaBlock(query) {
 }
 
 test('选择模拟协议 above 520 px tall (§35.18 leftover: the label cut, the cards under the button at 大 / 特大): the label wraps and stops at .46rem, the cards fit by levels', async () => {
-  const { pickCardFit, CARD_FIT_LEVELS } = await import('../../public/js/screens/lobby.js');
+  const { pickCardFit, CARD_FIT_LEVELS } = await import('../../public/js/screens/lobby-classic.js');
   // the first level whose cards do not spill; the last when none fits (the list then scrolls)
   assert.deepEqual(CARD_FIT_LEVELS, ['full', 'brief', 'names']);
   const tried = [];

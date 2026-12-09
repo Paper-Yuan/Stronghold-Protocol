@@ -259,7 +259,7 @@ export function BondDisc({
           : html`<span class="bond__glyph">${glyph}</span>`}
       </span>
       ${stack != null ? html`<span class="bond__count">${stack}${temporaryLayers > 0
-    ? html`<b style="color:#ff9d45" title="临时层数">+${temporaryLayers}</b>` : null}</span>` : null}
+    ? html`<b style="color:#ff9d45" title=${t('临时层数')}>+${temporaryLayers}</b>` : null}</span>` : null}
       ${disabled ? html`<span class="bond__ban" aria-label=${t('禁用')}><${Icon} name="close" /></span>` : null}
     </span>
     ${showName && name ? html`<span class="bond__name">${name}</span>` : null}

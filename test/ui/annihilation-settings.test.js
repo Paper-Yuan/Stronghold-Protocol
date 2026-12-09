@@ -194,7 +194,8 @@ test('矮屏与减动效: ≤520 高列表自己滚、开关 28px；开关的过
   assert.match(LOBBY_CSS, /\.annmods__sw \{[^}]*min-height: max\(\.4rem, 32px\);/);
   assert.match(LOBBY_CSS, /\.annmods__save \{[^}]*min-height: max\(\.44rem, 32px, calc\(44px \* var\(--sp-ui, 1\)\)\);/);
   // 开关的过渡只有 --t-fast 的两条，没有动画；面板本身没有 @keyframes
-  const block = LOBBY_CSS.slice(LOBBY_CSS.indexOf('.annmods__body'));
+  const annAt = LOBBY_CSS.indexOf('.annmods__body');
+  const block = LOBBY_CSS.slice(annAt, LOBBY_CSS.indexOf('.ext__body', annAt));
   assert.match(block, /\.annmods__track \{[^}]*transition: background var\(--t-fast\), border-color var\(--t-fast\);/);
   assert.doesNotMatch(block, /animation:/, 'the panel has no animation of its own');
   // 减动效块点名滑块的过渡（位移在这一屏唯一的"动"）
