@@ -30,6 +30,8 @@ import { Sprite } from './gameComponents.js';
 import { uiUrl } from './assetUrls.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
+// 规程 closure 皮肤的三个弹窗替换件（UI 移植 B 阶段）：同 props、同位置（`.mpop`），只在 closure 主题下用。
+import { ClosureRoundPopup, ClosurePhasePopup, ClosureBattleOverPopup, preloadClosureRoundArt } from './closureRound.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -234,13 +236,32 @@ function RoundsLeft({ n }) {
 }
 
 /**
+ * 规程 closure 皮肤（UI 移植 B 阶段）：`screens/game.js` 在 `.gm` 挂载时按双属性门控写一次
+ * （`data-season === 'act3autochess'` + `data-theme === 'ac_s_closur'`），`matchPopups.js` 的三个弹窗据此整块换成
+ * `closureRound.js` 的窗口版（`.crs`）。`initial` / 四个盟约版本保持下面的默认弹窗逐字节不变。
+ * **模块级单值**：一局之内主题不变（与 `.gm` 的 `data-theme` 一样局内冻结），所以不需要响应式。
+ */
+let closureSkin = false;
+export function setClosurePopups(on) { closureSkin = !!on; }
+/** closure 下连贴图也一起预载（默认弹窗的 `preloadPopupArt` 照旧）。 */
+export function preloadPopups(closure = closureSkin) {
+  preloadPopupArt();
+  if (closure) preloadClosureRoundArt();
+}
+
+/**
  * The round-start plate.
  * @param {{ round: number, gain?: number|null, left?: number|null, sub?: any, watching?: boolean, onDone?: Function }} props
  *   gain: the funds this round start paid (null = not known: the icon without a number)
  *   left: rounds before the final assault (roundsToBoss) — the red strip on top
  *   watching: an eliminated player or a spectator seat — no 获得 cell, `sub` (phaseBanner's 观战中) under the plate
  */
-export function RoundPopup({ round, gain = null, left = null, sub = null, watching = false, onDone }) {
+export function RoundPopup(props) {
+  // closure：同 props 的窗口版（hooks 数量一致，在两支里各自跑满）
+  if (closureSkin) return html`<${ClosureRoundPopup} ...${props} />`;
+  return html`<${DefaultRoundPopup} ...${props} />`;
+}
+function DefaultRoundPopup({ round, gain = null, left = null, sub = null, watching = false, onDone }) {
   const leaving = useTimedLeave(ROUND_POPUP_MS, onDone, ROUND_LEAVE_MS);
   const n = !watching && Number.isFinite(gain) && gain > 0 ? Math.trunc(gain) : null;
   const fm = frameMask();
@@ -275,7 +296,12 @@ export function RoundPopup({ round, gain = null, left = null, sub = null, watchi
  * A phase plate: the robot or the 联防 faces, title (+ optional line), chevrons sweeping through on the right.
  * @param {{ tone?: 'mint'|'orange'|'red'|'gold', faces?: boolean, title: any, sub?: any, chev?: boolean, duration?: number, onDone?: Function }} props
  */
-export function PhasePopup({ tone = 'mint', faces = false, title, sub = null, chev = false, duration = 2200, onDone }) {
+export function PhasePopup(props) {
+  // closure：只有「联防」有窗口版（variant="unite"）；其余阶段原版录像里没有弹窗，继续走默认横幅
+  if (closureSkin && props.faces) return html`<${ClosurePhasePopup} title=${props.title} sub=${props.sub} onDone=${props.onDone} />`;
+  return html`<${DefaultPhasePopup} ...${props} />`;
+}
+function DefaultPhasePopup({ tone = 'mint', faces = false, title, sub = null, chev = false, duration = 2200, onDone }) {
   const leaving = useTimedLeave(duration, onDone);
   const fm = frameMask();
   // 联防 (faces): the footage's plate carries the title only — the helpers' names (phaseBanner's sub) stay for screen readers
@@ -311,7 +337,12 @@ function LossLine({ n }) {
  *   kind 'plain'   — a 联防 that leaked without charging the viewer: the title alone ([ASSUMED]: no footage of it).
  * @param {{ kind?: 'perfect'|'loss'|'plain', loss?: number, title: any, sub?: any, onDone?: Function }} props
  */
-export function BattleOverPopup({ kind = 'perfect', loss = 0, title, sub = null, onDone }) {
+export function BattleOverPopup(props) {
+  // closure：同 props 的窗口版（`.crs--end-*`：完美作战 / 生命值减少 各自一套窗口动画）
+  if (closureSkin) return html`<${ClosureBattleOverPopup} ...${props} />`;
+  return html`<${DefaultBattleOverPopup} ...${props} />`;
+}
+function DefaultBattleOverPopup({ kind = 'perfect', loss = 0, title, sub = null, onDone }) {
   const leaving = useTimedLeave(BATTLE_OVER_MS, onDone, BATTLE_OVER_LEAVE_MS);
   const fm = frameMask();
   const hurt = kind === 'loss';

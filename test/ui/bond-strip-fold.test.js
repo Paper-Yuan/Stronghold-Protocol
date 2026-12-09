@@ -1,8 +1,10 @@
-// test/ui/bond-strip-fold.test.js — 局内盟约栏的向上收起（业主 2026-10-29 后续要求：条体右侧一颗裸箭头，收起后只剩它）。
+// test/ui/bond-strip-fold.test.js — 局内盟约栏的收起（组件换成原版的 `BondDock`：`.bstrip-dock` + 那颗三角键）。
 //
-// 历史：0.2.x 的「整条 hidden」大收、上一轮重写的「小收」（只留圆盘）都被业主否过；0.3.1 原样则根本没有收起键。
-// 现在按最新口径恢复「向上收起」：`.gm__bonds` 仍是顶栏下方居中的一行，右侧多一颗 chevron 键；收起时 `.gm__bond-list`
-// 加 hidden，键留在原地（居中），再点展开；从盟约条打开的详情在收起时一并关掉。10 槽窗口 / 小收圆盘不再有。
+// 历史：0.2.x 的「整条 hidden」大收、上一轮重写的「小收」（只留圆盘）、0.3.1 原样（根本没有收起键）、
+// 以及本仓自造的 `.bonds-toggle`（裸箭头，`.gm__bond-list[hidden]`）都在这条线上。2026-12-07 按上游整块换组件：
+// `ui/bondStrip.js` 的 `BondStrip` 现在自己套 `BondDock`，收起态是 `.bstrip-dock.is-folded`（条体留在 DOM 里，
+// 横向滚动位置与实时层数都不丢），键是 `.bstrip-dock__toggle`（三角 + 「盟约」标签）。
+// 收起偏好存在 store 的 `bondStripFolded`（原版同键）。
 //
 // 横向滚动（原生 + 鼠标拖 + 两端淡出）在 bond-strip-scroll.test.js；这里只守收起。
 
@@ -13,31 +15,36 @@ import { readFileSync } from 'node:fs';
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
 
-describe('the bond strip folds up from one bare chevron', () => {
+describe('the bond strip folds through the original BondDock', () => {
   const css = read('public/css/screens/game.css');
+  const skin = read('public/css/iso-skin/game.css');
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const js = read('public/js/ui/bondStrip.js');
   const game = read('public/js/screens/game.js');
 
-  test('the list is hidden while collapsed; the toggle carries the state and the labels', () => {
-    assert.match(game, /const \[bondsCollapsed, setBondsCollapsed\] = useState\(false\);/);
-    assert.match(game, /<div class=\$\{cx\('gm__bonds', bondsCollapsed && 'is-collapsed'\)\}>\n {8}<div id="match-bond-strip" class="gm__bond-list" hidden=\$\{bondsCollapsed\}>/);
-    assert.match(game, /class="bonds-toggle" aria-expanded=\$\{!bondsCollapsed\} aria-controls="match-bond-strip"/);
-    assert.match(game, /aria-label=\$\{bondsCollapsed \? t\('展开盟约'\) : t\('收起盟约'\)\}/);
-    assert.match(game, /<\\?\$\{GIcon\} name=\$\{bondsCollapsed \? 'chevronDown' : 'chevronUp'\} \/>/);
-    // collapsing closes a popup opened from the strip; the global Space shortcut must not fire from this key
-    assert.match(game, /if \(!bondsCollapsed && bondOpen\?\.from === 'strip'\) setBondOpen\(null\);/);
-    assert.match(game, /onKeyDown=\$\{\(e\) => \{ if \(e\.key === ' '\) e\.stopPropagation\(\); \}\}/);
-    assert.doesNotMatch(game, /hidden=\$\{true\}|bstrip__fold-handle|bstrip-container/);
-    assert.doesNotMatch(js, /localStorage|sp_bonds_collapsed/, 'the fold state lives in the screen, not in localStorage');
+  test('the dock owns the fold state, the panel stays mounted and the key carries the labels', () => {
+    assert.match(js, /export function BondDock\(\{ children \}\)/);
+    assert.match(js, /useState\(\(\) => loadPref\('bondStripFolded', false\) === true\)/);
+    assert.match(js, /savePref\('bondStripFolded', next\)/);
+    assert.match(js, /class=\$\{cx\('bstrip-dock', folded && 'is-folded'\)\}/);
+    assert.match(js, /<div class="bstrip-dock__panel" inert=\$\{folded\} aria-hidden=\$\{folded \? 'true' : null\}>/);
+    assert.match(js, /class="bstrip-dock__toggle" aria-expanded=\$\{!folded\}/);
+    assert.match(js, /aria-label=\$\{folded \? t\('展开盟约栏'\) : t\('收起盟约栏'\)\}/);
+    assert.match(js, /<span class="bstrip-dock__triangle" aria-hidden="true"><\/span><span class="bstrip-dock__label">\$\{t\('盟约'\)\}<\/span>/);
+    // the strip keeps its own scroll box inside the dock, and the empty state is docked too
+    assert.match(js, /return html`<\$\{BondDock\}>`?\$\{body\}<\//);
+    assert.match(js, /return html`<\$\{BondDock\}><div class=\$\{cx\('bstrip', 'bstrip--empty'/);
+    // the screen no longer owns a second fold: no self-made toggle, no hidden attribute on a list wrapper
+    assert.doesNotMatch(game, /bonds-toggle|bondsCollapsed|match-bond-strip/);
+    assert.match(game, /<div class="gm__bonds">\n {8}<\$\{BondStrip\}/);
   });
 
-  test('the collapsed CSS hides only the list; the old peek knob and ten-slot window are gone', () => {
-    assert.match(css, /\.gm__bond-list\[hidden\] \{ display: none; \}/);
-    assert.match(css, /\.gm__bonds \.bonds-toggle \{/);
-    assert.match(css, /\.gm__bonds \.bonds-toggle \.icon \{/);
-    // 收起态只用于把键移回正中（不是旧的「小收」圆盘）
-    assert.match(css, /\.gm__bonds\.is-collapsed \.bonds-toggle \{ left: 50%; transform: translateX\(-50%\); \}/);
+  test('the collapsed CSS folds the panel only', () => {
+    assert.match(skin, /\.bstrip-dock\.is-folded \.bstrip-dock__panel \{/);
+    assert.match(skin, /\.gm__bonds \.bstrip-dock__toggle \{/);
+    assert.match(skin, /\.gm__bonds \.bstrip-dock\.is-folded \.bstrip-dock__toggle \{ left: ?var\(--bstrip-dock-x\); top: ?var\(--bstrip-dock-y\); width: ?72px; \}/);
+    assert.doesNotMatch(bare, /\.bonds-toggle/);
+    assert.doesNotMatch(bare, /\.gm__bond-list\[hidden\]/);
     for (const token of ['--bonds-peek', '--bslot-w', '--bslot-gap', '--bonds-visible', '--fade-w']) {
       assert.equal(bare.includes(token), false, `${token} left in game.css`);
     }
@@ -49,8 +56,6 @@ describe('the bond strip folds up from one bare chevron', () => {
     assert.match(css, /\.gm__bonds \{ position: absolute; left: 50%; transform: translateX\(-50%\); top: 1\.36rem;/);
     assert.match(css, /\.bslot \{ position: relative; display: flex; flex-direction: column; align-items: center; width: \.74rem; \}/);
     assert.match(css, /\.bslot \.bond \{ --disc: \.52rem; \}/);
-    // the list is not hidden by default, only through the [hidden] binding
-    assert.doesNotMatch(bare, /\.gm__bond-list \{[^}]*display: none/);
   });
 
   test('the strip still scrolls while open (the ‹ › keys are gone, the native box and the mouse drag stay)', () => {

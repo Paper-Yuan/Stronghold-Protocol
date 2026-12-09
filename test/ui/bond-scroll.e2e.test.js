@@ -39,14 +39,15 @@ test('every bond is reachable: the strip pans natively, folds from its chevron, 
       const last = '.bslot:last-child .bond';
       await page.click(last); await page.waitForSelector('.bpop');
       await page.click('.bpop__close');
-      // 向上收起：条体右侧那颗裸箭头把列表 hidden 掉，再点展开（列表始终在 DOM 里）
-      assert.ok(await page.$('.gm__bonds .bonds-toggle'), 'the fold key is there');
-      assert.equal(await page.$eval('#match-bond-strip', el => el.hidden), false, 'open by default');
-      await page.click('.gm__bonds .bonds-toggle');
-      assert.equal(await page.$eval('#match-bond-strip', el => el.hidden), true, 'one press folds it up');
-      assert.equal(await page.$eval('.gm__bonds .bonds-toggle', el => el.getAttribute('aria-expanded')), 'false');
-      await page.click('.gm__bonds .bonds-toggle');
-      assert.equal(await page.$eval('#match-bond-strip', el => el.hidden), false, 'a second press opens it');
+      // 收起：原版 BondDock 的三角键把面板折起（`.bstrip-dock.is-folded`），条体始终在 DOM 里、滚动位置不丢
+      assert.ok(await page.$('.gm__bonds .bstrip-dock__toggle'), 'the dock key is there');
+      assert.equal(await page.$eval('.gm__bonds .bstrip-dock', el => el.classList.contains('is-folded')), false, 'open by default');
+      await page.click('.gm__bonds .bstrip-dock__toggle');
+      assert.equal(await page.$eval('.gm__bonds .bstrip-dock', el => el.classList.contains('is-folded')), true, 'one press folds it up');
+      assert.equal(await page.$eval('.gm__bonds .bstrip-dock__toggle', el => el.getAttribute('aria-expanded')), 'false');
+      assert.equal(await page.$eval('.gm__bonds .bstrip-dock__panel', el => el.getAttribute('aria-hidden')), 'true');
+      await page.click('.gm__bonds .bstrip-dock__toggle');
+      assert.equal(await page.$eval('.gm__bonds .bstrip-dock', el => el.classList.contains('is-folded')), false, 'a second press opens it');
       // the shared component in a 300 px host: all slots, native overflow, no arrows, a clean unmount
       const small = await page.evaluate(async () => {
         const { data } = await import('/js/data.js');

@@ -241,15 +241,17 @@ export function useFullscreen() {
   return on;
 }
 
-/** Fullscreen toggle (hidden where the browser has no element fullscreen, e.g. iPhone Safari). */
-export function FullscreenButton({ class: cls = '' }) {
+/** Fullscreen toggle (hidden where the browser has no element fullscreen, e.g. iPhone Safari).
+ *  `showLabel` (上游 `ui/device.js:245` 的同名形参，closure 局内由 `screens/game.js` 传 true)：在图标旁加
+ *  `.gm__tool-label` 文字。**默认 false**，不传时渲染与改前逐项一致。 */
+export function FullscreenButton({ class: cls = '', showLabel = false }) {
   const on = useFullscreen();
   const [ok] = useState(() => fullscreen.supported());
   if (!ok) return null;
   const label = on ? t('退出全屏') : t('全屏');
   return html`<button type="button" class=${`fsbtn tapx ${cls}`} aria-label=${label} title=${label} aria-pressed=${on ? 'true' : 'false'}
       onClick=${() => fullscreen.toggle()}>
-    <${Icon} name=${on ? 'collapse' : 'expand'} />
+    <${Icon} name=${on ? 'collapse' : 'expand'} />${showLabel ? html`<span class="gm__tool-label">${on ? t('退出') : t('全屏')}</span>` : null}
   </button>`;
 }
 

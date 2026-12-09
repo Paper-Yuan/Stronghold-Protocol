@@ -1,7 +1,8 @@
 // Left team panel (research 06 §11.1, research 09 §3.1): one row per seat — avatar (band icon once picked), name, LP
 // tower, status glyph (… acting / ✓ ready / ⌛ deciding / ⚔ combat / door left / ✕ dead), AI badge, "you" marker, the
 // field being watched (eye badge), and emote bubbles. In a boss round the viewer's pair is framed in green from the
-// round's start (gameLogic teamFrameIds; community report of 2026-10-06, item 51).
+// round's start (gameLogic teamFrameIds; community report of 2026-10-06, item 51). During a shared 机变 draft the
+// portraits carry the pick order (`spMarks`, ui/choiceOverlay.js): ✓ picked, ••• deciding (the official 悬赏决策).
 // Observing (client-side combat, `observe` prop — the official flow): tapping a teammate's avatar expands a mint
 // "前往查看" button under the row (when that teammate can be observed now; otherwise the reason is toasted through
 // onWatch); while observing, the own row shows a "返回战场" button. Without `observe` (server-run combat) a click
@@ -25,7 +26,11 @@ import { PlayerAvatar, LpTower, GIcon, LocalSprite } from './gameComponents.js';
 import { EmoteBubble } from './emotes.js';
 import { STATUS_META, sortedPlayers, teamFrameIds } from './gameLogic.js';
 import { MissTag, uniteRemaining } from './hud.js';
-import { localAsset } from '../data.js';
+import { data, localAsset } from '../data.js';
+import { squadLabel } from './squadLabel.js';
+import { useRosterScroll } from './rosterScroll.js';
+import { teamBuildSummary } from './teamBuildSummary.js';
+import { AccountTag, PlayerName } from './accounts.js';
 import { t } from '../../../shared/i18n.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -98,6 +103,28 @@ export function prepDblClickWatches(o = {}) {
 /** How long the second click of a double-click counts as "already asked" before `watching` re-renders. */
 const AVATAR_CLICK_GAP_MS = 500;
 
+/** Highest-layer primary and secondary bonds, plus every chosen strategy. */
+function TeamBuildDetails({ player }) {
+  const build = teamBuildSummary(player, (id) => data.lookup('bonds', id), (id) => data.lookup('bands', id));
+  const names = build.strategies.map((strategy) => strategy.name).join(' / ');
+  const strategyTip = build.strategies.map((strategy) => (strategy.effect ? `${strategy.name} · ${strategy.effect}` : strategy.name)).join(' / ');
+  const pairs = [
+    [build.main, t('主'), t('主盟约'), false],
+    [build.secondary, t('副'), t('副盟约'), true],
+  ];
+  return html`<div class="team__build-bonds">
+    ${pairs.map(([bond, label, fullLabel, secondary]) => html`
+      <span class=${cx('team__build-bond', secondary && 'is-secondary', (!bond || !bond.active) && 'is-inactive')}
+        title=${bond
+          ? (bond.active
+            ? t('{fullLabel}：{name} · {layers}层', { fullLabel, name: bond.name, layers: bond.layers })
+            : t('{fullLabel}：{name} · {layers}层（未激活）', { fullLabel, name: bond.name, layers: bond.layers }))
+          : t('{fullLabel}：暂无', { fullLabel })}>
+        <small>${label}</small><span class="team__bond-name">${bond?.name || t('暂无')}</span>${bond ? html`<b>${t('{layers}层', { layers: bond.layers })}</b>` : null}
+      </span>`)}
+  </div><div class="team__build-strategy" title=${strategyTip || t('尚未选择策略')}><small>${t('策略')}</small><span>${names || t('待选择')}</span></div>`;
+}
+
 /**
  * Tooltip of a row's LP tower with a pending loss (null without one).
  * @param {{ lp: number|null, pending: number, unite: boolean, left: number|null } | null} lp rowLp(...)
@@ -117,13 +144,15 @@ export function rowLpTip(lp, cap = 10) {
  *   observe?: null | { canObserve: (p:any) => { fieldId?: string, reason?: string|null, back?: boolean }, observing: boolean, onBack: () => void } }} props
  *   uniteLocal: the local 联防 replica's per-leaker counts while it is on screen (battle runner state().uniteLeft), else null
  */
-export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = false, observe = null, self: selfLive = null, cap = 10, uniteLocal = null, spMarks = null }) {
+export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = false, observe = null, self: selfLive = null, cap = 10, uniteLocal = null, spMarks = null, packrail = null }) {
   const [openPid, setOpenPid] = useState(null);
   // the playerId whose avatar just called onWatch, so the other click of a double-click does not open the view again
   const askedAt = useRef(/** @type {{ id: string|null, at: number }} */ ({ id: null, at: 0 }));
   const phaseKey = `${pub?.phase}:${pub?.round}`;
   useEffect(() => { setOpenPid(null); }, [phaseKey, watching, observe?.observing]);
   const players = sortedPlayers(pub);
+  const rosterRef = useRef(null);
+  useRosterScroll(rosterRef, { enabled: players.length > 4, vertical: true, identity: players.map((p) => p.playerId).join(',') });
   if (!players.length) return null;
   // a boss round: the viewer's pair framed in green from the round's start (item 51 — the official bg_team_border,
   // tinted like the official green; a plain green ring without the local art)
@@ -156,7 +185,8 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
     noteAsked(p);
     onWatch(p);
   };
-  return html`<aside class=${cx('team', compact && 'team--compact')} aria-label=${t('同盟成员')}>
+  return html`<aside ref=${rosterRef} class=${cx('team', compact && 'team--compact', players.length > 4 && 'team--scroll')} tabIndex=${players.length > 4 ? 0 : undefined} aria-label=${t('同盟成员，上下滑动查看')}>
+    ${players.length > 4 ? html`<div class="team__scroll-hint">${t('{n} 人 · 上下滑动查看', { n: players.length })}</div>` : null}
     ${players.map((p) => {
       const self = p.playerId === myId;
       const status = p.alive === false ? 'dead' : p.status;
@@ -180,10 +210,11 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
             : spMarks?.get(p.playerId) === 'turn' ? html`<span class="team__spmark is-turn" title=${t('正在决策…')}><i></i><i></i><i></i></span>` : null}
         </button>
         <div class="team__info">
-          <span class="team__name">${p.name || t('博士')}</span>
+          <div class="team__heading">${squadLabel(p.squadId, players.length) ? html`<small class="team__squad" aria-label=${squadLabel(p.squadId, players.length)}>${squadLabel(p.squadId, players.length)}</small>` : null}<${PlayerName} playerId=${p.isBot ? null : p.playerId} name=${p.name || t('博士')} className="team__name" readable=${true} /></div>
           <div class="team__line">
             <${LpTower} value=${lp.lp} size="sm" tone=${Number.isFinite(lp.lp) && lp.lp - lp.pending <= 5 ? 'danger' : null} pending=${lp.pending}
               tip=${rowLpTip(lp, cap)} />
+            <${AccountTag} playerId=${p.isBot ? null : p.playerId} />
             ${lp.left != null ? html`<${MissTag} n=${lp.left} name=${self ? null : p.name || t('博士')} />` : null}
             <${Tooltip} text=${offline ? t('连接已断开') : t(meta.text)} placement="right">
               <span class=${cx('team__status', `is-${meta.tone}`, offline && 'is-offline', (offline || STATUS_SPRITE[status]) && localAsset('ui/battle', offline ? 'icon_lost_connect' : STATUS_SPRITE[status]) && 'has-sprite')} aria-label=${t(meta.text)}>
@@ -194,6 +225,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
             <//>
             ${watched && !self ? html`<span class="team__eye" title=${t('正在查看')}><${GIcon} name="eye" /></span>` : null}
           </div>
+          <${TeamBuildDetails} player=${p} />
           ${open ? html`<button type="button" class="btn btn--primary btn--sm team__ob"
             onClick=${() => { setOpenPid(null); onWatch(p); }}><span class="btn__label">${t('前往查看')}</span></button>` : null}
           ${back ? html`<button type="button" class="btn btn--secondary btn--sm team__back"
@@ -202,5 +234,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
         ${bubble ? html`<${EmoteBubble} key=${bubble.seq} id=${bubble.id} class="team__bubble" />` : null}
       </div>`;
     })}
+    ${/* 玩法包栏：队伍面板的最后一个 flow 子节点（HOME-17 §3.1），不写死 y */ null}
+    ${packrail}
   </aside>`;
 }

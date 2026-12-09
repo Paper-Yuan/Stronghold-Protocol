@@ -100,6 +100,7 @@ describe('轮到你选 disc (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=
 
   test('a solo draft: the disc and the 轮到你 sound as it opens, the same as co-op (the maintainer, 2026-10-22)', async () => {
     const { page, problems, context } = await open({ variant: 'solo' });
+    await sleep(2200); // wait for the initial mount's banner and disc to finish before hooking the next draft
     await page.evaluate(async () => {
       const { audio } = await import('/js/audio.js');
       globalThis.__sfx = [];

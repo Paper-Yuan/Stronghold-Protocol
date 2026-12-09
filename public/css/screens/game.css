@@ -713,6 +713,9 @@
 @media (max-aspect-ratio: 16/10) {
   .gm__bonds { max-width: min(62vw, calc(100% - 6.2rem)); }
 }
+/* iso 基座：条体由 css/iso-skin/game.css 的 `.gm .gm__bonds` 用 base 的 `left:50% + translateX(-50%)` 严格居中
+   （2026-12-07 业主裁决：所有主题、所有版本一律居中）。2026-12-07 早上那条 `transform: none` 的补偿已删除 ——
+   它只在 iso 的 `left/right` 盒子里「回屏内」，不居中；closure 皮肤自己的收口在 css/screens/regulation-theme.css 末尾。 */
 /* Only the bond discs (and the +N chip) take the pointer: the strip's box spans the width under the top bar, where the
    top board row's units stand (row 12 at 16:9 / 21:9 / 720p / phones, the boss field's row 5 in a boss prep) — it used
    to swallow the taps and drags on them (review of user playtest #2 item 8: every own unit reachable). */
@@ -738,15 +741,33 @@
 .bstrip-scroll[data-edge="right"] .bstrip { --fade-r: max(.24rem, 18px); --fade-ra: 0; }
 .bstrip-scroll[data-edge="both"] .bstrip { --fade-l: max(.24rem, 18px); --fade-r: max(.24rem, 18px); --fade-la: 0; --fade-ra: 0; }
 .bstrip-scroll .bslot { flex: none; }
-/* 收起键：条体右侧一颗裸的上下箭头，绝对定位脱离居中流（条体本身严格居中）；收起后条体宽度为 0，键回到正中。 */
-.gm__bonds .bonds-toggle { position: absolute; left: calc(100% + .06rem); top: 0; pointer-events: auto; display: grid; place-items: center;
-  width: max(.4rem, 32px); height: max(.4rem, 32px); padding: 0; background: none; border: 0; color: var(--text-md); opacity: .7; cursor: pointer;
-  transition: opacity var(--t-fast), color var(--t-fast); }
-.gm__bonds.is-collapsed .bonds-toggle { left: 50%; transform: translateX(-50%); }
-.gm__bonds .bonds-toggle:hover, .gm__bonds .bonds-toggle:focus-visible { opacity: 1; color: var(--mint-400); }
-.gm__bonds .bonds-toggle .icon { width: max(.24rem, 18px); height: max(.24rem, 18px); }
-.gm__bond-list[hidden] { display: none; }
 .gm.is-pen .gm__bonds .bstrip-scroll *, .gm.has-sp .gm__bonds .bstrip-scroll * { pointer-events: none; }
+.bstrip-dock { position: relative; min-width: 0; max-width: 100%; --bstrip-dock-x: 50%; --bstrip-dock-y: -.35rem; }
+.bstrip-dock__panel { display: flex; justify-content: center; min-width: 0; max-width: 100%; transform-origin: 50% 0;
+  transition: transform 240ms cubic-bezier(.2,.75,.25,1), opacity 180ms ease, visibility 0s; }
+.bstrip-dock__panel > .tt-anchor { min-width: 0; max-width: 100%; }
+.bstrip-dock.is-folded .bstrip-dock__panel { transform: translateY(var(--bstrip-dock-y)) scale(.68); opacity: 0; visibility: hidden;
+  transition: transform 240ms cubic-bezier(.2,.75,.25,1), opacity 180ms ease, visibility 0s 240ms; }
+.gm__bonds .bstrip-dock.is-folded .bstrip-dock__panel, .gm__bonds .bstrip-dock.is-folded .bstrip-dock__panel * { pointer-events: none; }
+.gm__bonds .bstrip-dock__toggle { position: absolute; z-index: 2; left: -18px; top: 24px; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; gap: 0; width: max(.44rem, 32px, calc(44px * var(--sp-ui, 1))); height: max(.44rem, 32px, calc(44px * var(--sp-ui, 1))); min-height: 0; padding: 0;
+  color: #a7f5de; background: transparent; border: 0; border-radius: 4px; cursor: pointer; isolation: isolate;
+  pointer-events: auto; touch-action: manipulation;
+  transition: left 240ms cubic-bezier(.2,.75,.25,1), top 240ms cubic-bezier(.2,.75,.25,1), width 240ms ease; }
+.bstrip-dock__toggle::before { content: ''; position: absolute; inset: 8px 7px; z-index: -1;
+  background: #10241ee8; border: 1px solid #509780; border-radius: 4px; transition: inset 240ms ease; }
+.gm__bonds .bstrip-dock.is-folded .bstrip-dock__toggle { left: var(--bstrip-dock-x); top: var(--bstrip-dock-y); width: max(.72rem, 32px, calc(72px * var(--sp-ui, 1))); }
+.bstrip-dock.is-folded .bstrip-dock__toggle::before { inset: 8px 2px; }
+.bstrip-dock__triangle { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;
+  border-bottom: 6px solid currentColor; transition: transform 240ms ease; }
+.bstrip-dock.is-folded .bstrip-dock__triangle { transform: rotate(180deg); }
+.bstrip-dock__label { overflow: hidden; max-width: 0; opacity: 0; white-space: nowrap; font-family: sans-serif; font-weight: 600; font-size: max(11px, calc(.12 * var(--t))); line-height: 1.2;
+  transition: max-width 240ms ease, opacity 160ms ease, margin 240ms ease; }
+.bstrip-dock.is-folded .bstrip-dock__label { max-width: 44px; opacity: 1; margin-left: 5px; }
+.bstrip-dock__toggle:hover { color: #d0ffed; }
+.bstrip-dock__toggle:hover::before { background: #1e4437; }
+.bstrip-dock__toggle:focus-visible { outline: 2px solid #83ffcf; outline-offset: 2px; }
+.gm.is-pen .gm__bonds .bstrip-dock__toggle, .gm.has-sp .gm__bonds .bstrip-dock__toggle { pointer-events: none; visibility: hidden; }
 .bstrip { display: flex; align-items: flex-start; gap: .1rem; flex-wrap: nowrap; }
 .bstrip.is-frozen .bslot { opacity: .5; filter: saturate(.4); }
 .bstrip--empty { display: inline-flex; align-items: center; gap: .12rem; padding: .08rem .16rem; font-size: .15rem; color: var(--text-dim); background: rgba(8, 11, 10, .6); border: 1px dashed var(--line-2); }
@@ -861,12 +882,98 @@
 .pavatar__x, .pavatar__door { position: absolute; inset: 0; display: grid; place-items: center; color: var(--red-premium); }
 .pavatar__x .icon, .pavatar__door .icon { width: 60%; height: 60%; filter: drop-shadow(0 0 4px #000); }
 
+/* ---- 玩法包栏 .gm__packrail（HOME-17 定稿；主题无关层）-----------------------------------------------------
+   队伍面板的最后一个 flow 子节点：一局只有一个包，所以只有一枚 44×44 包键（触控地板）+ 一条可空的 64×18 读数条。
+   视觉语言照 `.gm__erosion`（暗底、1px 边、2px 圆角、无阴影/渐变）；颜色由组件写入 `--pack-color`。 */
+.gm .gm__packrail { position: relative; display: flex; flex-direction: column; align-items: flex-start;
+  gap: .06rem; margin-top: .14rem; z-index: 26; pointer-events: auto; }
+.gm .gm__packrail__key { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 1px solid var(--pack-color, #c2313d); border-radius: 2px; background: rgba(20, 16, 12, .72);
+  color: #f6e8c8; font: 600 11px/1 var(--font-num); cursor: pointer; }
+.gm .gm__packrail__key:disabled { cursor: default; }
+.gm .gm__packrail__key.is-on { box-shadow: inset 0 0 0 1px var(--pack-color, #c2313d); }
+.gm .gm__packrail__icon { width: 24px; height: 24px; color: var(--pack-color, #c2313d); }
+.gm .gm__packrail__badge { position: absolute; right: 2px; bottom: 1px; font-family: var(--font-num); font-size: 11px;
+  line-height: 1; color: var(--pack-color, #c2313d); }
+.gm .gm__packrail__dot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--red-premium); box-shadow: 0 0 0 2px rgba(6, 12, 10, .92); pointer-events: none; }
+.gm .gm__packrail__read { display: flex; align-items: center; justify-content: center;
+  width: .96rem; height: .27rem; border: 1px solid var(--pack-color, #c2313d); border-radius: 2px;
+  background: rgba(10, 14, 20, .72); color: var(--pack-color, #c2313d); font-family: var(--font-num);
+  font-size: max(11px, calc(.1 * var(--t))); line-height: 1; pointer-events: none;
+  max-width: 64px; overflow-wrap: anywhere; white-space: nowrap; }
+
 /* ---- effects ---------------------------------------------------------------------------------------------- */
 .gm__effects { position: absolute; right: .3rem; top: 2.4rem; }
 /* 准备就绪 refused (the temp row holds pieces): its reason shows under the button and pushes the ready count down —
    the effects column follows, or the count runs into it on phones */
 .gm.has-readywhy .gm__effects { top: calc(2.4rem + max(.3rem, calc(16px * var(--sp-ui, 1)))); }
 .effects { display: flex; flex-direction: column; align-items: flex-end; gap: .08rem; }
+
+/* ---- 策略主动技能：入口圆钮 + 浮层（规程 ACTIVE 技能）----------------------------------------------------
+   0.3.3 参考：public/css/screens/band-skill.css（`.skill-rail > .bskill-entry` 与 `.bskill-panel`）。
+   入口挂在右侧效果列顶端；浮层只在点开时挂载。此前面板整块常驻在 .gm__hud 里且没有任何样式，整段策略说明
+   横在顶栏上（2026-12-07 实测 rect [0,0,1280,98]，压住左上 .gm__erosion 的 [12,48,47,19]）。 */
+.gm__hud { --skill-diameter: clamp(44px, 8.2vh, 78px); --skill-edge: max(.3rem, calc(env(safe-area-inset-right, 0px) + 4px * var(--sp-ui, 1))); }
+.gm__hud .gm__effects.skill-rail { right: var(--skill-edge); z-index: 3; pointer-events: none; }
+.gm__hud .gm__effects.skill-rail > .bskill-entry {
+  position: relative; display: block; box-sizing: border-box; flex: none;
+  width: var(--skill-diameter); height: var(--skill-diameter);
+  padding: 3px; overflow: visible; touch-action: none; user-select: none; -webkit-user-select: none;
+  border: 2px solid #a8e8dc; border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 36%, #407578, #14282d 76%);
+  color: #eefaf6; box-shadow: inset 0 0 0 2px #14252d, 0 2px 6px #0009; pointer-events: auto;
+}
+.gm__hud .gm__effects.skill-rail > .bskill-entry.is-off { border-color: #889294; background: #303c40; }
+.gm__hud .gm__effects.skill-rail > .bskill-entry.is-off .bskill-entry__icon { filter: grayscale(.8); opacity: .65; }
+.gm__hud .gm__effects.skill-rail > .bskill-entry:is(:focus-visible, .is-on) { outline: 2px solid #fff; outline-offset: 2px; }
+.gm__hud .gm__effects.skill-rail .bskill-entry__icon {
+  display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border: 0; border-radius: 50%;
+}
+.gm__hud .gm__effects.skill-rail .bskill-entry__icon img { width: 100%; height: 100%; object-fit: cover; }
+.gm__hud .gm__effects.skill-rail .bskill-entry > .icon { width: 52%; height: 52%; margin: 24% auto 0; }
+.gm__hud .gm__effects.skill-rail .bskill-entry__uses,
+.gm__hud .gm__effects.skill-rail .bskill-entry__cost {
+  position: absolute; z-index: 1; bottom: -2px; border-radius: 8px; line-height: 1; pointer-events: none;
+  font-size: clamp(10px, 1.45vh, 14px);
+}
+.gm__hud .gm__effects.skill-rail .bskill-entry__uses { left: -2px; padding: 2px 4px; background: #122528; }
+.gm__hud .gm__effects.skill-rail .bskill-entry__cost { right: -3px; padding: 2px 4px; background: #2a2110; color: var(--gold, #f0bd3c); }
+
+/* 浮层：贴右下、压住商店条上方（参考 .bskill-panel） */
+.bskill {
+  position: absolute; right: .26rem; bottom: 3.2rem; z-index: 11;
+  width: min(5.6rem, 92vw); max-height: min(6.2rem, 62vh);
+  display: flex; flex-direction: column; gap: .08rem; padding: .12rem;
+  background: rgba(9, 13, 12, .97); border: 2px solid var(--mint-800);
+  box-shadow: 0 .12rem .34rem rgba(0, 0, 0, .6); pointer-events: auto;
+}
+.bskill__head { display: flex; align-items: center; flex-wrap: wrap; gap: .06rem .1rem; }
+.bskill__icon { flex: none; }
+.bskill__name { font-size: calc(.2 * var(--t)); line-height: 1.1; color: #f4f6f6; }
+.bskill__close {
+  margin-left: auto; flex: none; width: .34rem; height: .34rem; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .5); border: 1px solid var(--line-2); color: var(--text-lo);
+}
+.bskill__close:hover { color: var(--text-hi); border-color: var(--line-3); }
+.bskill__close .icon { width: .2rem; height: .2rem; }
+.bskill__desc { min-height: 0; overflow: auto; padding: .08rem .1rem; background: rgba(78, 216, 175, .05);
+  border: 1px solid var(--mint-800); font-size: calc(.15 * var(--t)); line-height: 1.45; color: var(--text-mid); }
+.bskill__row { display: flex; align-items: center; flex-wrap: wrap; gap: .08rem; }
+.bskill__go {
+  display: inline-flex; align-items: center; gap: .06rem; padding: .06rem .16rem; min-height: 32px;
+  background: var(--mint-500); color: var(--text-on-mint); border: 1px solid var(--mint-400); font-size: calc(.16 * var(--t));
+}
+.bskill__go:hover:not(:disabled) { background: var(--mint-400); }
+.bskill__go:disabled, .bskill__go.is-disabled { background: rgba(78, 216, 175, .12); color: var(--text-dim); border-color: var(--line-2); cursor: not-allowed; }
+.bskill__go .icon { width: .18rem; height: .18rem; }
+.bskill__cost { font-family: var(--font-num); font-size: calc(.16 * var(--t)); }
+.bskill__meta, .bskill__reason { font-size: calc(.14 * var(--t)); color: var(--text-dim); }
+.bskill__reason { color: var(--orange, #f0a029); }
+.bskill__passive { font-size: calc(.14 * var(--t)); color: var(--text-dim); }
+@media (max-height: 520px) {
+  .bskill { bottom: 2.9rem; max-height: 70vh; }
+}
 .effect {
   position: relative; width: .5rem; height: .5rem; display: grid; place-items: center;
   background: rgba(8, 11, 10, .85); border: 1px solid var(--line-2);
@@ -1090,7 +1197,7 @@
    game.css (18px/72px → .18rem/.72rem against this repo's rem scale), shown only for 湮灭 rooms, 蚀流 6 reads 无尽 ∞ */
 .gm__erosion { position: fixed; left: .18rem; top: .72rem; z-index: 30; display: flex; align-items: center; gap: .05rem;
   padding: .03rem .08rem .02rem; border: 1px solid rgba(216, 180, 106, .35); border-radius: 2px; background: rgba(20, 16, 12, .72);
-  color: #d8b46a; font-family: 'Rajdhani', 'Noto Sans SC', sans-serif; font-weight: 600;
+  color: #d8b46a; font-family: var(--font-num); font-weight: 600;
   /* 像素地板：--t 只有 40px（矮屏）时 calc(.1 * --t) 是 4px，整块角标读不出来（实测 1280×720 是 6.67px） */
   font-size: max(11px, calc(.1 * var(--t))); line-height: 1;
   letter-spacing: .12em; pointer-events: none; }
@@ -1098,6 +1205,13 @@
 /* 蚀流 6 无尽湮灭: no round total — the chip reads 无尽 ∞ in the mode's blood tone */
 .gm__erosion.is-endless { border-color: rgba(181, 44, 56, .75); background: rgba(38, 8, 12, .82); color: #f0b7b7; }
 .gm__erosion.is-endless b { color: #ffdede; font-size: max(16px, calc(.15 * var(--t))); }
+/* 矮屏（≤460 高，844×390 / 756×366）：11px 地板相对太大（是 .gtop 正文 7.2px 的 1.53 倍），
+   照 HOME-17 §5 D7 把地板降到 9px；数字 `b` 同比降一档（14→11），保持「数字略大于标签」的比例。 */
+@media (max-height: 460px) {
+  .gm__erosion { font-size: max(9px, calc(.1 * var(--t))); }
+  .gm__erosion b { font-size: max(11px, calc(.13 * var(--t))); }
+  .gm__erosion.is-endless b { font-size: max(13px, calc(.15 * var(--t))); }
+}
 
 .chud { position: absolute; inset: 0; pointer-events: none; }
 .chud > * { pointer-events: auto; }
@@ -1405,6 +1519,8 @@
 @keyframes downm-in { from { opacity: 0; transform: translateX(.3rem); } }
 @media (prefers-reduced-motion: reduce) {
   .downm__face.is-out, .downm__title { animation: none; }
+  .bstrip-dock__panel, .bstrip-dock.is-folded .bstrip-dock__panel, .gm__bonds .bstrip-dock__toggle,
+  .bstrip-dock__triangle, .bstrip-dock__label, .bstrip-dock__toggle::before { transition: none; }
 }
 
 

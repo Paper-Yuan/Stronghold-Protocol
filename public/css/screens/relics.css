@@ -127,20 +127,22 @@
   .slot__lever { right: 10px; }
 }
 
-/* ---- 藏品图鉴 (v1.1.2) ---- */
+/* ---- 藏品图鉴 (v1.1.2) ----
+   上游仓没有藏品图鉴（局内零命中），这件是本仓自有玩法的入口，不迁移；按「玩法包徽记家族规则」收敛到同一套语言
+   （HOME-12：暗底 + 1px 边 + 2px 圆角、无阴影/渐变、字号像素地板 `max(11px, .1*--t)`、数字用 `var(--font-num)`，
+   因为它是可点入口，`pointer-events` 保持 auto 而不是徽记的 none）。 */
 .rlcodex-btn { position: absolute; top: 92px; right: 18px; z-index: 14; display: flex; align-items: center; gap: 7px;
-  height: 34px; padding: 0 10px 0 5px; border: 1px solid rgba(190, 150, 90, .5); border-radius: 2px; pointer-events: auto;
-  background: linear-gradient(180deg, rgba(26, 21, 17, .95), rgba(11, 10, 10, .95)); color: #e9dcc4; cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
-.rlcodex-btn:hover { border-color: #d8b46a; box-shadow: 0 0 0 1px rgba(216, 180, 106, .35), 0 4px 16px rgba(0, 0, 0, .5); }
+  height: 34px; padding: 0 10px 0 5px; border: 1px solid rgba(216, 180, 106, .55); border-radius: 2px; pointer-events: auto;
+  background: rgba(20, 16, 12, .72); color: #e9dcc4; cursor: pointer; font-family: var(--font-num); }
+.rlcodex-btn:hover { border-color: #d8b46a; background: rgba(34, 27, 20, .82); }
 .rlcodex-btn__mark { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid rgba(216, 180, 106, .55);
-  color: #f0d79b; font: 700 13px/1 'Noto Sans SC', sans-serif; border-radius: 2px; background: rgba(216, 180, 106, .08); }
-.rlcodex-btn__label { font-size: 12px; letter-spacing: .14em; }
+  color: #f0d79b; font-family: var(--font-num); font-weight: 700; font-size: max(11px, calc(.1 * var(--t))); line-height: 1; border-radius: 2px; background: rgba(216, 180, 106, .08); }
+.rlcodex-btn__label { font-size: max(11px, calc(.1 * var(--t))); letter-spacing: .14em; }
 .rlcodex-btn__n { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: #9c2b2b; color: #fff3e4;
-  font: 700 11px/1.35 'Rajdhani', sans-serif; }
+  font-family: var(--font-num); font-weight: 700; font-size: max(11px, calc(.1 * var(--t))); line-height: 1.35; }
 /* 蚀流 6 无尽湮灭: 藏品已尽之后的决策加成 (×1.2 per decision, compounding) */
 .rlcodex-btn__esc { padding: 1px 6px; border-radius: 9px; border: 1px solid rgba(210, 74, 88, .65);
-  background: rgba(60, 12, 16, .85); color: #ffbcbc; font: 700 11px/1.35 'Rajdhani', sans-serif; letter-spacing: .04em; }
+  background: rgba(60, 12, 16, .85); color: #ffbcbc; font-family: var(--font-num); font-weight: 700; font-size: max(11px, calc(.1 * var(--t))); line-height: 1.35; letter-spacing: .04em; }
 @media (max-width: 760px) { .rlcodex-btn { top: auto; bottom: 210px; right: 12px; } .rlcodex-btn__label { display: none; } }
 
 .rlcodex { position: fixed; inset: 0; z-index: 86; display: grid; place-items: center; padding: 4vh 3vw; }

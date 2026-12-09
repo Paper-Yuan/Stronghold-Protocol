@@ -93,7 +93,7 @@ test('① 超限局画「已选饰品」键（.gm__gear.gm__relics），非超�
   assert.match(inf, /mode === SOLO_INFINITE \|\| mode === COOP_INFINITE/);
 
   // screens/game.js：键挂在左下角那一行（与设置 / 对话 / 惊变同一排），门是 overlimitRelics
-  const corner = GAME.slice(GAME.indexOf('<div class="gm__corner">'), GAME.indexOf('<${AiTakeoverPanel} />'));
+  const corner = GAME.slice(GAME.indexOf('<div class="gm__corner"'), GAME.indexOf('<${AiTakeoverPanel}'));
   assert.ok(corner.includes('<${JibianHudButton}'), '同一排里已经有炸惊那颗键（照抄的邻居）');
   assert.match(corner, /overlimitRelics \? html`<\$\{RelicHudButton\} count=\$\{relicPicked\.length\} neg=\$\{relicNegPicked\.length\}/,
     '超限局才画，且是同一排里的一颗角落键（2026-11-01 起同时收正面与负面两个数）');

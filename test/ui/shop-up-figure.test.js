@@ -33,7 +33,7 @@ test('only closure mounts it; initial never loads PIXI for it', () => {
   const room = read('public/js/ui/closureShopRoom.js');
   assert.match(room, /<\$\{ShopUpFigure\} enabled=\$\{true\} cls="croom__fig" box=\$\{ROOM_FIG\.box\} fig=\$\{ROOM_FIG\.fig\} \/>/);
   const game = read('public/js/screens/game.js');
-  assert.match(game, /\$\{gmClosure \? html`<\$\{ClosureShopRoom\} collapsed=\$\{barCollapsed\} \/>` : null\}/,
+  assert.match(game, /gmClosure \? html`<\$\{ClosureShopRoom\} collapsed=\$\{barCollapsed\}[^`]*\/>` : null\}/,
     'the room is behind the double gate (initial / 盟约 never mount it)');
 });
 

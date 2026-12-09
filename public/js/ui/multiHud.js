@@ -178,9 +178,9 @@ function SeatStatus({ p }) {
 }
 
 /**
- * @param {{ pub: any, myId: string|null }} props
+ * @param {{ pub: any, myId: string|null, packrail?: any }} props
  */
-export function MultiHud({ pub, myId }) {
+export function MultiHud({ pub, myId, packrail = null }) {
   const [openTeam, setOpenTeam] = useState(-1);
   // Esc 收起（业主定稿：再点该框或 Esc 都回到三框收起的原状）
   useEffect(() => {
@@ -189,15 +189,15 @@ export function MultiHud({ pub, myId }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [openTeam]);
-  return multiHudView({ pub, myId, openTeam, onPick: (i) => setOpenTeam((cur) => (cur === i ? -1 : i)) });
+  return multiHudView({ pub, myId, openTeam, packrail, onPick: (i) => setOpenTeam((cur) => (cur === i ? -1 : i)) });
 }
 
 /**
  * The markup of the multi-team HUD — pure (no hooks), so a test can walk the vnode tree. `openTeam` is the team whose
  * box is expanded (-1: all three collapsed) and `onPick(i)` toggles it. Returns null for a 4-seat room (no `maxSeats`).
- * @param {{ pub: any, myId: string|null, openTeam?: number, onPick?: (i: number) => void }} o
+ * @param {{ pub: any, myId: string|null, openTeam?: number, packrail?: any, onPick?: (i: number) => void }} o
  */
-export function multiHudView({ pub, myId, openTeam = -1, onPick = () => {} }) {
+export function multiHudView({ pub, myId, openTeam = -1, packrail = null, onPick = () => {} }) {
   if (!pub || !isMultiRoom(pub)) return null; // 4 人房：这一层整个不存在（渲染输出与从前逐字节相同）
   const capacity = Number(pub?.maxSeats) || 0;
   const teams = Math.max(1, Math.round(capacity / 4));
@@ -252,6 +252,7 @@ export function multiHudView({ pub, myId, openTeam = -1, onPick = () => {} }) {
         </div>` : null}
       </div>`;
     })}
+    ${packrail}
   </div>
 
   ${unite ? html`<div class="gm-unite" role="status" aria-label=${t('联防阶段')}>

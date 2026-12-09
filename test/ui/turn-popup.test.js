@@ -72,7 +72,7 @@ test('the wait is bounded: it covers the 机变阶段 banner (1.5 s + its 0.26 s
   const mp = read('public/js/ui/matchPopups.js');
   const plate = Number(mp.match(/export const ROUND_POPUP_MS = (\d+);/)[1]);
   const leave = Number(mp.match(/const LEAVE_MS = (\d+);/)[1]);
-  assert.match(mp, /export function RoundPopup\([^)]*\) \{\n\s+const leaving = useTimedLeave\(ROUND_POPUP_MS, onDone\);/);
+  assert.match(mp, /function DefaultRoundPopup\([^)]*\) \{\n\s+const leaving = useTimedLeave\(ROUND_POPUP_MS, onDone(?:, ROUND_LEAVE_MS)?\);/);
   assert.ok(P.TURN_CUE_PLATE_WAIT_MS >= plate + leave, `${P.TURN_CUE_PLATE_WAIT_MS} ms covers the round plate (${plate} + ${leave})`);
   assert.ok(P.TURN_CUE_PLATE_WAIT_MS + P.TURN_CUE_WAIT_MS + P.TURN_POPUP_MS <= 5000, 'plate, banner, then disc, all within 5 s');
   assert.match(read('public/js/ui/turnPopup.js'), /\[ASSUMED\][^\n]*\n[^\n]*order plate → banner → disc and the wait's bounds/);

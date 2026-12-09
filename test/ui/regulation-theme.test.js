@@ -79,11 +79,21 @@ test('the canvas material layer is gone for good: no module, no mount, no rule (
     const n = (read(THEME_CSS).match(new RegExp(f.replace('.', '\\.'), 'g')) || []).length;
     assert.ok(n <= 1, `${f} is referenced at most once (${n})`);
   }
-  // the CSS carries no rules for classes the DOM does not have
-  assert.doesNotMatch(read(THEME_CSS), /cshop__(?:card|refresh)/, 'no rules for classes the DOM does not have');
+  // the CSS carries no rules for classes the DOM does not have: since the 2026-12-07 component swap the closure shop is
+  // rendered by ui/closureShop.js (its own containers) with the card pieces handed in by ui/shopBar.js
+  const shop = read('public/js/ui/closureShop.js');
+  const bar = read('public/js/ui/shopBar.js');
+  for (const cls of ['cshop__head', 'cshop__tools', 'cshop__status', 'cshop__remain', 'cshop__row']) {
+    assert.match(shop, new RegExp(String.raw`class="[^"]*\b${cls}\b`), `closureShop.js renders ${cls}`);
+    assert.match(read(THEME_CSS), new RegExp(String.raw`\.${cls}[\s,{:.]`), `the sheet styles ${cls}`);
+  }
+  for (const cls of ['cshop__cards', 'cshop__item']) {
+    assert.match(bar, new RegExp(`'${cls}'`), `shopBar.js hands ${cls} to the closure shop`);
+  }
+  assert.doesNotMatch(read(THEME_CSS), /cshop__(?:refresh|reload)/, 'no rules for classes the DOM does not have');
 });
 
-test('data-theme is written only on a 规程 root: the lobby and the match screen both gate it', () => {
+test('data-theme follows the skin: the lobby gates it by season, the match screen by the setting (2026-12-07)', () => {
   // task-21 (UI port): the lobby's default look is isomerpoi's `initial` shell and the former screen lives on as the
   // 经典界面 fallback (screens/lobby-classic.js, a byte-for-byte copy). The classic assertions below are kept as they
   // were and read that file; the new entry (screens/lobby.js) carries the same gate and is asserted right after, so the
@@ -102,12 +112,17 @@ test('data-theme is written only on a 规程 root: the lobby and the match scree
   assert.match(shell, /data-season=\$\{seasonAttr\} data-theme=\$\{themeAttr\}/);
   // and the classic look is what 经典界面 brings back
   assert.match(shell, /if \(classicUi\) return html`<\$\{ClassicLobbyScreen\} \/>`;/, 'classicUi returns the classic lobby');
-  // the match screen: the season comes from the data this page loaded, the same source fieldHost uses
+  // the match screen (owner's ruling of 2026-12-07: the skin follows the player's setting alone, as upstream's closure is a
+  // UI profile rather than a property of the version — so a 盟约 match may wear it too). `data-season` stays the skin's
+  // scope name: the pair is written whenever that skin is on, and a match without the skin carries neither attribute.
   const game = read('public/js/screens/game.js');
-  assert.match(game, /const gmSeason = gd\.config\?\.version\?\.family === 'regulation' \? 'act3autochess' : null;/);
-  assert.match(game, /const gmThemeAttr = gmSeason \? gmTheme : null;/);
+  assert.match(game, /const gmSeasonVersion = gd\.config\?\.version\?\.family === 'regulation' \? 'act3autochess' : null;/);
+  assert.match(game, /const gmThemeAttr = gmTheme;/);
+  assert.match(game, /const gmSeason = gmSeasonVersion \|\| \(gmThemeAttr \? 'act3autochess' : null\);/,
+    'the skin writes the pair for any version, the default theme writes neither');
+  assert.match(game, /const gmClosure = gmThemeAttr === 'ac_s_closur';/, 'closure is the theme alone');
   assert.match(game, /data-camera=\$\{pen \? 'pen' : camKind\} data-season=\$\{gmSeason\} data-theme=\$\{gmThemeAttr\}/);
-  // and the four 盟约 versions can never reach 'act3autochess' in the first place
+  // the four 盟约 versions still carry no 规程 season of their own
   for (const id of ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1']) {
     assert.notEqual(seasonOf(id), 'act3autochess', id);
   }

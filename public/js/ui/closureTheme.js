@@ -18,6 +18,8 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { PHASE } from '../../../shared/constants.js';
 import { html, useTicker, secondsLeft, hasDeadline } from './components.js';
+import { closureVo } from './closureVoice.js';
+import { ClosureBossWindow } from './closureBoss.js';
 import { isCombatPhase, isBossPhase } from './gameLogic.js';
 import { t } from '../../../shared/i18n.js';
 
@@ -86,7 +88,9 @@ function WindowContent({ kind, hud, capsule }) {
       <span class="gtopc__kills num"><b key=${n}>${n}</b>/${hud?.total ?? '--'}</span>
     </span>`;
   }
-  // 联防 / 首领：原版录像没有这两种 → [ASSUMED] 沿用我方 capsule 的内容（击杀 n/m、首领血条），只换窗底与灯色
+  // 首领：换成原版 332×59 的 `.cfinal` 红窗（[ASSUMED]，原版同样无录像）；内容仍是我方的 capsule
+  if (kind === 'boss') return html`<${ClosureBossWindow} capsule=${capsule} />`;
+  // 联防：原版录像没有 → [ASSUMED] 沿用我方 capsule 的内容，只换窗底与灯色
   return html`<span class="gtopc__other">${capsule}</span>`;
 }
 
@@ -204,6 +208,15 @@ export function ClosureTv({ phase, deadline, total, frozenSecs = null, ready = f
     const id = setTimeout(() => setBoot(false), TV_BOOT_MS);
     return () => clearTimeout(id);
   }, [hidden]);
+  // 休整期剩 10 s：可露希尔报一句「倒计时」（CN_018），每个阶段只报一次
+  const warned = useRef(false);
+  useEffect(() => {
+    if (remain != null && remain <= TV_WARN_AT && remain > 0 && !warned.current) {
+      warned.current = true;
+      closureVo('countdown');
+    }
+    if (remain == null || remain > TV_WARN_AT) warned.current = false;
+  }, [remain]);
   const mode = tvMode({ phase, remain, ready, go, boot });
   const warn = mode === 'count' && remain != null && remain <= TV_WARN_AT;
   const frac = Number.isFinite(total) && total > 0 && remain != null ? Math.max(0, Math.min(1, remain / total)) : 1;

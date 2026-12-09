@@ -94,6 +94,7 @@ import { useFieldView } from '../ui/fieldHost.js';
 import { TopBar, ModeToolsButton, JibianHudButton, RelicHudButton, liveLp, ownLeaks, uniteRemaining, tempInfo, tempReadyReason } from '../ui/hud.js';
 import { BondStrip, BondPopup } from '../ui/bondStrip.js';
 import { TeamPanel } from '../ui/teamPanel.js';
+import { PackRailSlot, packOfMode } from '../ui/packRail.js';
 // 多人房局内 HUD（8 / 12 人）: 顶部状态条 + 队伍芯片 + 联防条 + 我方 4 人血条。只有 m.public.maxSeats > 4 时才渲染
 import { MultiHud, isMultiRoom } from '../ui/multiHud.js';
 import { ShopBar } from '../ui/shopBar.js';
@@ -132,7 +133,7 @@ import { CommandDraftOverlay, CommandAimBanner } from '../ui/commandPanel.js';
 import { commandAimKind, commandAimTargets, commandAimOpen, commandAimMessage, COMMAND_LABELS } from '../ui/commandModel.js';
 // 规程 策略主动技能面板（协议 2b，PROTOCOL-2B.md §6）：只读 m.private.bandSkill，只发 g.bandSkill。
 // 与 ui/commandPanel.js 同时刻只渲染一套：规程局用本面板，盟约局两者都不画。
-import { BandSkillPanel, bandSkillOf, bandSkillAimKind, bandSkillAimTargets, bandSkillAimOpen, bandSkillAimMessage, subscribeBandSkill } from '../ui/bandSkill.js';
+import { BandSkillEntry, BandSkillPanel, bandSkillOf, bandSkillAimKind, bandSkillAimTargets, bandSkillAimOpen, bandSkillAimMessage, subscribeBandSkill } from '../ui/bandSkill.js';
 import { Ticker } from '../ui/ticker.js';
 import { EmoteWheel } from '../ui/emotes.js';
 import { EffectsList } from '../ui/effectsList.js';
@@ -140,8 +141,9 @@ import { CombatHud } from '../ui/combatHud.js';
 import { CombatMetricsPanel } from '../ui/combatMetrics.js';
 import { SettingsModal, settingsStore, useSettings } from '../ui/settings.js';
 import { ExitModal, AwayOverlay, awayStore } from '../ui/matchChrome.js';
-import { RoundPopup, PhasePopup, phasePopupOf, roundsToBoss, preloadPopupArt } from '../ui/matchPopups.js';
+import { RoundPopup, PhasePopup, phasePopupOf, roundsToBoss, preloadPopupArt, preloadPopups, setClosurePopups } from '../ui/matchPopups.js';
 import { actions, onRefreshBusy } from '../ui/gameActions.js';
+import { closureVo } from '../ui/closureVoice.js';
 import { FacingWheel, holdPiece, setPieceDir, syncPieceDirs, showRange, useTileScreen } from '../ui/facingWheel.js';
 import { Underframe, underframeRect, TempRowNotice } from '../ui/underframe.js';
 import { StandInTags } from './game/standInTags.js';
@@ -181,7 +183,7 @@ import { screenStrip, playerBonds, playerLayer, detailBondOwner, toggleBond, pop
 import { data, getMode, setZjBonds, setInfBonds } from '../data.js';
 import { audio, resultSpeaker, resultVoiceSlot } from '../audio.js';
 import { useDocClass, FullscreenButton, reducedMotion } from '../ui/device.js';
-import { TurnPopup, preloadTurnPopupArt, turnPopupArtReady, TURN_CUE_WAIT_MS, TURN_CUE_PLATE_WAIT_MS } from '../ui/turnPopup.js';
+import { TurnPopup, preloadTurnPopupArt, turnPopupArtReady, TURN_CUE_WAIT_MS, TURN_CUE_PLATE_WAIT_MS, setClosureTurnPopup } from '../ui/turnPopup.js';
 // MatchEnded, PausedOverlay, the highlight styles and keepEarly live in ./game/*.js.
 import { HUD_HZ_MS, MERGE_HL, SEL_RANGE, cx } from './game/marks.js';
 import { keepEarly, audioEarly } from './game/early.js';
@@ -349,7 +351,6 @@ function MatchScreen() {
   const [watchWho, setWatchWho] = useState(null);        // { fieldId, playerId }: the teammate picked with 前往查看
   const [drawer, setDrawer] = useState(null);            // 'enemies' | 'info' | null
   const [bondOpen, setBondOpen] = useState(null);        // { id, ownerId, from }: the bond popup and whose bond it shows
-  const [bondsCollapsed, setBondsCollapsed] = useState(false); // the bond strip folded up (the board stays tappable)
   const [detail, setDetail] = useState(null);            // detail target
   // every shop / reward card opened by a tap is a new tap — `tap` in the target: two cards of one operator (the pool
   // deals duplicates) carry the same chess id and no piece, and each must say its 选中干员 (detailPanel selectVoiceKey)
@@ -1756,6 +1757,8 @@ function MatchScreen() {
   // 策略主动技能的瞄准（协议 2b）：与上面的指令瞄准共用同一批拾取通道（商店格 / 棋子 / 战场格），
   // 只在规程局、且该技能的 targetType 需要目标时武装；发的是 g.bandSkill，**不是** g.command。
   const [bsAim, setBsAim] = useState(false);
+  // 策略面板默认收起：HUD 上只留右侧效果列顶端那颗圆钮（0.3.3 参考 band-skill.css .skill-rail > .bskill-entry）
+  const [bsOpen, setBsOpen] = useState(false);
   const bsSkill = bandSkillOf(priv);
   const bsAimKind = bsAim ? bandSkillAimKind(bsSkill) : null;
   const bsAimTargets = bsAim ? bandSkillAimTargets(bsSkill) : [];
@@ -2151,14 +2154,50 @@ function MatchScreen() {
   const detailBonds = detailOwner === strip.ownerId ? stripBonds : playerBonds({ pub, priv, myId, ownerId: detailOwner, live: liveLayers });
   // bonds this mode never activates (标准: 10 of 23, 奥术 among them) — shown 本局禁用 on cards, chips and the popup
   const offBonds = modeOffBonds(getMode(pub?.modeId));
-  // 规程主题 (task-9 阶段 2): `data-season` is the version gate and `data-theme` the skin, and BOTH must be present for
-  // css/screens/regulation-theme.css to match. They come from the data this page loaded (`gd.config.version`), the same
-  // source fieldHost.js uses to pick the renderer — so a 盟约 match carries neither and matches none of the skin.
-  const gmSeason = gd.config?.version?.family === 'regulation' ? 'act3autochess' : null;
+  // 主题 (2026-12-07 业主裁决「皮肤照上游：主题是可选项，不绑版本」): the skin follows the player's setting alone, as the
+  // upstream's `ac_s_closur` is a UI profile (`boot.js`/manifest.json) rather than a property of the version. `data-season`
+  // stays the *skin's* scope name — css/screens/regulation-theme.css and its siblings are written for the pair
+  // `[data-season="act3autochess"][data-theme="ac_s_closur"]` (upstream's skin was built on 规程's season), so the pair is
+  // written whenever that skin is on, whatever version the match plays. A 盟约 match on the default theme still carries
+  // neither attribute and matches none of the skin (unchanged).
+  const gmSeasonVersion = gd.config?.version?.family === 'regulation' ? 'act3autochess' : null;
   const gmTheme = useStore((s) => (s.regulationTheme === 'closure' ? 'ac_s_closur' : null), Object.is, settingsStore);
-  const gmThemeAttr = gmSeason ? gmTheme : null;
+  const gmThemeAttr = gmTheme;
+  const gmSeason = gmSeasonVersion || (gmThemeAttr ? 'act3autochess' : null);
+
+  // 玩法包栏（HOME-17）：一局只有一个包 → 左列只画那一枚 44×44 包键；读数条只在战斗相位（没有商店可点）挂。
+  //   湮灭 = 蚀流档（pub.erosion），炸惊 = 锻造器数（forgeInfo.count），超限 = 词条正/负（relicPicked / relicNegPicked）。
+  //   点开走各自既有的面板：炸惊 → 惊变面板（zjToolsOpen），超限 → 藏品面板（relicPanelOpen）；湮灭没有面板，键只作身份/读数。
+  const packId = packOfMode(pub?.modeId);
+  const packBadge = packId === 'annihilation' ? (Number.isInteger(pub?.erosion) ? pub.erosion : null)
+    : packId === 'zhajing' ? (forgeInfo ? forgeInfo.count : null)
+      : packId === 'overlimit' ? ((relicPicked?.length ?? 0) + (relicNegPicked?.length ?? 0) || null) : null;
+  const packRead = packId === 'annihilation' ? (Number.isInteger(pub?.erosion) ? `◆ ${pub.erosion}` : null)
+    : packId === 'zhajing' ? (forgeInfo ? `⚒ ${forgeInfo.count}` : null)
+      : packId === 'overlimit' ? (packBadge ? `◆ ${packBadge}` : null) : null;
+  const packrailEl = packId ? html`<${PackRailSlot} pack=${packId} badge=${packBadge} read=${showShop ? null : packRead}
+    open=${packId === 'zhajing' ? (forgeInfo ? zjForgeOpen : zjToolsOpen) : packId === 'overlimit' ? relicPanelOpen : false}
+    alert=${packId === 'zhajing' && !!zjRolledKey}
+    onOpen=${packId === 'zhajing' ? (forgeInfo ? toggleForgeHud : () => setZjToolsOpen(!zjToolsOpen)) : packId === 'overlimit' ? () => setRelicPanelOpen(!relicPanelOpen) : null} />` : null;
   // closure 局内件的同一把双属性门控（ui/shopUpFigure.js 的收起态立绘只在这个主题下挂；initial 不挂）。
-  const gmClosure = gmSeason === 'act3autochess' && gmThemeAttr === 'ac_s_closur';
+  const gmClosure = gmThemeAttr === 'ac_s_closur';
+  // 弹窗换成 closure 的 `.crs` 窗口版（ui/matchPopups.js 的模块级单值，与 `.gm` 的 `data-theme` 同口径：局内冻结）。
+  // 贴图预载跟着主题走 —— closure 只要 `.crs` 那一套，默认弹窗的预载在 `!gmClosure` 时照旧。
+  useEffect(() => {
+    setClosurePopups(gmClosure);
+    setClosureTurnPopup(gmClosure);
+    preloadPopups(gmClosure);
+    if (gmClosure) closureVo('start');          // 模拟开始（CN_001–003）
+    return () => setClosurePopups(false);
+  }, [gmClosure]);
+  // 最终攻势 / 隐秘核心开场说一句「领袖回合」（CN_008）；同一局只在进入时播一次
+  const bossVoDone = useRef(false);
+  useEffect(() => {
+    if (!gmClosure) return;
+    const assault = pub?.phase === PHASE.FINAL_ASSAULT || pub?.phase === PHASE.HIDDEN_CORE;
+    if (assault && !bossVoDone.current) { bossVoDone.current = true; closureVo('bossRound'); }
+    else if (!assault) bossVoDone.current = false;
+  }, [gmClosure, pub?.phase]);
   // iso 壳根标记（UI 移植 B 阶段，Lead 2026-12-06 定名 `data-ui="iso"`）：`iso-skin/game.css` 与
   // `official-pages.css` 的对局屏规则都用零特异性的 `:where(.gm[data-ui="iso"])` 前缀。
   // **只在 `!classicUi` 时写**，且**挂载时取一次**（useState 初值，不订阅设置）—— 局内打开设置切「经典界面」
@@ -2176,7 +2215,7 @@ function MatchScreen() {
     return () => { alive = false; };
   }, [gmVersionId]);
 
-  return html`<div class=${cx('screen', 'gm', `gm--${mode}`, isMultiRoom(pub) && 'has-multi', drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice || offerBlocksPrep(pub?.offers)) && 'has-sp', sp && 'has-spdraft', pen && 'is-pen', readyWhy && 'has-readywhy')}
+  return html`<div class=${cx('screen', 'gm', `gm--${mode}`, gmClosure && 'is-closure', isMultiRoom(pub) && 'has-multi', drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice || offerBlocksPrep(pub?.offers)) && 'has-sp', sp && 'has-spdraft', pen && 'is-pen', readyWhy && 'has-readywhy')}
       data-camera=${pen ? 'pen' : camKind} data-season=${gmSeason} data-theme=${gmThemeAttr} data-ui=${gmIsoUi ? 'iso' : null}>
     <div class="gm__field" ref=${hostRef} onContextMenu=${(e) => e.preventDefault()}></div>
     ${viewKind === 'loading' ? html`<div class="gm__loading"><${Spinner} label="LOADING FIELD" /></div>` : null}
@@ -2195,9 +2234,9 @@ function MatchScreen() {
         live=${liveLpNow} spectator=${spectator} closure=${gmClosure}
         spectators=${specFacts.list} myId=${myId} isHost=${specFacts.isHost} onRemoveSpectator=${removeSpectator} room=${modRoom}
         onCombatSpeed=${(speed) => actions.combatSpeed(speed)}
-        modeEntry=${forgeInfo || jibianShown ? html`<${ModeToolsButton} forge=${forgeInfo ? forgeInfo.count : 0}
+        modeEntry=${gmClosure ? null : (forgeInfo || jibianShown ? html`<${ModeToolsButton} forge=${forgeInfo ? forgeInfo.count : 0}
           kills=${zjKills} per=${forgeInfo ? forgeInfo.per : 0} rolled=${!!zjRolledKey}
-          open=${zjForgeOpen} onClick=${toggleForgeHud} />` : null}
+          open=${zjForgeOpen} onClick=${toggleForgeHud} />` : null)}
         held=${hudIn === 'wait'} />
 
       ${priv?.relics ? html`<${RelicCodexButton} count=${priv.relics.owned ? priv.relics.owned.length : 0} revealSeq=${priv.relics.reveal ? priv.relics.reveal.seq : 0} escalation=${priv.relics.endless ? priv.relics.endless.escalation : 0} onClick=${() => setCodexOpen(true)} />` : null}
@@ -2205,36 +2244,31 @@ function MatchScreen() {
             （TopBar 的 modeEntry slot），惊变是左下角那颗独立键；右上角那两枚 .zjbtn 角标也早删了。
             左下这一列不再有「已锻造」徽标（第三次改版整段删除：胶囊点开已有已锻造整合面板）。 */ null}
 
-      ${/* 盟约栏（0.3.1 的常显 / 居中 / 原生横向滚动；业主 2026-10-29 后续要求）：右侧一颗裸的上下箭头把整条向上收起，
-             收起后只剩这颗键（再点展开）；条体过长时两端淡出淡入；鼠标可以按住左右拖。两侧的 ‹ › 调整键已删除。 */ null}
-      <div class=${cx('gm__bonds', bondsCollapsed && 'is-collapsed')}>
-        <div id="match-bond-strip" class="gm__bond-list" hidden=${bondsCollapsed}>
-          <${BondStrip} bonds=${stripBonds} layersDisabled=${layersDisabled} openId=${bondPop && bondPop.ownerId === strip.ownerId ? bondPop.bondId : null}
-            owner=${strip.name} onOpen=${(id) => openBond(id, strip.ownerId, 'strip')} />
-        </div>
-        <button type="button" class="bonds-toggle" aria-expanded=${!bondsCollapsed} aria-controls="match-bond-strip"
-          aria-label=${bondsCollapsed ? t('展开盟约') : t('收起盟约')} title=${bondsCollapsed ? t('展开盟约') : t('收起盟约')}
-          onKeyDown=${(e) => { if (e.key === ' ') e.stopPropagation(); }}
-          onClick=${() => {
-            if (!bondsCollapsed && bondOpen?.from === 'strip') setBondOpen(null);
-            setBondsCollapsed((v) => !v);
-          }}><${GIcon} name=${bondsCollapsed ? 'chevronDown' : 'chevronUp'} /></button>
+      ${/* 盟约栏（原版 `BondStrip` + `BondDock` 的收起键：条体过长时两端淡出淡入，鼠标可以按住左右拖；收起态由
+             组件自己的 `.bstrip-dock.is-folded` 给出，键留在原处，展开后条体与横向滚动位置都还在）。 */ null}
+      <div class="gm__bonds">
+        <${BondStrip} bonds=${stripBonds} layersDisabled=${layersDisabled} openId=${bondPop && bondPop.ownerId === strip.ownerId ? bondPop.bondId : null}
+          owner=${strip.name} onOpen=${(id) => openBond(id, strip.ownerId, 'strip')} />
       </div>
 
       ${/* 多人房（8 / 12 人，maxSeats > 4）：左侧大名单 `.team` 整个不挂载 —— 队伍框（.gm-teams）是局内唯一显示玩家的
             地方（业主 2026-10-31「不要那份大名单」）。4 人房走原分支：同一个 TeamPanel、同一串 props，渲染不变。 */ null}
       ${isMultiRoom(pub) ? null : html`<${TeamPanel} pub=${pub} myId=${myId} watching=${watchingNow} bubbles=${bubbles} onWatch=${watchPlayer} cap=${gd.config?.lpCapPerRound ?? 10} uniteLocal=${uniteLocal}
+        packrail=${packrailEl}
         spMarks=${sp ? spMarks(sp, { solo }) : null}
         self=${Number.isFinite(priv?.lp) ? { lp: priv.lp, pending: liveLpNow.pending, unite: liveLpNow.unite, left: liveLpNow.left } : null}
         observe=${cc ? { canObserve: (p) => observeTarget(p, pub, myId, { observing: watchingOther, ownDone: localDone }), observing: watchingOther, onBack: backHome } : null} />`}
 
       ${/* 多人房局内 HUD（8 / 12 人）: 只有房间人数 > 4 才有这一层，4 人房渲染完全不变（ui/multiHud.js） */ null}
-      <${MultiHud} pub=${pub} myId=${myId} />
+      <${MultiHud} pub=${pub} myId=${myId} packrail=${packrailEl} />
 
       ${/* 右侧效果列：已选惊变不进这一列（业主 2026-10-29「已选惊变不要显示在右侧」）—— 惊变在效果里的 ref 是
             `jibian_<cardId>#<uid>`（ui/jibian.js jibianFromEffects），这里按前缀滤掉；ui/effectsList.js 本身不动
             （它同时服务别的模式），未知形状照旧直通。 */ null}
-      <div class="gm__effects"><${EffectsList} effects=${effectsWithoutJibian(watchingOther && field ? (field.effects ?? null) : priv?.effects)} /></div>
+      <div class=${cx('gm__effects', bsSkill && 'skill-rail')}>
+        <${EffectsList} effects=${effectsWithoutJibian(watchingOther && field ? (field.effects ?? null) : priv?.effects)} />
+        ${bsSkill ? html`<${BandSkillEntry} priv=${priv} open=${bsOpen} onToggle=${() => setBsOpen((v) => !v)} />` : null}
+      </div>
 
       ${watchingOther && !combat ? html`<div class="gm__watching" role="status">
         <${GIcon} name="eye" /><span>${tParts('正在查看 {name} 的阵地（只读）', { name: html`<b>${watchedName}</b>` })}</span>
@@ -2247,7 +2281,8 @@ function MatchScreen() {
 
       ${/* 规程 策略主动技能面板（协议 2b）。盟约局没有 m.private.bandSkill，组件自己不画任何东西；
            与 ui/commandPanel.js 同时刻只渲染一套 —— 规程局用这一套。 */ null}
-      <${BandSkillPanel} priv=${priv} onAim=${() => { setDrawer(null); setSel(null); setDetail(null); setBsAim(true); }} />
+      ${bsSkill && bsOpen ? html`<${BandSkillPanel} priv=${priv} onClose=${() => setBsOpen(false)}
+        onAim=${() => { setDrawer(null); setSel(null); setDetail(null); setBsAim(true); setBsOpen(false); }} />` : null}
 
       ${showShop ? html`<${ShopBar} priv=${priv} editable=${editable} collapsed=${barCollapsed} refreshBusy=${refreshBusy} onCollapse=${setCollapsed}
         barRef=${barRef} offBonds=${offBonds}
@@ -2260,8 +2295,10 @@ function MatchScreen() {
         closure=${gmClosure} />` : null}
 
       ${/* closure 商店右下「房间」（bg_open + 方块墙 + 可露希尔立绘）。锚在 HUD 右下角（CSS .croom），放在 .gm__hud 里、
-            商店条之后；只有 closure 下才挂 —— initial / 盟约局一帧不变，也不 acquire 任何 Spine 资源。 */ null}
-      ${gmClosure ? html`<${ClosureShopRoom} collapsed=${barCollapsed} />` : null}
+            商店条之后；只有 closure 下才挂 —— initial / 盟约局一帧不变，也不 acquire 任何 Spine 资源。
+            生命周期跟随商店挂载（上游 `.croom` 是 `.cshop` 的子节点，`showShop` 为假时整条不渲染）：作战相与观战他人时
+            不挂，避免房间在战斗里孤零零留着。 */ null}
+      ${showShop && gmClosure ? html`<${ClosureShopRoom} collapsed=${barCollapsed} onFold=${() => setCollapsed(!barCollapsed)} level=${priv?.shop?.level ?? null} canLevel=${!!priv?.shop && (priv.shop.level ?? 1) < (priv.shop.maxLevel ?? 6)} />` : null}
 
       ${phase === PHASE.PREP && priv?.shop?.rewardOffer ? html`<${RewardOverlay} priv=${priv} minimized=${rewardMin || barCollapsed}
         onMinimize=${(m) => { setRewardMin(m); if (!m) setCollapsed(false); }} />` : null}
@@ -2291,13 +2328,20 @@ function MatchScreen() {
              排在最后。窄屏仍是 devices.css 的两行 wrap-reverse，前三颗主键正好占满下排。 */ null}
       <div class="gm__corner" ref=${cornerRef}>
         ${showMetrics && metricsOpen ? html`<${CombatMetricsPanel} myId=${myId} onClose=${() => setMetricsOpen(false)} />` : null}
-        ${spectator ? null : html`<${EmoteWheel} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(id) => actions.emote(id)} disabled=${conn.status !== 'online'} />`}
-        <button type="button" class="gm__gear" data-testid="hud-settings" aria-label=${t('设置')} title=${t('设置')} onClick=${() => setSettingsOpen(true)}><${GIcon} name="gear" /></button>
-        ${/* 对话唤出：与其它角落键同一颗（业主 2026-10-29：触发方式一致，不再靠全局 Enter 凭空打开）。排在 设置 之后：
-              `document.querySelector('.gm__gear')` 是各 e2e 里「点设置」的老写法，首匹配必须仍是设置键。 */ null}
+        ${/* §3.6（2026-12-08）：三颗主键带文字标签 —— 旧版 closure `screens/game-perf-*.js:2303/2313/2314` 的同款
+              （`EmoteWheel compact` / 设置键 `.gm__tool-label` / `FullscreenButton showLabel`）。CSS 侧我方早已有
+              （`iso-skin/game.css:1182-1184` 的 `.gm__corner .gm__gear` / `.gm__tool-label` / `.ewheel__label`，
+              与旧版逐条相同），缺的是 DOM。`compact` / `showLabel` 默认 false，其它调用方不受影响。 */ null}
+        ${spectator ? null : html`<${EmoteWheel} compact=${true} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(id) => actions.emote(id)} disabled=${conn.status !== 'online'} />`}
+        <button type="button" class="gm__gear" data-testid="hud-settings" aria-label=${t('设置')} title=${t('设置')} onClick=${() => setSettingsOpen(true)}><${GIcon} name="gear" /><span class="gm__tool-label">${t('设置')}</span></button>
+        <${FullscreenButton} class="gm__gear gm__fs" showLabel=${true} />
+        ${/* 对话唤出：与其它角落键同一颗（业主 2026-10-29：触发方式一致，不再靠全局 Enter 凭空打开）。
+              §3.6 起排在「表情 / 设置 / 全屏」三颗带文字键**之后**（旧版没有这颗键，是本仓自有功能；Captain 05:21
+              裁决「保留、排在三颗带文字键之后、窄屏也带文字」）。它仍在 `.gm__corner` 里，所以
+              `document.querySelector('.gm__gear')` 的首匹配仍是设置键（各 e2e 里「点设置」的老写法不受影响）。 */ null}
         ${spectator ? null : html`<button type="button" class="gm__gear gm__chat" data-testid="hud-chat"
           aria-label=${t('打开对话')} title=${t('打开对话')} aria-pressed=${chatOpen ? 'true' : 'false'}
-          aria-controls="match-chat-panel" onClick=${() => setChatOpen(!chatOpen)}><${Icon} name="chat" /></button>`}
+          aria-controls="match-chat-panel" onClick=${() => setChatOpen(!chatOpen)}><${Icon} name="chat" /><span class="gm__tool-label">${t('打开对话')}</span></button>`}
         ${/* 左下角「惊变」独立键（业主 2026-10-29）：惊变房的已选惊变从锻造器里拆出来，独占一颗角落键 ——
               与设置 / 对话同一行、同一基线、同一尺寸（ui/hud.js JibianHudButton，样式 css/screens/game.css .gm__jibian）。
               数据门是 jibianShown（观战队友时就是被观战者的惊变），所以观战席上它也在；别的模式没有 m.private.jibian。 */ null}
@@ -2320,7 +2364,6 @@ function MatchScreen() {
           }}><${Icon} name="signal" /></button>` : null}
         ${prepLoadoutOpen && phase === PHASE.PREP && priv && !priv.ready && !spectator
           ? html`<${LoadoutButton} from="prep" size="sm" />` : null}
-        <${FullscreenButton} class="gm__gear gm__fs" />
         <${AiTakeoverPanel} />
       </div>
 

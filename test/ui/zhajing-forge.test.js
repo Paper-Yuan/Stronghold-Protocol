@@ -69,7 +69,7 @@ test('锻造器: 按钮只在有 m.private.forge 时画（game.js 的门），�
   assert.match(GAME_SRC, /const forgeInfo = forgeShown \? forgeOf\(forgeShown\) : null;/);
   // 业主 2026-10-29：左侧那枚「已锻造」徽标已删除 —— 胶囊点开的整合面板（ForgedPanel）是唯一入口
   assert.doesNotMatch(GAME_SRC, /gm__forgecol/);
-  assert.match(GAME_SRC, /modeEntry=\$\{forgeInfo \|\| jibianShown \? html`<\$\{ModeToolsButton\}/);
+  assert.match(GAME_SRC, /modeEntry=\$\{gmClosure \? null : \(forgeInfo \|\| jibianShown \? html`<\$\{ModeToolsButton\}/);
   // 零件本身对空输入是安全的：0 个、没有 rolled
   const empty = forgeOf(null);
   assert.deepEqual([empty.count, empty.per, empty.rolled], [0, FORGE_KILLS_PER, null]);

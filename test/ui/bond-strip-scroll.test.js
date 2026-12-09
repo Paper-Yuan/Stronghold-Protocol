@@ -59,8 +59,9 @@ describe('the in-match bond strip scrolls natively, with no arrow keys', () => {
     assert.match(css, /--fade-l: 0px; --fade-r: 0px; --fade-la: 1; --fade-ra: 1;/);
     assert.match(css, /\.bstrip-scroll\[data-edge="left"\] \.bstrip \{[^}]*--fade-la: 0;/);
     assert.match(css, /\.bstrip-scroll\[data-edge="right"\] \.bstrip \{[^}]*--fade-ra: 0;/);
-    assert.match(css, /\.gm__bonds \.bonds-toggle \{/);
-    assert.match(css, /\.gm__bond-list\[hidden\] \{ display: none; \}/);
+    const skin = read('public/css/iso-skin/game.css');
+    assert.match(skin, /\.gm__bonds \.bstrip-dock__toggle \{/);
+    assert.doesNotMatch(css, /\.bonds-toggle/);
     assert.match(css, /\.bstrip-scroll\.is-dragging \{ cursor: grabbing; \}/);
     // the pen / the draft overlay still take the whole strip away
     assert.match(css, /\.gm\.is-pen \.gm__bonds \.bstrip-scroll \*, \.gm\.has-sp \.gm__bonds \.bstrip-scroll \* \{ pointer-events: none; \}/);

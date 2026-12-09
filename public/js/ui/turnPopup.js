@@ -18,6 +18,7 @@ import { html } from './components.js';
 import { uiUrl } from './assetUrls.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
+import { ClosureTurnPopup } from './closureRound.js';
 
 /** How long the disc stays (its animation's length). */
 export const TURN_POPUP_MS = 1200;
@@ -67,7 +68,13 @@ function Art({ k, class: cls }) {
  * The 「轮到你选」 disc; calls onDone when it has played.
  * @param {{ onDone?: Function }} props
  */
+/** Whether the closure skin is on (screens/game.js, set with matchPopups' own flag): the theme draws its own window. */
+let closureTurn = false;
+export function setClosureTurnPopup(on) { closureTurn = !!on; }
+
 export function TurnPopup({ onDone }) {
+  // 「全能的」可露希尔: the theme's own window (ui/closureRound.js ClosureTurnPopup), the default disc never renders
+  if (closureTurn) return html`<${ClosureTurnPopup} onDone=${onDone} />`;
   useEffect(() => {
     const id = setTimeout(() => onDone?.(), TURN_POPUP_MS);
     return () => clearTimeout(id);

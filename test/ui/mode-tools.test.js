@@ -49,6 +49,7 @@ const FORGE = read('public/js/ui/forge.js');
 const EMOTES_JS = read('public/js/ui/emotes.js');
 const CHAT = read('public/js/ui/chatBox.js');
 const CSS = read('public/css/screens/game.css');
+const SKIN = read('public/css/iso-skin/game.css');
 const DEV = read('public/css/devices.css');
 const EMOTES = read('public/css/emotes.css');
 
@@ -81,7 +82,7 @@ const JIBIAN_VIEW = {
 // =====================================================================================================
 // ① 左下角落：表情（正方形）→ 设置 → 对话唤出 → 全屏，窄屏两行 wrap-reverse、手机没有全屏、每个键都有 data-testid
 // =====================================================================================================
-describe('① the bottom-left corner: 表情 → 设置 → 对话 → 全屏', () => {
+describe('① the bottom-left corner: 表情 → 设置 → 全屏 → 对话（§3.6 2026-12-08）', () => {
   test('one row on wide screens: no flex-wrap in game.css; below 768px devices.css wraps the extra keys above the main three', () => {
     // .gm__corner = absolute left .24rem bottom .24rem, flex, align-items: flex-end, gap .1rem（z-index 130 是本仓
     // 保留的层级，见 ②）
@@ -104,7 +105,10 @@ describe('① the bottom-left corner: 表情 → 设置 → 对话 → 全屏', 
     // 面板仍然用 has-sprite 贴图；按钮不再有贴图变量 / 长条标签
     assert.doesNotMatch(EMOTES_JS, /btnSprite/);
     assert.doesNotMatch(EMOTES_JS, /--ewheel-btn\b/);
-    assert.doesNotMatch(EMOTES_JS, /ewheel__label/);
+    // §3.6（2026-12-08）：`compact` 打开时角落键带 `.ewheel__label`（旧版 closure 的 `ui/emotes.js:211` 同款），
+    // 默认仍是 false —— 其它调用方（大厅 / 房间）一颗字都不加
+    assert.match(EMOTES_JS, /compact = false/);
+    assert.match(EMOTES_JS, /\$\{compact \? html`<span class="ewheel__label">/);
     // 面板锚点：正方形键的左下角，底边留 .06rem（手机矮屏抬到 .14rem），再叠 --gm-corner-extra（窄屏角落折成两行时抬过上面那行）；
     // 外框回到官方 313×231
     assert.match(EMOTES, /\.ewheel__panel \{\n {2}position: absolute; left: -\.15rem; bottom: calc\(100% \+ var\(--gm-corner-extra, 0px\) \+ \.06rem\); z-index: 5;/);
@@ -115,7 +119,8 @@ describe('① the bottom-left corner: 表情 → 设置 → 对话 → 全屏', 
   });
 
   test('the fullscreen key exists on desktop but is hidden on touch phones', () => {
-    assert.match(GAME, /<\\?\$\{FullscreenButton\} class="gm__gear gm__fs" \/>/);
+    // §3.6（2026-12-08）：带文字标签（旧版 `screens/game-perf-*.js:2313` 的 `showLabel`），形参默认 false
+    assert.match(GAME, /<\\?\$\{FullscreenButton\} class="gm__gear gm__fs" showLabel=\$\{true\} \/>/);
     assert.match(DEV, /\.gm__corner \.gm__fs \{ display: none; \}/);
   });
 
@@ -136,9 +141,10 @@ describe('① the bottom-left corner: 表情 → 设置 → 对话 → 全屏', 
     const corner = GAME.slice(start, GAME.indexOf('</div>', start));
     assert.ok(corner.indexOf('data-testid="hud-settings"') > 0);
     assert.ok(corner.indexOf('data-testid="hud-chat"') > corner.indexOf('data-testid="hud-settings"'), 'the chat key sits after 设置');
+    assert.ok(corner.indexOf('data-testid="hud-chat"') > corner.indexOf('FullscreenButton'), '§3.6: the chat key sits after the three labelled keys');
     assert.ok(corner.indexOf('<${EmoteWheel}') < corner.indexOf('data-testid="hud-settings"'), 'the 表情 key comes first');
     assert.ok(corner.indexOf('data-testid="hud-emoji"') < 0, 'the emote wheel is its own component, not a gm__gear here');
-    assert.match(corner, /<\\?\$\{FullscreenButton\} class="gm__gear gm__fs" \/>/, 'and 全屏 closes the row on desktop');
+    assert.match(corner, /<\\?\$\{FullscreenButton\} class="gm__gear gm__fs" showLabel=\$\{true\} \/>/, 'and 全屏 sits third, right after 设置');
   });
 });
 
@@ -190,12 +196,11 @@ describe('③ the bond strip: fold up, fade the overflow, drag with the mouse', 
     assert.match(rule, /transform: translateX\(-50%\)/);
     assert.match(rule, /top: 1\.36rem/);
     assert.match(rule, /max-width: min\(62vw, 46rem\)/);
-    // 收起：条体右侧一颗裸箭头（绝对定位，不挤占条体的居中），hidden 后只剩它；旧 10 槽窗口仍然没有
-    assert.match(GAME, /<div class=\$\{cx\('gm__bonds', bondsCollapsed && 'is-collapsed'\)\}>\n {8}<div id="match-bond-strip" class="gm__bond-list" hidden=\$\{bondsCollapsed\}>/);
-    assert.match(GAME, /class="bonds-toggle" aria-expanded=\$\{!bondsCollapsed\}/);
-    assert.match(CSS, /\.gm__bonds \.bonds-toggle \{/);
-    assert.match(CSS, /\.gm__bonds \.bonds-toggle \{[^}]*position: absolute;[^}]*left: calc\(100% \+/);
-    assert.match(CSS, /\.gm__bond-list\[hidden\] \{ display: none; \}/);
+    // 收起：原版 BondDock 的三角键（`.bstrip-dock` + `.bstrip-dock__toggle`），条体始终在 DOM 里；旧 10 槽窗口仍然没有
+    assert.match(GAME, /<div class="gm__bonds">\n {8}<\$\{BondStrip\}/);
+    assert.doesNotMatch(GAME, /bonds-toggle|bondsCollapsed|match-bond-strip/);
+    assert.match(SKIN, /\.gm__bonds \.bstrip-dock__toggle \{/);
+    assert.doesNotMatch(CSS, /\.bonds-toggle/);
     assert.equal(CSS.includes('--bonds-visible'), false, 'no ten-slot window');
   });
 
@@ -246,7 +251,12 @@ describe('④ the forge capsule (top bar) and the 惊变 corner key', () => {
     assert.match(CSS, /\.gtop__moderow \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\); align-items: center; column-gap: 0;\n {2}align-self: stretch; margin-right: calc\(-1 \* var\(--gtop-gap\)\); min-width: 0; \}/);
     assert.match(CSS, /--gtop-gap: \.2rem;/, 'the top bar gap is one variable, not two copies of .2rem');
     // game.js owns the data and hands the slot in (the TopBar knows nothing about forge / jibian)
-    assert.match(GAME, /modeEntry=\$\{forgeInfo \|\| jibianShown \? html`<\$\{ModeToolsButton\} forge=\$\{forgeInfo \? forgeInfo\.count : 0\}/);
+    // HOME-16（2026-12-07）：closure 的顶栏中段被 `.gtopc` 美术板占满，胶囊在 closure 下**不渲染**（modeEntry 传 null），
+    // 它的信息由玩法包键 + 角标承担（HOME-17 §3.3）；默认主题仍是同一个合并入口、同一个表达式。
+    assert.match(GAME, /const gmClosure = gmThemeAttr === 'ac_s_closur';/);
+    assert.match(GAME, /modeEntry=\$\{gmClosure \? null : \(forgeInfo \|\| jibianShown \? html`<\$\{ModeToolsButton\} forge=\$\{forgeInfo \? forgeInfo\.count : 0\}/);
+    // 行为：modeEntry 为 null 时 HUD 连槽位都不渲染 —— closure 下既没有胶囊，也没有空槽
+    assert.match(HUD, /modeEntry \? html`<div class="gtop__modeslot">\$\{modeEntry\}<\/div>` : null/);
     assert.doesNotMatch(HUD, /ForgeButton|JibianButton/, 'the top bar draws the merged entry, not the old buttons');
   });
 

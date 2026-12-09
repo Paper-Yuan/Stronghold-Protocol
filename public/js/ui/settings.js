@@ -362,8 +362,8 @@ function OtherSkinsRow({ value, onSet }) {
  * never change HUD geometry, hit areas or a battle's palette.
  */
 const INMATCH_SKIN_OPTIONS = Object.freeze([
-  { id: 'neutral', label: '默认' },
-  { id: 'crimson-troupe', label: '傀影与猩红孤钻' },
+  { id: 'neutral', label: N_('默认') },
+  { id: 'crimson-troupe', label: N_('傀影与猩红孤钻') },
 ]);
 
 function InmatchSkinRow({ value, onSet }) {
@@ -384,7 +384,7 @@ function InmatchSkinRow({ value, onSet }) {
  * **仅规程**: a 盟约 match never reads this — the skin is keyed on `data-theme`, which only a 规程 root carries.
  */
 const REGULATION_THEME_OPTIONS = Object.freeze([
-  { id: 'initial', label: '初始', thumb: 'ui-art-20261112-r1/selector/thumbnail_ac_n_initial.png' },
+  { id: 'initial', label: N_('初始'), thumb: 'ui-art-20261112-r1/selector/thumbnail_ac_n_initial.png' },
   { id: 'closure', label: 'closure', thumb: 'ui-art-20261112-r1/selector/thumbnail_ac_s_closur.png' },
 ]);
 

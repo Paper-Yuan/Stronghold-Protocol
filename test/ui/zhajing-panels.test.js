@@ -209,7 +209,7 @@ test('惊变一览: 本模式全部 99 张按稀有度分组，已拥有的打�
   assert.equal(byTestId(JibianHudButton({ count: 0 }), 'zj-jibian-n'), undefined, 'no count chip at zero');
   // …the game screen mounts that one button as the TopBar's modeEntry slot and opens the panel with it (no corner .zjbtn).
   // 业主 2026-10-29 第三次改版：局内**直接挂** ui/jibian.js 的 JibianPanel（单层三页签），没有外层页签、不挂一览。
-  assert.match(GAME_SRC, /modeEntry=\$\{forgeInfo \|\| jibianShown \? html`<\$\{ModeToolsButton\}/);
+  assert.match(GAME_SRC, /modeEntry=\$\{gmClosure \? null : \(forgeInfo \|\| jibianShown \? html`<\$\{ModeToolsButton\}/);
   assert.match(GAME_SRC, /<\$\{JibianPanel\} jibian=\$\{jibianShown\} enemy=\$\{enemyJibian\}/);
   assert.match(GAME_SRC, /<\$\{JibianHudButton\} count=\$\{jibianCount\} open=\$\{zjToolsOpen\}/);
   assert.doesNotMatch(GAME_SRC, /JibianButton|JibianCodexButton|JibianCodexView|<\$\{ModeToolsPanel\}/,

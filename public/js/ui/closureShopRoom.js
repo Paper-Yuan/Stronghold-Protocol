@@ -17,18 +17,23 @@
 
 import { html } from './components.js';
 import { ShopUpFigure, ROOM_FIG } from './shopUpFigure.js';
+import { t } from '../../../shared/i18n.js';
 
 /**
  * 商店右下「房间」。
- * @param {{ collapsed?: boolean, onInteract?: (() => void)|null }} props
- *   collapsed: 商店是否收起成 tab（墙与装饰换灰版、整体去色）；onInteract: 点房间（无障碍等价动作不存在，故 tabindex -1）
+ * @param {{ collapsed?: boolean, onInteract?: (() => void)|null, onFold?: (() => void)|null }} props
+ *   collapsed: 商店是否收起成 tab（墙与装饰换灰版、整体去色）；onInteract: 点房间（无障碍等价动作不存在，故 tabindex -1）；
+ *   onFold: 收起 / 展开（原版 `.croom__fold`，角上那颗圆角胶囊）
  */
-export function ClosureShopRoom({ collapsed = false, onInteract = null }) {
+export function ClosureShopRoom({ collapsed = false, onInteract = null, onFold = null, level = null, canLevel = false }) {
   return html`<div class=${`croom${collapsed ? ' is-collapsed' : ''}`} aria-hidden="true">
     <i class="croom__bg"></i>
     <i class="croom__wall"></i>
     <i class="croom__deco"></i>
     <${ShopUpFigure} enabled=${true} cls="croom__fig" box=${ROOM_FIG.box} fig=${ROOM_FIG.fig} />
     <button type="button" class="croom__hit" tabindex=${-1} onClick=${() => onInteract?.()}></button>
+    ${collapsed && level != null ? html`<span class=${`croom__lv${canLevel ? ' is-able' : ''}`} aria-hidden="true"><b class="croom__lvnum num">${level}</b></span>` : null}
+    ${onFold ? html`<button type="button" class=${`croom__fold${collapsed ? ' is-folded' : ''}`} tabindex=${-1}
+        onClick=${() => onFold()} aria-label=${collapsed ? t('展开') : t('收起')}><i></i>${collapsed ? t('展开') : t('收起')}</button>` : null}
   </div>`;
 }

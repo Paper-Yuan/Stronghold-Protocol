@@ -86,18 +86,13 @@
   --ac-cyan: #59F3FE; --ac-cyan-soft: #9be7ff; --ac-magenta: #E45AC8; --ac-panel: #0a1218;
   --cp: calc(1rem / 66.6667);
 }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .num,
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop__round,
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .shopbar__funds {
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .num {
   font-family: 'ac-closur-bender', 'ac-closur-wide', monospace;
 }
-/* 棋盘底板与回合牌底（board_main / img_tv / turn_tvs）：只换材质，不动任何几何 —— 尺寸、位置、点击区域不变。 */
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__vignette {
-  background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/board_shadow.png');
-}
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .turn-banner {
-  background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/turn_tvs.png');
-}
+/* 这里原本有一条把 `board_shadow.png`（顶栏带的投影，630×99）铺到全屏暗角 `.gm__vignette` 上的规则。
+   那张图默认 repeat，铺满 1187×602 后就是**从上到下十几条黑色横条**（REFERENCE §6b 现状缺陷 E2 记的就是它）；
+   board_shadow 属于顶栏中段（`.gtopc__shadow` 已经按 630×99 落位），暗角层保持我方原本的三层渐变。
+   同时删掉 `.turn-banner` 那条死规则（真实类名是 `.tbanner`，E3）。 */
 
 /* ---- 商店收起态的可露希尔立绘（ui/shopUpFigure.js 的 ShopUpFigure） ------------------------------------- */
 /* 只在 closure + 收起态挂载（Lead 裁决；initial 不挂）。**尺寸必须由 CSS 给**：
@@ -113,8 +108,8 @@
 }
 
 /* ---- 画布商店材质层：已按 UI 移植 B 阶段删除 -------------------------------------------------------
-   `ui/canvasShop.js` / `ShopMaterialLayer` 那块 canvas 实测落在 `.shopbar` 之外、父节点 `.gm__hud`、
-   rect 全屏 [0,0,1388,704]，被 `.shopbar__row` 的不透明底盖住 = 业主说的「卡面灰块」
+   `ui/canvasShop.js` / `ShopMaterialLayer` 那块 canvas 实测落在 `.cshop` 之外、父节点 `.gm__hud`、
+   rect 全屏 [0,0,1388,704]，被 `.cshop__row` 的不透明底盖住 = 业主说的「卡面灰块」
    （QA 巡检 I-5 / SPEC E6·E7）。原版 closure 用 CSS 贴图（卡面挂 `.scard__bg`、描边挂 `.scard::before`），
    所以整条 canvas 路线弃用 —— 模块、挂载与本规则都已删除（Lead 2026-12-06 同意）。 */
 
@@ -126,6 +121,16 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure { font-synthesis: none; }
 /* 默认中栏那一格留在原位（空槽、不定位），让右上角计时器继续占右列；主题带本身挂在 header 顶中央 */
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .gtopc-slot { position: static; width: 0; height: 0; margin: 0; translate: none; }
+/* 这条入场动画必须关掉：`screens/game.css` 的 `.gtop__center { animation: gtop-drop 420ms … both; }` 播完后
+   `transform` 的计算值停在 `matrix(1,0,0,1,0,0)`（不是 `none`），而**任何非 `none` 的 transform 都会建立包含块**——
+   与 `position` 无关（实测该元素 `position` 已是 `static`）。于是 `.gtopc` 的 offsetParent 仍是 `.gtop__center`，
+   整组（美术板 / 回合牌 / LP / 左右勾 / CRT）被 `.gtop` 的 `.2rem` padding 推下 11.1px（1187×602 实测 `.gtopc` y=11.14）。
+   旧版 closure 不渲染 `.gtop__center`（`hud.js` 整段替换），所以没有这条动画、也没有这个包含块。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .gtop__center,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .gtopc-slot { animation: none; }
+/* 计时器那一格让出高度：旧版 `ac-closure-tv.css` 的 `.gtop--closure .gtop__clock { position: static; padding-top: 162cp }`
+   （`iso-skin/official-pages.css` 的 `position: relative` 在 closure 下被它盖掉）。`.gtop` 由此从 46.8 回到 146.6（1187×602）。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .gtop__clock { position: static; padding-top: calc(var(--cp) * 162); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc { position: absolute; left: 50%; top: 0; width: 0; height: 0; margin: 0; pointer-events: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc > * { position: absolute; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc img { display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
@@ -277,7 +282,6 @@
 /* 位图数字：每位一个元素，宽度按字形（0→26.1, 1→12.6, 2→27, 3→25.2, 4→21.6, 5–9→26.1 设计 px），整体随屏幕透视 rotate(15.5deg) */
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctv__num { left: calc(var(--cp) * 37); top: calc(var(--cp) * 61.5); width: calc(var(--cp) * 65); height: calc(var(--cp) * 28); display: flex !important;
   justify-content: center; gap: calc(var(--cp) * 3); transform: rotate(15.5deg); }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctv__num:has(> :nth-child(3)) { gap: calc(var(--cp) * 1.5); transform: rotate(15.5deg) scaleX(.78); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctv__d { height: 100%; flex: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctv.is-warn .ctv__d { filter: brightness(0); opacity: .85; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctv.is-warn .ctv__desc { filter: brightness(0); opacity: .7; }
@@ -331,7 +335,6 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .readywrap.creadywrap { position: absolute; right: calc(var(--cp) * 23); top: calc(var(--cp) * 91.1);
   width: calc(var(--cp) * 142); align-items: flex-end; gap: calc(var(--cp) * 4); z-index: 2; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .creadywrap > .tooltip-anchor,
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .creadywrap > span:has(> .cready) { width: 100%; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop.gtop--closure .readybtn.cready {
   position: relative; width: 100%; min-width: 0; height: calc(var(--cp) * 46.5); margin: 0;
   padding: calc(var(--cp) * 8) calc(var(--cp) * 10) 0 calc(var(--cp) * 13); gap: calc(var(--cp) * 6); justify-content: center;
@@ -400,3 +403,1231 @@
   .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop.gtop--closure .readybtn.cready::after { animation: none !important; }
   .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctv__cube-light { opacity: .12; }
 }
+
+/* ==========================================================================================================
+   closure 回合 / 阶段 / 作战结束弹窗 `.crs`（ui/closureRound.js；原版 ac-closure-round.css）
+   参考录像 07-04-02 101.1167–103.900 s，1280×720 设计网格（`--cp = 1rem / 66.6667`）：
+     0–450ms 故障条纹与窗口展开；150–450ms 立绘 / 文件夹 / 贴纸；500ms 回合数字滚动；
+     860–1550ms 收入扫描 / 蓝色金币碎片；2300–2600ms 手形光标移向 ×；2600–2800ms 星星与溶解。
+   时间线在贴图到位后才起跑（`is-loading`）。
+   本段由 tmp/closure-round-css-probe.mjs 从 iso 原文件机械移植：每条**顶层**规则加双属性前缀，
+   `@keyframes` / `@media` 整块原样保留（其内部百分比步骤与选择器不能加前缀）。
+   [ASSUMED] 立绘位用静态 `ac_s_closur_spine.png`（Spine 不做，SPEC §6 R4 / Lead 裁决）。
+   ========================================================================================================== */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs { --cp: calc(1rem / 66.6667); --ca: url("../../img/official/hub/ac/theme/almighty_closure/");
+  background: none; overflow: hidden; animation: none !important; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs.is-loading { visibility: hidden; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__stage { position: relative; flex: 0 0 auto; width: calc(var(--cp) * 1280); height: calc(var(--cp) * 720);
+  transform-origin: 50% 60%; animation: cturn-group 1250ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__stage > *, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__letters > * { position: absolute; display: block; background: center / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__floor { left: calc(var(--cp) * 252.5); top: calc(var(--cp) * 44.5); width: calc(var(--cp) * 775); height: calc(var(--cp) * 631);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/bg.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__grid { inset: 0; width: 100%; height: 100%; opacity: .38;
+  mask: radial-gradient(ellipse 36% 55% at 50% 49%, #000 28%, transparent 80%); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__scan { left: calc(var(--cp) * 252.5); top: calc(var(--cp) * 116); width: calc(var(--cp) * 775); height: calc(var(--cp) * 450);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_screen_line_hori.png") 0 0 / calc(var(--cp) * 128) calc(var(--cp) * 128) repeat;
+  mask: radial-gradient(ellipse,#000 20%,transparent 72%); opacity: .065; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__burst { left: calc(var(--cp) * 488); top: calc(var(--cp) * 267); width: calc(var(--cp) * 310); height: calc(var(--cp) * 90); background: #dd315f;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/turn_burst.png") center / 100% 100% no-repeat;
+  animation: cturn-burst 300ms ease-out 80ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__tvs { left: calc(var(--cp) * 502); top: calc(var(--cp) * 331); width: calc(var(--cp) * 277); height: calc(var(--cp) * 92);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/turn_tvs.png"); animation: crs-cell 180ms ease-out 60ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__screen { position: absolute; display: block; width: calc(var(--cp) * 49); height: calc(var(--cp) * 39); background: center / contain no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__screen--l { left: calc(var(--cp) * 18); top: calc(var(--cp) * 21); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tv_desc_left.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__screen--r { left: calc(var(--cp) * 221); top: calc(var(--cp) * 15); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tv_desc_right.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__fig { left: calc(var(--cp) * 420); top: calc(var(--cp) * 132); width: calc(var(--cp) * 430); height: calc(var(--cp) * 320); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__label--l { left: calc(var(--cp) * 477); top: calc(var(--cp) * 391); width: calc(var(--cp) * 80); height: calc(var(--cp) * 21); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/turn_label_left.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__label--r { left: calc(var(--cp) * 754); top: calc(var(--cp) * 317); width: calc(var(--cp) * 54); height: calc(var(--cp) * 21); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/turn_label_right.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__cube { left: calc(var(--cp) * 468); top: calc(var(--cp) * 290); width: calc(var(--cp) * 65); height: calc(var(--cp) * 56); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/turn_cube.png"); animation: cturn-float 1100ms ease-in-out infinite alternate; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__bubble { left: calc(var(--cp) * 679); top: calc(var(--cp) * 237); padding: calc(var(--cp) * 6) calc(var(--cp) * 9); border-radius: calc(var(--cp) * 16); background: #fff;
+  color: #696979; font: 700 calc(var(--cp) * 10) / 1 ArkBender, sans-serif; animation: crs-cell 150ms ease-out 250ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__bubble::after { content: ''; position: absolute; left: calc(var(--cp) * 9); bottom: calc(var(--cp) * -5); border: calc(var(--cp) * 6) solid transparent; border-left-color: #fff; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__brand { left: calc(var(--cp) * 566); top: calc(var(--cp) * 202); width: calc(var(--cp) * 68); height: calc(var(--cp) * 15); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/desc_4.png"); animation: crs-fade 180ms 180ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__brand-more { left: calc(var(--cp) * 643); top: calc(var(--cp) * 202); width: calc(var(--cp) * 69); height: calc(var(--cp) * 16); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/desc_5.png"); animation: crs-fade 180ms 180ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__pointer { left: calc(var(--cp) * 632); top: calc(var(--cp) * 223); width: calc(var(--cp) * 17); height: calc(var(--cp) * 10); background: #e72c64; clip-path: polygon(0 0,100% 0,50% 100%); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__letters { left: calc(var(--cp) * 640); top: calc(var(--cp) * 242); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__letters > i { left: calc(var(--cp) * var(--x)); top: calc(var(--cp) * var(--y)); width: calc(var(--cp) * 21); height: calc(var(--cp) * 18); animation: cturn-letter 900ms ease-out var(--d) both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__title { left: calc(var(--cp) * 470); top: calc(var(--cp) * 425); width: calc(var(--cp) * 340); text-align: center; font: 900 calc(var(--cp) * 46) / 1.1 ArkCN, sans-serif; color: #00d9e5; animation: cturn-word 240ms ease-out 70ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__caption { left: calc(var(--cp) * 589.5); top: calc(var(--cp) * 483); width: calc(var(--cp) * 101); height: calc(var(--cp) * 16); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/desc_your_turn.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__hand { left: calc(var(--cp) * 739); top: calc(var(--cp) * 419); width: calc(var(--cp) * 28.9); height: calc(var(--cp) * 34.1); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_hand.png"); animation: crs-hand 170ms 130ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__spark { left: calc(var(--cp) * var(--x)); top: calc(var(--cp) * var(--y)); width: calc(var(--cp) * var(--s)); height: calc(var(--cp) * var(--s)); background: #26e5ff; opacity: 0;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tv_star_mask.png") center / contain no-repeat; animation: crs-celebrate 650ms linear var(--d) both; }
+@keyframes cturn-group { 0% { opacity: 0; scale: .35; } 8% { opacity: 1; } 24% { scale: 1.04; } 31%, 87% { scale: 1; opacity: 1; } 100% { opacity: 0; scale: 1.03; } }
+@keyframes cturn-burst { from { scale: .1; opacity: 0; } 65% { scale: 1.12; opacity: 1; } to { scale: 1; opacity: 1; } }
+@keyframes cturn-word { from { translate: 0 calc(var(--cp) * -10); scale: .7; opacity: 0; } to { translate: 0 0; scale: 1; opacity: 1; } }
+@keyframes cturn-float { to { translate: calc(var(--cp) * 2) calc(var(--cp) * -4); } }
+@keyframes cturn-letter { from { opacity: 0; translate: 0 calc(var(--cp) * 20); } 30% { opacity: .9; } to { opacity: .7; translate: 0 calc(var(--cp) * -4); } }
+@media (prefers-reduced-motion: reduce) {
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cturn__spark { display: none; }
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs.is-loading *, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs.is-loading *::before, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs.is-loading *::after { animation-play-state: paused !important; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__stage { position: relative; flex: 0 0 auto; width: calc(var(--cp) * 1280); height: calc(var(--cp) * 720); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__stage > *, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__main > *, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__glitch > *, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__sparks > * { position: absolute; display: block; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__stage i { font-style: normal; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__stage i, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__stage b { background-repeat: no-repeat; background-size: 100% 100%; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__back--l { left: calc(var(--cp) * 350); top: calc(var(--cp) * 250); width: calc(var(--cp) * 227); height: calc(var(--cp) * 168);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_bg.png") 0 0 / 100% 100% no-repeat; animation: crs-block 300ms steps(6, end) 40ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__wire--l { left: calc(var(--cp) * 380); top: calc(var(--cp) * 290); width: calc(var(--cp) * 47); height: calc(var(--cp) * 179);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/wire_left_2.png"); animation: crs-fade 160ms linear 260ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__wire--r { left: calc(var(--cp) * 776); top: calc(var(--cp) * 312); width: calc(var(--cp) * 98); height: calc(var(--cp) * 159);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/wire_right_1.png"); animation: crs-fade 160ms linear 260ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__small { left: calc(var(--cp) * 358.4); top: calc(var(--cp) * 251); width: calc(var(--cp) * 182); height: calc(var(--cp) * 93);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/window_small.png");
+  transform-origin: 70% 60%; animation: crs-win-small 270ms linear 50ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__small::after { content: ""; position: absolute; left: calc(var(--cp) * 8); top: calc(var(--cp) * 12); width: calc(var(--cp) * 102); height: calc(var(--cp) * 75);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_logo.png") 0 0 / 100% 100% no-repeat; opacity: .65; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__main { left: calc(var(--cp) * 414.7); top: calc(var(--cp) * 263.3); width: calc(var(--cp) * 479); height: calc(var(--cp) * 180);
+  transform-origin: 0 0; animation: crs-win 450ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__band { left: calc(var(--cp) * 1); top: calc(var(--cp) * 170); width: calc(var(--cp) * 316); height: calc(var(--cp) * 24);
+  background: #15117a; box-shadow: inset calc(var(--cp) * -22) 0 0 #2a2fbf; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__band i { position: absolute; left: calc(var(--cp) * 163); top: calc(var(--cp) * 11.2); width: calc(var(--cp) * 136); height: calc(var(--cp) * 12);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/window_main_lower_desc.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__back--r { left: calc(var(--cp) * 288); top: calc(var(--cp) * -20); width: calc(var(--cp) * 227); height: calc(var(--cp) * 168);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_bg.png") 0 0 / 100% 100% no-repeat; transform: scaleX(-1); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__bg { left: calc(var(--cp) * 1); top: calc(var(--cp) * 12); width: calc(var(--cp) * 477); height: calc(var(--cp) * 168);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/window_main_bg.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__desc { left: calc(var(--cp) * 7.3); top: calc(var(--cp) * 24.5); width: calc(var(--cp) * 463); height: calc(var(--cp) * 147);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/window_main_desc.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__frame { inset: 0; width: 100%; height: 100%; background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/window_main_frame.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__dec { left: calc(var(--cp) * 75.9); top: calc(var(--cp) * 67.3); width: calc(var(--cp) * 80); height: calc(var(--cp) * 20);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/main_window_dec.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tvs { left: calc(var(--cp) * 13.5); top: calc(var(--cp) * 78.3); width: calc(var(--cp) * 235); height: calc(var(--cp) * 79);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_tv_3.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tvs::before, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tvs::after { content: ""; position: absolute; width: calc(var(--cp) * 40); height: calc(var(--cp) * 35); background: #45e8e4;
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_tv_left.png") center / contain no-repeat;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_tv_left.png") center / contain no-repeat; filter: drop-shadow(0 0 calc(var(--cp) * 2) #2ad0e0); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tvs::before { left: calc(var(--cp) * 8); top: calc(var(--cp) * 14.4); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tvs::after { left: calc(var(--cp) * 187); top: calc(var(--cp) * 8);
+  -webkit-mask-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_tv_right.png"); mask-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_tv_right.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__down { left: calc(var(--cp) * 247.3); top: calc(var(--cp) * 153); width: calc(var(--cp) * 104); height: calc(var(--cp) * 16);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/window_down_dec.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag { display: flex !important; align-items: center; justify-content: center; box-sizing: border-box; height: calc(var(--cp) * 15.9);
+  border: calc(var(--cp) * 2) solid #1d1a8e; background: #f1f1f3; color: #1b1b24; font: 700 calc(var(--cp) * 10.5) / 1 ArkBender, ArkWide, monospace;
+  letter-spacing: calc(var(--cp) * .4); white-space: nowrap; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--a { left: calc(var(--cp) * 375.3); top: calc(var(--cp) * -14.7); width: calc(var(--cp) * 54.2); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--b { left: calc(var(--cp) * 432.2); top: calc(var(--cp) * -14.7); width: calc(var(--cp) * 61.3); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--c, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--d { top: calc(var(--cp) * 167.4); height: calc(var(--cp) * 13.5); font-size: calc(var(--cp) * 9); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--c { left: calc(var(--cp) * 23.8); width: calc(var(--cp) * 42.9); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--d { left: calc(var(--cp) * 68.2); width: calc(var(--cp) * 44.4); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--a, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--c { border: 0; color: transparent; font-size: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--a { left: calc(var(--cp) * 371.2); top: calc(var(--cp) * -18.1); width: calc(var(--cp) * 126); height: calc(var(--cp) * 23);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/desc_1.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--c { left: calc(var(--cp) * 17.9); top: calc(var(--cp) * 165.6); width: calc(var(--cp) * 95); height: calc(var(--cp) * 19);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/desc_2.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--b, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tag--d { display: none !important; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__message { left: calc(var(--cp) * 258); top: calc(var(--cp) * 65); width: calc(var(--cp) * 200); height: calc(var(--cp) * 80); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__message-title { position: absolute; left: calc(var(--cp) * 10); top: 0; color: #242428;
+  font: 900 calc(var(--cp) * 38) / 1.2 ArkCN, sans-serif; white-space: nowrap;
+  animation: crs-title 180ms ease-out 300ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__perfect { position: absolute; left: calc(var(--cp) * 10); top: calc(var(--cp) * 43); color: #293bdb;
+  font: 900 calc(var(--cp) * 22) / 1.2 ArkCN, sans-serif; white-space: nowrap;
+  animation: crs-perfect 500ms linear 480ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__loss { position: absolute; left: 0; top: calc(var(--cp) * 45); width: calc(var(--cp) * 186); height: calc(var(--cp) * 37);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tag_help_battle.png") center / 100% 100% no-repeat;
+  animation: crs-pill 220ms ease-out 490ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help-sweep { position: absolute; inset: 0;
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tag_help_battle_col.png") center / 100% 100% no-repeat;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tag_help_battle_mask.png") center / 100% 100% no-repeat;
+  animation: crs-help-sweep 900ms linear 520ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help > span > i { width: calc(var(--cp) * 19); height: calc(var(--cp) * 19);
+  background: #e8be43; mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tag_help_battle_arrow.png") center / contain no-repeat;
+  animation: crs-help-arrow 600ms linear calc(700ms + var(--i) * 100ms) infinite both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__loss { display: flex; align-items: center; justify-content: center; gap: calc(var(--cp) * 3);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tag_round_end_miss.png");
+  color: #f24179; font: 700 calc(var(--cp) * 15) / 1 ArkCN, sans-serif; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__loss i { width: calc(var(--cp) * 13); height: calc(var(--cp) * 19); background: #f24179;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tag_round_end_miss_icon.png") center / contain no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__loss .num { font: 700 calc(var(--cp) * 18) / 1 ArkWide, sans-serif; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs--unite .crs__tvs::before, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs--unite .crs__tvs::after { background: #efbb28; filter: drop-shadow(0 0 calc(var(--cp) * 2) #ffc213); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs--unite .crs__star { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__unite-sparks { position: absolute; inset: 0; pointer-events: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__unite-sparks > i { position: absolute; left: calc(var(--cp) * var(--x)); top: calc(var(--cp) * var(--y)); width: calc(var(--cp) * var(--s)); height: calc(var(--cp) * var(--s));
+  margin: calc(var(--cp) * var(--s) * -.5); background: linear-gradient(135deg,#b9ffff 4%,#20f0fa 35%,#5268ff 54%,#f52aca 78%,#f9acfa);
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tv_star_mask.png") center / contain no-repeat;
+  filter: drop-shadow(0 0 calc(var(--cp) * 2) #51dfff); animation: crs-unite-star 850ms linear var(--d) 3 both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help::before, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help::after { content: ''; position: absolute; top: calc(var(--cp) * 7); left: calc(var(--cp) * -5); width: calc(var(--cp) * 24); height: calc(var(--cp) * 24);
+  background: #fff6b0; mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tv_star_mask.png") center / contain no-repeat;
+  animation: crs-unite-star 650ms linear 780ms 3 both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help::after { left: auto; right: calc(var(--cp) * -3); width: calc(var(--cp) * 17); height: calc(var(--cp) * 17); animation-delay: 1120ms; }
+@keyframes crs-unite-star { 0%,100% { opacity: 0; scale: .12; rotate: -25deg; } 25%,55% { opacity: 1; scale: 1; rotate: 0deg; } 78% { opacity: .7; scale: .6; rotate: 28deg; } }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs--end-loss .crs__tvs::before, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs--end-loss .crs__tvs::after { background: #fa2970; filter: drop-shadow(0 0 calc(var(--cp) * 2) #e52e83); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__celebrate { position: absolute; inset: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__celebrate i { position: absolute; left: calc(var(--cp) * var(--x)); top: calc(var(--cp) * var(--y)); width: calc(var(--cp) * var(--s)); height: calc(var(--cp) * var(--s));
+  background: #25dbf2; mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tv_star_mask.png") center / contain no-repeat;
+  opacity: 0; animation: crs-perfect-spark 1000ms linear calc(500ms + var(--d)) both; }
+@keyframes crs-title { from { opacity: 0; translate: 0 calc(var(--cp) * 12); } to { opacity: 1; translate: 0 0; } }
+@keyframes crs-perfect { 0% { opacity: 0; translate: 0 calc(var(--cp) * 7); color: #8bffff; } 35% { opacity: 1; translate: 0 0; color: #8bffff; text-shadow: 0 0 calc(var(--cp) * 7) #39eafa; } 100% { opacity: 1; color: #293bdb; text-shadow: none; } }
+@keyframes crs-pill { from { opacity: 0; scale: .75 .3; } 65% { opacity: 1; scale: 1.04 1.05; } to { opacity: 1; scale: 1; } }
+@keyframes crs-help-sweep { 0% { opacity: 0; clip-path: inset(0 100% 0 0); } 20% { opacity: 1; } 45% { clip-path: inset(0); } 100% { opacity: 0; clip-path: inset(0 0 0 100%); } }
+@keyframes crs-help-arrow { 0% { opacity: .12; translate: calc(var(--cp) * -7) 0; } 50% { opacity: 1; } 100% { opacity: .12; translate: calc(var(--cp) * 7) 0; } }
+@keyframes crs-perfect-spark { 0% { opacity: 0; scale: .1; background: #25dbf2; } 20% { opacity: 1; scale: 1.2; } 55%, 75% { opacity: 1; scale: 1; background: #f02ceb; } 100% { opacity: 0; scale: .25; rotate: 40deg; background: #f02ceb; } }
+@keyframes crs-celebrate { 0% { opacity: 0; scale: .1; } 25% { opacity: 1; scale: 1.2; } 60% { background: #f02ceb; } 100% { opacity: 0; scale: .25; rotate: 60deg; } }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__cell { top: calc(var(--cp) * 58.7); width: calc(var(--cp) * 100); height: calc(var(--cp) * 84);
+  background-size: 100% 100%; background-repeat: no-repeat;
+  animation: crs-cell 170ms ease-out 250ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__cell--round { left: calc(var(--cp) * 238.8); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_round.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__cell--gold { left: calc(var(--cp) * 346.5); top: calc(var(--cp) * 60); background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_sources.png");
+  animation-delay: 250ms; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__k { position: absolute; left: 0; right: 0; top: calc(var(--cp) * 23); text-align: center; font: 500 calc(var(--cp) * 17) / 1 ArkCN, sans-serif; color: #5d5d60; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__cell--gold .crs__k { top: calc(var(--cp) * 22); color: #4a4318; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__roll { position: absolute; left: 0; right: 0; top: calc(var(--cp) * 41); height: calc(var(--cp) * 34); overflow: hidden; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__roll b { position: absolute; left: 0; right: 0; text-align: center; font: 700 calc(var(--cp) * 32) / calc(var(--cp) * 34) ArkWide, sans-serif;
+  color: #2a30c4; letter-spacing: calc(var(--cp) * -.5); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__old { animation: crs-old 150ms steps(3, end) 500ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__new { animation: crs-new 150ms steps(3, end) 500ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__flash { position: absolute; left: calc(var(--cp) * -16); top: calc(var(--cp) * 48); width: calc(var(--cp) * 132); height: calc(var(--cp) * 19);
+  background: linear-gradient(0deg, #ffc3ff00, #fff 25% 70%, #ffd5ff00); opacity: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__cell--gold.has-gain .crs__flash { animation: crs-flash 260ms linear 860ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__gain { position: absolute; left: 0; right: 0; top: calc(var(--cp) * 50.7); height: calc(var(--cp) * 26); display: flex; align-items: center;
+  justify-content: center; gap: calc(var(--cp) * 6); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__ico { position: relative; width: calc(var(--cp) * 32); height: calc(var(--cp) * 26);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_sources_icon.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__ico::after { content: ""; position: absolute; inset: 0; background: #ff62cf; opacity: 0;
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_sources_icon.png") 0 0 / 100% 100%;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_sources_icon.png") 0 0 / 100% 100%; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__cell--gold.has-gain .crs__ico::after { animation: crs-pink 620ms linear 860ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__plus { font: 700 calc(var(--cp) * 21) / 1 ArkWide, sans-serif; color: #2b2721; animation: crs-plus 650ms linear 860ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__narrow { left: calc(var(--cp) * 475.1); top: calc(var(--cp) * 81.7); width: calc(var(--cp) * 29.4); height: calc(var(--cp) * 62); box-sizing: border-box;
+  border: calc(var(--cp) * 2) solid #2321a8; border-right-width: calc(var(--cp) * 4); border-right-color: #6a2ee6; background: #dcdce2;
+  box-shadow: inset 0 calc(var(--cp) * 9) 0 #2b2bd2; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__narrow::after { content: ""; position: absolute; right: calc(var(--cp) * 2); top: calc(var(--cp) * 1.5); width: calc(var(--cp) * 6); height: calc(var(--cp) * 6);
+  background: #3e9bff; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__hand { left: calc(var(--cp) * 465.3); top: calc(var(--cp) * 102.6); width: calc(var(--cp) * 28.9); height: calc(var(--cp) * 34.1); z-index: 1;
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_hand.png");
+  animation: crs-hand 140ms ease-out 70ms both, crs-hand-close 300ms linear 2300ms forwards; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__star { left: calc(var(--cp) * 468); top: calc(var(--cp) * 2); width: calc(var(--cp) * 32); height: calc(var(--cp) * 36); background: #27dcff;
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_fx_star_small.png") center / contain no-repeat;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_fx_star_small.png") center / contain no-repeat;
+  filter: drop-shadow(0 0 calc(var(--cp) * 3) #fff); animation: crs-corner 1000ms linear 850ms infinite both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__star--tv { left: calc(var(--cp) * 8); top: calc(var(--cp) * 88); width: calc(var(--cp) * 22); height: calc(var(--cp) * 24); animation-delay: 900ms; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__fig { left: calc(var(--cp) * 330); top: calc(var(--cp) * 140); width: calc(var(--cp) * 430); height: calc(var(--cp) * 320);
+  transform-origin: calc(var(--cp) * 220) calc(var(--cp) * 288.6); animation: crs-fig 450ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__pop { left: calc(var(--cp) * 403.7); top: calc(var(--cp) * 224.1); width: calc(var(--cp) * 83); height: calc(var(--cp) * 40);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/avatar_pop.png"); transform-origin: 80% 100%;
+  animation: crs-cell 100ms cubic-bezier(.2, 1.6, .5, 1) 370ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__stk--2 { left: calc(var(--cp) * 396.3); top: calc(var(--cp) * 300); width: calc(var(--cp) * 44); height: calc(var(--cp) * 50);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/sticker_2.png"); animation: crs-cell 140ms ease-out 280ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__stk--1 { left: calc(var(--cp) * 426); top: calc(var(--cp) * 309); width: calc(var(--cp) * 38); height: calc(var(--cp) * 31); rotate: -10deg;
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/sticker_1.png"); animation: crs-cell 140ms ease-out 310ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__strokes { left: calc(var(--cp) * 603.3); top: calc(var(--cp) * 197.1); width: calc(var(--cp) * 44); height: calc(var(--cp) * 44);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/avatar_desc.png"); animation: crs-fade 120ms steps(2, end) 500ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__left { display: flex !important; align-items: center; left: calc(var(--cp) * 430); top: calc(var(--cp) * 222); height: calc(var(--cp) * 22);
+  padding: 0 calc(var(--cp) * 10); background: #e0263f; color: #fff; font: 700 calc(var(--cp) * 15) / 1 ArkCN, sans-serif; white-space: nowrap;
+  animation: crs-fade 120ms steps(2, end) 500ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__glitch { inset: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__glitch i { left: calc(var(--cp) * var(--x)); top: calc(var(--cp) * var(--y)); width: calc(var(--cp) * var(--w)); height: calc(var(--cp) * var(--h));
+  background: #120d4c; transform-origin: 30% 50%; opacity: 0; animation: crs-streak 180ms steps(6, end) var(--d) both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__glitch i.is-m { background: linear-gradient(90deg, #120d4c 0 55%, #b42cf0 55% 64%, #120d4c 64%); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__sparks { inset: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__sparks i { left: calc(var(--cp) * var(--x)); top: calc(var(--cp) * var(--y)); width: calc(var(--cp) * var(--s)); height: calc(var(--cp) * var(--s));
+  margin: calc(var(--cp) * var(--s) * -.5) 0 0 calc(var(--cp) * var(--s) * -.5); opacity: 0;
+  background: radial-gradient(closest-side, #fff 0 18%, #5fe4ff 30%, #2a5cff 70%);
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tv_star_mask.png") center / contain no-repeat;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tv_star_mask.png") center / contain no-repeat;
+  filter: drop-shadow(0 0 calc(var(--cp) * 2) #2a6bff); animation: crs-spark 160ms ease-out calc(2600ms + var(--d)) both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs.is-leaving .crs__stage { animation: crs-out 200ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__tint { inset: 0; width: 100%; height: 100%; background: #8b4dff; mix-blend-mode: screen; opacity: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs.is-leaving .crs__tint { animation: crs-tint 80ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs.is-watching .crs__cell--round { left: calc(var(--cp) * 292); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__line { position: absolute; left: 50%; top: calc(50% + var(--cp) * 100); transform: translateX(-50%); padding: calc(var(--cp) * 4) calc(var(--cp) * 14);
+  background: rgba(14, 11, 58, .86); color: #e9e8ff; font: 500 calc(var(--cp) * 16) / 1.2 ArkCN, sans-serif; white-space: nowrap; }
+@keyframes crs-streak { 0% { opacity: 1; transform: scaleX(.05); } 40% { opacity: 1; transform: scaleX(1); } 75% { opacity: .9; transform: scaleX(1.15) translateX(4%); }
+  100% { opacity: 0; transform: scaleX(1.25) translateX(8%); } }
+@keyframes crs-block { 0% { clip-path: inset(40% 60% 40% 0); opacity: .6; } 100% { clip-path: inset(0); opacity: 1; } }
+@keyframes crs-win {
+  0%, 11.1% { opacity: 0; transform: translate(calc(var(--cp) * 220),calc(var(--cp) * 140)) scale(.04,.06); }
+  18.5% { opacity: .45; transform: translate(calc(var(--cp) * 193),calc(var(--cp) * 122)) scale(.195,.247); }
+  25.9% { opacity: 1; transform: translate(calc(var(--cp) * 156),calc(var(--cp) * 92)) scale(.346,.412); }
+  33.3% { transform: translate(calc(var(--cp) * 114),calc(var(--cp) * 58)) scale(.509,.593); }
+  40.7% { transform: translate(calc(var(--cp) * 82),calc(var(--cp) * 36)) scale(.657,.72); }
+  48.1% { transform: translate(calc(var(--cp) * 51),calc(var(--cp) * 15)) scale(.784,.811); }
+  55.6% { transform: translate(calc(var(--cp) * 33),calc(var(--cp) * -1)) scale(.857,.877); }
+  63% { transform: translate(calc(var(--cp) * 23),calc(var(--cp) * -4)) scale(.902,.918); }
+  70.4% { transform: translate(calc(var(--cp) * 14),calc(var(--cp) * -2)) scale(.934,.935); }
+  85.2% { transform: translate(calc(var(--cp) * 8),calc(var(--cp) * 7)) scale(.965,.96); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes crs-win-small { 0% { opacity: 0; transform: translate(calc(var(--cp) * 45),calc(var(--cp) * 70)) scale(.2,.4); }
+  30% { opacity: .7; transform: translate(calc(var(--cp) * -12),calc(var(--cp) * 7)) scale(.55,.6); }
+  70% { opacity: 1; transform: translate(calc(var(--cp) * 8),calc(var(--cp) * -5)) scale(.95); }
+  100% { opacity: 1; transform: none; } }
+@keyframes crs-fig {
+  0%, 35% { opacity: 0; transform: translate(calc(var(--cp) * 94),calc(var(--cp) * 34)) scale(.72); }
+  40.7% { opacity: .35; transform: translate(calc(var(--cp) * 82),calc(var(--cp) * 20)) scale(.82); }
+  48.1% { opacity: 1; transform: translate(calc(var(--cp) * 52),0) scale(.9); }
+  63% { opacity: 1; transform: translate(calc(var(--cp) * 15),calc(var(--cp) * -18)) scale(.99); }
+  85.2% { transform: translate(0,calc(var(--cp) * 4)) scale(1); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes crs-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes crs-cell { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: none; } }
+@keyframes crs-old { 0% { transform: none; opacity: 1; } 100% { transform: translateY(80%); opacity: 0; } }
+@keyframes crs-new { 0% { transform: translateY(-90%); opacity: 0; color: #13d8f0; } 60% { opacity: 1; color: #13d8f0; } 100% { transform: none; opacity: 1; } }
+@keyframes crs-flash { 0% { opacity: 0; } 20% { opacity: 1; } 65% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes crs-pink { 0% { opacity: 0; } 15% { opacity: 1; } 35% { opacity: 1; background: #ff62cf; } 45% { opacity: 1; background: #2730d8; } 70% { opacity: .5; background: #2730d8; } 100% { opacity: 0; } }
+@keyframes crs-plus { 0% { opacity: 0; color: #fa6dd8; transform: translateX(calc(var(--cp) * 3)); }
+  6%, 20% { opacity: 1; color: #fa6dd8; transform: none; } 35%, 70% { opacity: 1; color: #2730d8; transform: none; }
+  100% { opacity: 1; color: #2b2721; transform: none; } }
+@keyframes crs-twinkle { from { opacity: .55; transform: scale(.8); } to { opacity: 1; transform: scale(1.1); } }
+@keyframes crs-spark { 0% { opacity: 0; transform: scale(.2) rotate(-30deg); } 35% { opacity: 1; transform: scale(1.1) rotate(0); }
+  100% { opacity: 0; transform: scale(.5) rotate(25deg); } }
+@keyframes crs-out { 0% { filter: none; transform: none; opacity: 1; }
+  30% { filter: hue-rotate(12deg); transform: translateX(calc(var(--cp) * 3)); opacity: .75; }
+  65% { filter: hue-rotate(30deg); transform: translateX(calc(var(--cp) * -7)); opacity: .32; }
+  100% { filter: hue-rotate(35deg); transform: translateX(calc(var(--cp) * -10)); opacity: 0; } }
+@keyframes crs-tint { from { opacity: 0; } to { opacity: .32; } }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__noise { left: calc(var(--cp) * 326); top: calc(var(--cp) * 237); width: calc(var(--cp) * 624); height: calc(var(--cp) * 236);
+  background: linear-gradient(180deg,#150c5f 0 45%,#c62edd 72%,#9228cf 90%,#193cdb);
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/disturb%20img_bg_mask.png") 0 0 / 100% 100% no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/disturb%20img_bg_sheet.png") 0 0 / calc(var(--cp) * 128) calc(var(--cp) * 128) repeat;
+  mask-mode: alpha, luminance; mask-composite: intersect;
+  animation: crs-noise-open 350ms steps(6,end) both, crs-noise 650ms steps(6,end) infinite; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__cell--gold.has-gain .crs__ico { animation: crs-coin-slide 350ms ease-out 800ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__coins { position: absolute; left: 50%; top: calc(var(--cp) * 63); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__coins i { position: absolute; width: calc(var(--cp) * var(--s)); height: calc(var(--cp) * var(--s)); background: #2133ed; opacity: 0;
+  animation: crs-coin-particle 540ms ease-out calc(1040ms + var(--d)) both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__coins i:nth-child(2n) { background: #3adce6; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__out-scan { left: calc(var(--cp) * 326); top: calc(var(--cp) * 237); width: calc(var(--cp) * 624); height: calc(var(--cp) * 236); opacity: 0;
+  background: repeating-linear-gradient(0deg,#a64efb80 0 calc(var(--cp) * 6),transparent calc(var(--cp) * 6) calc(var(--cp) * 13));
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/disturb%20img_bg_mask.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs.is-leaving .crs__out-scan { animation: crs-out-scan 200ms steps(4,end) both; }
+@keyframes crs-noise-open { 0% { opacity: 0; clip-path: inset(44% 45%); } 25% { opacity: .7; clip-path: inset(22% 12%); } 60% { opacity: .6; clip-path: inset(0); } 100% { opacity: .45; clip-path: inset(55% 0 0); } }
+@keyframes crs-noise { to { mask-position: 0 0, calc(var(--cp) * 128) calc(var(--cp) * -64); } }
+@keyframes crs-hand { from { opacity: 0; transform: translate(calc(var(--cp) * -32),calc(var(--cp) * 24)); } to { opacity: 1; transform: none; } }
+@keyframes crs-hand-close {
+  0% { transform: none; }
+  5.56% { transform: translate(calc(var(--cp) * 6.67),0); }
+  16.67% { transform: translate(calc(var(--cp) * 5.93),calc(var(--cp) * -14.81)); }
+  38.89% { transform: translate(calc(var(--cp) * 4.44),calc(var(--cp) * -35.56)); }
+  61.11% { transform: translate(calc(var(--cp) * 1.48),calc(var(--cp) * -61.48)); }
+  72.22% { transform: translate(calc(var(--cp) * -.74),calc(var(--cp) * -74.81)); }
+  83.33% { transform: translate(calc(var(--cp) * -2.96),calc(var(--cp) * -84.44)); }
+  94.44% { transform: translate(calc(var(--cp) * -4.44),calc(var(--cp) * -90.37)); }
+  100% { transform: translate(calc(var(--cp) * -5.93),calc(var(--cp) * -91.85)); }
+}
+@keyframes crs-coin-slide { from { transform: translateX(calc(var(--cp) * 18)); } to { transform: none; } }
+@keyframes crs-coin-particle { 0% { opacity: 0; transform: translate(0,0) rotate(45deg) scale(.2); }
+  18% { opacity: 1; } 60% { opacity: 1; transform: translate(calc(var(--cp) * var(--x)),calc(var(--cp) * var(--y))) rotate(135deg); }
+  100% { opacity: 0; transform: translate(calc(var(--cp) * var(--x) * 1.25),calc(var(--cp) * var(--y) * 1.25)) rotate(225deg) scale(.25); } }
+@keyframes crs-corner { 0% { opacity: 0; transform: scale(.2); } 10%, 24% { opacity: 1; background: #16dfff; transform: scale(1.4); }
+  45% { opacity: .25; transform: scale(.25); } 70% { opacity: 1; background: #f820ec; transform: scale(1.4); } 100% { opacity: 0; transform: scale(.2); } }
+@keyframes crs-out-scan { 0% { opacity: 0; } 35% { opacity: .65; transform: scaleX(1.04); } 100% { opacity: 0; transform: scaleX(1.15); } }
+@media (prefers-reduced-motion: reduce) {
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs *, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs *::before, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs *::after, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs.is-leaving .crs__stage { animation: none !important; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__old { opacity: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__noise { opacity: .4; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__coins { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help-sweep, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__celebrate, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__unite-sparks { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help::before, .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__help::after { display: none; }
+}
+
+/* ==========================================================================================================
+   closure 商店（REFERENCE §6b.4 / §6b.5；**整块移植** tmp/iso-server 的 ac-closure-shop.css）
+   原版 `.cshop` 在 HUD 右下是一个点（right 0 / bottom 0，0×0），所有部件从那个角按 1280×720 设计网格的 `--cp`
+   绝对定位。下面是**机械移植**：每条顶层规则加双属性前缀，`.cshop*` 家族按我方 DOM 改名为 `.cshop*`，
+   `.ctool--frz/--ref` → `.ctool--frz/--amber`，`.chex` → `.hex`（我方 HexBadge 的类名）；
+   `@keyframes` 原样保留在末尾。`.croom` 已在文件前段实现，这里不重复。
+   ========================================================================================================== */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop {
+  --cp: calc(1rem / 66.6667);
+  position: absolute; right: 0; bottom: 0; width: 0; height: 0;
+  scale: var(--cshop-k, 1); transform-origin: 100% 100%;
+  pointer-events: none; font-family: 'ac-closur-cn', 'ac-closur-wide', sans-serif; font-weight: 500; font-synthesis: none;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.has-armed { z-index: 10; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .num { font-family: 'ac-closur-wide', 'ac-closur-cn', monospace; font-variant-numeric: normal; letter-spacing: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain {
+  position: absolute; right: calc(var(--cp) * 1); bottom: calc(var(--cp) * 313.4); height: calc(var(--cp) * 33);
+  display: flex; align-items: center; padding: 0 calc(var(--cp) * 13) 0 calc(var(--cp) * 18); white-space: nowrap;
+  font-size: calc(var(--cp) * 17.5); line-height: 1; color: #efedeb; background: rgba(8, 8, 10, .72);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain b { margin-left: calc(var(--cp) * 3); font-weight: 400; font-size: calc(var(--cp) * 18); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain b.is-zero { color: #ff8c5a; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__head { position: absolute; right: calc(var(--cp) * 1); bottom: calc(var(--cp) * 353); display: flex; align-items: flex-end; gap: calc(var(--cp) * 8); pointer-events: auto; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__head:empty { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__tools { position: absolute; right: 0; bottom: 0; width: 0; height: 0;
+  /* HOME-28：反缩按上游口径挂在包裹层（`.cshop` 缩 `--cshop-k`、这里 `.85 / k` 抵消，复合恒为 `.85`），
+     `.ctool` 只吃自身尺寸。包裹层是 0×0 锚点、与 `.cshop` 同一个右下角，所以 scale 只乘尺寸与 cp 偏移，不改锚点。 */
+  scale: calc(.85 / var(--cshop-k, 1)); transform-origin: 100% 100%; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool {
+  position: absolute; padding: 0; border: 0; border-radius: 0; background: none no-repeat 0 0 / 100% 100%; box-shadow: none;
+  pointer-events: auto; cursor: pointer; font: inherit; animation: cshop-up 260ms cubic-bezier(.2, .8, .3, 1);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool:hover:not(:disabled) { filter: brightness(1.08); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool:active:not(:disabled) { translate: 0 1px; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool:disabled { cursor: not-allowed; }
+/* iso 基座的 .ctool::before 是 initial 那一代的贴图框（official-pages.css:473-474：152×80，左 −13 / 上 −9）：
+   closure 的框挂在按钮自身（.ctool--frz / --ref 的 172×76 / 168×72），两代同时开会叠出双框 + 双图标，这里关掉旧框。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .ctool::before { content: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .toolbtn__txt { position: absolute; top: 50%; translate: 0 -50%; white-space: nowrap; font-size: calc(var(--cp) * 19.5); line-height: 1; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz { right: calc(var(--cp) * 153.7); bottom: calc(var(--cp) * 220.3); width: calc(var(--cp) * 172); height: calc(var(--cp) * 76);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frozen_bg_normal.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz.is-frozen { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frozen_bg_unlock.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz:disabled { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frozen_bg_disable.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz .toolbtn__txt { left: calc(var(--cp) * 93); top: calc(var(--cp) * 35.5); color: #f4f6ff; text-shadow: 0 0 calc(var(--cp) * 3) rgba(20, 30, 120, .6); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz.is-frozen .toolbtn__txt { color: #eafffd; text-shadow: 0 0 calc(var(--cp) * 3) rgba(0, 90, 100, .6); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz:disabled .toolbtn__txt { color: #c8c8cc; text-shadow: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref { right: calc(var(--cp) * 5); bottom: calc(var(--cp) * 221.4); width: calc(var(--cp) * 168); height: calc(var(--cp) * 72);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/refresh_bg_normal.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref:disabled { background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/refresh_bg_lock.png") 0 0 / 100% calc(var(--cp) * 76) no-repeat; }
+/* HOME-28：包裹层 `.85 / k` 把两颗键的 cp 偏移也乘了 .85 —— 尺寸对了，位置比参考包低了 `(1 - .85) × 220.3cp`。
+   这里把竖直偏移按 `1 / .85` 补回去（220.3 / .85 = 259.2、221.4 / .85 = 260.5），水平偏移与尺寸不动：
+   1187×602 实测 `(955.5, 391.4)` → 补后回到参考包的 `(955.5, 363.8)`。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz { bottom: calc(var(--cp) * 259.2); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref { bottom: calc(var(--cp) * 260.5); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref .toolbtn__txt { left: calc(var(--cp) * 91.8); top: calc(var(--cp) * 33.2); color: #3a2709; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref:disabled .toolbtn__txt { color: #4a4a4e; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .toolbtn__img { position: absolute; left: calc(var(--cp) * 3.2); top: calc(var(--cp) * 2.3); width: calc(var(--cp) * 58); height: calc(var(--cp) * 58);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/refresh_icon_bg.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .toolbtn__img::after { content: ''; position: absolute; left: calc(var(--cp) * 5); top: calc(var(--cp) * 5); width: calc(var(--cp) * 48); height: calc(var(--cp) * 48);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/refresh_icon.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref:disabled .toolbtn__img { filter: grayscale(1) brightness(.9); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref:active:not(:disabled) .toolbtn__img::after,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref.is-busy .toolbtn__img::after { animation: cshop-spin 600ms linear infinite; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool > .hex { left: calc(var(--cp) * 64); top: calc(var(--cp) * -11); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .toolbtn__free { position: absolute; left: calc(var(--cp) * 56); top: calc(var(--cp) * -12); padding: 0 calc(var(--cp) * 6); font-family: 'ac-closur-wide', monospace; font-weight: 700;
+  font-size: calc(var(--cp) * 13); line-height: calc(var(--cp) * 20); color: #0b2a2a; background: #4cf0d8; border-radius: calc(var(--cp) * 10); white-space: nowrap; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex {
+  position: absolute; width: calc(var(--cp) * 44); height: calc(var(--cp) * 35); display: grid; place-items: center; padding-bottom: calc(var(--cp) * 4);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/battle/cost_bg_1.png") 0 0 / 100% 100% no-repeat;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex b { font-family: 'ac-closur-wide', monospace; font-weight: 500; font-size: calc(var(--cp) * 22); line-height: 1; color: #ffc81e; translate: 0 calc(var(--cp) * -.5); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--mint b { color: #7be0b8; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--red b { color: #ff6a5a; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--grey { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/battle/cost_bg_2.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--grey b { color: #d6d6d8; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row {
+  position: absolute; right: calc(var(--cp) * 188); bottom: calc(var(--cp) * 2.8);
+  display: flex; align-items: flex-end; gap: calc(var(--cp) * 1); padding: 0; border: 0; background: none; box-shadow: none;
+  pointer-events: auto; animation: cshop-up 260ms cubic-bezier(.2, .8, .3, 1);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row::before { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row > .scard-wrap,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__cards > .scard-wrap { display: flex; flex: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv {
+  position: relative; flex: none; width: calc(var(--cp) * 118); height: calc(var(--cp) * 203); margin: 0 calc(var(--cp) * 1) calc(var(--cp) * 2.4) 0;
+  padding: 0; display: block; border: 0; clip-path: none; box-shadow: none; background: none; color: #fff; animation: none; cursor: pointer;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv:hover:not(.is-disabled) { filter: brightness(1.05); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv.is-disabled { background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_disable.png") 0 0 / 100% 100% no-repeat; cursor: not-allowed; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv.is-max { cursor: default; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv > i,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv > span,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv > b { position: absolute; display: block; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__body { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 12.7); width: calc(var(--cp) * 112); height: calc(var(--cp) * 188);
+  background: linear-gradient(180deg, #b8b7bb, #c4c8c7 55%, #c2c3cb); box-shadow: inset 0 0 0 calc(var(--cp) * 1.6) #24235c; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__body { background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_max.png") calc(var(--cp) * -5.7) calc(var(--cp) * -12.7) / calc(var(--cp) * 129) calc(var(--cp) * 209) no-repeat; box-shadow: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__glow { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 135.7); width: calc(var(--cp) * 112); height: calc(var(--cp) * 65);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_bottom_glow.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__glow { top: calc(var(--cp) * 78.7); height: calc(var(--cp) * 122);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_bottom_glow2.png"); animation: clv-pulse 1.1s ease-in-out infinite alternate; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__glow { display: none !important; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__plug { left: calc(var(--cp) * 18.4); top: calc(var(--cp) * -1); width: calc(var(--cp) * 14); height: calc(var(--cp) * 14);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_deco_top.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__screen { left: calc(var(--cp) * 13.5); top: calc(var(--cp) * 30.6); width: calc(var(--cp) * 96); height: calc(var(--cp) * 92); overflow: hidden;
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/inner_bg.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__screen > i { position: absolute; display: block; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__flow { left: 0; right: 0; top: calc(var(--cp) * 36); height: calc(var(--cp) * 58);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/inner_flow.png") 0 0 / calc(var(--cp) * 187) 100% repeat-x; animation: clv-flow 7s linear infinite; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__tag { left: calc(var(--cp) * 23.6); top: calc(var(--cp) * 10.4); width: calc(var(--cp) * 64); height: calc(var(--cp) * 32);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_level.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__arrow { left: calc(var(--cp) * 7); top: calc(var(--cp) * 40.1); width: calc(var(--cp) * 13); height: calc(var(--cp) * 12);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_arrow_left.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__arrow--r { left: calc(var(--cp) * 76.8); scale: -1 1; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__star { left: calc(var(--cp) * 83); top: calc(var(--cp) * 24); width: calc(var(--cp) * 32); height: calc(var(--cp) * 32); opacity: .85; background: #f0a8ff;
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tier_star.png") 0 0 / 100% 100% no-repeat; mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tier_star.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__lv { left: calc(var(--cp) * 35.5); top: calc(var(--cp) * 57.1); width: calc(var(--cp) * 53); height: calc(var(--cp) * 56);
+  background: var(--lv) 0 0 / 100% 100% no-repeat; }
+/* 原版用 SVG 滤镜 #cshop-ink 把数字压成墨色；这层滤镜不在本仓，数字直接用贴图本色。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__pill { left: calc(var(--cp) * 9.8); top: calc(var(--cp) * 132.7); width: calc(var(--cp) * 94); height: calc(var(--cp) * 27); background: rgba(126, 122, 156, .78);
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_deco_bar.png") 0 0 / 100% 100% no-repeat;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_deco_bar.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__pill { background: rgba(116, 112, 186, .7); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__caret { left: calc(var(--cp) * 54); top: calc(var(--cp) * 129.5); width: calc(var(--cp) * 14); height: calc(var(--cp) * 7);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_arrow.png") 0 0 / 100% 100% no-repeat; animation: clv-caret .9s ease-in-out infinite alternate; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__label { left: calc(var(--cp) * 9.8); width: calc(var(--cp) * 94); top: calc(var(--cp) * 146.2); translate: 0 -50%; text-align: center; white-space: nowrap;
+  font-size: calc(var(--cp) * 20); line-height: 1; color: #fff; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__label { font-size: calc(var(--cp) * 16.5); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--off .clv__label { color: #a2a1a3; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__sticker { left: calc(var(--cp) * 3); top: calc(var(--cp) * 165); width: calc(var(--cp) * 32); height: calc(var(--cp) * 36);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_deco_front.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__deco { left: calc(var(--cp) * 14.5); top: calc(var(--cp) * 166); width: calc(var(--cp) * 99); height: calc(var(--cp) * 27);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_deco_bottom.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__deco { left: calc(var(--cp) * 32.3); top: calc(var(--cp) * 165.2); width: calc(var(--cp) * 57); height: calc(var(--cp) * 21);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_deco_bottom2.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__pill,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__deco,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__sticker,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__plug,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__screen,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__star { display: none !important; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__lv { top: calc(var(--cp) * 73); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__price { left: calc(var(--cp) * 40.4); top: calc(var(--cp) * 6.5); z-index: 3; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__price b { font-size: calc(var(--cp) * 24); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__sr { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__rim { left: calc(var(--cp) * -3.8); top: calc(var(--cp) * 5.2); width: calc(var(--cp) * 129); height: calc(var(--cp) * 203);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_card_outline.png") 0 0 / 100% 100% no-repeat; opacity: .7; pointer-events: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__fx { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 12.7); width: calc(var(--cp) * 112); height: calc(var(--cp) * 188); pointer-events: none;
+  background: linear-gradient(180deg,#ffdfff60 0%,#fff5ff0a 40%,#ffc3ffe6 78%,#f5ddfff5); opacity: 0; animation: clv-confirm-flash 360ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__fx::after { content: ""; position: absolute; left: calc(var(--cp) * -14); top: calc(var(--cp) * -22); width: calc(var(--cp) * 140); height: calc(var(--cp) * 228);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_card_flash_outline.png") 0 0 / 100% 100% no-repeat; filter: drop-shadow(0 0 calc(var(--cp) * 3) #ffd5ff); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__fx i { position: absolute; inset: 0; background: linear-gradient(0deg,transparent 15%,#fff 45% 65%,transparent 90%);
+  animation: clv-confirm-sweep 360ms ease-out both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__lv,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__tag,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__arrow,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__label,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__caret { z-index: 1; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__lv--old { animation: clv-level-old 170ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__lv--next { animation: clv-level-next 120ms ease-out 100ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__label { animation: clv-confirm-label 120ms ease-out 110ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__label--old { font-size: calc(var(--cp) * 20); animation: clv-level-old 120ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__caret { animation: clv-confirm-label 120ms ease-out 110ms both, clv-caret .9s ease-in-out 220ms infinite alternate; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__glow { animation: clv-bottom-in 320ms ease-out both, clv-pulse 1.1s ease-in-out 320ms infinite alternate; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__star { animation: clv-star-color 2.4s linear infinite; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success { inset: 0; z-index: 2; pointer-events: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success > i { position: absolute; display: block; pointer-events: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__wash,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__flash { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 12.7); width: calc(var(--cp) * 112); height: calc(var(--cp) * 188); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__wash { background: #f5a6ed; opacity: 0; animation: clv-success-wash 1050ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__flash { background: #fff; animation: clv-success-white 200ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__edge { left: calc(var(--cp) * -9.3); top: calc(var(--cp) * -9.3); width: calc(var(--cp) * 140); height: calc(var(--cp) * 228);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_card_flash_outline.png") 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 0 calc(var(--cp) * 3) #f6a1ee); opacity: 0; animation: clv-success-edge 1100ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__star,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__arrow,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__spark {
+  left: calc(var(--cp) * var(--x)); top: calc(var(--cp) * var(--y)); width: calc(var(--cp) * var(--s)); height: calc(var(--cp) * var(--s));
+  margin: calc(var(--cp) * var(--s) * -.5); opacity: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__star { animation: clv-success-star 950ms linear var(--d) both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__star::before,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__star::after { content: ""; position: absolute; inset: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__star::before { background: linear-gradient(140deg,var(--c1) 0 40%,var(--c2) 80%);
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/tv_star_mask.png") center / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__star::after { inset: -2%; background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_fx_star_outline2.png") center / 100% 100% no-repeat; opacity: .8; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__arrow { background: var(--c); mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/particle_arrow.png") center / 100% 100% no-repeat;
+  animation: clv-success-arrow var(--dur) linear var(--d) both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__spark { background: #f9b5ff; mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_fx_star_small.png") center / 100% 100% no-repeat;
+  animation: clv-success-spark 650ms ease-out var(--d) both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard {
+  flex: none; position: relative; width: calc(var(--cp) * 161); height: calc(var(--cp) * 209); padding: 0; display: block; overflow: visible;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: #1f1f22; transition: filter 120ms;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard:not(.is-disabled):not(.scard--sold):hover { transform: none; box-shadow: none; filter: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard:not(.is-disabled):not(.scard--sold):active { transform: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-armed,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-armed.is-disabled { transform: none !important; box-shadow: none !important; filter: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.has-armed .scard:not(.is-armed):not(.scard--sold) { filter: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.is-locked .scard:not(.scard--sold) { filter: brightness(.86); cursor: help; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__bg { position: absolute; inset: auto; left: 0; top: 0; width: calc(var(--cp) * 161); height: calc(var(--cp) * 209);
+  background: url("/closure-shop-revision/img/chess_frame_shop.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--t5 .scard__bg { height: calc(var(--cp) * 206); background-image: url("/closure-shop-revision/img/chess_frame_shop_t5.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--t6 .scard__bg { height: calc(var(--cp) * 206); background-image: url("/closure-shop-revision/img/chess_frame_shop_t6.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__water { left: calc(var(--cp) * 10.2); top: calc(var(--cp) * 43.7); width: calc(var(--cp) * 64.6); height: calc(var(--cp) * 64.6); opacity: .38; z-index: 1; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__water img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); clip-path: inset(0 0 22% 0); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__water[data-ability]:not([data-ability="none"])::after { content: ''; position: absolute; left: calc(var(--cp) * 6.8); top: calc(var(--cp) * 48.3);
+  width: calc(var(--cp) * 26); height: calc(var(--cp) * 13); background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/char_bg_deco.png") 0 0 / 100% 100% no-repeat;
+  filter: brightness(0) invert(1); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__art { position: absolute; z-index: 1; right: auto; left: calc(var(--cp) * 56.7); top: calc(var(--cp) * -13.2); width: calc(var(--cp) * 110.7); height: calc(var(--cp) * 221.4);
+  max-width: none; object-fit: fill; filter: none; transform: none;
+  clip-path: inset(calc(var(--cp) * 35.2) calc(var(--cp) * 10.4) 0 0);
+  -webkit-mask-image: linear-gradient(90deg, transparent 4%, #000 30%), linear-gradient(180deg, #000 51%, transparent 67%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 4%, #000 30%), linear-gradient(180deg, #000 51%, transparent 67%); mask-composite: intersect; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__skill { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__top { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; display: block; z-index: 6; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .tier { position: absolute; left: calc(var(--cp) * 8.3); top: calc(var(--cp) * 16.9); width: calc(var(--cp) * 45); height: calc(var(--cp) * 38);
+  border: 0; border-radius: 0; clip-path: none; box-shadow: none; font-size: 0; color: transparent;
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/chess_level_icon_1.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .tier img { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .tier--2 { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/chess_level_icon_2.png"); width: calc(var(--cp) * 46); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .tier--3 { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/chess_level_icon_3.png"); width: calc(var(--cp) * 46); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .tier--4 { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/chess_level_icon_4.png"); width: calc(var(--cp) * 46); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .tier--5 { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/chess_level_icon_5.png"); width: calc(var(--cp) * 47); height: calc(var(--cp) * 40); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .tier--6 { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/chess_level_icon_6.png"); width: calc(var(--cp) * 47); height: calc(var(--cp) * 40); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .hex { position: absolute; left: calc(var(--cp) * 96.2); top: calc(var(--cp) * 5.3); width: calc(var(--cp) * 44); height: calc(var(--cp) * 35); padding-bottom: calc(var(--cp) * 4); transform: none; translate: none;
+  clip-path: none; filter: none; display: grid; place-items: center; background: url("/ui-art-20261112-r1/img/official/hub/ac/battle/cost_bg_1.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .hex::before,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .hex__fill::before { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .hex__fill { position: static; inset: auto; width: auto; height: auto; clip-path: none; background: none; display: grid; place-items: center; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .hex__value { font-family: 'ac-closur-wide', monospace; font-weight: 500; font-size: calc(var(--cp) * 22); line-height: 1; color: #ffc81e; letter-spacing: 0; translate: 0 calc(var(--cp) * -.5); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .hex--discount .hex__value { color: #7be0b8; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .hex--premium .hex__value { color: #ff6a5a; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .hex--dark { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/battle/cost_bg_2.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .hex--dark .hex__value { color: #d6d6d8; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__free { left: calc(var(--cp) * 92); top: calc(var(--cp) * 10); transform: none; font-family: 'ac-closur-wide', monospace; font-size: calc(var(--cp) * 15); padding: 0 calc(var(--cp) * 8); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__pips { position: absolute; left: calc(var(--cp) * 12); top: calc(var(--cp) * 98); gap: calc(var(--cp) * 3); padding: calc(var(--cp) * 3) calc(var(--cp) * 4); background: rgba(20, 20, 40, .6); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__pips i { width: calc(var(--cp) * 7); height: calc(var(--cp) * 7); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__body { position: absolute; z-index: 3; inset: 0; display: block; padding: 0; gap: 0; background: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__bonds { position: absolute; left: calc(var(--cp) * 12.5); top: calc(var(--cp) * 117); display: flex; flex-direction: column; gap: 0; flex-wrap: nowrap; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__bond { display: flex; align-items: center; gap: calc(var(--cp) * 4.5); height: calc(var(--cp) * 17); font-size: calc(var(--cp) * 14.5); line-height: 1; color: #232326; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__bond .bglyph { width: calc(var(--cp) * 16); height: calc(var(--cp) * 16); filter: brightness(0); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__bond.is-off { color: #77777c; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__bond.is-build:not(.is-off) { color: #5a2fb0; background: rgba(142, 96, 212, .18); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__name { position: absolute; left: calc(var(--cp) * 41); top: calc(var(--cp) * 156); width: calc(var(--cp) * 110); max-width: calc(var(--cp) * 110); height: calc(var(--cp) * 25);
+  padding: 0; font-size: calc(var(--cp) * var(--scard-name-size, 19)); font-weight: 500; line-height: calc(var(--cp) * 25); letter-spacing: 0; color: #1d1d20; text-shadow: none; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__class { position: absolute; left: calc(var(--cp) * 11); top: calc(var(--cp) * 156); width: calc(var(--cp) * 25); height: calc(var(--cp) * 25); display: grid; place-items: center; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__class > span { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__prof { width: calc(var(--cp) * 19); height: calc(var(--cp) * 19); opacity: 1; filter: brightness(0) invert(1); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__mergetag { right: calc(var(--cp) * 4); top: calc(var(--cp) * 38); font-size: calc(var(--cp) * 13); padding: calc(var(--cp) * 1) calc(var(--cp) * 6); z-index: 6; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__standin,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__diy { left: calc(var(--cp) * 6); top: calc(var(--cp) * 58); font-size: calc(var(--cp) * 12); z-index: 6; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__buildtag { left: calc(var(--cp) * 6); top: calc(var(--cp) * 78); font-size: calc(var(--cp) * 12); z-index: 6; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__sealed { z-index: 6; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard:not(.scard--sold)::before {
+  content: ''; position: absolute; z-index: 5; inset: auto; left: calc(var(--cp) * 123.4); top: calc(var(--cp) * 165.4); width: calc(var(--cp) * 35); height: calc(var(--cp) * 34);
+  pointer-events: none; transform: none;
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/sheet_star.png") 0 0 / 200% 100% no-repeat; animation: cshop-star 1.2s steps(1) infinite;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard:nth-child(2n)::before { animation-delay: -.6s; }
+/* 选中 / 冻结的描边换成 revision 那一代（ac-theme-closure.css:419-422：`.scard.is-armed::before` = triple，
+   `.scard.is-frozen::before` = frozen）；这两种状态下星标让位给描边，和参考同一层。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-armed::before {
+  left: calc(var(--cp) * .5); top: calc(var(--cp) * .5); width: calc(var(--cp) * 160); height: calc(var(--cp) * 208);
+  background: url("/closure-shop-revision/img/frame_outline_triple_closure.png") 0 0 / 100% 100% no-repeat; animation: none;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-frozen::before {
+  left: calc(var(--cp) * .5); top: calc(var(--cp) * .5); width: calc(var(--cp) * 160); height: calc(var(--cp) * 208);
+  background: url("/closure-shop-revision/img/frame_outline_frozen_closure.png") 0 0 / 100% 100% no-repeat; animation: none;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard::after { content: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-frozen::after {
+  content: ''; position: absolute; z-index: 4; inset: auto; left: calc(var(--cp) * .5); top: calc(var(--cp) * 141); width: calc(var(--cp) * 160); height: calc(var(--cp) * 68);
+  pointer-events: none; box-shadow: none; animation: none;
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/battle/icon_ice.png") calc(var(--cp) * 62.3) calc(var(--cp) * 34.5) / calc(var(--cp) * 36) calc(var(--cp) * 36) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/battle/ice_matte.png") 0 0 / 100% 100% no-repeat;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-merge::after {
+  content: ''; position: absolute; z-index: 4; inset: auto; left: calc(var(--cp) * .5); top: calc(var(--cp) * 16); width: calc(var(--cp) * 160); height: calc(var(--cp) * 177);
+  pointer-events: none; background: url("/closure-shop-revision/img/frame_outline_triple_closure.png") 0 0 / 100% 100% no-repeat; animation: clv-pulse 1.1s ease-in-out infinite alternate;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__ice { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-owned .scard__bg::after {
+  content: ''; position: absolute; z-index: 4; left: calc(var(--cp) * 2); top: calc(var(--cp) * 14); width: calc(var(--cp) * 157); height: calc(var(--cp) * 193);
+  pointer-events: none; mix-blend-mode: plus-lighter;
+  background:
+    radial-gradient(circle at 24% 30%, rgba(255, 250, 225, .5) 0 calc(var(--cp) * 1), transparent calc(var(--cp) * 2)),
+    radial-gradient(circle at 66% 40%, rgba(255, 250, 225, .45) 0 calc(var(--cp) * .9), transparent calc(var(--cp) * 1.8)),
+    radial-gradient(circle at 82% 24%, rgba(255, 250, 225, .4) 0 calc(var(--cp) * .8), transparent calc(var(--cp) * 1.6)),
+    linear-gradient(166deg, transparent 40%, rgba(255, 214, 120, .1) 46%, rgba(255, 226, 150, .16) 49%, rgba(255, 214, 120, .1) 52%, transparent 58%),
+    linear-gradient(180deg, rgba(255, 176, 22, .04) 0%, rgba(255, 176, 22, .11) 27%, rgba(255, 176, 22, .28) 54%, rgba(255, 176, 22, .36) 80%, rgba(255, 176, 22, .37) 100%);
+  background-repeat: no-repeat; background-size: 100% 200%, 100% 200%, 100% 200%, 100% 300%, 100% 100%;
+  --cof: 0%; --cor: 0%;
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frame_mask.png") 0 0 / 100% 100% no-repeat,
+    linear-gradient(0deg, transparent calc(var(--cor) - 130%), #000 var(--cor), #000 calc(var(--cof) - 25%), transparent var(--cof));
+  -webkit-mask-composite: source-in;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frame_mask.png") 0 0 / 100% 100% no-repeat,
+    linear-gradient(0deg, transparent calc(var(--cor) - 130%), #000 var(--cor), #000 calc(var(--cof) - 25%), transparent var(--cof));
+  mask-composite: intersect;
+  animation: cshop-owned 2.55s linear infinite;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-owned .scard__pips { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__bg::before {
+  content: ''; position: absolute; z-index: 4; left: calc(var(--cp) * 2); top: calc(var(--cp) * 14);
+  width: calc(var(--cp) * 157); height: calc(var(--cp) * 193); pointer-events: none; opacity: 0;
+  mix-blend-mode: plus-lighter;
+  background: linear-gradient(0deg, rgba(255, 218, 128, .36), rgba(255, 245, 208, .24) 55%, rgba(255, 235, 180, .03));
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frame_mask.png") 0 0 / 100% 100% no-repeat,
+    linear-gradient(0deg, #000 calc(var(--cof) - 35%), transparent var(--cof));
+  -webkit-mask-composite: source-in;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frame_mask.png") 0 0 / 100% 100% no-repeat,
+    linear-gradient(0deg, #000 calc(var(--cof) - 35%), transparent var(--cof));
+  mask-composite: intersect;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop:not(.is-locked) .scard:not(.is-disabled):not(.is-armed):focus-visible .scard__bg::before {
+  animation: cshop-hover 650ms ease-out both;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-armed .scard__bg::after { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-disabled:not(.is-armed) :is(.scard__water,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__art,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__itemart,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__mystery) { filter: grayscale(1) brightness(.8); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-disabled:not(.is-armed) .scard__bg { filter: brightness(.86); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-disabled .scard__art,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-disabled .scard__itemart { filter: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--sold { background: url("/closure-shop-revision/img/bg_empty.png") calc(var(--cp) * 2.5) calc(var(--cp) * 14) / calc(var(--cp) * 156) calc(var(--cp) * 188) no-repeat; border: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--sold > * { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--item .scard__itemart { position: absolute; z-index: 1; left: calc(var(--cp) * 4); top: calc(var(--cp) * 18); width: calc(var(--cp) * 153); height: calc(var(--cp) * 137);
+  transform: none; display: grid; place-items: center; background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/deco_item.png") 0 0 / 100% 100% no-repeat; border: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--item .scard__itemart img { width: calc(var(--cp) * 86); height: calc(var(--cp) * 86); object-fit: contain; filter: drop-shadow(0 calc(var(--cp) * 3) calc(var(--cp) * 4) rgba(0, 0, 0, .35)); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--item .scard__idesc { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--item .scard__body::before { content: ''; position: absolute; left: calc(var(--cp) * 13); top: calc(var(--cp) * 158); width: calc(var(--cp) * 21); height: calc(var(--cp) * 21);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/battle/icon_item.png") center / contain no-repeat; filter: brightness(0) invert(1); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--mystery .scard__mystery { position: absolute; z-index: 1; left: calc(var(--cp) * 30); top: calc(var(--cp) * 36); width: calc(var(--cp) * 100); height: calc(var(--cp) * 100); transform: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--mystery .scard__mdesc { position: absolute; left: calc(var(--cp) * 12); right: calc(var(--cp) * 10); top: calc(var(--cp) * 118); font-size: calc(var(--cp) * 11.5); line-height: 1.3; color: #2a2a2e; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__tierq { position: absolute; left: calc(var(--cp) * 10); top: calc(var(--cp) * 18); width: calc(var(--cp) * 36); height: calc(var(--cp) * 32); background: #141418; border: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__cards { display: flex; align-items: flex-end; gap: calc(var(--cp) * 1); flex: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm {
+  position: absolute; z-index: 5; inset: auto; left: calc(var(--cp) * 2.5); top: calc(var(--cp) * 14); width: calc(var(--cp) * 157); height: calc(var(--cp) * 193);
+  display: block; padding: 0; color: #0b2a31; pointer-events: none; animation: cshop-confirm 60ms ease-out;
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frame_mask.png") 0 0 / 100% 100% no-repeat;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frame_mask.png") 0 0 / 100% 100% no-repeat;
+  background:
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/double_check_deco1.png") calc(var(--cp) * 4.3) calc(var(--cp) * 171) / calc(var(--cp) * 68) calc(var(--cp) * 16) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/double_check_deco2.png") calc(var(--cp) * 117.5) calc(var(--cp) * 95) / calc(var(--cp) * 42) calc(var(--cp) * 88) no-repeat,
+    linear-gradient(180deg, rgba(2, 220, 229, 0) 0%, rgba(2, 220, 229, .05) 11%, rgba(2, 220, 229, .4) 34%, rgba(2, 220, 229, .72) 47%, rgba(2, 220, 229, .96) 60%, #02dce5 66%),
+    rgba(0, 0, 0, .68);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cconfirm__window {
+  position: absolute; left: calc(var(--cp) * 28.5); top: calc(var(--cp) * 50.5);
+  width: calc(var(--cp) * 104); height: calc(var(--cp) * 76); pointer-events: none;
+  transform-origin: 50% 0;
+  clip-path: inset(calc(var(--cp) * -12) 0 0);
+  background:
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_frame_deco.png") calc(var(--cp) * 6.2) calc(var(--cp) * 68.5) / calc(var(--cp) * 92) calc(var(--cp) * 8) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_frame_square.png") calc(var(--cp) * 19.9) calc(var(--cp) * 11) / calc(var(--cp) * 64) calc(var(--cp) * 64) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_frame.png") 0 0 / calc(var(--cp) * 103) calc(var(--cp) * 12) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_mid_bg.png") 0 calc(var(--cp) * 5) / calc(var(--cp) * 104) calc(var(--cp) * 71) no-repeat;
+  animation: cshop-confirm-window 400ms linear both;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cconfirm__window i { position: absolute; display: block; background-position: 0 0; background-size: 100% 100%; background-repeat: no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cconfirm__cat { left: calc(var(--cp) * 24.5); top: calc(var(--cp) * -4); width: calc(var(--cp) * 36); height: calc(var(--cp) * 36);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_able_2.png");
+  animation: cshop-confirm-cat 260ms 90ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cconfirm__cart { left: calc(var(--cp) * 18.7); top: calc(var(--cp) * 18.5); width: calc(var(--cp) * 64); height: calc(var(--cp) * 36);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_able_3.png");
+  animation: cshop-confirm-cart 230ms 70ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cconfirm__stamp { left: calc(var(--cp) * 47.5); top: calc(var(--cp) * 4); width: calc(var(--cp) * 52); height: calc(var(--cp) * 52);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_able_1.png");
+  animation: cshop-confirm-stamp 250ms 125ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm:not(.is-no)::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(0deg, #c5ffff, rgba(177, 255, 255, .8) 28%, transparent 70%);
+  animation: cshop-confirm-flash 230ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm:not(.is-no) b { animation: cshop-confirm-label 200ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm b { position: absolute; left: 0; right: 0; top: calc(var(--cp) * 151); translate: 0 -50%; text-align: center; padding: 0;
+  font-size: calc(var(--cp) * 17.5); font-weight: 900; letter-spacing: calc(var(--cp) * .5); line-height: 1; color: #0b2a31; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm::after { content: ''; position: absolute; left: 0; top: calc(var(--cp) * 180); width: calc(var(--cp) * 156); height: calc(var(--cp) * 17);
+  background: #147d84;
+  -webkit-mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/double_check_bottom.png") 0 0 / 100% 100% no-repeat;
+  mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/double_check_bottom.png") 0 0 / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm small { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm.is-no {
+  color: #3a3a3e;
+  background:
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_frame_deco_grey.png") calc(var(--cp) * 34.7) calc(var(--cp) * 119) / calc(var(--cp) * 92) calc(var(--cp) * 8) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_x_grey.png") calc(var(--cp) * 98) calc(var(--cp) * 72) / calc(var(--cp) * 11) calc(var(--cp) * 11) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_able_3_grey.png") calc(var(--cp) * 47.2) calc(var(--cp) * 74) / calc(var(--cp) * 64) calc(var(--cp) * 36) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_frame_square_grey.png") calc(var(--cp) * 48.4) calc(var(--cp) * 65.5) / calc(var(--cp) * 64) calc(var(--cp) * 64) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/doublecheck_frame_grey.png") calc(var(--cp) * 28.5) calc(var(--cp) * 58) / calc(var(--cp) * 103) calc(var(--cp) * 11) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/double_check_deco1_grey.png") calc(var(--cp) * 4.3) calc(var(--cp) * 171) / calc(var(--cp) * 68) calc(var(--cp) * 16) no-repeat,
+    url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/double_check_deco2_grey.png") calc(var(--cp) * 117.5) calc(var(--cp) * 95) / calc(var(--cp) * 42) calc(var(--cp) * 88) no-repeat,
+    linear-gradient(180deg, rgba(150, 150, 156, 0) 0%, rgba(150, 150, 156, .4) 34%, rgba(170, 170, 176, .96) 60%, #ababb2 66%),
+    rgba(0, 0, 0, .68);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm.is-no b { top: calc(var(--cp) * 140); color: #2c2c30; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm.is-no small { display: block; position: absolute; left: calc(var(--cp) * 6); right: calc(var(--cp) * 6); top: calc(var(--cp) * 153); padding: 0; text-align: center;
+  font-size: calc(var(--cp) * 12); line-height: 1.25; color: #45454a; opacity: 1; white-space: normal; max-width: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__confirm.is-no::after { background: #666970; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__rwcards { display: flex; gap: calc(var(--cp) * 1); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__head { width: max-content; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__head > * { flex: none; white-space: nowrap; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__status .bskill-entry { flex: none; height: calc(var(--cp) * 33); min-height: 28px; pointer-events: auto; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.is-collapsed .cshop__status { bottom: calc(var(--cp) * 243.6); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .scard.is-build:not(.is-merge):not(.is-armed) { box-shadow:none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .scard > .scard__track-edge {
+  position:absolute; inset:0; width:100%; height:100%; z-index:5;
+  display:block; overflow:hidden; pointer-events:none; fill:none;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__track-edge path { fill:none; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__track-keyline { stroke:#2a104d; stroke-width:5.5px; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__track-line { stroke:#c28aff; stroke-width:3.2px; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__track-flow { stroke:#f1fffc; stroke-width:3.2px; stroke-dasharray:16 84; animation:sp-track-border-flow 2.6s linear infinite; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .scard__buildtag { color:#fff; background:#53258b; border-color:#e0c1ff; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .scard.is-armed > .scard__track-edge { opacity:.6; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard .tier--6::after {
+  content: "VI";
+  position: absolute;
+  left: 13%;
+  top: 6%;
+  width: 62%;
+  height: 69%;
+  display: grid;
+  place-items: center;
+  color: #6cefff;
+  font: 800 calc(var(--cp) * 19)/1 Arial, sans-serif;
+  letter-spacing: -.05em;
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+
+/* ---- 我方 DOM 的接线：头部网格拆成无盒节点，子元素直接锚到商店角上 ---- */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__head,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__status,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__action-pair { display: contents; position: static; }
+/* `.cshop__tools` 是个例外：HOME-28 要把冻结 / 刷新键的反缩按上游口径挂在包裹层，所以它必须是个**真的 0×0 锚点**
+   （`.cshop` 同一个右下角），能吃到 scale。它的子元素本来就按 cp 绝对定位到这个角，几何不变。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__item,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__cards { display: contents; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .bond-tracker {
+  position: absolute; right: calc(var(--cp) * 1); bottom: calc(var(--cp) * 353);
+  height: calc(var(--cp) * 33); display: flex; align-items: center; gap: calc(var(--cp) * 8); pointer-events: auto;
+}
+/* 资金板（bg_money）由右下房间 `.croom` 画：`.cshop` 组件不再渲染 `.funds`，这几条随之删除（2026-12-07 ⑤）。 */
+/* 收起后房间左侧那颗小等级窗（原版 .croom__lv：level_lock / level_able，能升级时两只小箭头闪） */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__lv {
+  position: absolute; right: calc(var(--cp) * 160); bottom: calc(var(--cp) * 82.8);
+  width: calc(var(--cp) * 80); height: calc(var(--cp) * 84);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/level_lock.png") 0 0 / 100% 100% no-repeat;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__lv.is-able {
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/level_able.png");
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__lv .croom__lvnum {
+  position: absolute; left: calc(var(--cp) * 18.5); top: calc(var(--cp) * 26);
+  width: calc(var(--cp) * 43); height: calc(var(--cp) * 41);
+  display: grid; place-items: center; font-size: calc(var(--cp) * 30); color: #33e4f2;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__lv.is-able::before,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__lv.is-able::after {
+  content: ''; position: absolute; top: calc(var(--cp) * 34.6); width: calc(var(--cp) * 12); height: calc(var(--cp) * 8);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/able_level_arrow.png") 0 0 / 100% 100% no-repeat;
+  animation: clv-caret .9s ease-in-out infinite alternate;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__lv.is-able::before { left: calc(var(--cp) * 11); scale: -1 1; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__lv.is-able::after { left: calc(var(--cp) * 57); }
+
+/* 收起态的 tab 贴到房间左侧，不压立绘 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .shopbar-tab {
+  right: calc(var(--cp) * 272); bottom: calc(var(--cp) * 8); left: auto; top: auto;
+}
+/* 收起 / 展开：房间底边上的圆角胶囊（原版 .croom__fold） */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold {
+  right: calc(var(--cp) * 55); bottom: calc(var(--cp) * 36.7); width: calc(var(--cp) * 75); height: calc(var(--cp) * 24.5);
+  padding: 0 0 0 calc(var(--cp) * 8); display: flex; align-items: center; gap: calc(var(--cp) * 8.5);
+  border: 0; border-radius: calc(var(--cp) * 13); background: rgba(19, 19, 24, .9);
+  pointer-events: auto; cursor: pointer; font: inherit; font-size: calc(var(--cp) * 18.5); line-height: 1; color: #f2f2f4; white-space: nowrap;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold:hover { filter: brightness(1.15); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__fold i {
+  flex: none; width: calc(var(--cp) * 16); height: calc(var(--cp) * 17);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/close_arrow.png") 0 0 / 100% 100% no-repeat;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__fold.is-folded i {
+  width: calc(var(--cp) * 17);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/open_arrow.png");
+}
+/* 矮屏 / 粗指针：商店整排按 `--cshop-k` 缩时，冻结 / 刷新键按 1/k 反缩（物理尺寸不随排缩）、折叠键保命 64×44
+   （原版 ac-closure-shop.css:57-64 的口径）。
+   注意：本仓 `.cshop__head/__tools/__status/__action-pair` 都是 `display:contents`（见 :1137），
+   没有盒子，原版把 scale 挂在 `.cshop__tools` 上的写法在这里不生效，所以反缩直接落到 `.ctool` 本身
+   （它们相对 `.cshop` 绝对定位）；`.croom` 是 `.cshop` 的兄弟、本身不缩放，折叠键的 `--cshop-k` 兜底为 1、物理恒 64×44。
+
+   2026-12-08（§3.4）：反缩系数从 `1 / k` 改成 **`.85 / k`** —— 原版 `ac-closure-shop.css:600` 在同一媒体块里写的是
+   `scale: calc(.85 / var(--cshop-k, 1))`，我方这条（HOME-18 的反补偿块）漏了 `.85`，所以两颗键比旧版大 17.7%
+   （1187×602：`.ctool--frz` 143.8×63.5 vs 旧版 122.2×54；844：113.5×50.2 vs 96.5×42.6）。
+   ⚠ 与 §3.5（`devices.css` 的 `clamp(30px…)`）同批：那条会把 844/756 两档的 `1rem` 从 40px 降到 36.11 / 33.89px，
+   本条 `--cp` 的 `.66px` 地板会在这两档开始生效（0.5417 / 0.5083 < 0.66），所以改完必须复验 44px 命中区。 */
+@media (pointer: coarse), (max-height: 500px) {
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .ctool { --cp: max(calc(1rem / 66.6667), .66px); touch-action: manipulation; }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz { right: calc(var(--cp) * 178); }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__fold { min-width: calc(64px / var(--cshop-k, 1)); min-height: calc(44px / var(--cshop-k, 1)); touch-action: manipulation; }
+  /* §5（2026-12-08）：`.ctool` 命中区补到 ≥44 物理像素。这两个媒体档下 `.ctool` 的复合缩放恒为
+     `--cshop-k × (.85 / --cshop-k) = .85`（父级 `.cshop` 缩 k、本条反缩 .85/k，两者相抵），所以本地高度
+     `46 / .85 = 54.12px` 至少等于 44 物理像素（留 2px 取整余量，四角 elementFromPoint 才不含边界歧义）；
+     视觉一个像素都不动，只加一层透明的 `::after`（`::before` 已被上面那条 closure 规则置空，可以干净占用）。
+     改前实测 844×390 / 756×366 命中区高 42.6（本地 50.16 × .85），差 1.4px。 */
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .ctool::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, calc(46px / .85)); height: max(100%, calc(46px / .85));
+    translate: -50% -50%; pointer-events: auto; }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .croom__fold { font-size: max(calc(var(--cp) * 18.5), calc(12px / var(--cshop-k, 1))); }
+}
+
+/* 键位提示原版没有，隐掉 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .ctool > kbd { display: none; }
+
+
+@keyframes clv-confirm-flash { 0% { opacity: 0; } 18% { opacity: .94; } 45% { opacity: .64; } 75% { opacity: .17; } 100% { opacity: 0; } }
+@keyframes clv-confirm-sweep { from { transform: translateY(-55%); } to { transform: translateY(70%); } }
+@keyframes clv-level-old { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes clv-level-next { from { opacity: 0; } 30% { opacity: 1; } to { opacity: 1; } }
+@keyframes clv-confirm-label { from { opacity: 0; } to { opacity: 1; } }
+@keyframes clv-bottom-in { from { opacity: .2; transform: translateY(calc(var(--cp) * 20)); } to { opacity: 1; transform: none; } }
+@keyframes clv-star-color { 0%, 100% { background: #f5a1f5; } 45% { background: #ffe5a5; } 70% { background: #ec8df4; } }
+@keyframes clv-success-wash {
+  0% { opacity: 0; } 7%, 13% { opacity: .7; } 23% { opacity: .58; } 55% { opacity: .25; } 85% { opacity: .05; } 100% { opacity: 0; }
+}
+@keyframes clv-success-white { 0% { clip-path: inset(100% 0 0); } 10% { clip-path: inset(55% 0 0); }
+  28%, 38% { clip-path: inset(0); } 50% { clip-path: inset(0 0 40%); } 70%, 100% { clip-path: inset(0 0 100%); } }
+@keyframes clv-success-edge { 0% { opacity: 0; } 7%, 26% { opacity: 1; } 60% { opacity: .65; } 100% { opacity: 0; } }
+@keyframes clv-success-star {
+  0% { opacity: 0; transform: translateY(0) rotate(var(--r)) scale(.15); }
+  12% { opacity: 1; transform: translateY(calc(var(--cp) * var(--dy) * .12)) rotate(var(--r)) scale(1); }
+  38% { opacity: 1; } 70% { opacity: .65; } 100% { opacity: 0; transform: translateY(calc(var(--cp) * var(--dy))) rotate(calc(var(--r) + 45deg)) scale(.55); }
+}
+@keyframes clv-success-arrow { 0% { opacity: 0; transform: translateY(0); } 10%, 55% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(calc(var(--cp) * var(--dy) * -1)); } }
+@keyframes clv-success-spark { 0% { opacity: 0; transform: translateY(0) scale(.2); } 18% { opacity: 1; transform: translateY(calc(var(--cp) * -3)) scale(1); }
+  100% { opacity: 0; transform: translateY(calc(var(--cp) * -24)) scale(.3); } }
+@keyframes cshop-owned {
+  0% { --cof: 0%; --cor: 0%; background-position: 0 0, 0 0, 0 0, 0 0, 0 0; animation-timing-function: cubic-bezier(.4, 0, 1, 1); }
+  17.6% { --cof: 125%; --cor: 0%; animation-timing-function: linear; }
+  41.2% { --cof: 125%; --cor: 230%; background-position: 0 100%, 0 100%, 0 100%, 0 100%, 0 0; }
+  100% { --cof: 125%; --cor: 230%; background-position: 0 100%, 0 100%, 0 100%, 0 100%, 0 0; }
+}
+@keyframes cshop-hover {
+  0% { --cof: 0%; opacity: 0; }
+  15% { opacity: 1; }
+  65% { --cof: 135%; opacity: 1; }
+  100% { --cof: 135%; opacity: .28; }
+}
+@keyframes cshop-confirm-window {
+  0%, 12.5% { translate: 0 calc(var(--cp) * 120); transform: scaleY(.4); opacity: 0; }
+  16.7% { translate: 0 calc(var(--cp) * 72); transform: scaleY(.55); opacity: 1; }
+  25% { translate: 0 calc(var(--cp) * 25); transform: scaleY(.84); }
+  33.3% { translate: 0 calc(var(--cp) * 16); transform: scaleY(.93); }
+  41.7% { translate: 0 calc(var(--cp) * 10); transform: scaleY(1); }
+  58.3% { translate: 0 calc(var(--cp) * 4); }
+  100% { translate: 0 0; opacity: 1; }
+}
+@keyframes cshop-confirm-label { 0%, 35% { opacity: 0; transform: translateY(calc(var(--cp) * 18)); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes cshop-confirm-cat { 0% { translate: 0 calc(var(--cp) * 43); opacity: 0; } 22% { opacity: 1; } 68% { translate: 0 calc(var(--cp) * -2); } 100% { translate: 0 0; opacity: 1; } }
+@keyframes cshop-confirm-cart { from { translate: 0 calc(var(--cp) * 34); opacity: 0; } 20% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
+@keyframes cshop-confirm-stamp { 0% { scale: .15; opacity: 0; } 25% { opacity: 1; } 55% { scale: 1.16; } 100% { scale: 1; opacity: 1; } }
+@keyframes cshop-confirm-flash { 0% { opacity: 0; translate: 0 calc(var(--cp) * 75); } 30% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 0; } }
+@keyframes cshop-up { from { opacity: 0; translate: 0 calc(var(--cp) * 36); } }
+@keyframes cshop-spin { to { rotate: 360deg; } }
+@keyframes cshop-star { 0% { background-position: 0 0; } 50% { background-position: 100% 0; } }
+@keyframes cshop-confirm { from { opacity: 0; } }
+@keyframes clv-flow { to { background-position: calc(var(--cp) * -187) 0; } }
+@keyframes clv-pulse { from { opacity: .75; } to { opacity: 1; } }
+@keyframes clv-caret { from { translate: 0 calc(var(--cp) * -1.5); } to { translate: 0 calc(var(--cp) * 1); } }
+/* ---- 盟约条：closure 的圆盘（bg_inactive 66 / bg_active 75）与灰白字 ------------------------------- */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.has-board .bond__disc { box-shadow: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.has-board .bond__board { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.has-board .bond__disc::after {
+  content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  width: calc(var(--cp) * 66); height: calc(var(--cp) * 66); z-index: 0;
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/bg_inactive.png") center / 100% 100% no-repeat;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.has-board.is-active .bond__disc::after {
+  width: calc(var(--cp) * 75); height: calc(var(--cp) * 75);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/bg_active.png");
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.has-board .bond__core { z-index: 2; background: none; box-shadow: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.has-board .bond__icon { width: 70%; height: 70%; filter: brightness(0) invert(.52); opacity: 1; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.has-board.is-active .bond__icon { filter: brightness(0) invert(1); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond__name { color: #a5a5a7; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.is-active .bond__name { color: #fff; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond__count { color: #b9b9bc; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.is-active .bond__count { color: #fff; }
+
+/* ---- 队伍面板：closure 的头像底（avatar_desc 44×44） ------------------------------------------- */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__btn { background: none; border-color: transparent; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__btn .pavatar { position: relative; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__btn .pavatar::after {
+  content: ''; position: absolute; inset: calc(var(--cp) * -2); pointer-events: none;
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/avatar_desc.png") center / 100% 100% no-repeat;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__line .num { color: #dcdcdf; }
+
+/* ---- 规程大厅（closure）的右上侧栏：把基础那套绿调换成 closure 的青色（--ac-cyan #59F3FE） --------------
+   规程版本的大厅本来就与其余版本不同（地面走 `.hub-reg`、不挂 `.hub-bg`），侧栏这里跟上同一套色，
+   让「规程 + closure」这一档整屏风味一致；initial 与四个盟约版本不受影响（规则双属性门控）。 */
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .oh-sidebar > .hub-recruit {
+  border-color: rgba(89, 243, 254, .22);
+  background: linear-gradient(180deg, rgba(8, 16, 20, .82), rgba(6, 10, 14, .6));
+}
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-recruit__head { border-bottom-color: rgba(89, 243, 254, .16); }
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-recruit__title,
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-recruit__fold { color: #bff6ff; }
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-recruit__create,
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-recruit__refresh,
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-recruit__all {
+  border-color: rgba(89, 243, 254, .35); background: rgba(89, 243, 254, .10); color: #d9fbff;
+}
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-recruit__create:hover,
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-recruit__refresh:hover,
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .hub-recruit__all:hover {
+  border-color: rgba(89, 243, 254, .8); background: rgba(89, 243, 254, .2);
+}
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .oh-extra__btn--mint { border-color: rgba(89, 243, 254, .45); }
+.lobby-hub[data-season="act3autochess"][data-theme="ac_s_closur"] .oh-extra__btn--mint .oh-extra__code { background: #59f3fe; }
+
+@keyframes sp-track-border-flow { to { stroke-dashoffset:-100; } }
+
+/* ==========================================================================================================
+   closure 最终攻势窗口 `.cfinal`（REFERENCE §6b.7；原版 ac-closure-battle.css:31–80，机械移植）
+   332×59 挂顶栏中段，入场 3.56 s（begin → 3.44 s 后 expand），窗内蝙蝠徽 / 击杀计数 / boss_hp_bar_* 血条。
+   原版录像没有首领战（SPEC R9，参考包自标 [ASSUMED]），尺寸与时间线照搬原版数值。
+   ========================================================================================================== */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal { position: absolute; left: calc(var(--cp) * -191); top: calc(var(--cp) * 1.2); width: calc(var(--cp) * 332); height: calc(var(--cp) * 59); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal.is-loading { visibility: hidden; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal.is-loading * { animation-play-state: paused !important; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal > *,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__intro > * { position: absolute; display: block; background: center / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__begin { left: calc(var(--cp) * 108.5); top: 0; width: calc(var(--cp) * 165); height: 100%;
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_window_back_begin.png"); animation: cfinal-begin 3560ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__expanded { inset: 0; background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_window_back_expand.png"); animation: cfinal-expand 280ms ease-out 3440ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__intro { left: calc(var(--cp) * 108.5); top: 0; width: calc(var(--cp) * 165); height: 100%; animation: cfinal-out 130ms 3440ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__tv { left: calc(var(--cp) * 25); top: calc(var(--cp) * 10); width: calc(var(--cp) * 115); height: calc(var(--cp) * 41);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_begin_tv.png"); animation: cfinal-tv 2100ms ease-out both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__light { left: calc(var(--cp) * 44); top: calc(var(--cp) * -6); width: calc(var(--cp) * 77); height: calc(var(--cp) * 71);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_bat_light.png"); animation: cfinal-light 2050ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__bat { left: calc(var(--cp) * 61); top: calc(var(--cp) * 10); width: calc(var(--cp) * 43); height: calc(var(--cp) * 39);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_bat.png"); animation: cfinal-bat 2100ms ease-out both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__stick { left: calc(var(--cp) * 58.5); top: calc(var(--cp) * 13); width: calc(var(--cp) * 48); height: calc(var(--cp) * 34);
+  background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_begin_game_stick.png"); animation: cfinal-stick 1400ms ease-out 2000ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__word { left: calc(var(--cp) * 69); top: calc(var(--cp) * 24); white-space: nowrap; font: 900 calc(var(--cp) * 16.5) / 1 'ac-closur-cn', sans-serif;
+  color: #fa517a; text-shadow: 0 0 calc(var(--cp) * 6) #ef315d; animation: gtopc-in 170ms ease-out 2460ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__star { left: calc(var(--cp) * var(--x)); top: calc(var(--cp) * var(--y)); width: calc(var(--cp) * var(--s)); height: calc(var(--cp) * var(--s));
+  background: linear-gradient(155deg,#80fdff 10%,#00daef 40%,#5260ff 65%,#ff50b4 80%); mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_star.png") center / contain no-repeat;
+  animation: cfinal-star 1250ms linear var(--d) 2 both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__content { inset: 0; animation: gtopc-in 180ms linear 3540ms both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__crest { position: absolute; left: calc(var(--cp) * 99); top: calc(var(--cp) * 13); width: calc(var(--cp) * 43); height: calc(var(--cp) * 39);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_battle_bat.png") center / contain no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .capsule--boss { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; transform: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .capsule--boss::before { content: ''; position: absolute; left: calc(var(--cp) * 18); top: calc(var(--cp) * 24); width: calc(var(--cp) * 22); height: calc(var(--cp) * 16);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_battle_count.png") center / contain no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .capsule--boss::after,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .capsule__icon { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .capsule__kills { position: absolute; left: calc(var(--cp) * 43); top: calc(var(--cp) * 24); width: calc(var(--cp) * 55); text-align: center; font: 700 calc(var(--cp) * 16) / 1 'ac-closur-wide', monospace; color: #e9d3da; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .bossbar { position: absolute; left: calc(var(--cp) * 145); top: calc(var(--cp) * 25); width: calc(var(--cp) * 176); height: calc(var(--cp) * 12); margin: 0; border: 0; border-radius: 0; overflow: visible;
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_hp_bar_back.png") center / 100% 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .bossbar__fill { height: 100%; box-shadow: none; background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_hp_bar_fill.png") left center / calc(var(--cp) * 176) 100% no-repeat; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .bossbar__fill::after { content: ''; position: absolute; right: calc(var(--cp) * -12); top: calc(var(--cp) * -4); width: calc(var(--cp) * 28); height: calc(var(--cp) * 20);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/boss_hp_mark.png") center / contain no-repeat; animation: cfinal-hp-tip 500ms ease-in-out infinite alternate; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__hp-trail { position: absolute; right: 0; top: 50%; width: 0; height: 0; pointer-events: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__hp-trail i { position: absolute; right: calc(var(--cp) * -1); top: calc(var(--cp) * (var(--i) * 3 - 5)); width: calc(var(--cp) * 9); height: calc(var(--cp) * 7);
+  background: #85f9ff; mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/parti_triangle.png") left center / 200% 100% no-repeat;
+  animation: cfinal-hp-shard 650ms linear calc(var(--i) * -217ms) infinite; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .bossbar__txt { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .bossbars { position: absolute; left: calc(var(--cp) * 145); top: calc(var(--cp) * 20); width: calc(var(--cp) * 176); display: flex; flex-direction: column; gap: calc(var(--cp) * 5); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal .bossbars .bossbar { position: relative; inset: auto; height: calc(var(--cp) * 8); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cfinal__announcement { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+
+@keyframes cfinal-hp-shard { 0% { opacity: 0; translate: 0 0; scale: .2; } 15% { opacity: 1; scale: 1; } 70% { opacity: .85; } 100% { opacity: 0; translate: calc(var(--cp) * -36) calc(var(--cp) * 4); scale: .35; rotate: -35deg; } }
+@keyframes cfinal-hp-tip { from { opacity: .7; scale: 1 .8; } to { opacity: 1; scale: 1 1.1; } }
+@keyframes cfinal-begin { 0% { opacity: 0; scale: .7 .35; } 5%, 96% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; } }
+@keyframes cfinal-expand { from { opacity: 0; clip-path: inset(0 17.6% 0 32.7%); } 20% { opacity: 1; } to { opacity: 1; clip-path: inset(0); } }
+@keyframes cfinal-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes cfinal-tv { 0% { opacity: 0; scale: .6; } 10%, 88% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: .8; } }
+@keyframes cfinal-light { 0% { opacity: 0; scale: .2; } 15% { opacity: 1; scale: 1.2; } 30%, 70% { opacity: .6; scale: 1; } 100% { opacity: 0; scale: .5; } }
+@keyframes cfinal-bat { 0% { opacity: 0; scale: .2; } 10% { opacity: 1; scale: 1.25; } 22%, 88% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: .65; } }
+@keyframes cfinal-stick { 0% { opacity: 0; scale: .5; translate: 0 0; } 14% { opacity: 1; scale: 1.1; translate: 0 0; } 22% { scale: 1; translate: 0 0; } 38%, 100% { opacity: 1; scale: 1; translate: calc(var(--cp) * -32) 0; } }
+@keyframes cfinal-star { 0%, 100% { opacity: 0; scale: .2; rotate: 0deg; } 20%, 70% { opacity: 1; scale: 1.2; } 85% { opacity: .5; scale: .5; rotate: 75deg; } }
+@keyframes cfinal-lp { from { translate: 0 0; } to { translate: calc(var(--cp) * 29) 0; } }
+@keyframes gtopc-pend { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gtopc-missflash { 0% { opacity: 0; } 15% { opacity: .85; } 65% { opacity: .45; } 100% { opacity: 0; } }
+@keyframes gtopc-peek { from { transform: translateX(calc(var(--cp) * 10)); opacity: 0; } to { transform: none; opacity: .85; } }
+@keyframes gtopc-pop { 0% { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes gtopc-flap-l { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-14deg); } }
+@keyframes gtopc-flap-r { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(14deg); } }
+@keyframes gtopc-twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 40% { opacity: 1; transform: scale(1) rotate(20deg); } 60% { opacity: .9; transform: scale(.9) rotate(30deg); } }
+@keyframes gtopc-burst { 0% { opacity: 0; transform: translateX(0) scale(.4); } 25% { opacity: 1; transform: translateX(calc(var(--cp) * 4 * var(--k))) scale(1); }
+  100% { opacity: 0; transform: translateX(calc(var(--cp) * 16 * var(--k))) scale(.6) rotate(40deg); } }
+@keyframes gtopc-spin { to { transform: rotate(360deg); } }
+@keyframes gtopc-glow { from { opacity: .55; } to { opacity: 1; } }
+@keyframes gtopc-out { to { opacity: 0; visibility: hidden; } }
+@keyframes gtopc-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gtopc-catpop {
+  0% { transform: translateX(calc(var(--cp) * 37.5)) scale(.5); opacity: 0; }
+  12% { transform: translateX(calc(var(--cp) * 37.5)) scale(1.06); opacity: 1; }
+  20%, 56% { transform: translateX(calc(var(--cp) * 37.5)) scale(1); }
+  100% { transform: translateX(0) scale(1); }
+}
+@keyframes gtopc-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -10% 0 0); } }
+@keyframes gtopc-dot { 0% { transform: scale(0); opacity: 0; } 60% { transform: scale(1.4); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes gtopc-bar { 0% { transform: scaleX(0); opacity: 0; } 12% { transform: scaleX(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes gtopc-batface { 0% { transform: scale(.2); opacity: 0; } 15% { transform: scale(1.08); opacity: 1; } 25%, 85% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(.7); opacity: 0; filter: blur(calc(var(--cp) * 2)); } }
+@keyframes gtopc-stick {
+  0% { transform: scale(.6); opacity: 0; filter: blur(calc(var(--cp) * 2)); }
+  8% { transform: scale(1); opacity: .9; filter: none; }
+  18% { transform: translateX(0); opacity: 1; }
+  25%, 100% { transform: translateX(calc(var(--cp) * -27)); opacity: 1; }
+}
+@keyframes gtopc-hover {
+  0%, 100% { translate: 0 calc(-1 * var(--gtopc-hover-height)); }
+  50% { translate: 0 var(--gtopc-hover-height); }
+}
+@keyframes gtopc-rock {
+  0%, 50%, 100% { rotate: 0deg; }
+  25% { rotate: -5deg; }
+  75% { rotate: 5deg; }
+}
+@keyframes gtopc-hover-wings {
+  0%, 14%, 63%, 84%, 100% { transform: rotate(0deg); }
+  72%, 93% { transform: rotate(var(--gtopc-wing-lift)); }
+}
+
+/* 藏品图鉴键让开 CRT（HOME-17 实测：relics.css:131 的 top 92 / right 18 压在 `.ctv` 下半截）。CRT 占 y≈0–165，
+   这里把它落到 CRT 之下的空位；非 closure 主题保持原位。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .rlcodex-btn { top: calc(var(--cp) * 180); right: calc(var(--cp) * 18); }
+
+/* 盟约条：上游 ac-closure-bonds.css 的口径 ——
+   ① 尺寸单位 `--bond-row-unit = max(1rem, min(1.2rem, 100vw / 19.2))`（上游 :5-10；短窗口按视口收，不写死 1.2rem）；
+      1187 宽时 100vw/19.2 = 61.8px < 1rem(66.67)，所以 unit 落在 1rem 这一档（之前注释写成「= 1.2rem」是算错的）。
+   ② 槽位 1.225×unit、圆盘 .81×unit、名字 .2×unit、计数 .25×unit。
+   ③ 整条 `scale: .8`（origin 50% 0）。居中用 `translate: -50% 0`（个体属性在 scale 之前应用），
+      所以缩放绕自身中心、中心偏差保持 0；若用 `transform: translateX(-50%)` 会先缩后按未缩放宽度平移，实测偏 +12px。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds {
+  --bond-row-unit: max(1rem, min(1.2rem, calc(100vw / 19.2)));
+  scale: .8; transform-origin: 50% 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bslot { width: calc(var(--bond-row-unit) * 1.225); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bslot .bond { --disc: calc(var(--bond-row-unit) * .81); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond__name { font-size: calc(var(--bond-row-unit) * .2); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond__count { font-size: calc(var(--bond-row-unit) * .25); }
+
+/* 上游 ac-closure-shop.css:19 的 `.gm:has(.cshop) .gm__corner { bottom: max(8px, env(safe-area-inset-bottom)); scale: .75;
+   transform-origin: left bottom; flex-wrap: nowrap; max-width: none }` —— 本仓零 `:has()`，改由 `.gm.is-closure`
+   这个类（screens/game.js 在 closure 时写在根上）表达同一件事。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure .gm__corner {
+  bottom: max(8px, env(safe-area-inset-bottom)); scale: .75; transform-origin: left bottom;
+  flex-wrap: nowrap; max-width: none; }
+/* HOME-28 ③：`devices.css` 的窄屏角落宽是按「三颗纯图标键」算死的（`3 × .56rem + .2rem`），closure 这一代是
+   四颗**带文字**键，756×366 实测容器右缘 89.7、「打开对话」键右缘 107.9（溢 18.2）、标签右缘 121.2（溢 31.5）。
+   这一档改按内容收缩（shrink-to-fit），上限仍是「视口宽 − 16px」，不再溢出容器。 */
+@media (max-width: 767px) {
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure .gm__corner {
+    width: auto; max-width: calc(100vw - 16px); }
+}
+
+/* §6 门槛 5（2026-12-08）：左下角四键的**物理高度只有 21–22.5px** —— `.is-closure` 的 `scale: .75` 把 30px 压下来，
+   远低于 44 触控地板。这里给每颗键一层透明 `::after`，只沿**垂直**方向自底向上长到 44 物理像素
+   （本地 `44 / .75 = 58.67px`），水平方向仍是键自身宽度 —— 相邻键一颗都不侵占（行内间距只有 2.4px）。
+   四档一律生效：矮屏两档原本会与包键的 44 带打架，下面是「把包键抬到角落行之上」的裁决把空间让出来的。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__corner .gm__gear,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__corner .ewheel__btn { position: relative; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__corner .gm__gear::after,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__corner .ewheel__btn::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: max(100%, 58.67px); pointer-events: auto; }
+/* 窄屏那两档键体只有 21px，按钮里的图标（`.icon` / 官方 logo）会溢出到左邻键上，把邻键中心那一点吃掉
+   （756×366 实测「全屏」键中心砸在「对话」键的 svg 上）。这里只把**图标**夹在键体内 —— 不能用
+   `overflow: hidden`：它会把上面那层 44px 命中 `::after` 一起裁掉（实测 `sq44` 从 11111 掉到 10000）。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__corner .gm__gear .icon,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__corner .ewheel__btn .icon {
+  max-width: 100%; max-height: 100%; }
+/* 矮屏两档（Captain 2026-12-08 11:32 裁决）：不是二选一，而是**把包键抬到角落行之上** ——
+   角落四键要 44 竖带（`vh - 52 … vh - 8`），包键自己也要 44×44，两者在 390/366 高的视口里只能上下叠放。
+   这里让包键脱离 `.team` 的流、绝对定位到角落行 44 带之上 6px：`top = vh - (52 + 6 + 44)`，
+   再减去 `.team` 自己的 `top: 2.36rem`（两者同为 `.team` 的 padding 盒原点坐标系）。
+   降级顺序按裁决：① 先隐藏读数条（`narrow` 本来就不渲染，这里再兜一条 CSS）② 再缩键到 40×40 ③ 最后才隐藏 ——
+   实测 844×390 / 756×366 空间够，①②③ 都没触发。 */
+@media (max-height: 500px) {
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__packrail {
+    position: absolute; left: 0; top: calc(100vh - 102px - 2.36rem); z-index: 131; }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__packrail__read { display: none; }
+}
+
+/* 玩法包栏的 closure 版（同一几何用 cp 重述；44cp 在 844×390 只有 26px，所以触控地板用 max()） */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__packrail { gap: calc(var(--cp) * 4); margin-top: calc(var(--cp) * 9.3); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__packrail__key {
+  width: max(44px, calc(var(--cp) * 44)); height: max(44px, calc(var(--cp) * 44));
+  border-radius: calc(var(--cp) * 2); border-width: 1px;
+  background: rgba(8, 16, 20, .86);
+  box-shadow: inset 0 0 0 1px rgba(89, 243, 254, .16); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__packrail__key.is-on {
+  box-shadow: inset 0 0 0 1px var(--pack-color, var(--ac-cyan)), 0 0 calc(var(--cp) * 8) rgba(89, 243, 254, .28); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__packrail__dot {
+  box-shadow: 0 0 0 2px #081014, 0 0 calc(var(--cp) * 6) rgba(255, 84, 84, .65); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__packrail__read {
+  width: calc(var(--cp) * 64); height: max(18px, calc(var(--cp) * 18)); border-radius: calc(var(--cp) * 2);
+  background: rgba(8, 16, 20, .86); }
+
+/* 盟约条上方的蝠翼徽记：上游最终版 ac-closure-bonds.css:34-36 明确 `::before/::after { content: none }`
+   （「最终攻势窗口自己带那枚蝠翼，普通回合没有」），所以这里不再画（2026-12-07 按上游对齐）。 */
+
+
+/* ---- 盟约条 / 队伍面板 / 工具键的定位收口（2026-12-07 实测：多条盟约时条宽 736、被推到 x=−281）----
+   基础规则是 `left:50% + transform: translateX(-50%)`，但内容超过 max-width 时浏览器按**缩放后的宽**做位移，
+   再叠加任何 `translate` 就会双倍位移、整条飞出屏幕。这里显式钉住：只留 transform 一种位移、translate 清零、
+   max-width 按视口收，左侧不再被推走。
+
+   2026-12-08（§3.3）：closure 下改为旧版 `closure/css/screens/game.css:1340` 的
+   `.gm .gm__bonds { left: 2.4rem; right: 2.4rem; justify-content: center }` —— 用左右两道边距定宽、内容居中，
+   而不是 `left:50%` + `translate:-50%`。原因：HOME-16 那条居中写法按**自身宽度**位移，而空态底板
+   （`.bstrip--empty` 的 BONDS 底板 + 「部署干员以激活盟约」）的宽度被 `max-width` 夹住时，
+   实测 1187×602 整条只有 98.1px 宽、贴在中间（`[544.4,75.8,98.1×18.8]`），旧版是 **735.6px** 的整条底板
+   （`[225.7,48.5,735.6×18.8]`）。
+   `top` 用 **`.87rem`** —— 旧版 `official-pages.css:1268` 的 `.gm .gm__bonds { top: .87rem }`（在 `:960` 的
+   `.93rem` **之后**，所以生效的是 `.87rem`；本仓 `iso-skin/official-pages.css:1268` 也有同一条）。
+   1187×602 实测：`55.7407 × .87 = 48.49px` = 旧版实测 `top: 48.49px`；我方原来写死的绝对 px `75.8074`
+   等于 `1.36rem`，比旧版低 27.3px。
+   `scale: .8` 保留（上游 `ac-closure-bonds.css:37`），`transform-origin: 50% 0` 保留；
+   左右定宽后不再需要任何位移，所以 `translate` / `transform` 都清零（避免与 scale 叠加出 +12px 的中心偏差）。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds {
+  left: 2.4rem !important; right: 2.4rem !important;
+  top: .87rem !important;
+  justify-content: center;
+  translate: none !important; transform: none !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
+}
+/* 队伍面板：容器给下限（125cp），按钮**不加** min-width —— 上游 `.team__btn` 无宽度、按钮=头像（正方形）。
+   旧规则 `min-width:52cp` 把按钮撑得比头像宽 8px（1.18 长方），1280/2K/1187 都被拉长，已去掉。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team { min-width: calc(var(--cp) * 125); }
+/* 刷新 / 冻结两颗键：确保盖在商店卡排之上，不被卡排遮住 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .ctool { z-index: 4; }
+
+/* ---- 全玩法模式在 closure 皮肤下的专属适配（超限 / 湮灭 / 炸惊 / 8·12人多人房） ---- */
+/* 超限倍速开关：默认排在 .gtop__clock 前会被右上角绝对定位的 .ctv（CRT 电视）整块遮住；
+   通过 flex order 落到 CRT 与准备键下方，并换上 closure 青蓝高光。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .gtop__clock { order: 1; padding-top: calc(var(--cp) * 158); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .gspeed {
+  order: 2; position: relative; z-index: 3; margin: calc(var(--cp) * 4) 0 0;
+  --pos: #59F3FE; --pos-hi: #d9fbff;
+  border-color: rgba(89, 243, 254, .38); background: rgba(8, 16, 20, .88);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .gspeed:hover {
+  border-color: rgba(89, 243, 254, .82); background: rgba(10, 24, 30, .94);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop--closure .gspeed.is-fast {
+  border-color: rgba(89, 243, 254, .85);
+  background: rgba(12, 40, 48, .92);
+  background: color-mix(in srgb, var(--pos) 18%, rgba(8, 16, 20, .92));
+  box-shadow: 0 0 0 1px rgba(89, 243, 254, .28), 0 0 14px rgba(89, 243, 254, .28);
+}
+/* 超限无限回合 3 位数以上时保证回合数字留在文件夹卡面内 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc__roundnum {
+  padding-inline: calc(var(--cp) * 2); font-variant-numeric: tabular-nums;
+}
+/* 湮灭：蚀流角标（常规 1–5 级随青蓝面板，无尽 6 级保持血红）与藏品图鉴键 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__erosion:not(.is-endless) {
+  border-color: rgba(89, 243, 254, .42); background: rgba(8, 16, 20, .82); color: #9be7ff;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__erosion:not(.is-endless) b { color: #d9fbff; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .rlcodex-btn {
+  border-color: rgba(89, 243, 254, .45); background: rgba(8, 16, 20, .84); color: #d9fbff;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .rlcodex-btn:hover {
+  border-color: rgba(89, 243, 254, .85); background: rgba(12, 26, 32, .92);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .rlcodex-btn__mark {
+  border-color: rgba(89, 243, 254, .55); background: rgba(89, 243, 254, .12); color: #59F3FE;
+}
+/* 炸惊 / 超限左下角独立键与角标层级（压过 44px 触控延伸伪元素，激活态随青蓝） */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure .gm__corner .gm__jibian.is-on,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure .gm__corner .gm__relics.is-on {
+  color: #59F3FE; border-color: rgba(89, 243, 254, .75); background: rgba(10, 32, 38, .9);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure .gm__jibian__n,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure .gm__relics__badges { z-index: 2; }
+/* 多人房（8 / 12 人）队伍框与联防条的 closure 配色 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm-teams { --rs-lit: #59F3FE; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm-team {
+  background: rgba(8, 16, 20, .86);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm-team.is-mine {
+  box-shadow: inset 0 0 0 1px rgba(89, 243, 254, .68);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm-team.is-open {
+  box-shadow: inset 0 0 0 1px rgba(89, 243, 254, .92), 0 0 8px rgba(89, 243, 254, .28);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm-unite {
+  --rs-lit: #59F3FE;
+  background: rgba(8, 16, 20, .84);
+  border-color: rgba(89, 243, 254, .48);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm-unite__state { color: #05161a; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm-unite__state.is-done {
+  color: #d9fbff; background: rgba(12, 22, 26, .92);
+}
+/* 各玩法面板外框（惊变 / 词条 / 藏品图鉴）的 closure 青蓝细节协调 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .zjpanel__box {
+  border-color: rgba(89, 243, 254, .34); background: rgba(8, 15, 19, .96);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .rlcodex__panel {
+  border-color: rgba(89, 243, 254, .38); background: linear-gradient(160deg, rgba(10, 18, 24, .99), rgba(6, 10, 14, 1));
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .rlcodex__micro { color: #59F3FE; }

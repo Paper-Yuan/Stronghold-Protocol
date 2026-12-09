@@ -130,11 +130,13 @@ test('the top bar keeps the two 🔍 test ids and the LP tower semantics', () =>
   assert.match(css, /\.gtopc__lp \.lp__pend::before \{[\s\S]*?hp_miss_back\.png/, 'the −N sits on hp_miss_back');
 });
 
-test('a 盟约 match never reaches any of it: nothing imports the module without the gate', () => {
-  // hud.js only branches on the `closure` prop the match screen computes from BOTH attributes
+test('the closure components mount only under the skin: the gate is the theme (2026-12-07 ruling)', () => {
+  // hud.js only branches on the `closure` prop the match screen computes — and since the owner's 2026-12-07 ruling the
+  // skin follows the player's setting alone (upstream's closure is a UI profile, not a property of the version), so a
+  // 盟约 match may wear it. The default theme still mounts none of it.
   const game = read('public/js/screens/game.js');
-  assert.match(game, /const gmClosure = gmSeason === 'act3autochess' && gmThemeAttr === 'ac_s_closur';/);
-  assert.match(game, /const gmSeason = gd\.config\?\.version\?\.family === 'regulation' \? 'act3autochess' : null;/);
+  assert.match(game, /const gmClosure = gmThemeAttr === 'ac_s_closur';/);
+  assert.match(game, /const gmThemeAttr = gmTheme;/);
   // and the theme's own classes never appear as a bare selector in the sheet
   const css = read('public/css/screens/regulation-theme.css').replace(/\/\*[\s\S]*?\*\//g, '');
   for (const m of css.matchAll(/^([^{}@]+)\{/gm)) {
@@ -142,4 +144,27 @@ test('a 盟约 match never reaches any of it: nothing imports the module without
     if (!/^\.(gtopc|ctv|cready)/.test(sel)) continue;
     assert.match(sel, /data-season="act3autochess"\]\[data-theme="ac_s_closur"\]/, `scoped: ${sel.slice(0, 70)}`);
   }
+});
+
+test('all play modes adapt under closure: overlimit speed, zhajing forge packrail, annihilation codex, multi-team HUD', () => {
+  const game = read('public/js/screens/game.js');
+  const rail = read('public/js/ui/packRail.js');
+  const multi = read('public/js/ui/multiHud.js');
+  const css = read('public/css/screens/regulation-theme.css');
+
+  // 炸惊：closure 下顶栏胶囊关闭后，PackRail 承担锻造器开关 + 未决定红点；多人房亦保留 packrail
+  assert.match(rail, /data-testid="pack-dot"/);
+  assert.match(game, /open=\$\{packId === 'zhajing' \? \(forgeInfo \? zjForgeOpen : zjToolsOpen\)/);
+  assert.match(game, /alert=\$\{packId === 'zhajing' && !!zjRolledKey\}/);
+  assert.match(game, /onOpen=\$\{packId === 'zhajing' \? \(forgeInfo \? toggleForgeHud :/);
+  assert.match(game, /<\$\{MultiHud\} pub=\$\{pub\} myId=\$\{myId\} packrail=\$\{packrailEl\} \/>/);
+  assert.match(multi, /packrail = null/);
+
+  // 超限 / 湮灭 / 8·12人多人房：closure 下倍速开关退至 CRT 下方、蚀流/图鉴/队伍框/联防条配色统一且全带双属性作用域
+  assert.match(css, /\.gtop--closure \.gtop__clock \{ order: 1;/);
+  assert.match(css, /\.gtop--closure \.gspeed \{[\s\S]*?order: 2;/);
+  assert.match(css, /\.gm__erosion:not\(\.is-endless\)/);
+  assert.match(css, /\.rlcodex-btn__mark/);
+  assert.match(css, /\.gm-teams \{ --rs-lit: #59F3FE; \}/);
+  assert.match(css, /\.gm-unite \{[\s\S]*?--rs-lit: #59F3FE;/);
 });

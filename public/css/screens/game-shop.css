@@ -271,3 +271,40 @@
 .rwtag__reroll:hover { color: #1a1404; background: var(--gold); }
 .rwtag__reroll:disabled { opacity: .5; animation: none; }
 @keyframes rwtag-reroll-pulse { 0%, 100% { box-shadow: 0 0 .06rem rgba(255, 198, 0, .35); } 50% { box-shadow: 0 0 .14rem rgba(255, 198, 0, .8); } }
+
+/* ==========================================================================================================
+   盟约追踪（ui/bondTracker.js，原版同组件）
+   原版这组规则在打包表 app-bundle（:277-306），本仓一直没搬 —— `.bond-tracker__trigger` 因此是一颗**浏览器默认按钮**
+   （实测 1280×720：`border: 2px outset` / `background: rgb(107,107,107)`，7.2px 字）。这里按原版整条搬（数值逐条相同）；
+   唯一删掉的是原版的 `.gm__hud > .shopbar:has(.bond-tracker.is-open){z-index:4}` —— 本仓 css 禁 `:has()`，
+   改由 `.bond-tracker.is-open{z-index:12}`（原版同一条）在同一个层叠上下文里抬高层级，实测打开的面板可点。
+   ========================================================================================================== */
+.bond-tracker { position:relative; grid-column:1/-1; justify-self:end; pointer-events:auto; font-size:max(.14rem,11px); color:var(--text-hi); }
+.bond-tracker.is-open { z-index:12; }
+.bond-tracker__trigger { display:flex; align-items:center; gap:.07rem; min-height:28px; padding:.05rem .12rem; border:1px solid #9b84d6; background:rgba(17,15,27,.94); color:#ddcbff; font:inherit; cursor:pointer; }
+.bond-tracker__trigger b { min-width:1.1em; font-variant-numeric:tabular-nums; color:#f0e7ff; }
+.bond-tracker__trigger:hover,.bond-tracker__trigger[aria-expanded="true"] { background:#382b50; border-color:#c4a4ff; }
+.bond-tracker__panel { box-sizing:border-box; position:absolute; right:0; bottom:calc(100% + 6px); width:min(max(3.8rem,32px,calc(248px * var(--sp-ui, 1))),300px,72vw); display:flex; flex-direction:column; gap:7px; padding:9px; border:1px solid #b399ed; background:rgba(12,18,17,.98); box-shadow:0 6px 24px #0009; overflow:hidden; line-height:1.4; }
+.bond-tracker__panel header { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#ddcbff; }
+.bond-tracker__panel header strong { flex:1; }
+.bond-tracker__panel header button { width:28px; height:28px; padding:0; background:transparent; color:var(--text-hi); border:1px solid var(--line-2); font-size:18px; cursor:pointer; }
+.bond-tracker__panel header .bond-tracker__clear { width:auto; padding:0 6px; font:inherit; white-space:nowrap; }
+.bond-tracker__clear:disabled { opacity:.4; cursor:default; }
+.bond-tracker__panel p,.bond-tracker__panel footer { margin:0; color:var(--text-lo); font-size:max(.12rem,10px); }
+.bond-tracker__panel header,.bond-tracker__panel p,.bond-tracker__panel footer { flex-shrink:0; }
+.bond-tracker__list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; touch-action:pan-y; }
+.bond-tracker__bond { display:flex; align-items:center; gap:5px; min-height:38px; min-width:0; padding:5px; border:1px solid var(--line-2); background:#16221e; color:var(--text-md); font:inherit; text-align:left; cursor:pointer; }
+.bond-tracker__bond .bglyph { flex:0 0 19px; width:19px; height:19px; display:grid; place-items:center; }
+.bond-tracker__bond .bglyph img { width:100%; height:100%; object-fit:contain; }
+.bond-tracker__bond .bglyph__txt { font-size:14px; }
+.bond-tracker__bond > span { min-width:0; flex:1; }
+.bond-tracker__bond strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.bond-tracker__bond small { display:block; color:var(--text-lo); font-size:max(.1rem,9px); }
+.bond-tracker__bond i { font-style:normal; color:#b3c6bc; }
+.bond-tracker__bond.is-tracked { border-color:#b399ed; background:#312843; color:#eee1ff; }
+.bond-tracker__bond.is-tracked i { color:#ddbbff; }
+.bond-tracker__bond.is-off { opacity:.5; }
+.bond-tracker__bond:disabled { cursor:default; }
+.shopbar-tab > .bond-tracker { position:absolute; right:0; bottom:calc(100% + 8px); }
+.bond-tracker button:focus-visible { outline:2px solid #dbc2ff; outline-offset:1px; }
+.bond-tracker__panel.is-compact { padding:6px; gap:5px; }

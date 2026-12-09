@@ -57,7 +57,7 @@ test('BondDisc: board draws the plate; no board is byte-for-byte the old disc', 
   assert.match(src, /<svg class="bond__ring" viewBox="-50 -50 100 100" aria-hidden="true">/);
   assert.match(src, /export function BondDisc\(\{\s*\n\s*name = '', icon, count, layers, temporaryLayers = 0, tier = 0/);
   // 临时层数 shows as an orange +N beside the stack (iso initial)
-  assert.match(src, /temporaryLayers > 0\s*\n\s*\? html`<b style="color:#ff9d45" title="临时层数">\+\$\{temporaryLayers\}<\/b>` : null/);
+  assert.match(src, /temporaryLayers > 0\s*\n\s*\? html`<b style="color:#ff9d45" (?:title="临时层数"|title=\$\{t\('临时层数'\)\})>\+\$\{temporaryLayers\}<\/b>` : null/);
 });
 
 test('the strip hands the plate to BondDisc, and the Node import stays safe', () => {

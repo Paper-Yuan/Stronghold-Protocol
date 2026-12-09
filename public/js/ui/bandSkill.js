@@ -177,6 +177,28 @@ export function subscribeBandSkill({ myId, onMine = null, onOther = null, seedSe
 }
 
 /**
+ * The strategy skill's entry in the effects rail: a round chip with the strategy's icon, the uses left and the price —
+ * the reference's `public/css/screens/band-skill.css` `.skill-rail > .bskill-entry`. The panel it opens is the only
+ * place that says why the skill is off, so this chip is never a text block in the HUD (the panel used to be mounted
+ * inline and drew its whole description over the top bar).
+ * @param {{ priv: any, open?: boolean, onToggle?: () => void }} props
+ */
+export function BandSkillEntry({ priv, open = false, onToggle = null }) {
+  const s = bandSkillOf(priv);
+  if (!s) return null;
+  const usable = s.type === 'ACTIVE' && !!s.usable;
+  const uses = Number.isInteger(s.usesLeft) ? Math.max(0, s.usesLeft) : null;
+  const cost = Number.isFinite(s.cost) && s.cost > 0 ? s.cost : null;
+  return html`<button type="button" class=${'bskill-entry' + (usable ? '' : ' is-off') + (open ? ' is-on' : '')}
+      data-testid="band-skill-entry" data-effect=${s.effectId} aria-haspopup="dialog" aria-expanded=${open ? 'true' : 'false'}
+      title=${s.name || s.effectId} onClick=${() => onToggle?.()}>
+    ${s.bandId ? html`<${BandIcon} bandId=${s.bandId} class="bskill-entry__icon" />` : html`<${Icon} name="bolt" />`}
+    ${uses != null ? html`<span class="bskill-entry__uses num" aria-hidden="true">${uses}</span>` : null}
+    ${cost != null ? html`<span class="bskill-entry__cost num" aria-hidden="true">${cost}</span>` : null}
+  </button>`;
+}
+
+/**
  * 策略技能面板。`null` 快照（无主动技能）整块不画。
  *
  * 失败不自己处理：`actions.bandSkill` 走 `act()`，它**从不抛错**，并已用 `shared/constants.js` 的既有 `ERR_TEXT`
@@ -186,7 +208,7 @@ export function subscribeBandSkill({ myId, onMine = null, onOther = null, seedSe
  * @param {{ priv: any, onAim?: (s: any) => void }} props
  *   `onAim` opens the target picker for a skill that needs one; the picker sends the chosen target.
  */
-export function BandSkillPanel({ priv, onAim = null }) {
+export function BandSkillPanel({ priv, onAim = null, onClose = null }) {
   const s = bandSkillOf(priv);
   const [busy, setBusy] = useState(false);
   if (!s) return null;
@@ -207,6 +229,7 @@ export function BandSkillPanel({ priv, onAim = null }) {
       ${s.bandId ? html`<${BandIcon} bandId=${s.bandId} class="bskill__icon" />` : null}
       <span class="bskill__name">${s.name || s.effectId}</span>
       ${s.levels > 1 ? html`<${MicroLabel}>${`${s.level}/${s.levels}`}<//>` : null}
+      ${onClose ? html`<button type="button" class="bskill__close" onClick=${onClose} aria-label=${t('收起')} title=${t('收起')}><${Icon} name="chevronDown" /></button>` : null}
     </header>
     ${s.descRaw || s.desc ? html`<div class="bskill__desc"><${RichText} text=${s.descRaw || s.desc} /></div>` : null}
     ${active ? html`<div class="bskill__row">

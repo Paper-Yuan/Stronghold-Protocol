@@ -27,8 +27,9 @@ function blocks() {
 
 test('ui/hud.js TopBar: frame · + · band (deco type, round | capsule | LP) · + · frame, the two check buttons keep their test ids', () => {
   const hud = read('public/js/ui/hud.js');
-  const at = (s) => { const i = hud.indexOf(s); assert.ok(i > 0, s); return i; };
-  const order = ['<div class="gtop__center">', 'gtop__frame gtop__frame--l', 'testid="check-player"', 'gtop__plus gtop__plus--l', '<div class="gtop__band">',
+  const body = hud.slice(hud.indexOf("cx('gtop__center'"));
+  const at = (s) => { const i = body.indexOf(s); assert.ok(i >= 0, s); return i; };
+  const order = ["cx('gtop__center'", 'gtop__frame gtop__frame--l', 'testid="check-player"', 'gtop__plus gtop__plus--l', '<div class="gtop__band">',
     '<${DecoType} k="txt1"', '<${DecoType} k="txt2"', '<${DecoType} k="txt3"',
     'gtop__half gtop__half--l', 'class="roundbox"', "cx('gtop__cap'", '<${PhaseCapsule}', 'gtop__half gtop__half--r', '<${LpTower}',
     'gtop__plus gtop__plus--r', 'gtop__frame gtop__frame--r', 'testid="check-enemy"'].map(at);
@@ -106,5 +107,5 @@ test('ui/hud.js useCapsuleFx: a phase change while the HUD is held waits and pla
   assert.match(hud, /if \(s\.key !== key && !\(held && s\.key !== null\)\) \{/);
   assert.match(hud, /const fx = useCapsuleFx\(phase, pub\?\.round, held\);/);
   // (modeEntry: screens/game.js's 模式工具 button, drawn right of the difficulty tag since 2026-10-29)
-  assert.match(hud, /onRemoveSpectator = null, room = null, held = false, onCombatSpeed = null,\n  modeEntry = null \}\) \{/);
+  assert.match(hud, /onRemoveSpectator = null, room = null, held = false, onCombatSpeed = null,\n  modeEntry = null(?:, closure = false)? \}\) \{/);
 });
