@@ -1,6 +1,7 @@
 import { resourceStep } from '/js/resources/async.js';
 import { CACHE_NAME, RESOURCE_MIME, absoluteUrl, indexUrl } from '/js/resources/common.js';
 import { RECEIPT_PATH } from '/js/resources/bundle.js';
+import { t } from '../../../shared/i18n.js';
 
 const manifestUrl = '/guicheng-preload-68af2eb6ead7/manifest.json';
 const cacheName = 'stronghold-guicheng-maps-v1';
@@ -71,7 +72,7 @@ export async function fetchGuichengScene(url, init) {
           if (shared?.ok && shared.headers.get('X-SP-Resource-Hash')) return shared;
         }
         return null;
-      }, { timeoutMs: 2500, label: '读取规程素材缓存' });
+      }, { timeoutMs: 2500, label: t('读取规程素材缓存') });
       if (cached) return cached;
     } catch {
       // The renderer can still use the CDN when Cache Storage is unavailable.
@@ -101,7 +102,7 @@ export async function fetchGuichengScene(url, init) {
 export async function hasGuichengReceipt() {
   try {
     const cache = await caches.open(cacheName);
-    const receipt = await resourceStep(() => cache.match(receiptUrl), { timeoutMs: 3000, label: '检查规程缓存记录' });
+    const receipt = await resourceStep(() => cache.match(receiptUrl), { timeoutMs: 3000, label: t('检查规程缓存记录') });
     const summary = await receipt?.json().catch(() => null);
     return summary?.total ? summary : null;
   } catch { return null; }
@@ -181,7 +182,7 @@ async function preloadPacks({ cache, files, parts, base, fetchPart, onProgress, 
   const save = (file, body) => bounded(() => cache.put(key(file), new Response(body, { headers: {
     'Content-Type': (general ? RESOURCE_MIME : mime)[file.url.split('.').at(-1).toLowerCase()] || 'application/octet-stream',
     'Content-Length': String(file.size), [marker]: stamp(file), ...(general ? { 'X-SP-Resource': '1', 'Accept-Ranges': 'bytes' } : {}),
-  } })), '保存资源缓存');
+  } })), t('保存资源缓存'));
   let count = 0, cached = 0, next = 0, storageFull = false;
   const moving = new Map(), failed = [], completed = new Set();
   const progress = () => onProgress({ count, totalFiles: files.length, cached, total,
@@ -196,12 +197,12 @@ async function preloadPacks({ cache, files, parts, base, fetchPart, onProgress, 
     // Large Cache.keys() results can hit Chromium's IPC limits. Probe bounded batches instead.
     for (let i = 0; i < part.items.length; i += 12) {
       const batch = part.items.slice(i, i + 12).map(index => files[index]);
-      const hits = await Promise.all(batch.map(file => bounded(() => cache.match(key(file)), '检查资源缓存')));
+      const hits = await Promise.all(batch.map(file => bounded(() => cache.match(key(file)), t('检查资源缓存'))));
       for (let j = 0; j < batch.length; j++) {
         const file = batch[j], hit = hits[j];
         if (hit?.headers.get(marker) === stamp(file) && hit.headers.get('Content-Length') === String(file.size)) finished(file);
         else if (hit && !general) {
-          const old = await bounded(() => hit.arrayBuffer(), '读取旧地图缓存');
+          const old = await bounded(() => hit.arrayBuffer(), t('读取旧地图缓存'));
           if (old.byteLength === file.size && await matches(file, old)) { await save(file, old); finished(file); }
           else missing.push({ file, offset });
         } else missing.push({ file, offset });
@@ -272,7 +273,7 @@ const getIndex = async base => {
 export async function preloadRequiredGuicheng({ fetchPart, onProgress }) {
   const run = async () => {
     const cache = await caches.open(cacheName);
-    const receipt = await bounded(() => cache.match(receiptUrl), '检查规程缓存记录');
+    const receipt = await bounded(() => cache.match(receiptUrl), t('检查规程缓存记录'));
     if (receipt) {
       const summary = await receipt.json().catch(() => null);
       if (summary?.total) onProgress(summary);
@@ -282,7 +283,7 @@ export async function preloadRequiredGuicheng({ fetchPart, onProgress }) {
     const [files, index] = await Promise.all([manifest(), getIndex(base)]);
     const parts = validateParts(files, index);
     const summary = await preloadPacks({ cache, files, parts, base, fetchPart, onProgress, fallback: cacheFile });
-    await bounded(() => cache.put(receiptUrl, Response.json(summary)), '保存规程缓存记录');
+    await bounded(() => cache.put(receiptUrl, Response.json(summary)), t('保存规程缓存记录'));
   };
   const locks = globalThis.navigator?.locks;
   return locks ? locks.request('sp-guicheng-required-preload', run) : run();
@@ -299,7 +300,7 @@ export async function preloadGeneralPacks(manifest, { fetchPart, onProgress }) {
   const cache = await caches.open(CACHE_NAME);
   await preloadPacks({ cache, files, parts: validateParts(files, index), base, fetchPart, onProgress, general: true });
   const hashes = Object.fromEntries(files.map(f => [absoluteUrl(f.url), f.hash]));
-  await bounded(() => cache.put(indexUrl(), Response.json({ version: 1, manifest: manifest.version, files: hashes })), '保存通用缓存索引');
+  await bounded(() => cache.put(indexUrl(), Response.json({ version: 1, manifest: manifest.version, files: hashes })), t('保存通用缓存索引'));
   await bounded(() => cache.put(absoluteUrl(RECEIPT_PATH), Response.json({ format: 1, source: 'local-file',
-    manifest: manifest.version, count: files.length, optionalCount: 0, importedAt: Date.now() })), '保存通用缓存记录');
+    manifest: manifest.version, count: files.length, optionalCount: 0, importedAt: Date.now() })), t('保存通用缓存记录'));
 }

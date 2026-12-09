@@ -116,6 +116,24 @@ export const FX_KINDS = Object.freeze({
   //   makotoSees 「S.E.E.S.」kits/ops/chess_zj_60_5-makoto.js（结城理；该 kit 刚随 content 落地）— its official prefab is bound in
   //   render/vfx/skills.js, this is the fallback while the official art is off — never the orange blast the guess gave it
   makotoSees: { a: 'wave', c: 0x5fe0ff, r: 1.5 },
+  // 规程 / 新干员 / 恐惧 / 盐风炮台 / 邪魔国度 (render/vfx/wiring.js handles arkOperatorFx's own prefabs)
+  fear: { a: 'mark', c: 0xc77dff },
+  bondStorm: { a: 'blast', c: 0xff5a3a, r: 1.5, heavy: true },
+  domain: { a: 'zone', c: 0x3b1f4a, dur: 0.75 },
+  achuntHit: { a: 'strike', c: 0xff9c33 }, lfkghtHit: { a: 'strike', c: 0xdfe8ff },
+  fxHit: { a: 'strike', c: 0xffe6a8 },
+  philaeRage: { a: 'buff', c: 0xff6a3a }, philaeRageLoop: { a: 'buff', c: 0xff8a4a },
+  gvialBleed: { a: 'buff', c: 0xff4b3e }, skadiWard: { a: 'shield', c: 0x5fe0ff },
+  aphrisPath: { a: 'beam', c: 0xffd27a }, aphrisHit: { a: 'strike', c: 0xffd27a },
+  asclnDread: { a: 'mark', c: 0xb36bff }, asclnDreadEnd: { a: 'vanish', c: 0xb36bff },
+  mantraHop: { a: 'bolt', c: 0xc77dff },
+  arkOperatorFx: { a: 'none', c: 0xff7a33 },
+  amiyaHeal: { a: 'heal', c: 0x62f08a },
+  turdusHot: { a: 'buff', c: 0xff9c33 }, turdusCamou: { a: 'vanish', c: 0x8fb08f },
+  varkisShield: { a: 'shield', c: 0xdfe8ff }, varkisShieldEnd: { a: 'shatter', c: 0xdfe8ff },
+  zebraCamou: { a: 'vanish', c: 0x8fb08f },
+  saltCannonHit: { a: 'blast', c: 0xffa04a, r: 1.5, pt: true, heavy: true },
+  saltCannonShot: { a: 'shell', c: 0xff5a3a, r: 1.5, pt: true },
 });
 
 /** Keyword guesses for kinds added later (checked in order), before the generic sparkle. */

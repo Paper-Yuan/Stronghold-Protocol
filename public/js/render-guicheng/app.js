@@ -2463,7 +2463,7 @@ export async function createFieldView(host, options = {}) {
         const url = assets.bondIcon ? assets.bondIcon(bondId) : null;
         let tex = null;
         if (url) { try { tex = P.Texture.from(url); } catch { tex = null; } }
-        fx.pop(tex, temporary ? `+${n} 临时` : `+${n}`, temporary ? 0xff9d45 : 0xffffff, layerPops.size);
+        fx.pop(tex, temporary ? t('+{n} 临时', { n }) : `+${n}`, temporary ? 0xff9d45 : 0xffffff, layerPops.size);
         break;
       }
       case 'bounty': {

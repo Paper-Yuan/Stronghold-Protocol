@@ -35,7 +35,7 @@ const make=new Function('UnitView','ItemView','renderInfo','GEO','skinFor',`
  let destroyed=false,mode='prep',lastPrep,editable,canPlaceFn,standInList=[],diyPicks={},ownPen,prepPieces=[],promoBase=[],dragState=null,hoverUnit=null;
  const drag={setCanPlace(){},setEditable(){}},held=new Map(),pending=new Map(),promotions=[],fx={deploy(){},promote(){}},prepXf={kind:'normal',toDisp:(row,col)=>({row,col}),dirToDisp:d=>d};
  const pieceDirOf=p=>p.dir,dispDir=d=>d,slotWorld=p=>({x:p.col||p.idx||0,y:p.row||0,z:0}),heightAt=()=>0;
- const setPenList=()=>{},holdScene=()=>{},promotionsOf=()=>[],adaptCanPlace=x=>x;
+ const setPenList=()=>{},holdScene=()=>{},promotionsOf=()=>[],adaptCanPlace=x=>x,setHandSize=()=>{},benchSizeOf=()=>GEO.HAND_SIZE,tempSlots=Array(4).fill(null),shownSkin=i=>i?.skin??null;
  ${funcs}
  return {setPrep,views};
 `);

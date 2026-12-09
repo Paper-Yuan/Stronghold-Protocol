@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { renderInfo } from '../../public/js/render/app/info.js';
+import { QUALITY_IDS } from '../../public/js/render/app/host.js';
 
 const source = readFileSync(new URL('../../public/js/render/app.js', import.meta.url), 'utf8');
 const OP = 'char_498_inside', SKIN = `${OP}@kitchen#2`;
@@ -23,7 +24,7 @@ function fixture() {
     setWorld() {}
     setDir() {}
   }
-  const factory = new Function('renderInfo', 'ctx', 'settings', 'infos', 'views', 'dropView', 'UnitView', `
+  const factory = new Function('renderInfo', 'QUALITY_IDS', 'ctx', 'settings', 'infos', 'views', 'dropView', 'UnitView', `
     let mode = 'battle', lastPrep = null;
     const board3d = null;
     function resize() {} function syncOfficialFx() {} function heightAt() { return 0; }
@@ -34,7 +35,7 @@ function fixture() {
       ${settingsMethod},
       readOnly(units) { mode = 'prep'; lastPrep = { units }; setPrep(); }
     };`);
-  const api = factory(renderInfo, ctx, settings, infos, views, (id) => { dropped.push(id); views.delete(id); }, UnitView);
+  const api = factory(renderInfo, QUALITY_IDS, ctx, settings, infos, views, (id) => { dropped.push(id); views.delete(id); }, UnitView);
   return { api, infos, views, dropped };
 }
 const unit = (id, ownerId = 'p_1', skin = SKIN) => ({ id, uid: id, kind: 'op', side: 'ally', ownerId, skin, spine: OP });
