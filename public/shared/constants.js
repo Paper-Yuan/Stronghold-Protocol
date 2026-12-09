@@ -1,6 +1,6 @@
 // Shared enums & constants (server + browser). Pure ESM, no Node APIs.
 
-import { N_ } from './i18n.js';
+import { N_, t } from './i18n.js';
 
 export const PROTOCOL_VERSION = 1;
 /** Release version shown to players (title screen, server banner, /healthz). Kept equal to package.json "version"
@@ -119,6 +119,14 @@ export const DIFFICULTIES = ['FUNNY', 'NORMAL', 'HARD', 'ABYSS'];
 // 炸惊模拟 (ZHAJING, 2026-10-28): colour #17d9a0 is the play set's own (its mode records' `color`).
 export const DIFFICULTY_NAMES = { FUNNY: N_('标准模拟'), NORMAL: N_('险境模拟'), HARD: N_('绝境模拟'), ABYSS: N_('终极模拟'), ANNIHILATION: N_('湮灭模拟'), ZHAJING: N_('炸惊模拟') };
 export const DIFFICULTY_COLORS = { FUNNY: '#f6a329', NORMAL: '#e85a1a', HARD: '#e73118', ABYSS: '#ff0024', ANNIHILATION: '#5b0a14', ZHAJING: '#17d9a0' };
+export const PROTOCOL_LEVELS = Object.freeze(Array.from({ length: 20 }, (_, i) => String(i + 1)));
+export const difficultyOptions = (roomMode) => roomMode === 'solo' ? [...DIFFICULTIES, ...PROTOCOL_LEVELS] : DIFFICULTIES;
+export const isDifficulty = (d) => DIFFICULTIES.includes(d) || PROTOCOL_LEVELS.includes(d);
+export const difficultyTheme = (d) => DIFFICULTIES.includes(d) ? d : Number(d) >= 15 ? 'ABYSS' : Number(d) >= 9 ? 'HARD' : Number(d) >= 5 ? 'NORMAL' : 'FUNNY';
+export function difficultyName(d) {
+  if (PROTOCOL_LEVELS.includes(d)) return `${t('规程等级')}${d}`;
+  return DIFFICULTY_NAMES[d] ? t(DIFFICULTY_NAMES[d]) : '';
+}
 
 // modeId in data/config.json = `mode_${type}_${difficulty.toLowerCase()}` with type single|multi
 // 超限模拟（solo_infinite，shared/infiniteMode.js）沿用单人的 mode 表：它只是单人的无限延长

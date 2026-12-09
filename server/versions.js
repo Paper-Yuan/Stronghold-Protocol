@@ -42,7 +42,7 @@ import { DEFAULT_VERSION, VERSIONS, versionById, versionSlug } from '../shared/v
 import { canonicalJson, csUrlPart } from '../shared/plugins/identity.js';
 import { officialBoundsOf } from '../shared/plugins/officialBounds.js';
 import { DATA_DIR, VERSION_DATA_FILES, getData, loadData, versionDataDir } from './data.js';
-import { contentIndexOf, nodeSha256, versionContentOf } from './plugins/identity.js';
+import { contentIndexOf, gameplayDataFiles, nodeSha256, versionContentOf } from './plugins/identity.js';
 
 const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 const JSON_TYPE = 'application/json; charset=utf-8';
@@ -93,6 +93,28 @@ function modeInfoOf(config) {
  *   enabled / defaultId: versionsFrom's; dataDir: the server's data directory (versions/<slug>/ under it); vanilla: the
  *   server's vanilla content (server/plugins/identity.js); defaultData: the server's data (the default version's)
  */
+/**
+ * A version directory's data files as one signature (name, size, mtime). Cheap (one stat per gameplay table) and enough
+ * to notice that a file was edited after boot: the content set is hashed once at boot, and every page downloads the
+ * bytes `/data/versions/<slug>/` serves *now* — a file edited meanwhile (the owner changing a version's config by hand,
+ * a data pull) made the served bytes disagree with the manifest, and every room of that version failed the browser's
+ * check with CONTENT_NOT_READY until the server restarted (2026-12-07: act1 config.json 53307 → 75554 bytes).
+ * @param {string} dir
+ * @returns {string}
+ */
+function dataSignature(dir) {
+  const parts = [];
+  for (const f of gameplayDataFiles(dir)) {
+    try { const st = fs.statSync(f.abs); parts.push(`${f.name}:${st.size}:${Math.round(st.mtimeMs)}`); }
+    catch { parts.push(`${f.name}:gone`); }
+  }
+  return parts.join('|');
+}
+
+/** How often a version directory is looked at again (ms): every room of it asks for its content, and 16 stats twice a
+ *  second is nothing, while a per-message stat would be waste. */
+const STALE_CHECK_MS = 2000;
+
 export function createVersionSets({ enabled, defaultId = DEFAULT_VERSION, dataDir = DATA_DIR, vanilla, defaultData = null, log = noopLog }) {
   /** @type {Map<string, { entry: import('../shared/versions.js').OfficialVersion, dir: string, slug: string,
    *   content: NonNullable<ReturnType<typeof versionContentOf>>, modes: Set<string>, modeInfo: ModeInfo[], data?: any, bounds?: any,
@@ -120,7 +142,7 @@ export function createVersionSets({ enabled, defaultId = DEFAULT_VERSION, dataDi
       log.warn(`[versions] ${id} disabled: ${content ? `${missing.map((f) => `${f}.json`).join(', ')} missing` : 'no data file'} in ${dir}`);
       continue;
     }
-    others.set(id, { entry, dir, slug, content, modes, modeInfo, config });
+    others.set(id, { entry, dir, slug, content, modes, modeInfo, config, sig: dataSignature(dir) });
   }
   const ids = wanted.filter((id) => id === DEFAULT_VERSION || others.has(id));
   if (!ids.length) ids.push(DEFAULT_VERSION);
@@ -129,6 +151,35 @@ export function createVersionSets({ enabled, defaultId = DEFAULT_VERSION, dataDi
   /** A non-default version's config.json as read at boot (null for the default / unknown). */
   const configOf = (id) => (id !== DEFAULT_VERSION && others.get(id)) ? /** @type {any} */ (others.get(id)).config : null;
   const byCs = new Map([...others].map(([id, v]) => [v.content.cs, id]));
+
+  /**
+   * The version's data files changed on disk since it was hashed: hash them again, so `csOf` / `content` / `data` and the
+   * `/cs/<cs16>/` manifest all speak for the bytes the pages download. Called from the content/`cs` accessors below (at
+   * most once per STALE_CHECK_MS per version); the muddy parts — the parsed data, the bounds snapshot and the manifest
+   * bytes — are dropped with it and rebuilt on the next ask.
+   * @param {string} id @returns {boolean} whether something changed
+   */
+  const refreshIfStale = (id) => {
+    const v = others.get(id);
+    if (!v) return false;
+    const now = Date.now();
+    if (v.checkedAt && now - v.checkedAt < STALE_CHECK_MS) return false;
+    v.checkedAt = now;
+    const sig = dataSignature(v.dir);
+    if (sig === v.sig) return false;
+    const content = versionContentOf({ vanilla, dataDir: v.dir, dataUrl: `/data/versions/${v.slug}/`, version: id, log });
+    if (!content) return false;
+    const before = v.content.cs;
+    if (before === content.cs) { v.sig = sig; return false; }
+    byCs.delete(before);
+    v.content = content;
+    v.sig = sig;
+    v.data = undefined; v.bounds = undefined; v.boundsBody = undefined; v.index = undefined; v.failed = undefined;
+    contents.delete(id);
+    byCs.set(content.cs, id);
+    log.warn(`[versions] ${id}: data changed on disk, content set re-hashed ${before.slice(0, 8)} → ${content.cs.slice(0, 8)}`);
+    return true;
+  };
   const defaultModes = () => {
     const modes = (defaultData || getData())?.config?.modes;
     return new Set(Object.keys(modes && typeof modes === 'object' ? modes : {}));
@@ -225,12 +276,16 @@ export function createVersionSets({ enabled, defaultId = DEFAULT_VERSION, dataDi
     /** @param {unknown} id */
     entry: (id) => (typeof id === 'string' && ids.includes(id) ? versionById(id) : null),
     /** @param {string} id */
-    csOf: (id) => (id === DEFAULT_VERSION ? (ids.includes(id) ? vanilla.cs : null) : others.get(id)?.content.cs ?? null),
+    csOf: (id) => {
+      if (id !== DEFAULT_VERSION) refreshIfStale(/** @type {string} */ (id));
+      return (id === DEFAULT_VERSION ? (ids.includes(id) ? vanilla.cs : null) : others.get(id)?.content.cs ?? null);
+    },
     /** @param {string} cs */
     idOfCs: (cs) => (cs === vanilla.cs && ids.includes(DEFAULT_VERSION) ? DEFAULT_VERSION : byCs.get(cs) ?? null),
     /** @param {string} id */
     content(id) {
       if (!ids.includes(id)) return null;
+      if (id !== DEFAULT_VERSION) refreshIfStale(id);
       let c = contents.get(id);
       if (!c) {
         c = id === DEFAULT_VERSION
@@ -241,7 +296,7 @@ export function createVersionSets({ enabled, defaultId = DEFAULT_VERSION, dataDi
       return c;
     },
     /** @param {string} id */
-    data: (id) => (id === DEFAULT_VERSION ? (ids.includes(id) ? defaultData || getData() : null) : load(id)),
+    data: (id) => (id === DEFAULT_VERSION ? (ids.includes(id) ? defaultData || getData() : null) : (refreshIfStale(id), load(id))),
     /** @param {string} cs */
     dataOfCs(cs) {
       const id = cs === vanilla.cs && ids.includes(DEFAULT_VERSION) ? DEFAULT_VERSION : byCs.get(cs);

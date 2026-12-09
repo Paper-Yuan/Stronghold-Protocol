@@ -72,6 +72,8 @@ export default [
       'public/dev/**',
       '.cache/**',
       'coverage/**',
+      'tmp/**',
+      '.temp/**',
     ],
   },
   {
