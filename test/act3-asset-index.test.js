@@ -58,6 +58,16 @@ describe('规程资源索引（act3-asset-index）', { skip: HAVE_ASSETS ? false
     assert.equal(kalts.portrait1, undefined, '普通形立绘没有 ⇒ 不带键（客户端不会去请求 404）');
   });
 
+  test('报告按记录 ID 收录已安装的盟约与策略图标', () => {
+    const idx = read(join(PUBLIC, STABLE_INDEX));
+    for (const [kind, ids] of [['bond', ['ursusShip', 'iberiaShip', 'lethaniaShip', 'docShip']], ['band', ['band_ursus', 'band_iberia', 'band_lethania']]]) {
+      for (const id of ids) {
+        const url = `/${idx.dir}/assets/${kind}/${id}.png`;
+        if (existsSync(join(PUBLIC, url))) assert.equal(idx[`${kind}s`][id], url);
+      }
+    }
+  });
+
   test('敌人 / 道具 / 召唤物按记录 id 键；spine 每套给 atlas + skel + png', () => {
     const idx = read(join(PUBLIC, STABLE_INDEX));
     assert.ok(Object.keys(idx.enemies).length >= 80);

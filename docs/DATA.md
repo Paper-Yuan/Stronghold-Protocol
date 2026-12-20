@@ -1,6 +1,30 @@
 # DATA.md — generated game data (`data/*.json`)
 
-All files in `data/` except `data/assets.json` and `data/i18n/` are produced by **`node tools/build-data.mjs`** (task F1) from the
+Run `npm run build:modes` to build the default tables and the Annihilation and Zhajing overlays before
+building DUEL. Run `npm run check:modes` to compare the base projection and all merged DUEL files.
+The directories in `data/versions/` have no play-set modes or exclusive Zhajing and
+Annihilation records. Both overlimit affix tables remain available alongside each version.
+The default directory follows the same isolation rule.
+
+The descriptions below cover records across the installed play sets. The default root alone has
+9 modes, 266 chess records, 23 bonds, 249 garrisons, 116 items and 40 bands.
+`data/modes/annihilation/` supplies config, chess, bonds, items, garrisons, effects, bosses,
+choices and relics. The room adapter and the browser
+share the table list in `shared/modes/annihilation.js`. The two Annihilation modes use the
+same pack. Their 13 additional operators remain subject to the room's content switches.
+`data/modes/zhajing/` contains deltas for config, chess, bonds, garrisons, items,
+bands and backups plus jibianBonds and zjDefaultLoadout. The server composes these tables only
+for that room. The browser loads the same files for its battle and UI. After rebuilding run
+`node tools/sync-static-web.mjs` to refresh the standalone mirrors.
+
+Both packs use `mode-delta-v1` for tables shared with the default game. The patch adds or
+overrides object fields and replaces arrays as units. An optional `$order` list preserves key order
+where a mode inserts keys before existing records. The builder compares reconstructed JSON bytes
+with the original in-memory table. The offline check verifies the reconstructed SHA-256 and
+projects the official version back out. The pack-only tables `relics`, `jibianBonds` and
+`zjDefaultLoadout` are complete files. Deploy base tables, deltas and loaders together.
+
+The default gameplay tables are produced by **`node tools/build-data.mjs`** (task F1) from the
 official zh_CN client data ([Kengxxiao/ArknightsGameData](https://github.com/Kengxxiao/ArknightsGameData)) joined
 with `docs/research/*.json`. Do not edit them by hand — change the build script and rebuild.
 `data/i18n/en.json` (the official English texts of these files by record id and field) is written by
@@ -241,7 +265,7 @@ Regulation's profile writes `config.version.rules.bondDraw: 'regulation'`: core 
 | `skills[]` | `[{…skill record…, "index":0, "isDefault":false}, {…, "index":1, "isDefault":true}]` | **loadout choices** (DESIGN §16): every skill unlocked at `status` (E1 ⇒ S1–S2, E2 ⇒ S1–S3; the default is always listed), same shape as `skill` + `isDefault`, at the chess skill level, `trigger` resolved **for that skill index** (§2.2). The `isDefault` entry equals `skill` |
 | `modules[]`, `statsBase`, `traitBase`, `talentsBase` | see §2.2 | golden chess with `equipLevel > 0` only: selectable modules + the no-module base they apply to |
 | `talents[]` | `{"index":0,"name":"火力支援","desc":"…","descRaw":"…","bb":{"self_ammo":3,"duration":20,"ally_ammo":1},"bbStr":{},"rangeGrid":null,"tokenKey":null,"hidden":false,"fromModule":false}` | best unlocked candidate at `status` at full potential (candidates up to `requiredPotentialRank` 5: the 「天赋效果增强」 steps; module talent candidates the same — an entry a lower potential changes chains its lower candidates, `potMin` / `potBelow`, §2.3); golden: module talent upgrades applied (`fromModule`); module data-only talents have `name:null, hidden:true`. A module upgrade of an existing talent **merges** blackboards (module keys win, base keys it does not restate are kept — e.g. 宴 keeps `min_attack_speed`; 仇白's upgrade adds `atk_scale_t` next to the old `atk_scale`: prefer the key the text uses). Module parts flagged `isToken` are **not** applied to the operator; they upgrade its summons (tokens.json variants). `containerTokenKey`: the official talent token id when it is a container missing from character_table (凛御银灰), `tokenKey` then holds the default skill's token |
-| `tokens[]` | `["token_10028_vigil_wolf"]` | summons (→ `tokens.json`): displayTokenDict + default-skill `overrideTokenKey` + talent `tokenKey`; `tokens.json → variants[chessId].sources` tells which (a `display`-only token is not produced by this chess's default skill or talents) |
+| `tokens[]` | `["token_10028_vigil_wolf"]` | summons (→ `tokens.json`): displayTokenDict + every selectable skill’s `overrideTokenKey` + talent `tokenKey`. A summon exclusive to an alternate skill (规程 贝洛内 S3 牵绊) has empty default sources and a skill source under `bySkill`; `tokens.json → variants[chessId].sources` tells which (a `display`-only token is not produced by this chess's default skill or talents) |
 | `module` | `{"id":"uniequip_002_inside","name":"“最初的惊喜”","type":"MAR-X","level":1,"active":true}` | active only on golden chess |
 | `assets` | `{"avatar":"char_498_inside_2","portrait":"char_498_inside_2","spine":"char_498_inside","skillIcon":"skchr_inside_2","subProfIcon":"sub_fastshot_icon"}` | asset **ids** (URLs in `data/assets.json`); golden uses the E2 art when it exists |
 | `diyRequirement` | `"TIER_6"` | DIY only |
@@ -818,7 +842,7 @@ operator (自选)").
 | `slots[slotId]` | `{"tier":5,"goldenId":"chess_char_5_diy1_b","shopLevel":5,"requirement":"TIER_6"}` | the four DIY chess `chess_char_5_diy1/2_a`, `chess_char_6_diy1/2_a` (chess.json: price 4, sell 1, `diyRequirement`, empty `bonds` / `garrisonIds`); `shopLevel` = the 调度中心 level whose `shopLevelDisplayDataDict.charChessDiySlotIdList` lists the slot |
 | `prototypes[tier]` | `{"5":[…15],"6":[…9]}` | the legal prototype picks: the nine 6★ at both tiers, at tier 5 also the six 4★ that are not 先锋 / 特种 ("第5阶可额外从6名四星原型干员（先锋、特种职业除外）中选取"; `DIY_EXTRA_PROTOTYPES`). A prototype may fill a tier-5 and a tier-6 slot ("原型干员可于5、6阶之间重复选取") |
 | `locked[tier][charId]` | `{"skillIndex":2,"uniEquipId":"uniequip_002_acguad","from":["chess_char_5_06_a","chess_char_5_13_a"]}` | the skill and module a prototype carries in a slot of that tier — "技能携带规则与系统补位时一致" (PRTS 卫戍协议), read as [ASSUMED] (the owner's decision of 2026-10-05) the selection of its 补位 rows at that tier (`from`): the eight 6★ elites S3 with their own module, 领主·Sharp S1, the reserves S3 without a module; 预备干员-医疗 has no tier-5 row: S3 by analogy (`from` `[]`, `DIY_PROTOTYPE_FALLBACK_SKILL`) |
-| `ownedPool[]` | 77 charIds | the owned 6★ a player may slot: obtainable, rarity = the requirement, and no chess names it — hidden chess included ("不可甄选加入已在名单中的固定干员"); each at most once per roster ("玩家已拥有干员不可重复选取"). Not the collab operators (`excluded`), except the two the owner's decision of 2026-11-01 brings back (`DIY_POOL_EXTRA`: 丰川祥子, 结城理) |
+| `ownedPool[]` | 77 charIds | the owned 6★ a player may slot: obtainable, rarity = the requirement, and no chess names it — hidden chess included ("不可甄选加入已在名单中的固定干员"); each at most once per roster ("玩家已拥有干员不可重复选取"). Not the collab operators (`excluded`), except the two the owner's decision of 2026-11-01 brings back (`DIY_POOL_EXTRA`: 丰川祥子, 结城理). This exception applies to the default version and 规程. Both 第一期 snapshots and 第二期上半 retain their original pools. |
 | `excluded[]` | `["char_456_ash","char_1029_yato2","char_1048_orchd2","char_4123_ela","char_4141_marcil"]` | the 5 obtainable 6★ outside the pool that come from a 联动寻访 — a collab team in `mainPower` / `subPower` (`DIY_EXCLUDED_TEAMS`: rainbow, action4, mujica, sees, laios — 灰烬, 麒麟R夜刀, 艾拉, 玛露西尔) or a collab series in `displayNumber` (`DIY_EXCLUDED_NUMBER_PREFIXES` MH / RS / AM / PS / DD — 焰狐龙梓兰 MH05, whose team reserve6 names no collab): left out of the data and the pool by the owner's decision of 2026-10-05 (copyright); 丰川祥子 (mujica / AM) and 结城理 (sees / PS) leave this list by the owner's decision of 2026-11-01 (`DIY_POOL_EXTRA`) and become picks; the excel does not exclude any of them |
 | `excluded[]` | `["char_456_ash","char_1029_yato2","char_1048_orchd2","char_4123_ela","char_4141_marcil"]` | the 5 obtainable 6★ outside the pool that come from a 联动寻访 — a collab team in `mainPower` / `subPower` (`DIY_EXCLUDED_TEAMS`: rainbow, action4, mujica, sees, laios — 灰烬, 麒麟R夜刀, 艾拉, 玛露西尔) or a collab series in `displayNumber` (`DIY_EXCLUDED_NUMBER_PREFIXES` MH / RS / AM / PS / DD — also 焰狐龙梓兰 MH05, whose team reserve6 names no collab): left out of the data and the pool by the owner's decision of 2026-10-05 (copyright); 丰川祥子 (mujica / AM) and 结城理 (sees / PS) leave this list by the owner's decision of 2026-11-01 (`DIY_POOL_EXTRA`) and become picks; the excel does not exclude any of them |
 | `operators[charId]` | `{"name":"煌","rarity":6,"profession":"WARRIOR","subProfessionId":"centurion","obtainable":true,"powers":["rhodes","elite","yan","victoria"],"bonds":["yanShip","victoriaShip"]}` | every pick (owned pool + prototypes): `powers` = the `nationId` / `groupId` / `teamId` of `mainPower` and of every `subPower` (隐藏势力); `bonds` = the core bonds whose `powerIdList` meets them — one or several — else `economy.fallbackBondId` 协防干员 ("甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约"); a pick named in `DIY_BOND_OVERRIDES` (`tools/build-data.mjs`, the owner's decision of 2026-11-01 — a small bond's `powerIdList` is empty, so no faction can derive it; 塔露拉 `char_4247_oxi` = `["arcaneShip","emptyShip"]`, 冻河 `char_4244_tocka` = `["swiftShip","emptyShip"]`, 国度 `char_4246_dminon` = `["skillfulShip","emptyShip"]`, 结城理 `char_4217_makoto` = `["indomShip"]` 不屈, 丰川祥子 `char_4182_oblvns` = `["emptyShip"]`) takes that list verbatim; every prototype gets `["emptyShip"]`. This table is the MAIN modes' 自选 pick only: 炸惊模拟's copies of 结城理 / 丰川祥子 are the `chess_zj_60_5_a` / `chess_zj_oblvns_a` records and take THEIR `bonds` (`seesShip` / `mujicaShip` …), never this one |
@@ -1342,3 +1366,86 @@ its resolved landing `route`. Both layout composition and device generation read
 EnemyCannon00 talent's `rangeId` and `range_table`. Routes come from the owning sub-scene's `extraRoutes` and
 move with the battle coordinates. [ASSUMED] Bare prefab-key runes apply once; parallel alias selectors are
 considered duplicates. Missing base stats remain null when processing attribute runes.
+
+## 决斗模拟合并池（`data/duelx/`）
+
+`tools/build-duelx.mjs` (`npm run build:duelx`) derives one pool from the three **already built** periods. It reads no
+official table and writes nothing outside `data/duelx/`:
+
+| period | directory | key prefix |
+|---|---|---|
+| 第一期 | `data/versions/act1autochess/` | `p1:` |
+| 第二期 | `data/` (the default version, 第二期下半) | `p2:` |
+| 第三期 | `data/versions/act3autochess-v3_1_1/` | `p3:` |
+
+It reads each period's `chess` / `items` / `bonds` / `garrisons` / `tokens` (plus that period's `backups`) and the default
+`config`, and writes `data/duelx/{config,chess,items,bonds,garrisons,tokens,bosses,enemies,factions,stages,waves}.json` — eleven files, about 3.3 MiB,
+holding 219 operators / 182 items / 34 bonds / 182 garrisons / 38 tokens. `server/duelx/merge.js` applies the
+DUEL rules to plain objects. `server/duelx/index.js` loads and caches the composed data. The DUEL operator cards are
+authored in `server/duelx/operatorCards.js` (219 records, 267 effect tuples) and merged by `server/duelx/effects.js`,
+so every operator record carries its `effects[]` and keeps its native skills and talents. DUEL base stats use the CN
+V3_1_1 E2 final level, maximum trust and direct potential modifiers. Regenerate the pinned snapshot with
+`node server/duelx/extract-max.mjs` before rebuilding when the source changes. The schema supports up to four card
+effects per operator. Historical interpreter
+fixtures live under `test/helpers/` and never enter the built pool.
+
+Merge keys (M0-SPEC §3):
+
+- **operators** — one record per `charId`, key `p{n}:{charId}`: the first period of p3 → p2 → p1 that has it, and inside
+  that period the higher tier, then the smaller `chessId` (第二期 puts 8 charIds on two chess slots, 3 of them canonical).
+  Elite halves (`isGolden`), 自选 (`isDiy`), the 炸惊 / 湮灭 copies (`chess_zj_*` / `chess_ann_*` / `chess_jibian_*`) and
+  the imported series (`identifier >= 900`: `chess_char_9_*`, `chess_chen3_*`) stay out — 96 / 129 / 144 records, 219
+  operators, canonical split p3 144 / p2 51 / p1 24.
+- **装备魔法** — `applyDuelContent` takes 355 equipment records from three periods, skips the 158 elite records
+  and drops 97 repeated names. It keeps the first normal printing per trimmed name in p3 → p2 → p1 order, then
+  ascending item ID. The first playable field from `requiresBondId` or `giveBondId` determines deck membership.
+  This yields 32 field cards and 68 generic cards. The original `requiresBondId` remains for attachment checks.
+  Each new record keeps its identity and art, sets `duelCardType: 'SPELL'`, `spellType: 'EQUIP'` and
+  `itemType: 'EQUIP'` for `g.equip`, and starts with blank descriptions, buffs and effects. It cannot grant
+  a bond, merge, consume itself on equip or invoke an official item handler. Six non-deck Arts stay in the table.
+- **魔陷** — `server/duelx/spellCards.js` supplies the authored 魔陷 records: 44 field spells (four per core field),
+  33 field traps (three per core field) and 16 staples (ten spells, six traps), 93 of them carrying `effects[]`.
+  The pool also keeps the 24 placeholder 魔陷 of the six minor fields (three spells + one trap each) without duel
+  effects. Every record has `mergeable: false`, `shopExcluded: true`, `canGiveBond: false`, `requiresBondId: null`
+  and `buffs: []`.
+- **bonds** — the union of the three tables by `bondId` (34; 26 are referenced by the pool). `members` / `visibleMembers`
+  are recomputed from the pool's operators and hold pool keys (the two display indexes of §3 above).
+  DUEL uses these fields for deck construction. Its match loads no active bonds and skips battle bond hooks.
+- **garrisons / tokens** — exactly the ids the pooled operators name (182 / 38), resolved p3 → p2 → p1, a token also from
+  that period's `backups.tokens` (where the official build parks the tokens its `tokens.json` leaves out). An id no period
+  has stops the build instead of being written as a dangling reference.
+- **config** — the default `data/config.json` with `version` deleted. A pool carrying `config.version` would be read as
+  another official version: `server/match/Match.js:333-335` throws a `RangeError` for a mode id its `config.modes` does
+  not list, and `server/match/testReplay.js:19` compares it with `versionOfData(getData())`. The pool then appends
+  **决斗模拟's two `modes` records**, `mode_single_duel` / `mode_multi_duel` (below); the official ones are copied
+  unchanged, so the official 8 data sets never gain a DUEL row.
+- **modes** — The DUEL rows use third-period V3_1_1 HARD mode_single_14 (solo) and mode_multi_hard (co-op).
+  They keep the DUEL ids and difficulty. The five encounter tables come from the same period. The build aliases
+  each boss's per-mode HP for both DUEL ids. The hidden core requires victory and team LP above 1, with the
+  inactive bond threshold set to −1 only in these two rows. The browser simulation loads the DUEL enemies,
+  stages and waves. The match UI switches its encounter lookups back on leaving DUEL.
+
+Isolation: `data/duelx/` is a **subdirectory**, and `loadData` reads the top level only (`server/data.js:74-77`), so the
+pool never enters `getData()`, the 15 top-level files `test/data.test.js` weighs against the 9 MB ceiling, or the content
+hash `cs` (`server/plugins/identity.js:90-98`, `isFile` only). `loadDuelx()` composes the eleven tables over the official data
+object, so bands and choices stay the default ones and `GameData` falls back exactly as for any other match.
+At match creation `dataForRoom` in `server/duelx/index.js` selects the derived data only for a DUEL room.
+All other rooms keep the exact data object supplied by their own version.
+
+The pool is a derived artifact: after rebuilding any period (`node tools/build-data.mjs --version …`) regenerate it with
+`npm run build:duelx`, then run `node --test test/duelx.test.js` — that suite rebuilds the pool in memory and fails when the
+committed files are stale. Running the generator twice writes the same bytes, and it hashes every input before and after
+writing, so a build that moved a byte of the official data fails loudly.
+DUEL defense trap IDs, names and text live in server/duelx/defenseTraps.js. spellCards.js builds setTrap effects. Rebuild with node tools/build-duelx.mjs and mirror the generated items.json to public/data/duelx/.
+
+DUEL spellType FIELD and CONTINUOUS identify persistent spells. Their pool records use placeSpell and keep the published rule text in desc.
+
+DUEL supportSpells.js supplies ten field/continuous pairs in addition to Yan. The generated pool has 117 SPELL/TRAP records (22 persistent, 45 traps); all 219 operators and the 93 authored 魔陷 carry registered effects (checked by `test/duelx.test.js`, see below).
+
+DUEL 通常魔法由 `server/duelx/normalSpells.js` 提供卡名和规则文本，`spellCards.js` 保留字段位次 ID 并生成 normalSpell 效果。当前共 32 张通常魔法、22 张场地和永续、39 张陷阱有已注册效果。
+
+31 张 DUEL 装备魔法通过 `server/duelx/equipment.js` 按原始装备 ID 分配独立名称、描述与 equipmentKey。沿用原装配条件，未套用原装备属性。其余 69 张保留空白。
+
+干员在 `server/duelx/operatorCards.js` 按设计册 ID 登记原文与顺序规则。合并时保留原生战斗技能，单独写入 duelText 与 effects。
+
+设计册 handoff/duel-fusion/series.html 覆盖 343 张卡，包含 219 名干员的 267 条效果、93 张魔陷和 31 张装备魔法。test/duelx.test.js 按干员 ID 或魔陷卡名比对正文。

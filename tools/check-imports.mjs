@@ -197,7 +197,7 @@ function isHttp(spec, resolved) {
 /**
  * @param {string} spec
  * @param {string} fromFile posix path relative to the root
- * @param {'sim'|'match'} area
+ * @param {'sim'|'match'|'core'} area
  * @returns {{ code: string, resolved: string } | { note: true, resolved: string } | null}
  */
 export function classify(spec, fromFile, area) {
@@ -207,6 +207,12 @@ export function classify(spec, fromFile, area) {
     resolved = path.posix.normalize(path.posix.join(fromDir, spec));
   }
   const escaped = resolved.startsWith('..') || path.posix.isAbsolute(spec);
+  // Only the host assembles adapters. A mode may use its own internals.
+  const adapter = /^server\/modes\/([^/]+)\//.exec(resolved);
+  if (adapter && fromFile !== 'server/modes/index.js' && !fromFile.startsWith(adapter[0])) {
+    return { code: 'direct-mode-import', resolved };
+  }
+  if (area === 'core') return null;
   if (area === 'sim') {
     if (resolved === 'server/match' || resolved.startsWith('server/match/')) return { code: 'sim-match', resolved };
     if (resolved === 'server/lobby.js' || resolved.startsWith('server/lobby/')) return { code: 'sim-lobby', resolved };
@@ -247,14 +253,13 @@ function walkJs(dir, rel, out) {
  */
 export function scan(root) {
   const files = [];
-  walkJs(path.join(root, 'server', 'sim'), 'server/sim', files);
-  walkJs(path.join(root, 'server', 'match'), 'server/match', files);
+  for (const dir of ['server', 'shared']) walkJs(path.join(root, dir), dir, files);
   /** @type {{ file: string, line: number, spec: string, code: string, resolved: string }[]} */
   const violations = [];
   /** @type {{ file: string, line: number, spec: string, resolved: string }[]} */
   const notes = [];
   for (const file of files) {
-    const area = file.startsWith('server/sim/') ? 'sim' : 'match';
+    const area = file.startsWith('server/sim/') ? 'sim' : file.startsWith('server/match/') ? 'match' : 'core';
     let src;
     try { src = readFileSync(path.join(root, file), 'utf8'); } catch { continue; }
     for (const hit of findSpecifiers(src)) {

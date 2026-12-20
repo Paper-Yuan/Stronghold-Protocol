@@ -59,7 +59,8 @@ const battleText = () => [doc('server/sim/Battle.js'), ...readdirSync(join(ROOT,
 // the Match class: the façade (constructor) and its method modules (server/match/match/)
 const matchText = () => [doc('server/match/Match.js'), ...readdirSync(join(ROOT, 'server/match/match')).sort().map((f) => doc(`server/match/match/${f}`))].join('\n');
 // the PlayerState class: the façade (header, constructor) and its method modules (server/match/player/)
-const playerText = () => [doc('server/match/PlayerState.js'), ...readdirSync(join(ROOT, 'server/match/player')).sort().map((f) => doc(`server/match/player/${f}`))].join('\n');
+const playerText = () => [doc('server/match/PlayerState.js'), ...readdirSync(join(ROOT, 'server/match/player'), { recursive: true })
+  .filter(f => f.endsWith('.js')).sort().map((f) => doc(`server/match/player/${f}`))].join('\n');
 // the sources of a former kits/tierN.js: its helpers (kits/shared/tierN.js) and its kit files (kits/ops/, kits/index.js)
 const tierSources = (t) => [`server/sim/content/kits/shared/tier${t}.js`, ...KIT_FILES[t - 1].map((f) => `server/sim/content/kits/ops/${f}`)];
 // the design document: the index docs/DESIGN.md and its sections in docs/design/ + docs/history/, in § order

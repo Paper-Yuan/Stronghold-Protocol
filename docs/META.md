@@ -42,6 +42,10 @@ server/match/
 
 ## 1. Match flow
 
+In DUEL, `GameData.spRounds()` returns an empty list and `isSpRound()` returns false even when the source mode lists decision rounds.
+
+DUEL rejects player-initiated `g.sell` and `g.destroy` with `BAD_TARGET` before changing any cards. Costs, sacrifices and effects still use their own zone transitions. The private piece view marks a pending free deployment with `duelFreeDeploy`.
+
 ```
 LOBBY → INFO_CHECK (co-op 25 s; solo and single-human matches untimed; all humans confirmed ⇒ next) → BAND_DRAFT → BATTLE_CHECK (3 s)
 → for r = 1..lastRound (+ hidden):
@@ -1543,3 +1547,21 @@ Highest-layer selection considers stacking bonds only. See [official recordings]
 
 Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
 ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.
+
+### 炸惊模拟领袖共享血池
+
+[ASSUMED] 依据 docs/research/17-zhaijing-mode.json，baseHp 替代绝境血点，叠乘 hpMul。R14 每位存活玩家贡献 5 万亿，R15 再乘 hiddenBossHpMul，每人贡献 10 万亿。多人 noCap 不截断到 4 人。GameData.bossPoolHp 统一供预览与建池使用。此处验证配置计算，未验证通关难度。
+
+DUEL g.activate accepts optional yanUids in the order offered in yanChoices. Repeated UIDs spend multiple counters from one physical card. yanReplace uses targetUid for the replaced operator.
+
+DUEL exposes legal persistent spell choices only in private.duel.supportActions. Send the offered effectId via g.activate with its uid or grave zone and zoneIdx. The match reconstructs legal choices before resolving. A stale choice is rejected. Crew assignment is an internal effect hook, with no free player action.
+
+DUEL 通常魔法通过私有视图 `duel.effects[].normalChoices` 选择。客户端以 `g.activate` 发送 `uid`、`effectId`、`choiceId`，按需附加 `row/col`、小节落点 `tiles[0]` 或完整排列 `order`。服务端重建合法选项后才扣费。
+
+DUEL 装备通过 `PlayerEquipment` 与私有 `supportActions` 结算，服务器在提交时重建选项。免死记录随战斗结果回写到所属玩家。
+
+DUEL 干员从私有视图取得当前区域的 operatorCard 选项。发动消息携带 choiceId 和场上或手牌的 uid，墓地使用 zone 与 zoneIdx。支付组合包含实际卡牌实例，玩家确认后重新计算合法性。
+
+干员翻掘与排序使用 normalChoices 与完整 order 排列。刺玫弃牌、哈洛德解冻装配和狮蝎未选回底使用 supportActions。
+
+DUEL 战旗使用 supports[].banner 和原 uid。回底排序使用 normalChoices[].bottomOrder，提交 order 仍为完整排列。缪尔赛思需要干员及小节两个不同落点。

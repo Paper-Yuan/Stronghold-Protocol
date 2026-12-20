@@ -93,7 +93,10 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | `server/index.js` | the process entry (`npm start`); `startServer()` wires `server/http/` |
 | `server/http/` | `csp.js` (site importmap hashes and independent simulation-Worker CSP), `config.js` (environment), `websocket.js` (sessions, `/ws`, permessage-deflate), `static.js` (the mounts, the `~<hash>` asset routes), `media.js`, `files.js` (MIME, brotli / gzip, ETag, ranges), `buildTag.js`, `routes.js` (`/healthz`), `traffic.js` (bytes sent by category and on the WebSocket, `/healthz?traffic=1`), `assetIndex.js` (the content hashes of `public/assets/` and `public/fonts/`, cached in `.cache/asset-hashes.json`), `assetViews.js` (the served `/data/assets.json` and `/data/local-assets.json`: every art URL with its hash segment; ASSETS.md), `common.js`, `boot.js` (a pending update package first, banner, shutdown) |
 | `server/net.js` | sessions and reconnect tokens, rate limits, message validation |
-| `server/lobby.js` | rooms, seats, AI seats, spectators; starts a `Match` |
+| `server/lobby.js` and `server/lobby/` | Constructors and fixed-order method installation. Room creation, seats, votes, play sets, messages and reconnection live in separate files. |
+| `shared/modes/` | Frozen mode manifests shared by the room UI and server. Official version IDs come from `shared/versions.js`. |
+| `server/modes/` | The host resolves a room's adapter, checks locks and prepares match options. Each adapter owns its data overlay, room rules, match hooks, simulation hooks and client UI metadata. |
+| `server/match/gamedata/` | Roster, rounds, economy, scale and bans behind the GameData API. |
 | `server/data.js` | loads `data/*.json` once (frozen); `getVersionData` reads an official version's build under `data/versions/<slug>/` |
 | `server/versions.js` | the official versions a server enables (DESIGN §35.23; nothing set enables every registered version — five today: the four 盟约 periods and 规程·下半 `act3autochess@V3_1_1`, `SP_VERSIONS` narrows, §35.23.11): each version's `cs` hashed at boot, its data, official-bounds snapshot and `/cs/` manifest loaded on first use, the offered difficulties, the welcome list, and the contents interface of the version match hosts (`server/match/host/` kind `'version'`, forked on the first match, never at boot) |
 | `server/plugins/` | the plugin system (PLUGINS.md, DESIGN §32): `registry.js` finds the language packs of `public/i18n/`, the pack folders of `packs/` and the plugins of `plugins/`, validates them (a cosmetic plugin's asset overlay too, its files hashed), answers `/packs/index.json`, `/plugins/index.json` and which files may be served, re-reads the folders when they change; `identity.js` computes the vanilla content hash `cs` from the served sim, shared code and data at start (`/cs/<cs16>/index.json`, `/healthz`, `welcome`, `room.state`); `visualSet.js` the visual sets of cosmetic plugins — a room's or a player's, named by `vs` — served at `/vs/<vs16>/overlay.json` (the composition and each plugin's writes: the browser composes the art itself, `public/js/assets.js`), their files at `/p/<id>/<hash8>/<path>`; `contentSet.js` builds a content set of data plugins (C1, DESIGN §32.5); `roomSets.js` turns a room's plugin list into its visual set and its content set, `contentSets.js` keeps the content sets rooms hold (by `cs`, the concurrent limit, `/cs/<cs16>/…`), `policy.js` reads the server owner's `plugins/config.json` (P1c, DESIGN §32.6) |
@@ -153,6 +156,15 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | `docs/` | the documents; `docs/DESIGN.md` the index of the design document, `docs/design/` its current rules, `docs/history/` its per-release revisions; `docs/research/` the research on the official mode |
 
 ## 4. Data flow
+
+Official rooms (L0) use the selected official version (L1) by reference. The version registry
+lists official difficulties separately from play sets. A play set (L2/L3) supplies a manifest and
+an adapter registered in `server/modes/index.js`. Room-specific tables and registries belong to
+the match. The simulation receives serializable flags, never a server adapter.
+
+The browser resolves a frozen theme per field mount in `public/js/render/themes/index.js`.
+Regulation loads its scene controller lazily. Legacy `public/js/render-guicheng/` imports forward
+to the shared renderer or the regulation implementation. See [the comparison](../test/render/theme-diff.md).
 
 ```
 official zh_CN tables (.cache/gamedata) ─┐
@@ -219,7 +231,8 @@ public/assets/ ─────────▶ public/js/render/, public/js/audio
   builtin; `server/match/` may not import `public/` or the net layer. The one listed exception is
   `server/sim/nodeData.js`, the Node-only data loader the browser never loads, and `test/check-imports.test.js` pins
   that list. The kit layout test (`test/content/kits_layout.test.js`) also refuses Node-only imports, clocks and
-  `Math.random` in kits.
+  `Math.random` in kits. The strict CI scan covers all server and shared modules for direct adapter
+  imports. Only the mode host and the adapter's own files can import a concrete adapter.
 - **Lint and types.** `npm run lint` is a correctness-only ESLint (`eslint.config.js`: warnings are allowed, errors
   are not); `npm run typecheck` checks a JSDoc slice (`jsconfig.json`; `types/README.md` says how to widen it). CI
   runs both once, and the tests on Ubuntu and Windows with Node 22 and 24 (`.github/workflows/ci.yml`).

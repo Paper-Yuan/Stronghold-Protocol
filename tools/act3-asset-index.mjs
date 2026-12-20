@@ -93,7 +93,7 @@ export function buildIndex(publicDir, mainDir, { now = () => new Date() } = {}) 
       ...(p2 ? { portrait2: url(`assets/char/portrait/${id}_2.png`) } : {}),
     };
   }
-  // enemies / tokens / items: one icon each, keyed by the file's base name (the record id)
+  // One icon per ID. Older extraction runs may lack the report's bond and band folders.
   const stem = (name) => name.slice(0, name.lastIndexOf('.'));
   const byBase = (sub, exts = ['.png', '.webp']) => Object.fromEntries(
     readdirSync(join(assets, sub), { recursive: true, withFileTypes: true })
@@ -119,10 +119,28 @@ export function buildIndex(publicDir, mainDir, { now = () => new Date() } = {}) 
     if (e.isFile() && /\.(atlas|skel|json|png)$/.test(e.name)) addSpine(relative(assets, join(e.parentPath ?? e.path, e.name)).split('\\').join('/'));
   }
   const enemies = byBase('enemy'), tokens = byBase('token'), items = byBase('item');
+  const bonds = existsSync(join(assets, 'bond')) ? byBase('bond') : {};
+  const bands = existsSync(join(assets, 'band')) ? byBase('band') : {};
+  // Additional report art lives outside the main package. Only index installed files.
+  const reportAvatars = {}, reportIcons = {};
+  const local = join(publicDir, 'data', 'local-regulation-art.json');
+  if (file(publicDir, 'data/local-regulation-art.json')) {
+    const entries = JSON.parse(readFileSync(local, 'utf8')).assets?.chars || {};
+    for (const [id, { avatar }] of Object.entries(entries)) {
+      if (chars[id]?.avatar || !/^\/(diy-operators|guicheng-)[\w/-]+\.png$/.test(avatar)) continue;
+      if (file(publicDir, avatar.slice(1))) reportAvatars[id] = avatar;
+    }
+  }
+  for (const pack of readdirSync(publicDir).filter((d) => /^guicheng-native-fx-[\da-f]+$/.test(d)).sort()) {
+    for (const name of ['critic_icon', 'reborn_icon']) {
+      const rel = `${pack}/ui/${name}.png`;
+      if (file(publicDir, rel)) reportIcons[`enemyTypeIcon/${name}`] = `/${rel}`;
+    }
+  }
   return {
     version: VERSION, dir, generatedAt: now().toISOString(),
     counts: { chars: ids.length, avatars: avatar.length, portraits: portrait.length, enemies: Object.keys(enemies).length, tokens: Object.keys(tokens).length, items: Object.keys(items).length, spines: Object.keys(spines).length },
-    chars, enemies, tokens, items, spines,
+    bonds, bands, reportAvatars, reportIcons, chars, enemies, tokens, items, spines,
   };
 }
 
@@ -140,7 +158,7 @@ export function verifyIndex(index, publicDir) {
       else if (!file(publicDir, v.slice(1))) problems.push(`${path}: ${v} not on disk`);
     } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`);
   };
-  for (const k of ['chars', 'enemies', 'tokens', 'items', 'spines']) walk(index[k], k);
+  for (const k of ['bonds', 'bands', 'reportAvatars', 'reportIcons', 'chars', 'enemies', 'tokens', 'items', 'spines']) walk(index[k], k);
   if (index.counts?.chars !== Object.keys(index.chars || {}).length) problems.push('counts.chars ≠ chars.length');
   return problems;
 }

@@ -579,6 +579,25 @@ popup (`ui/bondStrip.js` `BondPopup`, its record from `getBond`) read the raw `d
 core bonds' 超限 lines showed there; the S.W.E.E.P. report reads `b.inf` directly and was always right. The merged view
 is cached against the raw file object (a content set / version switch invalidates it), and both toggles share the cache.
 
+### 决斗模拟底栏与详情卡让位（S4d，业主 2026-12-12）
+
+决斗房的对局屏在 `.gm` 上多一个 `is-duel` 类（`screens/game.js` 里 `isDuelRoom(pub)` 为真时加），它只做一件事：
+把**左**详情卡的底边收到插件底栏的保留带之上 —— `.gm.is-duel .dpanel:not(.dpanel--right){ bottom:
+calc(.2rem - var(--sa-b,0px) + 2.44rem + 3px + .06rem) }`（`css/screens/game-panels.css`）。为什么需要：官方房左下
+是角键、底栏在右槽位下方，`bottom: 1.02rem` 与底栏互不相干；决斗房的 `.duelx-root` 从最左沿起、`z-index: 2` 又
+低于详情卡，792×360 实测卡下沿 y=326、动作坞上沿 y≈274，坞里三个 44px 动作项 82% 被盖住（1280 下 40%）。几何判据
+全绿但点不到，所以修的是**槽位**而不是命中区：抬 z-index 会让卡的下沿被不透明底栏永久盖住。
+右槽位 `.dpanel--right` 明确排除 —— 它压住的是只读的牌库顶预览、不挡可点元素，`is-shop` 的 3.78rem 也不该被覆盖。
+标记名故意不带 `duelx`：`devtools/check-duelx-leak.mjs` 用 `[class*=\"duelx\"]` 统计决斗元素并要求它们全在
+`.duelx-host` 里。官方房没有 `is-duel` ⇒ 层叠结果逐字不变。证据：`handoff/ygo-mode/integration/shots/`
+（`s4c-crop-dock-behind-panel-792.png`、`s4c-summary.md`），TAP 两档开/关各 3/3；遗留（右槽位未收、`panelSlots` 仍按
+旧槽位判定、667×375 与真机未跑同一判据）记在 `handoff/ygo-mode/PLAN-OVERLAY.md` §23.4。
+
+手牌指令菜单（坞）按 MDPro3 的「打出」顺序排：先给这张卡自己的主命令，再给效果 —— 手牌干员是「打出」（本模式规则里
+即通常召唤，免通召特召仍写「特殊召唤」），装备魔法是「装备」，陷阱是「盖放」、魔法是「发动」，场上的卡只有
+「发动效果」。判据在 `ui/duelx/actions.js` 的 `dockActions`，`screens/game.js` 的 `dockSel` 只补一个 `trap` 位
+（池子里的 `itemType === 'TRAP'`）。不可用的命令不画，选中卡上方的定位沿用 `positionDuelDock`。
+
 ## 13. Local-client art (optional, host-side)
 
 Title-screen asset download (downstream request, 2026-10-14, PR #628): **下载资源管理 → 下载素材** explicitly predownloads the server's

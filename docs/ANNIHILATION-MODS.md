@@ -541,3 +541,9 @@ garrisons 497→523、annBonds 20→46 / 26→56；隔离套件（`annihilation-
 | 界面落点 | `public/js/screens/extensionThemeHall.js:31/73-93`、`public/js/screens/lobby.js:832-843 createExtension`、`docs/EXTENSION_MODE.md` §3.6 |
 | 门禁与测试 | `devtools/check-mode-isolation.mjs:26-40/43/46/129-146/187-197`、`devtools/check-zhajing-isolation.mjs`、`test/match/mode-isolation-matrix.test.js`、`test/match/harness.js`、`test/helpers/battleHarness.js` |
 | 姊妹设计稿 | `docs/ZHAJING.md`（I-1..I-12、三层门、静默失效清单） |
+
+### 房内开关与奖励（2026-12-19）
+
+湮灭房间的「功能设置」由房主在开局前保存，其他玩家只读。关闭罗德岛或卡兹戴尔时，仅移除对应的额外盟约、专属装备和失去全部启用来源的专属干员。112 名官方可见干员始终保留，两项默认开启时共 125 名。
+
+激活卡兹戴尔后每 100 层获得萨卡兹的断角，每 200 层另得提卡兹之根。激活罗德岛后每 100 层交替获得罗德岛抑制环、罗德岛特制源石弧，首件为抑制环。按已达里程碑补发，层数回落后重新到达不重复发放。奖励为普通形，两件相同装备按原规则合成金形。

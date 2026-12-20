@@ -117,7 +117,13 @@ jobs:
         run: npm run lint
 
       - name: Import boundaries
-        run: npm run check:imports
+        run: node tools/check-imports.mjs --strict
+
+      - name: Mode isolation
+        run: node devtools/check-mode-isolation.mjs
+
+      - name: Mode overlays
+        run: node tools/build-modes.mjs --check
 
       - name: Typecheck
         run: npm run typecheck

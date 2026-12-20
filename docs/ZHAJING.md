@@ -154,7 +154,7 @@
 | `gamedata.js:352`（`chessPrice`） ⏳ | mode 覆盖 → 记录自带 `price` → economy 表 | `mode.chessPrice[tier]` 已在（`this.mode.economy?.chessPrice`）；确认炸惊的 `chessPrice` 写在哪一层并读到 | 价格错＝开局经济整体走偏，但不报错 |
 | `gamedata.js:381`（`get benchSize`） ⏳ | `posIntOr(economy.benchSize, 10)` | `mode.benchSize`（20）优先 | 待部署区 10 vs 20，玩家立刻能感觉到，但**没有任何报错** |
 | `gamedata.js:388`（`get equipPerChess`） ⏳ | `endless ? Infinity : posIntOr(economy.equipPerChess)` | `mode.equipPerChess` 优先 | 同上 |
-| `gamedata.js:400`（`get leftoverKeptBands`） ⏳ | 只总结 `economy.leftoverFundsKeptByBands` + 坎诺特 | 加 `get leftoverFundsKept() { return this.zhajing && this.mode.leftoverFundsKept === true; }`，与 `player/round.js:62` 一起改 | 「资金永不清零」是炸惊第 10 条规则 |
+| `gamedata.js`（`get leftoverKeptBands`） ✅ 2026-12-18 | 只总结 `economy.leftoverFundsKeptByBands` + 坎诺特；**另有** `get leftoverFundsKept()`：`this.zhajing && this.economy.leftoverFundsLost === false`（本仓把包内的顶层 `leftoverFundsKept:true` 收进了 0.3.3 的 `economy` 块，语义取反，所以不能照抄包内 getter） | 与 `player/round.js` 的 `endPrep` 一起改 | 「资金永不清零」是炸惊第 10 条规则 |
 | `gamedata.js:408`（`rewardOffer`） ⏳ | `{count,tierOffset,maxTier,price}` | **可选**：炸惊的 `tierWeights` / `tierWeightsByLevel` / `sameBond` | 只影响升星奖励的手感，不影响隔离 |
 | `gamedata.js:535`（`get allyScale`） ✅ | `if (!this.zhajing) return null`，归一化 `mode.allyScale` | 已落地 | 白值膨胀的读取口 |
 | `gamedata.js:551`（`get bondLayerCap`） ✅ | `this.zhajing ? posIntOr(mode.bondLayerCap, null) : null` | 已落地 | 层上限 9999（官方 999） |
@@ -219,8 +219,8 @@
 | `match/intents.js:150`（单场重放/侦察 `flags`） ⏳ | 同上 | 同上 | 同上 |
 | `match/unitePhase.js:64`（联防 `flags`） ⏳ | 同上 | 同上 | 同上 |
 | `match/prep.js:13`（`enterPrep`） ⏳ | — | **可选**：隐秘核心前的「隐秘惊变」揭晓（包内 2026-10-24 owner 追加） | 只是一段演出，不做不影响隔离 |
-| `player/round.js:21`（`startRound` 的 `ev.income`） ⏳ | `{ round, income: this.gd.income(r), pending }` | 加利息：`gd.interest` 存在时 `income += min(max, floor(funds/capital)*interest)`，并在 `ev` 上带 `interest` / `interestCapped` | 炸惊第 10 条规则的利息 |
-| `player/round.js:62`（`endPrep` 清资金） ⏳ | `if (!this.gd.leftoverKeptBands.includes(this.bandId)) this.funds = 0;` | `&& !this.gd.leftoverFundsKept` | 炸惊资金永不清零 |
+| `player/round.js`（`startRound` 的 `ev.income`） ✅ 2026-12-18 | `{ round, income: this.gd.income(r), pending }` | `gd.interest` 存在时 `income += min(max, floor(funds/capital)*interest)`，并在 `ev` 上带 `interest` / `interestFunds`（惊天魔盗团先清上回合资金，所以它没有利息） | 炸惊第 10 条规则的利息 |
+| `player/round.js`（`endPrep` 清资金） ✅ 2026-12-18 | `if (!keepsFunds(this) && !this.gd.leftoverFundsKept) …` | 与 `gd.leftoverFundsKept` 一起用；`keepsFunds` 的坎诺特 / 超限「凤·皇」分支不变 | 炸惊资金永不清零 |
 | `player/round.js:138`（`bondsView`） ✅ | `bondsWithGains(this.bonds, this.pendingLayerGains)` | 若在 0.3.3 保留 `layerGainRoom` 的全局 cap，则这里要按 `gd.bondLayerCap` 再夹一次 | 视图层的层数显示 |
 | `player/round.js:198`（`battleInput` 组装） ⏳ | `bonds: bondSnapshot(...)` | 加 `jibianFlags: { doubler: … 'jibian:diecengshou:until' >= round }`（包内做法） | 叠层手/加入大群这类「整备侧事实 → 战斗侧」的透传 |
 | `player/items.js:116`/`138`（装备槽） ✅ | `const rule = gd.morphEquipSlot === true ? 'plus' : gd.rulesOf('morphPairing')`；`morphSlotPolicy(rule, …)` / `policy.slotCap(this.gd.equipPerChess)` | 走 Q-2 的路线①：`gd.morphEquipSlot`（模式数据）只声明**槽位**，借 `plus` 的槽位算术（不占普通格、只接受一件、替换最左普通件），**配对仍是官方口径**（其它装备的 `giveBondId` 全部生效）；`rulesOf` 不被第三格污染。`player/items.js`、`invariants.js`、`bot.js slotFree` 三处同一表达式 | 变形同构体占第三格而不占普通格。见第 8 节 Q-2 |
@@ -362,7 +362,7 @@
 |---|---|
 | `gamedata.js:408 rewardOffer()` | `tierWeights` / `tierWeightsByLevel` / `sameBond`：升星奖励按权重与同盟约出牌 |
 | `gamedata.js:1040 timer()` + `mode.specialPhaseTime` | 特殊阶段 150 秒 |
-| `gamedata.js`（新增 `enemyCountMul` / `baseEnemyScale` 的 `def` / `bossAtk` / `bossDef` / `resMul` / `countMul`） | 参考包在 `baseEnemyScale` 里加了 5 个乘区（防御、领袖攻击、领袖防御、法抗、出怪量）。**这些是「数值更精细」而不是「隔离」**，可以第二轮再做；`enemyScale` 一旦动，golden 的敌人侧要重新评估（非 ZHAJING 分支必须 `return base` 原样） |
+| `gamedata.js`（`baseEnemyScale` 的 `def` / `bossAtk` / `bossDef` / `countMul` / `resAdd`，以及 `get enemyCountMul`） ✅ 2026-12-18 | 参考包在 `baseEnemyScale` 里加了 5 个乘区（防御、领袖攻击、领袖防御、法抗、出怪量）。本仓原先一个都没读，data 里的 `def:2…8`、`bossDef:9`、`bossHpScale.atkMul:6`、`countMul`、`enemyResMul` 全是死键；业主 2026-12-18 批准「有的话打开」并定 `enemyResMul` 为**加算**（+20、上限 70），已接进 `waves.roundMods` / `applyJibianPlan` / `sim/battle/spawns.js`。官方四档的行没有这些键 → 零位移（golden 294 场 match）。`kAtk/kHp` 仍未读（参考包也不读） |
 | `sim/snapshot.js` | `ejibianFx` / `ejibianCopy`（彩虹/金色小人与复制名） |
 | `match/prep.js:13` | 隐秘核心前的「隐秘惊变」揭晓演出 |
 | `match/views.js:140` | `publicView` 带 `spPhaseKind`，客户端据此给特殊阶段换标题 |
@@ -612,7 +612,7 @@
 | `get spRounds()` 里读 `process.env` | 无，且不要加 | 见 3.7 |
 | `spPhaseKind`（含 `process.env` 包裹） | 已落地，**无 env**（`gamedata.js:566`） | 干净版 |
 | `chessInRoster` | 已落地（`:673`） | 名称保留，与参考包一致 |
-| `get leftoverFundsKept` / `get interest` / `get enemyCountMul` / `diyDisabled` / `get banish` | 仍无 | 按 3.1 / 3.8 分批加 |
+| `get leftoverFundsKept` / `get interest` / `get enemyCountMul` | ✅ 2026-12-18（`gamedata.js`：前两条读 `economy.leftoverFundsLost === false` / `economy.interest`；`enemyCountMul` 读模式级并折进出怪量） | `diyDisabled` / `get banish` 仍无 |
 | `get shopGift` / `get morphEquipSlot` | ✅ `gamedata.shopGift`（校验 levels/itemId，非法 ⇒ null）与 `gamedata.morphEquipSlot`（`zhajing && mode.morphEquipSlot === true`），见 3.1 / 3.8 | 2026-11-03：玩家报「3/5/6 本没给转职球」「转职球占槽位」后接线 |
 | `mergeCount` / `poolCopies` | 0.3.3 的 `poolCopies` 多了 co-op 双倍（`:423`，`coopPoolMultiplier`） | 照 0.3.3 的，不要退回参考包版本 |
 | `sellPrice` | 0.3.3 多了 `mode.chessSell` 覆盖（`:361` 附近） | 同上 |
@@ -739,7 +739,7 @@
 | `shared/zjBonds.js`（142 行） | ✅ 已落地 |
 | `shared/zhajingBase.js`（46 行） | ✅ 已落地 |
 | `shared/zhajing-constants.js` | ⏳ **缺失**（`gamedata.js:185` 有 TODO 指向它；`difficulty === 'ZHAJING'` 目前是字面量） |
-| `server/match/gamedata.js` | ✅ 大部分落地（`:188 zhajing`、`:197 zjCombos`、`:199 zjBondView`、`:207 visibleChess`、`:219 shopItems`、`:535 allyScale`、`:551 bondLayerCap`、`:554-566 spPhaseKinds`、`:579 jibian`、`:614 enemyJibian`、`:645-660 express*`、`:673 chessInRoster`、`:692 zhajingFlags`、`:898-901 spRounds 补洞`、`:1152 bandAllowed`）。⏳ 缺：`income`/`benchSize`/`equipPerChess`/`leftoverFundsKept`/`interest`/`hiddenBossHpMul`/`diyDisabled` |
+| `server/match/gamedata.js` | ✅ 大部分落地（`zhajing`、`zjCombos`、`zjBondView`、`visibleChess`、`shopItems`、`allyScale`、`bondLayerCap`、`spPhaseKinds`、`jibian`、`enemyJibian`、`express*`、`chessInRoster`、`zhajingFlags`、`spRounds` 补洞、`bandAllowed`、`income`/`benchSize`/`equipPerChess`（走 `economy` 块）、`hiddenBossHpMul`、`get leftoverFundsKept`、`get interest`（2026-12-18））。⏳ 缺：`diyDisabled`；`enemyResMul` 的 `add/cap` 口径与 `enemyScale` 的 `def/kAtk/kHp/bossDef` 仍未接（见审计报告） |
 | `server/sim/{Battle.js, battle/players.js}` | ✅ `this.zj` + `withZjView` + `allyScale` 折白值 |
 | `server/sim/content/index.js` | ✅ `DOMAIN_NAMES` 含 `jibian`/`ejibian`/`jibianBonds` |
 | `server/sim/content/support/index.js` | ✅ `ZJ` 视图 / `withZjView` / `combos` / `hasJibian` |
@@ -763,6 +763,7 @@
 | 引擎 API / hooks / 测试 harness | `docs/SIM.md`（§4 伤害管线、§6 公开 API、§10 harness）、`server/sim/AGENTS.md` |
 | 对局流程 / 商店 / 协议 | `docs/META.md`、`docs/design/match.md`、`docs/design/network.md` |
 | 数据生成（不手改 `data/`） | `docs/DATA.md`、`tools/build-data.mjs`（`:3368` 是「research 只进默认数据集」的先例） |
+| 数值与结构导出（给外部引入方） | `docs/zhajing/README.md`（引入指南）、`numbers.json` / `chess.json` / `garrisons.json`（数据层，生成物）、`effects.json`（代码层逐卡数值，带 file:line）；生成与校验：`tools/export-zhajing-numbers.mjs`（`--check` 同时验导出是否落后与每条出处是否仍成立） |
 | 参考实现 | `modref/v2.1/{shared/zjBonds.js, shared/zhajingBase.js, server/match/gamedata.js, server/match/choices.js, server/match/match/{spDraft,phases}.js, server/sim/content/{jibian,ejibian,jibianBonds}.js}` |
 | 测试 helper | `test/match/harness.js`、`test/helpers/battleHarness.js`（`hashOf:382`）、`test/helpers/wsClient.js`、`server/match/scheduler.js` |
 | 既有回归锁（写法参照） | `test/match/annihilation-mode.test.js`、`test/match/annihilation-erosion.test.js`、`test/match/layercap.test.js`、`test/match/morph-bonds.test.js` |

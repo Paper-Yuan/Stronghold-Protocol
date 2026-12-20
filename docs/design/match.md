@@ -4,6 +4,29 @@ Part of [DESIGN.md](../DESIGN.md) (the index; section numbers are global).
 
 ## 6. Match & meta (server/match)
 
+**决斗模拟专属规则**　保留干员原生技能、天赋和属性；决斗卡效果登记在合并池的卡表里 —— 219 名干员
+（`server/duelx/operatorCards.js`）、93 张魔陷与 31 件装备魔法。
+字段用于构筑，局内关闭原版盟约的禁用抽取、计数、层数、加成和显示。选策略时排除依赖盟约的策略。
+卡组 40–60 张，声明 1–17 个字段（大盟约数量不限），字段合法、不重复。**无逐字段税**：声明一个字段不等于必须带
+它的本家魔陷，全卡组魔陷（含装备魔法）≥3 张即可。卡牌须匹配任一声明字段；泛用魔陷、泛用装备魔法与没有任何大盟约
+字段的干员（含兜底【协防】干员）免字段，按泛用组件入组，照常计入干员占比。
+卡组中的装备魔法按魔法计入构筑下限。盟约装备魔法须匹配声明字段，可以满足本家魔陷要求。
+泛用装备魔法只计入魔陷总数。两类装备魔法共用同名 2 张、合计 6 张的配额，独立于泛用魔陷。
+泛用魔陷共 16 种、同名 2 张、无合计上限。
+决斗房不能自由卖出干员、销毁卡牌或主动送墓。卡牌仅能因规则、代价或效果进入墓地。手牌、场上和区域卡只显示对应操作。
+决斗房只保留装配、替换和转移，装备魔法本身暂时无效果。其他玩法继续使用所属版本的装备与精锐规则。
+决斗房的 AI 队友（`server/match/bot.js` 的 `duelBotPrepSteps`）走自己的整备：取走上一步效果留下的奖励后，
+按回合召唤额度从手牌通常召唤（**先评分再取最高**：阶级为主、印着本卡组声明字段的加协同分，同分按 id/uid 定序；
+落点按读序取第一个合法格，全部规则交给人手同一条校验），再把
+手牌里的装备魔法挂到场上干员（优先同字段宿主），最后打出手牌里的魔陷：通常魔法按服务端自己重建的合法计划
+（`_normalPlans`）挑第一条并回传 `choiceId`，场地/永续/陷阱直接以 `{uid, effectId}` 发动（引擎自有归类，不需要
+坐标）。每一次发动都先取服务端 `duelEffectsView` 的 `usable`/`why`，因此过期或被禁的选择在付代价之前就会被拒；
+魔陷同样先评分（场地/永续 > 通常魔法 > 陷阱，同档看是否本家字段、再看更便宜），每回合最多两手。干员自带的
+「整卡效果」（`operatorCard`）走同一条命令：从 `operatorPlans` 的合法计划里取第一条、回传 `choiceId`（要落点/笔记/顺序
+时同样带上第一项），来源可以是手牌或场上，每回合最多三次；区域来源（`zone`/`zoneIdx`）这一版不发动。
+该例程不抽随机数，同 seed 逐字节可复现；需要选靶但服务端没有给出合法计划的效果仍不构造消息 [ASSUMED]。
+官方房的 AI 仍走商店那一套。
+
 Regulation Nymph tile commands (`MAP_TILE` / `PASSABLE`) exclude red and blue gates (`tile_start`, `tile_end`),
 even though these tiles are passable. Ordinary passable ground remains eligible; high ground, fences and this
 round's already-marked cells retain their existing restrictions. See META §1.1a and the PR #940 follow-up recording.
@@ -542,3 +565,46 @@ and effect key; ordinary and elite copies, rebuy and later rounds share it, whil
 traits using the copied-from operator and investor repeats advancing once each. No official state-layout claim is made.
 Other garrison counters are unchanged. No persistence or replay infrastructure is introduced by this fix. Runtime text is handled separately by #926, which reads
 shared counters when present and otherwise keeps the legacy display path; this payout fix builds independently.
+
+### 炸惊模拟领袖共享血池
+
+[ASSUMED] 依据 docs/research/17-zhaijing-mode.json，baseHp 替代绝境血点，叠乘 hpMul。R14 每位存活玩家贡献 5 万亿，R15 再乘 hiddenBossHpMul，每人贡献 10 万亿。多人 noCap 不截断到 4 人。GameData.bossPoolHp 统一供预览与建池使用。此处验证配置计算，未验证通关难度。
+
+## DUEL preparation strength
+
+Solo and co-op DUEL skip the inherited decision draft. Normal draws and card-specific choices remain available.
+
+Only DUEL adds [round and tier bonuses](../../server/duelx/strength.js) to the preparation snapshot. Tiers 1–3 have a declining R1–4 bridge. R5 onward all tiers scale, R9 unlocks role bonuses for tiers 5–6, and R14–15 add high-tier attack. Recompute from scratch each battle. No covenant layers or in-combat stacking.
+
+DUEL uses third-period HARD waves (AC-SP-14 solo, AC-MP-3 co-op) and their boss HP. [ASSUMED] Without bond layers, R14 victory and team LP above 1 unlock R15. The design book’s proposed replacements for preparation strength are not active.
+
+DUEL traps cost 2 funds unless specified. [ASSUMED] Five trap slots per seat. Untriggered traps persist, normal traps go to the grave after firing and continuous traps stay face up. Each name can fire once per round. Resolve in set order after native prevention. Exit warnings use a 1.5-tile radius. The server simulates DUEL combat and settles trap instances by owner.
+
+DUEL 炎：场地区独立一格，岁序长街替换旧场地。岁序旧约与陷阱共用五格。炎佑指示物留在各自卡上，总量最多10，每回合最多新增4。炎接替每回合一次，同阶或升一阶，继承适配装备。战前按场上总数每个提高炎干员2%攻击力，达到3、6、9个依次启用元素追击、一只炎佑、两只强化炎佑。
+
+DUEL 的 11 个核心字段各有 1 张场地和 1 张永续。换场只移走旧场地，永续、战旗与盖放陷阱共享 5 格。整备的可选诱发由玩家在当回合选择，战斗选择在整备预选。双向共生抽牌后的舍弃必须结算，超时按手牌顺序处理。战旗保留原卡名，计入后场，不占部署位。小节预留位置与衍生物名额。
+
+DUEL 每个核心字段有两张通常魔法。同名每回合限一次，整备期从手牌发动，结算后送墓。检索后洗切。旧律的引路人满足回手条件时，洗切后的牌顶两张可在可发清单重排。黄沙驿道换牌只可使用发动前的其他手牌。
+
+泛用通常魔法 10 种与泛用陷阱 6 种同名各限 2 张，不另设合计上限。装备魔法单独计数。换班表按取得的实体限制特召。临时仓单检查当回合此前和之后的牌组装配。
+
+DUEL 装备魔法在整备区通过可发清单选择可选效果。战前按当前持有者、召唤历史、共生素材和场上状态生成快照。不坠的荣光在致命伤时将生命值改为 1，整场限一次。[ASSUMED] 突袭手雷在战斗开始后首个存在敌人的帧选择最靠近防线的敌人。双模机械臂默认攻击模式，整备时可选择防御模式。
+
+DUEL 干员的可选诱发在当回合整备期间由玩家确认。炎佑指示物从指定卡支付，历战指示物留场保留、离场清空。折光抽牌后必须将一张手牌放回牌组底。黑键占用被解放的小节所在格。
+
+DUEL 翻开牌组记录已选实例和未选回底的牌。狮蝎的流沙由玩家确认。缄默德克萨斯每次落场只提供一次沉默机会，合计每回合至多两次。巫恋暂时除外时保留原格与部署名额，整备结束返场。
+
+### 湮灭模拟专属干员
+
+无尽湮灭（蚀流 6）使用 `gd.unlimitedLayers`。整备、普通战斗、领袖战斗和层数校验均允许超过 999 层。
+战斗由 `annihilationFlags` 传递 `bondLayerUncapped`，其他蚀流档位保留原上限。
+
+湮灭的 13 名专属干员按自身棋记录的技能和天赋数值结算。阿斯卡纶「死亡拘审」每次攻击命中叠一层，最多三层，重复命中刷新持续时间。干员天赋与罗德岛、卡兹戴尔盟约层数分别计算。
+
+DUEL 的战旗可从可发清单选择目标并发动。公开翻开与查看牌顶分别记账，回收不计入从牌组取得。整备期的复制字段在战斗快照前失效。首个炼金区域强化按来源干员分别结算。[ASSUMED] 最前方按己方坐标列从大到小，同列按棋盘顺序选取。
+
+### 湮灭内容开关与层数奖励
+
+湮灭房间的「功能设置」由房主在开局前保存，其他玩家只读。关闭罗德岛或卡兹戴尔时，仅移除对应的额外盟约、专属装备和失去全部启用来源的专属干员。112 名官方可见干员始终保留，两项默认开启时共 125 名。
+
+激活卡兹戴尔后每 100 层获得萨卡兹的断角，每 200 层另得提卡兹之根。激活罗德岛后每 100 层交替获得罗德岛抑制环、罗德岛特制源石弧，首件为抑制环。按已达里程碑补发，层数回落后重新到达不重复发放。奖励为普通形，两件相同装备按原规则合成金形。

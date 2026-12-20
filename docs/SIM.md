@@ -1268,6 +1268,8 @@ and unhandled version-only keys must be empty. The earlier M0 inventory below is
 
 ### 7.2 Kits
 
+In annihilation battles only, `kitOf` resolves otherwise unmatched `chess_char_9_*` records marked `annihilation` by charId. The two local implementations live in `server/sim/content/kits/annihilation.js`. Other operators reuse the same character’s kit with the current chess record’s skill and talent values.
+
 引星棘刺 with ALC-Y reads the resolved trait's `atk_up` when creating each alchemical unit. S1/S2 use that
 ATK for `hpRegen`. S2/S3 settle the unit's pulses as precomputed Arts damage from the operator (the ATK of the
 throw; her damage-dealt multipliers and RES ignore still apply). Each ALC-Y S3 cast retains its own landing
@@ -2050,3 +2052,11 @@ activation, but is excluded from highest-layer selection. [Official recordings](
 
 Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
 ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.
+
+DUEL 的 `duelEquipment.js` 读取 `duelSnapshot.gear`，在原生事件上处理装备效果，按玩家与战斗隔离。免死消耗记录在 `duelImmortalSpent`。
+
+DUEL 干员的战前效果写入 duelSnapshot.operators，战斗通过 `duelOperators.js` 按所属玩家安装，官方模式忽略。
+
+DUEL 开战选敌在首个有合法敌人的帧执行。装备联动从战前单位的 items 和 duelTraits 识别装配状态。流沙伤害在地格生成后按所属玩家判定。
+
+DUEL 的首次投制加成按 targetUid 与 first 标记消费，保留原生区域的脉冲与范围。首击、首次技能、致命伤害和弹匣分别使用独立战斗事件。

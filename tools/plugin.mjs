@@ -159,7 +159,7 @@ function takeValue(rest, i, name) {
  * @param {string[]} argv
  * @returns {Promise<number>} the exit code
  */
-export async function main(argv) {
+export async function main(argv, { fetchImpl = globalThis.fetch } = {}) {
   const [cmd, ...rest] = argv;
   let root = REPO;
   const flags = new Set();
@@ -169,10 +169,11 @@ export async function main(argv) {
   try {
     for (let i = 0; i < rest.length; i++) {
       const a = rest[i];
-      if (['--root', '--lang', '--out', '--name', '--target', '--author', '--license', '--credits', '--dir', '--options', '--sha256', '--id'].includes(a)) {
+      if (['--root', '--lang', '--out', '--name', '--target', '--author', '--license', '--credits', '--dir', '--options', '--sha256', '--id', '--asset-source'].includes(a)) {
         values[a.slice(2)] = takeValue(rest, i, a.slice(2));
         i++;
-      } else if (a.startsWith('--')) flags.add(a.slice(2));
+      } else if (a.startsWith('--asset-source=')) values['asset-source'] = a.slice('--asset-source='.length);
+      else if (a.startsWith('--')) flags.add(a.slice(2));
       else targets.push(a);
     }
   } catch (e) {
@@ -485,9 +486,13 @@ export async function main(argv) {
 
   if (cmd === 'import-forge') {
     if (targets.length !== 1) { console.error(`plugin: import-forge needs one Forge pack (a folder or a zip)\n${USAGE}`); return 2; }
+    const source = values['asset-source'];
+    if (source && source !== 'direct' && source !== 'mirror') { console.error('Invalid --asset-source'); return 2; }
     const result = await importForge(path.resolve(targets[0]), {
       out: values.out ? path.resolve(values.out) : undefined,
       id: values.id, dryRun: flags.has('dry-run'), root, pluginsDir: dirs.pluginsDir, dataDir: dirs.dataDir,
+      officialTables: { offline: flags.has('offline') || flags.has('no-network'), refresh: flags.has('refresh-index'),
+        source: source === 'mirror' ? 'mirror' : source === 'direct' ? 'direct' : undefined, fetchImpl },
       vanilla: readVanillaAssets(dirs.dataDir), scripts: !flags.has('no-scripts'),
     });
     if (flags.has('json')) console.log(JSON.stringify(result.report));

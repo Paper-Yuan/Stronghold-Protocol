@@ -1,4 +1,14 @@
 # 卫戍协议：盟约 · 拓展模式（玩法包大厅）设计规格书
+
+## 玩法接入与版本选择
+
+`shared/modes/manifest.js` 定义玩法标识、难度、颜色与房间锁。`server/modes/index.js` 依次注册决斗、超限、湮灭、炸惊。
+官方房间沿用选定版本的数据引用。决斗、炸惊、湮灭锁定第二期下半，创建房间和切换超限时都检查房间锁。
+超限使用所选版本的正负词条。决斗从 `data/duelx/` 取合并池，每场新建效果注册表。
+炸惊从 `data/modes/zhajing/` 加载九张表，浏览器切回官方房间后恢复原表。下文炸惊相关的表名指合成后的房间视图。
+湮灭从 `data/modes/annihilation/` 加载配置、棋子、盟约、装备、特质、效果、首领、机变和藏品九张表。下文湮灭相关的表名同样指房间视图。
+
+无尽湮灭（蚀流 6）的整备和战斗均允许盟约超过 999 层。战斗规格用 `bondLayerUncapped` 传递这条规则。
 > 新人接手先读 [`docs/EXTENSION_MODE_ONBOARDING.md`](EXTENSION_MODE_ONBOARDING.md)：文件地图、池子判据（官方 112 / 炸惊 99 / 湮灭 125）、坑清单与可勾选 checklist；本文是规格书，二者冲突时以代码为准。
 
 本文整理「拓展模式（Extension Mode）」的定位、玩法包（play set）的状态机、选择拓展玩法大厅的版式与接线规则，作为 `public/js/screens/extensionModes.js` 与 `public/js/screens/lobby.js` 的参考文档；§3 同时记录从大厅到房内、局内的接线（`room.js` / `game.js`）。代码注释里的 `docs/EXTENSION_MODE.md §2`、`§3` 指的就是本文的这两节。
@@ -107,12 +117,13 @@
 
 | 层 | 落点 | 证据 |
 |---|---|---|
-| 数据 | `data/config.json` 的两个 mode、`bans.ANNIHILATION`、`hiddenCore.difficulties`、`rewards.difficultyFactor`；`data/bosses.json` 的 `bloodPoint.ANNIHILATION`；`data/relics.json` | 由 `tools/build-data.mjs` 从 `docs/research/15-annihilation-mode.json` / `16-annihilation-relics.json` 生成（**不手改 `data/`**） |
+| 数据 | `data/modes/annihilation/` 下的 `config.json`、`bosses.json`、`relics.json` 等九张表 | 由 `tools/build-data.mjs` 读取研究记录 15、16、20 生成，禁止手改 |
 | 玩法包自己的模块 | `shared/annihilation-constants.js`、`server/match/relics.js`、`server/sim/content/{relics,hazard}.js`、`public/js/ui/{relics,annihilationIntro,annihilationBackdrop}.js`、`public/css/screens/relics.css` | 以一个版本为底板移植（mod v3.1.0），此后**按 mod 的后续版本逐条对齐**，不是逐字节拷贝：AI 投票的 `Math.random()` 换成 `createRng(deriveSeed(m.seed, …))`（确定性铁律）、v3.2.0 的 8 条藏品 bug 与触发点（`bountyDone`、p43/p44）、n09 悬赏资金减半、n19 晕眩重做（§3.7）。改这些文件时按 mod 原包对照语义，但**写成这个仓的风格** |
 | 内容域注册 | `server/sim/content/index.js` 的 `DOMAIN_NAMES` 加了 `'hazard','relics'` | 少了这一行，毒雾与藏品**全哑且不报错**（§3.4） |
 | 蚀流五环 | `shared/protocol.js`（`room.create.erosion` / `room.setErosion` + `g.relic*`）→ `server/lobby.js`（`Room.erosion` / `room.state.erosion` / `setErosion()` / `handleMessage` 的 `case`）→ `server/match/Match.js` → `server/match/gamedata.js` | `test/match/annihilation-mode.test.js` |
 | 引擎本体 | `server/match/gamedata.js`（+380 行：`gd.erosion` / `gd.endless` / `gd.annihilation` / `annihilationFlags()` / 回合家族 / `roundCfg` 循环 / `generation` / `bans` / `bossWeights` / `equipPerChess`） | `test/match/annihilation-erosion.test.js`（14 个用例，按交接文档 §2.6 的阶梯表逐档断言） |
 | 无尽局结算 | `server/match/results.js`：`gd.endless` 时「通过回合」按 `m.round` 算，不再被第一章的 `gd.bossRound`（14）封顶；非无尽档（含超限）照旧封顶 | `test/match/annihilation-mode.test.js`（无尽局结算一条） |
+| 章回合（蚀流 3+） | `gamedata.bossHiddenPairs()` 是唯一真源：`match/phases.js` 的选路（`isBossRound`/`isHiddenRound`）与 `match/prep.js` 的最终攻势/隐秘核心分流都读它；`finalAssault.bossPairSalt` 按回合认隐秘核心。旧代码只比 `r === gd.bossRound`，章回合因此走普通波、0 敌 | `test/match/annihilation-chapters.test.js`（e3/4 两章、e5 四章、无尽逐章、官方四档逐值不变） |
 | 藏品钩子的触发点 | `server/match/match/settle.js` 的 `onBattleResult` 载荷带 `bountyDone`（0/1：本场击杀了悬赏目标或有悬赏资金入账），计数器在 `server/sim/content/relics.js` 的全局 handler 里加（p34 铿金征鼓 / p39 仇名录 / 乌萨斯那条 rule）；`server/match/player/items.js` 在一次性装备**真的消耗掉**之后调 `relicConsumableRefund`（p43 复得之轮，每回合 ≤3 次）与 `relicConsumableFree`（p44 果腹，返还商店价） | `test/match/annihilation-mode.test.js` 的「藏品计数器与一次性装备」5 条 |
 | 12 个钩子 | `match/{phases,combat,bossRounds,intents,unitePhase,views,settle,prep}.js`、`player/{prep,round,economy}.js`、`sim/{targeting,content/devices}.js`、`effectsMeta.js`、`sim/ai.js` | 每个都以 `gd.annihilation` 为门；`GOLDEN_FULL=1` 仍 288 场景零位移 |
 

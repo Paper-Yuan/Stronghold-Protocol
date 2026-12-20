@@ -97,7 +97,7 @@ test('the full Golden check runs independently once on Ubuntu / Node 22 and cann
   assert.match(jobText, /^          cache: npm$/m);
   assert.doesNotMatch(jobText, /^\s*(strategy|needs|if|continue-on-error|defaults|env):/m);
   assert.equal(pkg.scripts.golden, 'node tools/golden.mjs');
-  assert.deepEqual(STEPS.map((s) => s.id), ['setup', 'test', 'smoke', 'guards', 'lint', 'imports', 'typecheck']);
+  assert.deepEqual(STEPS.map((s) => s.id), ['setup', 'test', 'smoke', 'guards', 'lint', 'imports', 'isolation', 'overlays', 'typecheck']);
 });
 
 test('the separate Golden skip is scoped to its job, step name and unfiltered comparison command', () => {
@@ -250,7 +250,7 @@ test('local CI clears residual shard and JUnit settings before invoking the full
 
 
 test('the local CI dispatcher executes its declared guard and full-test commands', async () => {
-  for (const id of ['guards', 'test']) {
+  for (const id of ['guards', 'test', 'imports', 'isolation', 'overlays']) {
     const step = STEPS.find(s => s.id === id), env = { NO_COLOR: '1' };
     let invoked = false;
     const result = await runStep(step, env, async (args, childEnv) => {

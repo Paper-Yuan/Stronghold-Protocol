@@ -27,9 +27,7 @@ export default Object.freeze({
   season: 'act3autochess',
   section: Object.freeze(['AUTOCHESS', 'act3autochess', 'V3_1_1']),
   layout: 'regulation',
-  // 我方三个玩法随本版本构建（业主 2026-12-06，handoff/regulation-playsets/DESIGN.md）：模式对象按本版本的官方绝境骨架派生
-  // （tools/playsets-data.mjs），玩法内容记录按 charId / bondId 过滤到本赛季。盟约四期不走这条路（它们原样并入 research）。
-  playSets: true,
+  overlimit: true,
   pins: Object.freeze({
     default: '9a71210244df6a1db918b9637a43418c4727a5fd', // Kengxxiao, 2026-12-02, Client 2.8.01, data 26-11-27-15-06-12
   }),
@@ -121,8 +119,5 @@ export default Object.freeze({
     // 11) on BV1MyWn6TEBq (one match, R1 6 … R6–R9 11). 下半's cap 12 was never measured past R3.
     economy: Object.freeze({ incomeBase: 3, incomeCap: 11, modeIncome: Object.freeze({ mode_single_funny: Object.freeze({ base: 5, cap: 11 }) }) }),
   }),
-  // 155 shop chess (310 records) and 465 effects against 下半's 133 / 361: 6.4 MB built, so the limit is 7 MB, not 6
-  // (upstream's number). 2026-12-06 我方三玩法随本版本构建（playSets，业主裁决）：炸惊 +206 棋 / +5 zjOnly 盟约 / +2 策略，
-  // 湮灭 +26 棋 / +2 annOnly 盟约，四张玩法表与超限产物 —— 26+7 = 33 bonds，61+2 = 63 bands，约 8.6 MB，上限抬到 10 MB。
-  expect: Object.freeze({ bonds: 33, bands: 63, visibleNonDiy: 142, triggerDeviations: 'present', maxMB: 10 }),
+  expect: Object.freeze({ bonds: 26, bands: 61, visibleNonDiy: 142, triggerDeviations: 'present', maxMB: 7 }),
 });

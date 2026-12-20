@@ -33,6 +33,27 @@ test('comments are not imports, and a multiline import is', () => {
   assert.deepEqual(specs.map((s) => s.spec), ['./tier1.js']);
 });
 
+test('core code uses the mode host and adapters cannot import each other', () => {
+  const root = fixture({
+    'server/lobby.js': "import './modes/index.js'; import './modes/duelx/index.js';",
+    'server/match/Match.js': "export * from '../modes/annihilation/index.js';",
+    'server/sim/Battle.js': "import('../modes/zhajing/index.js');",
+    'shared/constants.js': "import '../server/modes/overlimit/index.js';",
+    'server/modes/index.js': "import './duelx/index.js';",
+    'server/modes/duelx/index.js': "import './deck.js'; import '../overlimit/index.js';",
+  });
+  try {
+    const { violations } = scan(root);
+    assert.deepEqual(violations.map(v => v.file).sort(), [
+      'server/lobby.js', 'server/match/Match.js', 'server/modes/duelx/index.js',
+      'server/sim/Battle.js', 'shared/constants.js',
+    ]);
+    assert.ok(violations.every(v => v.code === 'direct-mode-import'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('sim and match rules on a fixture tree', () => {
   const root = fixture({
     'server/sim/clean.js': `
