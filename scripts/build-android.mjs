@@ -143,6 +143,16 @@ if (bundleRes.status !== 0) {
   process.exit(1);
 }
 
+// 1.5 Launcher icons follow the calendar: the original most of the year, the
+// Christmas wreath in December, the Spring Festival one around the new year.
+// The 25 PNGs are regenerated from build/icon-<style>.png, so a build without
+// python just keeps whatever res/ already holds.
+console.log('\n[图标] 按日期选择应用图标风格...');
+const iconSeason = spawnSync('python', [path.join(ROOT, 'tools', 'icon-season.py'), '--apply'], { stdio: 'inherit' });
+if (iconSeason.error || iconSeason.status !== 0) {
+  console.warn('⚠ 图标风格切换失败（未安装 python？），沿用 res/ 里现有的图标。');
+}
+
 // 2. Invoke Gradle to assemble APK
 console.log(`\n[2/3] 正在执行 Gradle 构建 ${RELEASE ? 'release' : 'debug'} APK...`);
 const VARIANT = RELEASE ? 'release' : 'debug';
