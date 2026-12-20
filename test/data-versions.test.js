@@ -18,7 +18,7 @@ import { loadProfile, pinGroupOf, pinnedShaOf } from '../tools/versions/profiles
 import { bondActiveType, selfBackupPreset, launchModes, launchMilestones, applyAdapters } from '../tools/versions/adapters.mjs';
 import { validateReferences } from '../shared/plugins/validate.js';
 import { richTextPlain } from '../public/js/ui/richText.js';
-import { DATA_DIR, OPTIONAL_PLAY_SET_FILES, VERSION_DATA_FILES, getData, getVersionData, loadData, resetVersionData, versionDataDir } from '../server/data.js';
+import { DATA_DIR, VERSION_DATA_FILES, getData, getVersionData, loadData, resetVersionData, versionDataDir } from '../server/data.js';
 import { createStaticHandler, startServer } from '../server/index.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,13 +41,23 @@ const PINNED = Object.freeze({
   'act2autochess@V2_1': { bonds: 23, bands: 36, visibleNonDiy: 115, chess: 240, items: 116, effects: 362, hiddenCore: [350, 1200], milestones: 35 },
   act1autochess: { bonds: 18, bands: 30, visibleNonDiy: 95, chess: 200, items: 90, effects: 282, hiddenCore: [300, 1000], milestones: 60 },
   'act1autochess@V1_1': { bonds: 18, bands: 20, visibleNonDiy: 95, chess: 200, items: 90, effects: 282, hiddenCore: [300, 1000], milestones: 35 },
-  // 规程第三期下半（pin 9a712102）：官方赛季自己的记录集，无 功勋 milestones。2026-12-06 我方三玩法随本版本构建
-  // （profile playSets，task-15）：+5 炸惊盟约 +2 湮灭盟约 = 33 bonds，+2 炸惊策略 = 63 bands，+206 炸惊棋 +26 湮灭 mod 棋
-  // = 544 chess（visibleNonDiy 不变：玩法记录 visible:false），+11 炸惊装备 +8 湮灭装备 +1 超限装备 = 136 items。
-  'act3autochess@V3_1_1': { bonds: 33, bands: 63, visibleNonDiy: 142, chess: 544, items: 136, effects: 474, hiddenCore: [350, 1200], milestones: 0 },
+  // 规程第三期下半（pin 9a712102），保留超限词条与装备，移除玩法包。
+  'act3autochess@V3_1_1': { bonds: 26, bands: 61, visibleNonDiy: 142, chess: 312, items: 117, effects: 468, hiddenCore: [350, 1200], milestones: 0 },
 });
 
 const readJson = (dir, name) => JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8'));
+
+test('规程 贝洛内 S3 owns 牵绊 without a play set or a default-skill grant', () => {
+  const dir = join(ROOT, 'data', 'versions', 'act3autochess-v3_1_1');
+  const chess = readJson(dir, 'chess');
+  const token = 'token_10065_demetr_dmtpos';
+  const variants = readJson(dir, 'tokens')[token].variants;
+  for (const owner of ['chess_char_5_13_a', 'chess_char_5_13_b']) {
+    assert.ok(chess[owner].tokens.includes(token));
+    assert.deepEqual(variants[owner].sources, []);
+    assert.deepEqual(variants[owner].bySkill[2].sources, ['skill']);
+  }
+});
 const runBuild = (args, timeout = 180_000) => spawnSync(process.execPath, [BUILD, ...args], { encoding: 'utf8', timeout });
 
 // ---------------------------------------------------------------------------------------------------
@@ -97,11 +107,7 @@ test('profiles: the default is today\'s build; pins pick a commit per file group
   assert.equal(def.tables, 'default');
   assert.deepEqual(def.config.hiddenCore, { single: 350, multi: 1200 });
   assert.equal(def.config.rules, undefined, 'no rules: the default build emits no config.version');
-  // 炸惊模拟 (the ZHAJING play set, 2026-10-28): the default build now merges its 5 bonds and 2 strategies, so the
-  // default profile's expectation carries them (23 official + 5 = 28 bonds, 40 + 2 = 42 strategies). The same evening
-  // 湮灭模拟's eight mods (docs/ANNIHILATION-MODS.md) added their two `annOnly` bonds → 30. The official subset is still
-  // guarded: test/data.test.js asserts「官方 N + 玩法包 M」separately, and the record markers keep them out of every
-  // official mode's view (docs/ZHAJING.md, devtools/check-mode-isolation.mjs).
+  // The profile validates the full merged build before splitting off the nine Zhajing tables.
   assert.deepEqual(def.expect, { bonds: 30, bands: 42, visibleNonDiy: 112, triggerDeviations: 'default' });
   assert.equal(pinnedShaOf(def, 'excel/activity_table.json'), '17759cc8cdf37388414145d16262a3a06f3ab25e');
 
@@ -155,9 +161,7 @@ for (const v of OTHERS) {
     const config = readJson(join(ROOT, 'data', v.dir), 'config');
     const builtBonds = readJson(join(ROOT, 'data', v.dir), 'bonds');
     for (const [id, mode] of Object.entries(config.modes)) {
-      // 我方玩法模式（profile playSets，task-15）不是官方表里的行：它们的回合 / 地图 / 盟约按本版本官方骨架派生
-      // （tools/playsets-data.mjs），这里不与 modeDataDict 对拍 —— 那四条由 test/playsets-act3.test.js 钉。
-      if (mode.difficulty === 'ZHAJING' || mode.difficulty === 'ANNIHILATION') { assert.equal(act.modeDataDict[id], undefined, `${id} is not an official mode`); continue; }
+      assert.ok(!['DUEL', 'ZHAJING', 'ANNIHILATION'].includes(mode.difficulty), id);
       const official = act.modeDataDict[id];
       for (const [field, input] of Object.entries({ name: 'name', code: 'code', sortId: 'sortId', type: 'modeType',
         difficulty: 'modeDifficulty', desc: 'desc', effectDescList: 'effectDescList', specialPhaseTime: 'specialPhaseTime',
@@ -201,12 +205,10 @@ for (const v of OTHERS) {
     const { profile } = await loadProfile(v.id);
     const dir = join(ROOT, 'data', v.dir);
     const names = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
-    // 我方玩法包（profile playSets，task-15）：该版本另带三张玩法表（server/data.js OPTIONAL_PLAY_SET_FILES）
-    const optional = profile.playSets === true ? OPTIONAL_PLAY_SET_FILES : [];
-    assert.deepEqual(names, [...BUILT, ...optional, 'tuning'].sort(), 'exactly the built files (+ the play set tables when the version carries them) and tuning.json');
+    assert.deepEqual(names, [...BUILT, 'tuning'].sort(), 'exactly the official version files and tuning.json');
     for (const n of VERSION_DATA_FILES) assert.ok(names.includes(n), `${n}.json: server/data.js VERSION_DATA_FILES expects it`);
     const total = names.filter((n) => n !== 'tuning').reduce((n, f) => n + statSync(join(dir, `${f}.json`)).size, 0);
-    // 盟约四期的版本目录 < 6 MB；规程赛季更大，profile 自己声明上限（act3：10 MB，含玩法包）
+    // 盟约四期的版本目录 < 6 MB；规程赛季更大，profile 自己声明上限（act3：7 MB）
     const maxMB = profile.expect?.maxMB ?? 6;
     assert.ok(total < maxMB * 1024 * 1024, `${v.id}: ${total} bytes < ${maxMB} MB`);
     const f = Object.fromEntries(BUILT.map((n) => [n, readJson(dir, n)]));
@@ -243,12 +245,12 @@ for (const v of OTHERS) {
     assert.deepEqual(f.config.rewards.milestones.map((m) => m.level), Array.from({ length: pin.milestones }, (_, i) => i + 1), `${v.id}: the 功勋 levels 1…n`);
     // 超限模拟（业主 2026-11-02：作为普通模式，四份官方数据都带它）：词条两张表 / FGO-SP 的装备 / 盟约 `inf` 覆盖块。
     // 第一期没有【卡西米尔】与【叙拉古】，所以它只有 6 条 inf；其余盟约版本 8 条。
-    // 规程：2026-12-06 业主裁决「三个玩法要在第三期下也能玩」（task-15，profile playSets）—— 超限产物随版本并入：
+    // 规程：2026-12-06 业主裁决「三个玩法要在第三期下也能玩」（task-15，profile overlimit）—— 超限产物随版本并入：
     // FGO-SP 装备 + effect 各 1，inf 覆盖块 7 条（research 22 的 8 条减去规程没有的 lateranoShip）。
     // 不带玩法包的规程版本仍是三样都没有（两张词条表照常是 VERSION_DATA_FILES 要求的文件）。
     assert.equal(f.relicsOverlimit.entries.length, 36, `${v.id}: 超限词条 36 条`);
     assert.equal(f.relicsOverlimitNegative.count, 17, `${v.id}: 超限负面词条 17 条`);
-    if (v.family === 'regulation' && profile.playSets !== true) {
+    if (v.family === 'regulation' && profile.overlimit !== true) {
       assert.equal(Object.values(f.items).filter((x) => x.olOnly).length, 0, `${v.id}: 不带玩法包的规程没有超限（无 olOnly 装备）`);
       assert.equal(Object.values(f.effects).filter((x) => x.olOnly).length, 0, `${v.id}: 不带玩法包的规程没有超限（无 olOnly effect）`);
       assert.equal(Object.keys(f.bonds).filter((id) => f.bonds[id].inf).length, 0, `${v.id}: 不带玩法包的规程没有超限（无 inf 覆盖块）`);
@@ -387,6 +389,18 @@ test('--version act2autochess --offline reproduces data/*.json (the default prof
     if (r.status !== 0 && /missing cached file/.test(r.stderr)) { t.skip('partial .cache/gamedata'); return; }
     assert.equal(r.status, 0, r.stderr);
     for (const n of BUILT) assert.ok(readFileSync(join(out, `${n}.json`)).equals(readFileSync(join(ROOT, 'data', `${n}.json`))), `data/${n}.json`);
+    for (const id of ['zhajing', 'annihilation']) {
+      const dir = join('modes', id);
+      const names = id === 'annihilation'
+        ? ['bonds', 'bosses', 'chess', 'choices', 'config', 'effects', 'garrisons', 'items', 'relics']
+        : ['backups', 'bands', 'bonds', 'chess', 'config', 'garrisons', 'items', 'jibianBonds', 'zjDefaultLoadout'];
+      assert.deepEqual(readdirSync(join(out, dir)).sort(), names.map((n) => n + '.json'));
+      for (const name of names) {
+        const rel = join(dir, name + '.json');
+        assert.ok(readFileSync(join(out, rel)).equals(readFileSync(join(ROOT, 'data', rel))), rel);
+      }
+    }
+    for (const name of ['relics', 'jibianBonds', 'zjDefaultLoadout']) assert.ok(!existsSync(join(out, name + '.json')));
     assert.ok(!existsSync(join(out, 'tuning.json')), 'the default build writes no tuning.json (data/tuning.json is hand-maintained)');
   } finally {
     rmSync(out, { recursive: true, force: true });

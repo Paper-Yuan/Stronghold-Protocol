@@ -72,7 +72,8 @@ const isPlaySetChess = (rec, id) => !!rec && !isOfficialChess(rec, id);
  *  data/effects.json. */
 const isZjItem = (rec) => !!rec && !isOfficialItem(rec);
 /** The item keys (id without the _a/_b suffix) of the play-set-only equipment, which a version's data does not carry. */
-const ZJ_ITEM_KEYS = new Set(Object.entries(JSON.parse(readFileSync(path.join(DEFAULT_DIR, 'items.json'), 'utf8')))
+import { modeTable } from './helpers/modeTable.js';
+const ZJ_ITEM_KEYS = new Set(Object.entries(modeTable('zhajing', 'items'))
   .filter(([, rec]) => isZjItem(rec)).map(([id]) => id.replace(/_[ab]$/, '')));
 
 /** data/, every data/versions/<id>/ with a chess.json, and SP_VERSION_DATA_DIRS. */
@@ -435,10 +436,13 @@ for (const dir of DIRS) {
   });
 }
 
-test('kits of data/: the new lookup equals the by-id lookup for all 266 official records (500 = 266 + 208 zhajing + 26 annihilation)', () => {
+test('kits of data/: the new lookup equals the by-id lookup for all 266 official records', () => {
   const allOfficial = defsOf(dataOf(DEFAULT_DIR)).filter(({ id, rec }) => !isPlaySetChess(rec, id));
   assert.equal(allOfficial.length, 266);
-  assert.equal(defsOf(dataOf(DEFAULT_DIR)).length, 500);
+  for (const [mode, count] of [['zhajing', 208], ['annihilation', 26]]) {
+    assert.equal(Object.keys(modeTable(mode, 'chess')).length, 266 + count, mode);
+  }
+  assert.equal(defsOf(dataOf(DEFAULT_DIR)).length, 266);
   for (const { id, def } of defsOf(dataOf(DEFAULT_DIR)).filter(({ id, rec }) => !isPlaySetChess(rec, id))) assert.equal(officialKitKey(def), oldKitKey(def), id);
 });
 

@@ -19,8 +19,11 @@ import { DIFFICULTIES, modeIdFor } from '../shared/constants.js';
 import { SOLO_INFINITE, COOP_INFINITE } from '../shared/infiniteMode.js';
 import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
 
-const data = getData();
-const modes = data.config?.modes || {};
+import { composeRoomData } from '../server/modes/index.js';
+const base = getData();
+const data = composeRoomData({ difficulty: 'ZHAJING' }, base);
+const ann = composeRoomData({ difficulty: 'ANNIHILATION' }, base);
+const modes = { ...data.config.modes, ...ann.config.modes };
 
 /** The data with every 炸惊 record removed — what every non-ZHAJING mode must look like (same stripping as the deep check). */
 function stripped(d) {
@@ -75,9 +78,10 @@ const built = {};
 for (const modeId of Object.keys(modes).sort()) {
   const mode = modes[modeId];
   const kind = kindOf(mode);
-  const g = new GameData(data, modeId);
+  const source = kind === 'annihilation' ? ann : data;
+  const g = new GameData(source, modeId);
   built[modeId] = g;
-  const gb = new GameData(bare, modeId);
+  const gb = new GameData(kind === 'annihilation' ? stripped(ann) : bare, modeId);
   const sp = g.spRounds();
   const stages = Array.isArray(mode.stages) ? mode.stages : [];
 
@@ -136,7 +140,7 @@ for (const modeId of Object.keys(modes).sort()) {
     if (!g.annihilation?.fog) fail(modeId, 'gd.annihilation.fog 为 null（毒雾配置丢了）');
     if (!g.annihilationFlags('normal', 1)) fail(modeId, 'annihilationFlags() 为 null');
     if (!eq(g.visibleChess, gb.visibleChess)) fail(modeId, 'visibleChess 与 zj-free 基线不同（湮灭不该受 zj 影响）');
-    if (!eq(g.visibleChess, annRoster(data))) fail(modeId, `visibleChess ≠ 官方名册 + mod 自带的 13 个干员位（${annRoster(data).length} 条）`);
+    if (!eq(g.visibleChess, annRoster(ann))) fail(modeId, `visibleChess ≠ 官方名册 + mod 自带的 13 个干员位（${annRoster(ann).length} 条）`);
     if (!eq(pool(g), pool(gb))) fail(modeId, 'shopItemsByTier 与基线不同');
     if (!eq(g.bondIds, gb.bondIds)) fail(modeId, 'bondIds 与基线不同');
     // 蚀流 1 的 bans 由豁免池算出（ceil(total/3)，下限 5），不是 config.bans 的固定值
@@ -261,7 +265,7 @@ for (const v of VERSIONS) {
   const isDefault = v.id === DEFAULT_VERSION;
   let vd;
   try {
-    vd = isDefault ? data : loadData(dir, { expected: VERSION_DATA_FILES });
+    vd = isDefault ? base : loadData(dir, { expected: VERSION_DATA_FILES });
   } catch (e) {
     fail(v.id, `loadData 失败：${e.message}`);
     continue;
@@ -271,13 +275,6 @@ for (const v of VERSIONS) {
   for (const modeId of Object.keys(vmodes)) {
     const g = new GameData(vd, modeId);
     builtModes++;
-    // 缺省版本就是 data/*.json：它按设计带 4 个玩法包 mode，只要求官方/训练模式不长出玩法包字段。
-    if (isDefault) {
-      if (!vmodes[modeId].jibian && !vmodes[modeId].annihilation && (g.zhajing || g.jibian() || g.allyScale || g.zjCombos || g.annihilation)) {
-        fail(v.id, `${modeId}: 官方模式拿到了玩法包门`);
-      }
-      continue;
-    }
     if (g.zhajing || g.jibian() || g.allyScale || g.zjCombos) fail(v.id, `${modeId}: 版本模式拿到了炸惊门`);
     if (g.annihilation) fail(v.id, `${modeId}: 版本模式拿到了湮灭门`);
   }
@@ -285,7 +282,13 @@ for (const v of VERSIONS) {
   const zjItems = Object.values(vd.items || {}).filter((r) => r && r.zjOnly === true).length;
   const zjBands = Object.values(vd.bands || {}).filter((r) => r && r.zjOnly === true).length;
   const zjBonds = Object.values(vd.bonds || {}).filter((r) => r && (r.zjOnly === true || r.zj)).length;
+  if (Object.values(vmodes).some(m => m.difficulty === 'ANNIHILATION') || vd.relics ||
+      Object.values(vd.chess || {}).some(c => c.annihilation || c.annBonds) ||
+      Object.values(vd.bonds || {}).some(b => b.annOnly || b.ann) ||
+      Object.values(vd.items || {}).some(it => it.annOnly)) fail(v.id, '湮灭数据泄漏到版本表');
   const mirror = fs.existsSync(path.join(dir, 'jibianBonds.json'));
+  if (isDefault && (mirror || zjChess || zjItems || zjBands || zjBonds || vd.zjDefaultLoadout ||
+      Object.values(vmodes).some(m => m.difficulty === 'ZHAJING'))) fail(v.id, '炸惊数据泄漏到默认表');
   if (!isDefault) {
     const badModes = Object.entries(vmodes).filter(([, m]) => m.jibian || m.annihilation || m.allyScale).map(([id]) => id);
     if (badModes.length) fail(v.id, `版本数据里有玩法包专属字段的 mode：${badModes.join(',')}`);
@@ -315,7 +318,7 @@ console.log('-'.repeat(150));
 for (const r of rows) {
   console.log(pad(r.modeId, 28) + pad(r.kind, 12) + pad(r.difficulty, 14) + num(r.chess, 6) + num(r.items, 7) + num(r.bands, 7) + num(r.bonds, 7) + num(r.stages, 7) + num(r.sp, 5) + num(r.relic, 7) + num(r.fog, 5) + num(r.jibian, 8) + num(r.ally, 12) + '  ' + r.gates);
 }
-console.log('\n版本数据（data/versions/*；缺省版本 = data/*，zj 记录按设计留在里面）：');
+console.log('\n版本数据（data/versions/*；缺省版本 = data/*，各版本均不含玩法包）：');
 console.log(pad('version', 26) + pad('dir', 34) + pad('default', 9) + num('modes', 7) + num('chess', 7) + num('zj', 5) + num('playset', 9) + '  jibianBonds.json');
 for (const v of versionRows) console.log(pad(v.id, 26) + pad(v.dir, 34) + pad(v.isDefault ? 'yes' : '—', 9) + num(v.modes, 7) + num(v.chess, 7) + num(v.zj, 5) + num(v.playSetModes, 9) + '  ' + (v.mirror ? 'EXISTS' : '—'));
 

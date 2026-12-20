@@ -1,3 +1,4 @@
+import { decodeTable } from '../tools/mode-delta.mjs';
 // test/data.test.js — integrity tests for the generated game data (data/*.json, task F1).
 //
 // Loads every file produced by tools/build-data.mjs and checks shapes, counts and cross-file
@@ -33,9 +34,28 @@ const FILES = ['config', 'chess', 'bonds', 'garrisons', 'items', 'bands', 'effec
 
 /** Load one data file (fails with a helpful message when the build has not run). */
 function load(name) {
-  const p = join(DATA, `${name}.json`);
+  // These integrity checks include play-set records. The version suite checks
+  // the separate base and overlay outputs byte for byte.
+  const overlay = join(DATA, 'modes', 'zhajing', name + '.json');
+  const ann = join(DATA, 'modes', 'annihilation', name + '.json');
+  const p = existsSync(overlay) ? overlay : existsSync(ann) ? ann : join(DATA, name + '.json');
   assert.ok(existsSync(p), `data/${name}.json missing — run: node tools/build-data.mjs`);
-  return JSON.parse(readFileSync(p, 'utf8'));
+  if (!FILES.includes(name)) return JSON.parse(readFileSync(p, 'utf8'));
+  // Union for cross-references only. Production loads one play set at a time.
+  const base = JSON.parse(readFileSync(join(DATA, name + '.json'), 'utf8'));
+  const table = p === overlay || p === ann ? decodeTable(base, JSON.parse(readFileSync(p, 'utf8'))) : base;
+  if (p === overlay && existsSync(ann)) {
+    const other = decodeTable(base, JSON.parse(readFileSync(ann, 'utf8')));
+    if (name === 'config') {
+      Object.assign(table.modes, other.modes);
+      Object.assign(table.bans, other.bans);
+      Object.assign(table.rewards.difficultyFactor, other.rewards.difficultyFactor);
+      table.hiddenCore.difficulties = [...new Set([...other.hiddenCore.difficulties, ...table.hiddenCore.difficulties])];
+    } else {
+      for (const [id, rec] of Object.entries(other)) table[id] = { ...table[id], ...rec };
+    }
+  }
+  return table;
 }
 const D = Object.fromEntries(FILES.map((f) => [f, load(f)]));
 const { config, chess, bonds, garrisons, items, bands, effects, choices, enemies, factions, waves, stages, bosses, tokens } = D;
@@ -386,7 +406,7 @@ test('湮灭两条盟约的阈值可达性守卫：members 全部有棋子记录
 test('zjDefaultLoadout: 83 条默认模组装配，每条都指向真的炸惊棋子位与可解析模组（docs/research/21）', () => {
   // The client pre-fills 干员调配 from this table (T13): a key that is not a 炸惊 chess, or a module the record does not
   // have, would be a silently dead pre-fill — build-data checks the same three things and fails the build on them.
-  const p = join(DATA, 'zjDefaultLoadout.json');
+  const p = join(DATA, 'modes', 'zhajing', 'zjDefaultLoadout.json');
   assert.ok(existsSync(p), 'data/zjDefaultLoadout.json missing — run: node tools/build-data.mjs');
   const lo = JSON.parse(readFileSync(p, 'utf8'));
   assert.equal(lo.version, 1);

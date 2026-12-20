@@ -127,40 +127,28 @@ describe('三玩法 × 规程：数据与大厅门控（task-15）', () => {
     return r;
   };
 
-  test('act3 数据：四个玩法模式存在且引用闭合，三张玩法表在', () => {
-    const m = ACT3_CFG.modes;
-    for (const id of ['mode_single_annihilation', 'mode_multi_annihilation', 'mode_single_zhajing', 'mode_multi_zhajing']) assert.ok(m[id], `${id} present`);
-    const waves = read(`${ACT3_DIR}/waves.json`), stages = read(`${ACT3_DIR}/stages.json`), bosses = read(`${ACT3_DIR}/bosses.json`);
-    for (const id of ['mode_single_annihilation', 'mode_single_zhajing']) {
-      for (const [r, row] of Object.entries(m[id].rounds)) {
-        if (row.template) assert.ok(waves[row.template], `${id} r${r} template ${row.template}`);
-        for (const [b, t] of Object.entries(row.bossTemplates || {})) { assert.ok(bosses[b], `${id} r${r} leader ${b}`); assert.ok(waves[t], `${id} r${r} leader template ${t}`); }
-        assert.ok(!/act[12]autochess_/.test(JSON.stringify(row)), `${id} r${r}: no covenant level id`);
-      }
-      for (const s of m[id].stages) assert.ok(stages[s], `${id} stage ${s}`);
+  test('act3 仅保留官方难度，无专属模式、禁选、棋子或附表', () => {
+    for (const difficulty of ['ANNIHILATION', 'ZHAJING', 'DUEL']) {
+      assert.ok(!Object.values(ACT3_CFG.modes).some((mode) => mode.difficulty === difficulty));
+      assert.ok(!ACT3_CFG.bans[difficulty]);
     }
-    assert.equal(m.mode_single_zhajing.rounds[15].isHidden, true, '炸惊单人 R15 = 隐秘核心（Lead 批）');
-    assert.equal(m.mode_single_annihilation.bossRound, 19); assert.equal(m.mode_single_annihilation.hiddenRound, 20);
-    assert.deepEqual(m.mode_single_annihilation.spRounds, [3, 9, 11, 13, 15, 17], '湮灭的机变轮次是玩法自己的');
-    assert.deepEqual(ACT3_CFG.bans.ZHAJING, { core: 3, addon: 4 }, '炸惊沿用玩法自己的禁用规则（Lead 批）');
-    assert.ok(read(`${ACT3_DIR}/relics.json`).relics, '湮灭藏品表');
-    assert.ok(read(`${ACT3_DIR}/jibianBonds.json`).bonds.length > 0, '惊变羁绊表');
-    assert.ok(read(`${ACT3_DIR}/zjDefaultLoadout.json`).count > 0, '炸惊默认装配表');
-    const bonds = read(`${ACT3_DIR}/bonds.json`);
-    assert.ok(!bonds.lateranoShip, '拉特兰不进规程');
-    assert.ok(bonds.kazdelShip.annOnly && bonds.rhodesShip.annOnly, '湮灭两条新盟约');
-    const chess = read(`${ACT3_DIR}/chess.json`);
-    assert.ok(!chess.chess_chen3_a, '盟约干员的炸惊副本在规程无该 charId ⇒ 丢弃（Lead 批）');
-    assert.deepEqual(chess.chess_zj_01_a.bonds, ['swiftShip', 'penguinShip'], '棋记录里本版本没有的盟约被剔掉');
+    for (const file of ['relics', 'jibianBonds', 'zjDefaultLoadout']) {
+      assert.throws(() => read(ACT3_DIR + '/' + file + '.json'), { code: 'ENOENT' });
+    }
+    for (const file of ['chess', 'items', 'bands', 'bonds']) {
+      for (const row of Object.values(read(ACT3_DIR + '/' + file + '.json'))) {
+        assert.ok(!row.annihilation && !row.zhajing && !row.annOnly && !row.zjOnly && !row.annBonds, file);
+      }
+    }
   });
 
-  test('welcome.versions[].playSets：规程三样都有；盟约四期（默认版）也有；三个盟约赛季版本只有超限', () => {
+  test('welcome.versions[].playSets：炸惊和湮灭只在默认版，超限独立可用', () => {
     const list = srv.versions.welcome();
     const a3 = list.find((v) => v.id === ACT3), d = list.find((v) => v.id === 'act2autochess');
-    assert.deepEqual(a3.playSets, ['overlimit', 'zhajing', 'annihilation']);
+    assert.deepEqual(a3.playSets, ['overlimit']);
     assert.deepEqual(d.playSets, ['overlimit', 'zhajing', 'annihilation']);
     // 盟约赛季（第一期上下 / 第二期上半）：四份官方数据都带两张词条表 ⇒ 超限可选；没有同队型绝境**不是**拒绝理由
-    // （2026-12-06 integration 复核：曾在无意中被收紧）。炸惊 / 湮灭只在默认版与规程。
+    // （2026-12-06 integration 复核：曾在无意中被收紧）。炸惊 / 湮灭只在默认版。
     for (const id of ['act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1']) assert.deepEqual(list.find((v) => v.id === id).playSets, ['overlimit'], id);
     // 官方难度阶梯不受玩法模式影响：无玩法 id
     assert.ok(!srv.versions.modesOf(ACT3, 'solo').some((m) => /zhajing|annihilation/.test(m.id)));
@@ -185,16 +173,16 @@ describe('三玩法 × 规程：数据与大厅门控（task-15）', () => {
     assert.ok(saved.r && saved.n, '规程数据带两张词条表');
   });
 
-  test('大厅默认规程：炸惊 / 湮灭 / 超限房都锁在规程，对局 modeId 是规程自己的', async () => {
+  test('大厅默认规程：炸惊和湮灭回到默认版，超限仍走规程', async () => {
     const c = await join('PsZjHost');
     try {
       await createRaw(c, { t: 'room.create', mode: 'solo', difficulty: ZHAJING_DIFFICULTY });
       const zroom = [...srv.lobby.rooms.values()].find((x) => x.seatOf(c.id));
       assert.equal(zroom.difficulty, ZHAJING_DIFFICULTY, '玩法难度不被规程 ladder 降档');
-      assert.equal(zroom.version, ACT3, '不点名版本 ⇒ 大厅默认（规程），该版本有炸惊 ⇒ 锁在规程');
+      assert.equal(zroom.version, 'act2autochess');
       assert.equal(zroom.versionLocked, true);
       // 建房时不设 modeId（与盟约同）；开局按 difficulty 取 mode_*_zhajing —— 这里直接核对那条映射
-      assert.equal(zroom.modeId ?? modeIdFor(zroom.mode, zroom.difficulty), 'mode_single_zhajing', '规程单人炸惊的 modeId');
+      assert.equal(zroom.modeId ?? modeIdFor(zroom.mode, zroom.difficulty), 'mode_single_zhajing', '单人炸惊的 modeId');
       assert.equal(srv.lobby.infiniteModeId(ACT3, 'solo_infinite', 'ABYSS'), 'mode_single_15', '规程单人超限跑 mode_single_15');
       assert.equal(srv.lobby.infiniteModeId('act2autochess', 'solo_infinite', 'ABYSS'), 'mode_single_abyss', '盟约零位移');
     } finally { await c.terminate().catch(() => {}); }
@@ -203,7 +191,7 @@ describe('三玩法 × 规程：数据与大厅门控（task-15）', () => {
       await createRaw(d, { t: 'room.create', mode: 'coop', difficulty: ANNIHILATION_DIFFICULTY, erosion: 3 });
       const aroom = [...srv.lobby.rooms.values()].find((x) => x.seatOf(d.id));
       assert.equal(aroom.difficulty, ANNIHILATION_DIFFICULTY);
-      assert.equal(aroom.version, ACT3); assert.equal(aroom.versionLocked, true);
+      assert.equal(aroom.version, 'act2autochess'); assert.equal(aroom.versionLocked, true);
       assert.equal(aroom.modeId ?? modeIdFor(aroom.mode, aroom.difficulty), 'mode_multi_annihilation');
     } finally { await d.terminate().catch(() => {}); }
     const e = await join('PsInfHost');

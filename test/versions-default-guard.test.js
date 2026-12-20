@@ -34,9 +34,9 @@ const HOW = 'an intended change of the default version must regenerate test/fixt
  * must be registered here (and an accidental one caught): 2026-10-31 adds the skins / namecards / relics / thanks /
  * ZHAJING · anniversary manifest files that server/data.js now loads. */
 const GAMEPLAY = ['asset-hashes', 'backups', 'bands', 'bonds', 'bosses', 'cdn-resource-config', 'chess', 'choices', 'config',
-  'effects', 'enemies', 'factions', 'garrisons', 'items', 'jibianBonds', 'namecards', 'relics', 'relicsOverlimit',
+  'effects', 'enemies', 'factions', 'garrisons', 'items', 'namecards', 'relicsOverlimit',
   'relicsOverlimitNegative', 'resource-admission-files', 'resource-manifest-frozen', 'skin-voices', 'skins', 'skins-installed', 'stages', 'thanks',
-  'tokens', 'tuning', 'waves', 'zjDefaultLoadout'];
+  'tokens', 'tuning', 'waves'];
 
 const VERSION_ENV = ['SP_VERSIONS', 'SP_VERSION_DEFAULT', 'SP_MAX_VERSION_HOSTS'];
 const HEX64 = /^[0-9a-f]{64}$/;

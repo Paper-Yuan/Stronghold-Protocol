@@ -53,7 +53,11 @@
 // chess · backups · tokens · bonds · garrisons · items · bands · effects · choices · enemies · factions ·
 // waves · stages · bosses · config · validation · main.
 
-import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
+import { encodeTable } from './mode-delta.mjs';
+import { ANNIHILATION_TABLES } from '../shared/modes/annihilation.js';
+import { removeAnnihilation } from './annihilation-overlay.mjs';
+import { removeZhajing, ZHAJING_TABLES } from './zhajing-overlay.mjs';
+import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,18 +147,10 @@ const GAMEDATA_COMMIT = OPTS.gamedataCommit;
 // the version this run builds: its registry entry and its build profile (tools/versions/<slug>.mjs)
 const { entry: VERSION, profile: PROFILE, slug: VERSION_SLUG } = await loadProfile(OPTS.version ?? DEFAULT_VERSION);
 const IS_DEFAULT = VERSION.id === DEFAULT_VERSION;
-/**
- * 我方三个玩法（超限 / 炸惊 / 湮灭）是否随本版本一起构建。
- *
- * 盟约四期（非 regulation）：是 —— 与改前完全一致（research 15/17/18/19/22/25 原样并入，字节不变）。
- * 规程（profile.layout === 'regulation'）：由 profile 的 `playSets` 开关决定（业主 2026-12-06：三个玩法要在第三期下也能玩，
- * handoff/regulation-playsets/DESIGN.md）。开着时模式对象与内容记录**按本版本派生 / 过滤**（tools/playsets-data.mjs），
- * 不是把盟约 id 抄进来 —— 回合 / 地图 / 盟约 / 领袖取本版本官方绝境骨架，盟约干员的玩法副本按 charId 过滤。
- * 没开关的规程版本保持旧行为（排除）。
- *
- * `relicsOverlimit.json` / `relicsOverlimitNegative.json` 不受此门控（server/data.js VERSION_DATA_FILES 的固定文件集）。
- */
-const OURS_PLAY_SETS = PROFILE.layout !== 'regulation' || PROFILE.playSets === true;
+// Only the default compatibility build carries difficulty packs. Enabled versions
+// keep their existing overlimit affix tables and enhancements.
+const OURS_PLAY_SETS = IS_DEFAULT;
+const OVERLIMIT = PROFILE.layout !== 'regulation' || PROFILE.overlimit === true;
 /** 规程下派生（而不是原样并入）玩法内容。 */
 const DERIVE_PLAY_SETS = PROFILE.layout === 'regulation' && OURS_PLAY_SETS;
 // the default version's profile: a mirror file's empty {} are checked against its Kengxxiao copies (referenceFiles)
@@ -747,7 +743,7 @@ function buildChess(ctx) {
     // which is how a plugin's Chinese trait keeps the 高台. No character id is named.
     if (placeOnRangedOf(rec.position, rec.traitBase || rec.trait)) rec.placeOnRanged = true;
 
-    // Tokens / summons: displayTokenDict + default-skill overrideTokenKey + talent tokenKey.
+    // Tokens / summons: displayTokenDict + selectable skills’ overrideTokenKey + talent tokenKey.
     // A talent tokenKey missing from character_table is a container id (凛御银灰's
     // token_10057_svash2_eagle): the real token is the one the default skill overrides it with.
     const skillToken = sEntry?.overrideTokenKey || null;
@@ -783,15 +779,17 @@ function buildChess(ctx) {
       if (!rec.talents.some((t) => t.containerTokenKey === id)) warn(`chess ${chessId}: token ${id} not in character_table (skipped)`);
       return false;
     }).sort(naturalCmp);
-    rec.tokens = resolvable;
     const altSkills = rec.skills.filter((s) => s.index !== sIdx);
     for (const s of altSkills) {
       for (const id of tokenUse(s).use.keys()) {
-        if (charTable[id] && !resolvable.includes(id)) warn(`chess ${chessId}: token ${id} of skill ${s.skillId} is not listed by the character (loadouts cannot summon it)`);
+        // A selectable skill can be the only source (规程 贝洛内 S3 牵绊).
+        // Keep the default sources empty so the default skill cannot grant it.
+        if (charTable[id] && !resolvable.includes(id)) resolvable.push(id);
       }
     }
+    rec.tokens = resolvable;
     for (const tokenId of resolvable) {
-      const src = sources.get(tokenId);
+      const src = sources.get(tokenId) ?? new Set();
       // Per selectable non-default skill: the token skill slot, count and sources change with it.
       const skillAlts = altSkills.map((s) => {
         const u = tokenUse(s);
@@ -859,7 +857,9 @@ const DIY_EXCLUDED_NUMBER_PREFIXES = Object.freeze(['MH', 'RS', 'AM', 'PS', 'DD'
  * moves them out of `diy.excluded` and into `diy.ownedPool`: their 炸惊 records — bonds, stats, kits — are untouched, and
  * `diy.operators[].bonds` is not a 炸惊 data source at all (炸惊 units take the bonds of their `chess_zj_*` record).
  */
-const DIY_POOL_EXTRA = Object.freeze(['char_4182_oblvns', 'char_4217_makoto']);
+// Historical covenant snapshots predate this exception. Keep their pinned DIY pools.
+const DIY_POOL_EXTRA = Object.freeze(IS_DEFAULT || PROFILE.layout === 'regulation'
+  ? ['char_4182_oblvns', 'char_4217_makoto'] : []);
 
 /**
  * The skill a prototype carries in a 自选 slot when no 补位 row of the slot's tier names it (only 预备干员-医疗 at tier 5:
@@ -3007,7 +3007,7 @@ function buildBosses(ctx, enemies, waves) {
           ? { FUNNY: byMode.mode_multi_funny, NORMAL: byMode.mode_multi_normal, HARD: byMode.mode_multi_hard, ABYSS: byMode.mode_multi_abyss }
           : { FUNNY: b.bloodPoint, NORMAL: b.bloodPointNormal, HARD: b.bloodPointHard, ABYSS: b.bloodPointAbyss }),
         // 湮灭模拟's own pool (about 1.6× the 终极 pool): the play set's table, docs/research/15-annihilation-mode.json
-        ...(ctx.research.annihilationMode?.bossBloodPoints?.[bossId] != null ? { ANNIHILATION: ctx.research.annihilationMode.bossBloodPoints[bossId] } : {}) },
+        ...(OURS_PLAY_SETS && ctx.research.annihilationMode?.bossBloodPoints?.[bossId] != null ? { ANNIHILATION: ctx.research.annihilationMode.bossBloodPoints[bossId] } : {}) },
       ...byMode && { bloodByMode: Object.fromEntries(Object.keys(byMode).sort(naturalCmp).map((k) => [k, byMode[k]])) },
       lpr: e?.stats?.lpr ?? null, templates, escortsByTemplate, parts: [...parts].sort(naturalCmp),
       abilities: e?.abilities?.map((a) => a.text) || [],
@@ -3780,7 +3780,15 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
     ...(zhaijingRules?.bans || {}),
     rule: 'banned iff every bond of a visible non-DIY chess is in (drawn set D ∪ mode.inactiveBondIds); core = isCore bonds, addon = other bonds with weight > 0; uniform draw',
   };
-  const difficultyFactor = { ...act.difficultyFactorInfo, ...(annihilationRules?.rewardsDifficultyFactor || {}) };
+  // 炸惊模拟 [ASSUMED]（业主 2026-12-18 批准修复）: neither the official tables (baseRewardData difficultyFactor) nor
+  // research 17/18 carry a ZHAJING column, so results.js read `undefined → 1` and a 炸惊 clear paid 1/2.2 of a 湮灭 one.
+  // The play set is at least as hard as 湮灭 (xl-league ally scale + 15 rounds), so it takes the same 2.2 until the owner
+  // sets its own value (research 17's `rewardsDifficultyFactor` wins when present).
+  const difficultyFactor = {
+    ...act.difficultyFactorInfo,
+    ...(annihilationRules?.rewardsDifficultyFactor || {}),
+    ...(OURS_PLAY_SETS && (zhaijingRules?.rewardsDifficultyFactor || { ZHAJING: 2.2 })),
+  };
 
   const priceTable = act.shopCharChessInfoData || {};
   const chessPrice = {}, chessSell = {}, chessStatus = {};
@@ -3897,15 +3905,18 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
     broadcasts: (Array.isArray(ac.broadcastList) ? ac.broadcastList : Object.values(ac.broadcastList || {})).map((b) => ({
       id: b.id, type: b.type, priority: b.priority, text: stripRich(b.desc), textRaw: b.desc, params: b.paramList || [],
     })),
+    // 炸惊模拟 [ASSUMED]（业主 2026-12-18 批准修复）: the official trophiesPerClear has no ZHAJING column, and
+    // results.js reads `row[gd.difficulty]` — so a 同盟炸惊 clear paid 0 trophies however far it got. The play set takes
+    // the 终极 (ABYSS) ladder until the owner publishes its own; a `trophiesByRoundsPassed` in research 17 overrides.
     trophies: {
-      byRoundsPassed: [
-        { maxRound: 4, FUNNY: 0, NORMAL: 0, HARD: 0, ABYSS: 0 },
-        { maxRound: 8, FUNNY: 1, NORMAL: 1, HARD: 1, ABYSS: 1 },
-        { maxRound: 11, FUNNY: 2, NORMAL: 2, HARD: 2, ABYSS: 2 },
-        { maxRound: 13, FUNNY: 2, NORMAL: 3, HARD: 3, ABYSS: 3 },
-        { maxRound: 14, FUNNY: 3, NORMAL: 4, HARD: 5, ABYSS: 6 },
+      byRoundsPassed: zhaijingRules?.trophiesByRoundsPassed || [
+        { maxRound: 4, FUNNY: 0, NORMAL: 0, HARD: 0, ABYSS: 0, ...(OURS_PLAY_SETS && { ZHAJING: 0 }) },
+        { maxRound: 8, FUNNY: 1, NORMAL: 1, HARD: 1, ABYSS: 1, ...(OURS_PLAY_SETS && { ZHAJING: 1 }) },
+        { maxRound: 11, FUNNY: 2, NORMAL: 2, HARD: 2, ABYSS: 2, ...(OURS_PLAY_SETS && { ZHAJING: 2 }) },
+        { maxRound: 13, FUNNY: 2, NORMAL: 3, HARD: 3, ABYSS: 3, ...(OURS_PLAY_SETS && { ZHAJING: 3 }) },
+        { maxRound: 14, FUNNY: 3, NORMAL: 4, HARD: 5, ABYSS: 6, ...(OURS_PLAY_SETS && { ZHAJING: 6 }) },
       ],
-      hiddenCore: { FUNNY: null, NORMAL: 5, HARD: 7, ABYSS: 8 },
+      hiddenCore: { FUNNY: null, NORMAL: 5, HARD: 7, ABYSS: 8, ...(OURS_PLAY_SETS && { ZHAJING: 8 }) },
       multiOnly: true, source: trophies ? 'research 01-core-data trophiesPerClear' : 'built-in',
       medals: (Array.isArray(ac.medalDataList) ? ac.medalDataList : Object.values(ac.medalDataList || {})).map((m) => ({ count: m.medalCount, iconId: m.medalIconId })),
     },
@@ -4809,13 +4820,13 @@ async function main() {
   // 超限词条要发放的装备（docs/research/25-overlimit-items.json）：FGO-SP 的[万色悠滞之核]不在官方物品表里，
   // 与湮灭 mod 同一条范式手写进来。**四份官方数据都有**（业主 2026-11-02：超限作为普通模式，版本扩到第一期上下 /
   // 第二期上半），纯加法：官方记录一个键都不覆盖。
-  if (OURS_PLAY_SETS && ctx.research.overlimitItems) {
+  if (OVERLIMIT && ctx.research.overlimitItems) {
     const ol = applyOverlimitItems(files, ctx.research.overlimitItems);
     log(`超限词条装备: ${Object.entries(ol).map(([k, v]) => `${k}=${v}`).join(' ')}`);
   }
   // 超限模拟的盟约 `inf` 覆盖块（只追加文案行；四份官方数据都有）。默认版本照抄 research 原文；赛季版本只把
   // 「【超限模拟】…」行追加到该版本自己的正文后（tools/overlimit-data.mjs versionBondOverlay）。
-  if (OURS_PLAY_SETS && ctx.research.overlimitBonds) {
+  if (OVERLIMIT && ctx.research.overlimitBonds) {
     const inf = applyOverlimitBonds(files, ctx.research.overlimitBonds, { versionData: !IS_DEFAULT });
     log(`超限盟约覆盖块: ${Object.entries(inf).map(([k, v]) => `${k}=${v}`).join(' ')}`);
   }
@@ -4856,6 +4867,29 @@ async function main() {
   // 生成期文本 / 图标护栏（见 checkTextContracts）：命中即 error —— 构建拒绝写盘、exit 1。
   // 当前数据 0 条命中，所以 warning 总数应仍是 163、构建照常成功。
   checkTextContracts(files, errors);
+  const overlays = {};
+  if (IS_DEFAULT && ctx.research.annihilationMods) {
+    const ann = structuredClone(files);
+    if (ctx.research.zhaijingContent) removeZhajing(ann, ctx.research.zhaijingContent);
+    overlays.annihilation = {};
+    for (const name of ANNIHILATION_TABLES) {
+      if (!ann[name]) errors.push('Incomplete annihilation overlay: ' + name);
+      else overlays.annihilation[name] = JSON.stringify(ann[name]);
+    }
+    removeAnnihilation(files, ctx.research.annihilationMods);
+  }
+  const overlay = {};
+  if (IS_DEFAULT && ctx.research.zhaijingContent) {
+    for (const name of ZHAJING_TABLES) {
+      if (!files[name]) errors.push('Incomplete Zhajing overlay: ' + name);
+      else overlay[name] = JSON.stringify(files[name]);
+    }
+    overlays.zhajing = overlay;
+    removeZhajing(files, ctx.research.zhaijingContent);
+  }
+  for (const pack of Object.values(overlays)) {
+    for (const [name, text] of Object.entries(pack)) pack[name] = encodeTable(files[name], text);
+  }
   let total = 0;
   const sizes = {};
   const texts = {};
@@ -4888,6 +4922,27 @@ async function main() {
       const tmp = `${dest}.tmp-${process.pid}`;
       await writeFile(tmp, bytes);
       await rename(tmp, dest);
+    }
+    for (const [id, overlay] of Object.entries(overlays)) {
+      const dir = join(OPTS.out, 'modes', id);
+      await mkdir(dir, { recursive: true });
+      for (const [name, text] of Object.entries(overlay)) {
+        const dest = join(dir, name + '.json');
+        const tmp = dest + '.tmp-' + process.pid;
+        await writeFile(tmp, text);
+        await rename(tmp, dest);
+      }
+      if (resolve(OPTS.out) === join(ROOT, 'data')) {
+        for (const name of id === 'annihilation' ? ['relics'] : ['jibianBonds', 'zjDefaultLoadout']) {
+          await rm(join(OPTS.out, name + '.json'), { force: true });
+        }
+      }
+    }
+    // Remove obsolete generated tables only from managed version directories.
+    if (!IS_DEFAULT && OPTS.out === join(ROOT, 'data', VERSION.dir)) {
+      for (const name of ['relics', 'jibianBonds', 'zjDefaultLoadout']) {
+        if (!(name in texts)) await rm(join(OPTS.out, name + '.json'), { force: true });
+      }
     }
     // 我方：data/card-roster.json 不随本仓的版本生成（PLAN §2.3 数据冻结；名片干员属上游 0.4.x 的前端特性，UI 已冻结）。
     // 需要它时单独 `npm run build:roster`（tools/build-card-roster.mjs）写到 data/card-roster.json，构建过程不写。
@@ -4928,7 +4983,7 @@ async function main() {
   }
 }
 
-main().catch((e) => {
+await main().catch((e) => {
   // a missing-file list (--gamedata-commit --offline) is the whole message; anything else keeps its stack
   console.error('build-data failed:', e && e.code === 'GAMEDATA_MISSING' ? e.message : e && e.stack ? e.stack : e);
   process.exitCode = 1;
