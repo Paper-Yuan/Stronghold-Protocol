@@ -1,9 +1,6 @@
 // test/match/zhajing-isolation.test.js — 炸惊模拟 (ZHAJING) 的**隔离**断言：主玩法各版本一个字节都不能被污染。
 //
-// 为什么单独一套：炸惊模拟不是独立数据集，它的记录**就躺在** data/chess.json / items.json / bands.json / bonds.json 里
-// 靠标记隔离（handoff/ZHAJING-SPLIT-PLAN-2026-10-28.md §2）。隔离一旦破，症状是「官方四档的商店里冒出 chess_zj_*」
-// 这种**静默错误**——不报错、不掉帧，只是玩法变了。所以这里钉的是不变量，不是某条记录的值。
-//
+// 即使同一份合成数据被误传给官方房，玩法标记仍应阻止炸惊记录进入官方池。
 // 基线怎么造（Lead 的明确要求）：**不是**只断言「不含 zhajing 记录」。把 zhajing:true 的 chess 记录从数据里删掉，
 // 用剩下的数据再构造一份 GameData，两个池子必须**数组逐项相等**。这样连「官方记录被误标成 zhajing」「顺序变了」
 // 「visible 被改」这类错误也一起抓住 —— 只断言「不含」会漏掉 visible:true 的误标。
@@ -13,13 +10,15 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { composeRoomData } from '../../server/modes/index.js';
 import { getData } from '../../server/data.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { ZHAJING_DIFFICULTY, ZHAJING_MODE_IDS, isZhajingMode, isZhajingDifficulty } from '../../shared/zhajing-constants.js';
 import { jibianBonds } from '../../server/sim/content/jibianBonds.js';
 
 const QUIET = { info() {}, warn() {}, debug() {}, error() {} };
-const data = getData({ log: QUIET });
+const ann = composeRoomData({ difficulty: 'ANNIHILATION' }, getData({ log: QUIET }));
+const data = composeRoomData({ difficulty: 'ZHAJING' }, getData({ log: QUIET }));
 
 /** 官方四档 × 单人与同盟，加湮灭模拟的两条 —— 这些模式一个 zj 记录都不许看见。 */
 const OFFICIAL_MODES = Object.freeze([
@@ -62,7 +61,7 @@ describe('炸惊模拟 · 常量', () => {
       assert.equal(m.sortId, 7, `${modeId}: sortId`);
       assert.equal(m.inScope, true, `${modeId}: inScope`);
       // 官方四档 / 湮灭的 code 不许被它覆盖
-      assert.notEqual(m.code, data.config.modes.mode_single_annihilation.code);
+      assert.notEqual(m.code, ann.config.modes.mode_single_annihilation.code);
     }
   });
 
@@ -192,16 +191,16 @@ describe('炸惊模拟 · 惊变（jibian / enemyJibian）', () => {
 
   test('官方模式下读不到惊变池（mode 记录里没有这两个键）', () => {
     for (const modeId of OFFICIAL_MODES) {
-      assert.equal(data.config.modes[modeId].jibian, undefined, `${modeId} 带了 jibian`);
-      assert.equal(data.config.modes[modeId].enemyJibian, undefined, `${modeId} 带了 enemyJibian`);
+      assert.equal((data.config.modes[modeId] ?? ann.config.modes[modeId]).jibian, undefined, `${modeId} 带了 jibian`);
+      assert.equal((data.config.modes[modeId] ?? ann.config.modes[modeId]).enemyJibian, undefined, `${modeId} 带了 enemyJibian`);
     }
   });
 
-  test('data/jibianBonds.json 与引擎表逐条相等（真源是 server/sim/content/jibianBonds.js）', () => {
+  test('data/modes/zhajing/jibianBonds.json 与引擎表逐条相等（真源是 server/sim/content/jibianBonds.js）', () => {
     const file = data.jibianBonds;
-    assert.ok(file, 'data/jibianBonds.json 没被加载（loadData 读 data/*.json，检查文件是否已生成）');
-    assert.ok(Array.isArray(file.bonds), 'data/jibianBonds.json 的 bonds 应为数组');
+    assert.ok(file, 'data/modes/zhajing/jibianBonds.json 没被加载（检查炸惊 overlay，检查文件是否已生成）');
+    assert.ok(Array.isArray(file.bonds), 'data/modes/zhajing/jibianBonds.json 的 bonds 应为数组');
     const engine = jibianBonds().map((b) => ({ id: b.id, name: b.name, tiers: [...b.tiers], members: [...b.members], effect: b.effect }));
-    assert.deepEqual(file.bonds, engine, 'data/jibianBonds.json 与引擎表不一致（数据是镜像，改引擎表后要重跑 build-data）');
+    assert.deepEqual(file.bonds, engine, 'data/modes/zhajing/jibianBonds.json 与引擎表不一致（数据是镜像，改引擎表后要重跑 build-data）');
   });
 });

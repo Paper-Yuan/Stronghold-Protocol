@@ -1,3 +1,4 @@
+import { composeRoomData } from '../../server/modes/index.js';
 // test/match/annihilation-mods-isolation.test.js — 湮灭专属 mod 数据的**隔离**断言。
 //
 // 为什么单独一套：8 个 workshop 包里只有 3 个带数据（egir-buff / rhodes-ship / kazdel-ship），它们把自己塞进**既有**的
@@ -21,7 +22,7 @@ import { annBondView } from '../../shared/zjBonds.js';
 const QUIET = { info() {}, warn() {}, debug() {}, error() {} };
 // DATA_DIR lets this suite run against a build output (`node tools/build-data.mjs --out <dir>`) before it is promoted into
 // data/ — the same escape hatch test/data.test.js has.
-const data = process.env.DATA_DIR ? loadData(process.env.DATA_DIR, { log: QUIET }) : getData({ log: QUIET });
+const data = composeRoomData({ difficulty: 'ANNIHILATION' }, process.env.DATA_DIR ? loadData(process.env.DATA_DIR, { log: QUIET }) : getData({ log: QUIET }));
 
 /** 官方四档 + 训练 + 炸惊的两条：这些模式一个湮灭专属记录都不许看见。 */
 const NON_ANNIHILATION_MODES = Object.freeze([
@@ -115,8 +116,11 @@ describe('湮灭专属 mod · 数据形状', () => {
 describe('湮灭专属 mod · 官方四档与炸惊看不见它', () => {
   for (const modeId of NON_ANNIHILATION_MODES) {
     test(`${modeId}: visibleChess / 商店 / bandIds / bondIds / 逐条 bond() 与「剥掉三类标记」的基线逐项相等`, () => {
-      const gd = new GameData(data, modeId);
-      const gdBase = new GameData(baselineData(), modeId);
+      const zj = modeId.endsWith('_zhajing');
+      const source = zj ? composeRoomData({ difficulty: 'ZHAJING' }, getData()) : data;
+      assert.ok(source.config.modes[modeId]);
+      const gd = new GameData(source, modeId);
+      const gdBase = new GameData(zj ? source : baselineData(), modeId);
       assert.deepEqual(gd.visibleChess, gdBase.visibleChess, `${modeId}: visibleChess`);
       assert.deepEqual(gd.shopItemsByTier, gdBase.shopItemsByTier, `${modeId}: shopItemsByTier`);
       assert.deepEqual(gd.bandIds(), gdBase.bandIds(), `${modeId}: bandIds`);

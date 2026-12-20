@@ -16,7 +16,9 @@
 //      不需要也不应该再加一条 band-side handler（那会变成 +2）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, DATA, legalTileFor } from './harness.js';
+import { makeMatch, zhajingData, legalTileFor } from './harness.js';
+import { withZjView } from '../../server/sim/content/support/index.js';
+const DATA = zhajingData();
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { bandMetaHandler } from '../../server/sim/content/bands/meta.js';
 import { BATTLE_BUFF_KEYS, hasBattlePart } from '../../server/sim/content/bands/battle.js';
@@ -61,7 +63,7 @@ test('祀 root cause: the band has a meta handler, so registerMeta registers it 
     const owned = META_KEYS.includes(b.key) || BATTLE_BUFF_KEYS.includes(b.key);
     assert.ok(owned, `buff 键 ${b.key} 有 handler（meta 或战斗侧）`);
   }
-  const h = bandMetaHandler(BAND);
+  const h = bandMetaHandler(BAND, DATA.bands[BAND]);
   assert.ok(h, 'bandMetaHandler(band_zj_si) 非空');
   assert.equal(typeof h.onPrepStart, 'function', 'R1 发重岳挂在整备期开始');
   assert.equal(typeof h.onSpend, 'function', '累计花费挂在 onSpend');
@@ -72,7 +74,7 @@ test('祀 root cause: the band has a meta handler, so registerMeta registers it 
   assert.equal(typeof reg.onPrepStart, 'function');
   assert.equal(typeof reg.onSpend, 'function');
   // 第三个键：战斗侧没有 band handler，靠棋子自带的卫戍（④）
-  assert.equal(hasBattlePart(BAND), false, 'band 自身没有战斗侧 handler');
+  assert.equal(withZjView({ data: DATA }, () => hasBattlePart(BAND)), false, 'band 自身没有战斗侧 handler');
   const chyue = DATA.chess[CHYUE_ELITE];
   assert.deepEqual(chyue.garrisonIds, ['garrison_zj_chyue_yan', 'garrison_zj_chyue_swift']);
 });

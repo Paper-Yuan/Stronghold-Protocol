@@ -35,6 +35,8 @@ import { OverlimitValueLine } from '../ui/overlimitBondText.js';
 // 超限词条的按档切分（业主 2026-11-01）：局外图鉴的效果与局内卡面 / 已选面板走**同一套**口径，不在这里抄第二套。
 import { tierRowsOf } from '../ui/overlimitRelics.js';
 import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, chessAvatarUrl } from '../ui/assetUrls.js';
+import { loadVersionAssetDir } from '../ui/assetSource.js';
+import { isRegulationVersion } from '../ui/regulation.js';
 import { attackInterval, fmtNum } from '../ui/gameLogic.js';
 import { abilityRows } from '../ui/abilityLines.js';
 import { data, useData, getBond, setZjBonds, zjBondsEnabled } from '../data.js';
@@ -741,6 +743,26 @@ export const sweepModeOf = (extension, roomMode = null) => {
   return null;
 };
 
+// The lobby can open this report before the match has loaded the regulation art index.
+// Keep the common manifest and any cosmetic overrides intact, including enemy metadata.
+export function sweepAssets(manifest, version, index) {
+  if (!manifest || !isRegulationVersion(version) || index?.version !== version) return manifest;
+  const enemies = { ...manifest.enemies };
+  const chars = { ...manifest.chars };
+  for (const [id, avatar] of Object.entries(index.reportAvatars || {})) {
+    if (!chars[id]?.avatar) chars[id] = { ...chars[id], avatar };
+  }
+  for (const [id, icon] of Object.entries(index.enemies || {})) {
+    if (!enemies[id]?.icon) enemies[id] = { ...enemies[id], icon };
+  }
+  return {
+    ...manifest, enemies, chars,
+    ui: { ...index.reportIcons, ...manifest.ui },
+    bonds: { ...index.bonds, ...manifest.bonds },
+    bands: { ...index.bands, ...manifest.bands },
+  };
+}
+
 /**
  * The report overlay.
  * `extension`（业主 2026-10-30：「炸惊的 sweep 里没显示对应特色策略」）：这份报告属于哪个玩法包 ——
@@ -766,7 +788,15 @@ export function SweepReport({ onClose, extension = null, variant = DEFAULT_SWEEP
   const failed = content.kind === 'version' && content.version === version && content.status === 'failed';
   const ready = filesReady && pageVersion() === version
     && (version === DEFAULT_VERSION || (content.version === version && content.status === 'ready'));
-  const m = data.get('assets');
+  const manifest = data.get('assets');
+  const [index, setIndex] = useState(null);
+  useEffect(() => {
+    if (!isRegulationVersion(version)) return;
+    let active = true;
+    loadVersionAssetDir(version).then((value) => { if (active) setIndex(value); });
+    return () => { active = false; };
+  }, [version]);
+  const m = useMemo(() => sweepAssets(manifest, version, index), [manifest, version, index]);
   // 没有显式 `extension` 时跟着当前房间 / 对局的模式走（`sweepModeOf` 的头注释：大厅入口漏传 modeId 就是 S.E.E.S
   // 在报告里消失的原因）。没进房时两者都是 null ⇒ 仍是官方子集，与改动前逐字节相同。
   const roomMode = useStore((s) => s.room?.difficulty ?? s.room?.modeId ?? s.match?.public?.modeId ?? null, Object.is);

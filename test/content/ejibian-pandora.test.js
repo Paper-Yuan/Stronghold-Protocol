@@ -14,11 +14,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getData } from '../../server/data.js';
+import { zhajingData } from '../match/harness.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { applyHiddenMatchCards } from '../../server/sim/content/ejibian.js';
 
-const DATA = getData({ log: { warn() {}, error() {}, info() {} } });
+const DATA = zhajingData();
 const gd = new GameData(DATA, 'mode_single_zhajing');
 const PANDORA = 'ejibian_hidden_pandora';
 

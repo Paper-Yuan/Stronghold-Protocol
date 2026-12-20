@@ -1,3 +1,4 @@
+import { composeRoomData } from '../../server/modes/index.js';
 // test/match/annihilation-mods-settings.test.js — 湮灭专属 mod 的「谁打开它」（房间级设置，docs/ANNIHILATION-MODS.md §2.2/§2.3.3）。
 //
 // 这层的失效方式全是**静默**的：读错口（`rulesOf` 读四项内容开关永远返回官方值）、
@@ -18,7 +19,7 @@ import { ANNIHILATION_DIFFICULTY } from '../../shared/annihilation-constants.js'
 import { RULE_SWITCHES } from '../../shared/plugins/rules.js';
 
 const QUIET = { info() {}, warn() {}, debug() {}, error() {} };
-const DATA = getData({ log: QUIET });
+const DATA = composeRoomData({ difficulty: 'ANNIHILATION' }, getData({ log: QUIET }));
 const ANN = 'mode_single_annihilation';
 
 const gdWith = (opts = {}, modeId = ANN) => new GameData(DATA, modeId, opts);

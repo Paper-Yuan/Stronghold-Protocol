@@ -16,6 +16,21 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const factions = JSON.parse(read('data/factions.json'));
 const enemies = JSON.parse(read('data/enemies.json'));
+const { sweepAssets } = await import('../../public/js/screens/sweep.js');
+
+test('规程报告补齐版本盟约、策略与敌人图，保留自定义图和其他版本清单', () => {
+  const version = 'act3autochess@V3_1_1';
+  const manifest = { bonds: { yanShip: '/custom' }, enemies: { boss: { spine: 'model' } } };
+  const index = { version, bonds: { yanShip: '/yan', ursusShip: '/ursus' }, bands: { band_ursus: '/band' }, enemies: { boss: '/boss' } };
+  assert.equal(sweepAssets(manifest, 'act2autochess', index), manifest);
+  assert.equal(sweepAssets(manifest, version, null), manifest);
+  assert.equal(sweepAssets(manifest, version, { ...index, version: 'other' }), manifest);
+  const report = sweepAssets(manifest, version, index);
+  assert.deepEqual(report.bonds, { yanShip: '/custom', ursusShip: '/ursus' });
+  assert.equal(report.bands.band_ursus, '/band');
+  assert.deepEqual(report.enemies.boss, { spine: 'model', icon: '/boss' });
+  assert.equal(manifest.enemies.boss.icon, undefined);
+});
 
 const { enemyGrade, codexEnemies, bossEnemyKeys, SWEEP_VARIANTS, DEFAULT_SWEEP_VARIANT, OVERLIMIT_PENDING_BONDS, OVERLIMIT_REWRITTEN_BONDS, bondDisplayName, overlimitBondView, overlimitBondPending, overlimitConfiguredCount, OVERLIMIT_MARK } = await import('../../public/js/screens/sweep.js');
 // 数值分色（分词 + 渲染）已抽到共享模块 ui/overlimitBondText.js —— sweep 与局内的盟约弹窗渲染同一个组件，

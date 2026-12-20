@@ -1,3 +1,4 @@
+import { modeTable } from '../helpers/modeTable.js';
 // test/ui/extension-modes.test.js — 拓展模式: the hub's third card and 选择拓展玩法, its hall
 // (screens/extensionModes.js). The hall is a catalogue of 玩法包 (play sets) beside the official four difficulties — not a
 // difficulty and not a room mode — so nothing here creates a room: every entry states its own `status`, 开始 is lit only for
@@ -15,13 +16,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 globalThis.fetch = async (url) => {
-  const name = String(url).split('/').pop();
+  const name = new URL(url, 'http://localhost').pathname.replace(/^\/data\//, '');
   try { const body = readFileSync(path.join(ROOT, 'data', name), 'utf8'); return { ok: true, status: 200, json: async () => JSON.parse(body) }; } catch { return { ok: false, status: 404, json: async () => ({}) }; }
 };
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
-const { EXTENSION_MODES, ExtensionHall, extensionModeById, extensionModePlayable, extensionModeCount, defaultExtensionPick } =
+const { DUEL_DIFFICULTY, EXTENSION_MODES, ExtensionHall, extensionModeById, extensionModePlayable, extensionModeCount, defaultExtensionPick } =
   await import('../../public/js/screens/extensionModes.js');
 const { Modal } = await import('../../public/js/ui/components.js');
 const { ExtensionThemeHall, ExtThemeCodexView } = await import('../../public/js/screens/extensionThemeHall.js');
@@ -169,7 +170,8 @@ test('选择拓展玩法: one row per play set, its code, a one-line description
 
 test('选择拓展玩法: 待接入 rows stay selectable, 筹备中 placeholders are dashed and disabled', () => {
   // 业主 2026-10-28：产品表只剩两条 ready（湮灭 + 炸惊），「筹备中」占位条目已删 —— 先钉「表里没有 missing」…
-  assert.deepEqual(EXTENSION_MODES.map((m) => m.status), ['ready', 'ready'], 'the shipped catalogue is two ready play sets');
+  // 2026-12-12：决斗模拟 (AC-10) 是第三条 ready 玩法集（shared/duel-constants.js）—— 三条都 ready、仍无占位。
+  assert.deepEqual(EXTENSION_MODES.map((m) => m.status), ['ready', 'ready', 'ready'], 'the shipped catalogue is three ready play sets');
   assert.equal(EXTENSION_MODES.some((m) => m.status === 'missing'), false, 'no 筹备中 placeholder ships any more');
   // …再用一张合成表守「待接入 / 筹备中」这两支的样式与交互（将来再加占位时行为不变）
   const tree = hall({ modes: pendingTable() });
@@ -419,7 +421,7 @@ test('the hub: 拓展模式 is mounted in both shells, opens the hall and never 
     assert.match(src, /const \[extOpen, setExtOpen\] = useState\(false\);/, name);
     assert.match(src, /const \[extPick, setExtPick\] = useState\(defaultExtensionPick\);/, name);
     assert.match(src, /extOpen \? html`<\$\{ExtensionHall\} selected=\$\{extPick\} onSelect=\$\{setExtPick\}/, name);
-    assert.match(src, /import \{ ExtensionHall, extensionModeById, extensionModeCount, defaultExtensionPick, ZHAJING_DIFFICULTY \} from '\.\/extensionModes\.js';/, name);
+    assert.match(src, /import \{ ExtensionHall, extensionModeById, extensionModeCount, defaultExtensionPick, DUEL_DIFFICULTY, ZHAJING_DIFFICULTY \} from '\.\/extensionModes\.js';/, name);
   }
   assert.match(LOBBY, /<\$\{HubExtra\} onOpen=\$\{\(\) => setExtOpen\(true\)\} count=\$\{extensionModeCount\(\)\} \/>/);
 });
@@ -472,7 +474,7 @@ test('炸惊模拟: the second play set — ready, its own difficulty, no 蚀流
   assert.equal(z.theme.art, '/assets/zhajing-intro/art/zhajing-key.webp', '业主 2026-10-28 给的背景原图（webp）');
   assert.equal(z.theme.kicker, 'BLAST SIMULATION // FIELD MANUAL');
   // the hub card counts what the hall lists
-  assert.equal(extensionModeCount(), 2, '湮灭模拟 + 炸惊模拟 (the two 筹备中 placeholders are not listed)');
+  assert.equal(extensionModeCount(), 3, '湮灭模拟 + 炸惊模拟 + 决斗模拟 (no 筹备中 placeholder is listed)');
   assert.equal(defaultExtensionPick(), 'annihilation', 'the dossier still opens on the first listed play set');
 
   // the row is there, ready and selectable
@@ -526,6 +528,76 @@ test('炸惊模拟: the second play set — ready, its own difficulty, no 蚀流
   assert.deepEqual(find(byTestId(annTheme, 'extension-tiers'), (v) => hasClass(v, 'ext-tier')).map((c) => c.props['data-tier']), [1, 2, 3, 4, 5, 6]);
 });
 
+test('决斗模拟: the third play set — AC-10, its own difficulty, themeless (单人 / 同盟 chips in the list foot)', () => {
+  const d = extensionModeById('duel');
+  assert.ok(d, 'the third entry is in the table');
+  assert.equal(d.name, '决斗模拟');
+  assert.equal(d.en, 'DUEL SIMULATION');
+  assert.equal(d.code, 'AC-10', 'its own code');
+  assert.equal(d.color, '#7a5cff', 'the play set\'s colour');
+  assert.equal(d.icon, 'sword', 'an icon the table already has (ui/components.js ICONS)');
+  assert.equal(d.status, 'ready', 'the room + match path is in this build (server/lobby.js dataForRoom)');
+  assert.equal(d.reason, undefined);
+  assert.equal(d.pack, '决斗模拟 v1.0');
+  // data/duelx 的合并池（tools/build-duelx.mjs）: 219 = p3 144 + p2 51 + p1 24 operators, 100 equip spells, 76 spells/traps
+  assert.deepEqual(d.stats.map((s) => s.value), ['219', '100', '76'], '219 干员位, 100 装备魔法, 76 魔陷');
+  assert.equal(d.features.length, 3);
+  // the room's difficulty is the play set's own value, and it is NOT a DIFFICULTIES member
+  assert.equal(d.difficulty, 'DUEL');
+  assert.ok(!DIFFICULTIES.includes(d.difficulty), 'never in the official four-card selector');
+  // 形态有、档位没有、没有主题大厅（本机没有这个玩法包的主视觉 ⇒ 列表页一步建房，与另两条不同）
+  assert.deepEqual(d.forms, ['solo', 'coop']);
+  assert.equal(d.erosionTiers, undefined, '决斗 has no 蚀流 ladder');
+  assert.equal(d.theme, undefined, 'no theme art on this machine → the one-step 开始');
+  assert.equal(d.poolEdit, undefined, 'no 卡池调整 entry: the merged pool is read-only in this build');
+
+  // the row is there, ready and selectable
+  const tree = hall({ selected: 'duel' });
+  const row = byTestId(tree, 'extension-row-duel');
+  assert.ok(row, 'the row');
+  assert.equal(row.props['data-status'], 'ready');
+  assert.notEqual(row.props.disabled, true);
+  assert.ok(textOf(row).includes('AC-10'));
+  assert.ok(textOf(byTestId(tree, 'extension-note')).includes('玩法包已就位'));
+
+  // themeless ⇒ the list itself carries the 单人 / 同盟 chips and the 开始 (there is no 进入 step)
+  const party = byTestId(tree, 'extension-party');
+  assert.ok(party, 'a themeless play set draws its forms in the list foot');
+  assert.deepEqual(find(party, (v) => hasClass(v, 'ext-party__chip')).map((c) => c.props['data-party']), ['solo', 'coop']);
+  assert.equal(byTestId(tree, 'extension-tiers'), undefined, 'and no 蚀流 chips');
+  assert.equal(byTestId(tree, 'extension-enter'), undefined, 'no theme → no 进入 step');
+  const start = byTestId(tree, 'extension-start');
+  assert.notEqual(start.props.disabled, true, 'a ready play set can start');
+  assert.equal(textOf(start), '开始 决斗模拟');
+
+  // 开始 hands onPick the id, the neutral tier 1 and the form (lobby.js createExtension → room.create)
+  const picked = [];
+  byTestId(hall({ selected: 'duel', onPick: (id, e, p) => picked.push([id, e, p]) }), 'extension-start').props.onClick();
+  assert.deepEqual(picked, [['duel', 1, 'solo']]);
+  picked.length = 0;
+  byTestId(hall({ selected: 'duel', party: 'coop', onPick: (id, e, p) => picked.push([id, e, p]) }), 'extension-start').props.onClick();
+  assert.deepEqual(picked, [['duel', 1, 'coop']], '同盟 is the same room and difficulty');
+
+  // The hall exposes the shared wire difficulty without importing the server.
+  assert.equal(DUEL_DIFFICULTY, 'DUEL');
+  assert.equal(DUEL_DIFFICULTY, extensionModeById('duel').difficulty);
+  assert.doesNotMatch(SRC, /from '\.\.\/\.\.\/\.\.\/server\//);
+});
+
+test('决斗模拟: modeIdFor gives the two mode ids the server runs, and neither is an official mode', async () => {
+  const { modeIdFor } = await import('../../shared/constants.js');
+  assert.equal(modeIdFor('solo', 'DUEL'), 'mode_single_duel');
+  assert.equal(modeIdFor('coop', 'DUEL'), 'mode_multi_duel');
+  // 没有 config.modes 行是引擎的合法状态（data/ 逐字节不变的前提）：池子的数据在 data/duelx/
+  assert.equal(Object.hasOwn(CONFIG.modes, 'mode_single_duel'), false, 'no duel row in data/config.json');
+  const { isDuelMode, isDuelDifficulty, DUEL_MODE_IDS } = await import('../../shared/duel-constants.js');
+  assert.deepEqual([...DUEL_MODE_IDS], ['mode_single_duel', 'mode_multi_duel']);
+  assert.equal(isDuelMode('mode_single_duel'), true);
+  assert.equal(isDuelMode('mode_single_zhajing'), false);
+  assert.equal(isDuelDifficulty('DUEL'), true);
+  assert.equal(isDuelDifficulty('ZHAJING'), false);
+});
+
 // ---- 惊变一览：大堂二级页上的独立只读入口（业主 task-16）--------------------------------------------------
 test('炸惊模拟: 惊变一览 lives in the theme hall — the reused codex, 99 cards, read-only, Esc closes only it', () => {
   const z = extensionModeById('zhajing');
@@ -558,7 +630,8 @@ test('炸惊模拟: 惊变一览 lives in the theme hall — the reused codex, 9
   assert.deepEqual(panel.props.owned, [], 'the lobby has no m.private.jibian.owned');
 
   // the panel's content is the mode\'s own pool: 99 cards in the five rarity groups, none ticked
-  const pool = CONFIG.modes.mode_single_zhajing.jibian.pool;
+  const pack = modeTable('zhajing', 'config');
+  const pool = pack.modes.mode_single_zhajing.jibian.pool;
   assert.equal(pool.length, 99, 'the config pool the outside entry reads');
   const view = JibianCodexView({ pool, owned: [], onClose: () => {} });
   assert.equal(byTestId(view, 'jibian-codex').props['aria-label'], '惊变一览');

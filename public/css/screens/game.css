@@ -401,6 +401,39 @@
 .gtop__right { display: flex; flex-direction: column; align-items: flex-end; gap: .1rem; justify-self: end; }
 .gtop__right .countdown { --cd-h: .7rem; filter: drop-shadow(0 0 .12rem rgba(0, 0, 0, .8)); }
 .gtop__clock { display: flex; align-items: flex-start; gap: .14rem; }
+/* Keep the original seven-segment display and gauge together at landscape sizes. */
+.gm--combat:not(.is-closure) .gtop__clock {
+  position: relative;
+  align-items: center;
+  gap: clamp(8px, .16rem, 14px);
+}
+.gm--combat:not(.is-closure) .gtop__clock .countdown {
+  --cd-h: clamp(26px, .61rem, 46px);
+  gap: clamp(5px, .09rem, 8px);
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 90%));
+  animation: none;
+}
+.gm--combat:not(.is-closure) .gtop__clock .countdown__gauge {
+  align-self: flex-start;
+  margin: 0;
+  height: var(--cd-h);
+  width: calc(var(--cd-h) * .28);
+}
+.gm--combat:not(.is-closure) .gtop__clock .countdown__gauge i { height: 12%; }
+.gm--combat:not(.is-closure) .gtop__clock .countdown__label {
+  font-size: clamp(8px, .125rem, 11px);
+  line-height: 1;
+}
+.gm--combat:not(.is-closure) .gtop__clock .pausebtn {
+  min-width: 44px;
+  min-height: 44px;
+  background: rgb(10 14 12 / 54%);
+}
+.gm--combat:not(.is-closure) .gtop__clock .pausebtn__glyph {
+  width: clamp(16px, .28rem, 22px);
+  height: clamp(16px, .28rem, 22px);
+}
+.gm--combat .gtop__clock .gclock-chev { display: none; }
 
 /* ---- 进场 (PR #827, the maintainer's decision of 2026-10-21; screens/game.js hudIn) ------------------------------- */
 /* 局内 HUD 的进场：协议启动！在屏上时整个 HUD 隐着（.is-wait —— 不再靠 pboot 的 z-index 把它挡在后面），它一开始淡出
@@ -742,35 +775,17 @@
 .bstrip-scroll[data-edge="both"] .bstrip { --fade-l: max(.24rem, 18px); --fade-r: max(.24rem, 18px); --fade-la: 0; --fade-ra: 0; }
 .bstrip-scroll .bslot { flex: none; }
 .gm.is-pen .gm__bonds .bstrip-scroll *, .gm.has-sp .gm__bonds .bstrip-scroll * { pointer-events: none; }
-.bstrip-dock { position: relative; min-width: 0; max-width: 100%; --bstrip-dock-x: 50%; --bstrip-dock-y: -.35rem; }
-.bstrip-dock__panel { display: flex; justify-content: center; min-width: 0; max-width: 100%; transform-origin: 50% 0;
-  transition: transform 240ms cubic-bezier(.2,.75,.25,1), opacity 180ms ease, visibility 0s; }
-.bstrip-dock__panel > .tt-anchor { min-width: 0; max-width: 100%; }
-.bstrip-dock.is-folded .bstrip-dock__panel { transform: translateY(var(--bstrip-dock-y)) scale(.68); opacity: 0; visibility: hidden;
-  transition: transform 240ms cubic-bezier(.2,.75,.25,1), opacity 180ms ease, visibility 0s 240ms; }
-.gm__bonds .bstrip-dock.is-folded .bstrip-dock__panel, .gm__bonds .bstrip-dock.is-folded .bstrip-dock__panel * { pointer-events: none; }
-.gm__bonds .bstrip-dock__toggle { position: absolute; z-index: 2; left: -18px; top: 24px; transform: translate(-50%, -50%);
-  display: flex; align-items: center; justify-content: center; gap: 0; width: max(.44rem, 32px, calc(44px * var(--sp-ui, 1))); height: max(.44rem, 32px, calc(44px * var(--sp-ui, 1))); min-height: 0; padding: 0;
-  color: #a7f5de; background: transparent; border: 0; border-radius: 4px; cursor: pointer; isolation: isolate;
-  pointer-events: auto; touch-action: manipulation;
-  transition: left 240ms cubic-bezier(.2,.75,.25,1), top 240ms cubic-bezier(.2,.75,.25,1), width 240ms ease; }
-.bstrip-dock__toggle::before { content: ''; position: absolute; inset: 8px 7px; z-index: -1;
-  background: #10241ee8; border: 1px solid #509780; border-radius: 4px; transition: inset 240ms ease; }
-.gm__bonds .bstrip-dock.is-folded .bstrip-dock__toggle { left: var(--bstrip-dock-x); top: var(--bstrip-dock-y); width: max(.72rem, 32px, calc(72px * var(--sp-ui, 1))); }
-.bstrip-dock.is-folded .bstrip-dock__toggle::before { inset: 8px 2px; }
-.bstrip-dock__triangle { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;
-  border-bottom: 6px solid currentColor; transition: transform 240ms ease; }
-.bstrip-dock.is-folded .bstrip-dock__triangle { transform: rotate(180deg); }
-.bstrip-dock__label { overflow: hidden; max-width: 0; opacity: 0; white-space: nowrap; font-family: sans-serif; font-weight: 600; font-size: max(11px, calc(.12 * var(--t))); line-height: 1.2;
-  transition: max-width 240ms ease, opacity 160ms ease, margin 240ms ease; }
-.bstrip-dock.is-folded .bstrip-dock__label { max-width: 44px; opacity: 1; margin-left: 5px; }
-.bstrip-dock__toggle:hover { color: #d0ffed; }
-.bstrip-dock__toggle:hover::before { background: #1e4437; }
-.bstrip-dock__toggle:focus-visible { outline: 2px solid #83ffcf; outline-offset: 2px; }
-.gm.is-pen .gm__bonds .bstrip-dock__toggle, .gm.has-sp .gm__bonds .bstrip-dock__toggle { pointer-events: none; visibility: hidden; }
+/* 收起键：条体右侧一颗裸的上下箭头，绝对定位脱离居中流（条体本身严格居中）；收起后条体宽度为 0，键回到正中。 */
+.gm__bonds .bonds-toggle { position: absolute; left: calc(100% + .06rem); top: 0; pointer-events: auto; display: grid; place-items: center;
+  width: max(.4rem, 32px); height: max(.4rem, 32px); padding: 0; background: none; border: 0; color: var(--text-md); opacity: .7; cursor: pointer;
+  transition: opacity var(--t-fast), color var(--t-fast); }
+.gm__bonds.is-collapsed .bonds-toggle { left: 50%; transform: translateX(-50%); }
+.gm__bonds .bonds-toggle:hover, .gm__bonds .bonds-toggle:focus-visible { opacity: 1; color: var(--mint-400); }
+.gm__bonds .bonds-toggle .icon { width: max(.24rem, 18px); height: max(.24rem, 18px); }
+.gm__bond-list[hidden] { display: none; }
 .bstrip { display: flex; align-items: flex-start; gap: .1rem; flex-wrap: nowrap; }
 .bstrip.is-frozen .bslot { opacity: .5; filter: saturate(.4); }
-.bstrip--empty { display: inline-flex; align-items: center; gap: .12rem; padding: .08rem .16rem; font-size: .15rem; color: var(--text-dim); background: rgba(8, 11, 10, .6); border: 1px dashed var(--line-2); }
+.bstrip--empty { display: inline-flex; align-items: center; gap: .12rem; padding: .08rem .16rem; font-size: .15rem; color: var(--text-md); background: rgba(8, 11, 10, .82); border: 1px dashed var(--line-2); }
 /* a watched teammate's bonds (DESIGN §20.15): an amber "👁 name" pill in front of the discs, amber rings. Horizontal at
    every width with a pixel floor (a vertical .12rem name was ~6-8 px per glyph on desktop / tablet, ~5 px on phones
    where 1rem is clamped at 40 px); centred on the discs, clear of the team panel below */
@@ -908,6 +923,8 @@
 /* 准备就绪 refused (the temp row holds pieces): its reason shows under the button and pushes the ready count down —
    the effects column follows, or the count runs into it on phones */
 .gm.has-readywhy .gm__effects { top: calc(2.4rem + max(.3rem, calc(16px * var(--sp-ui, 1)))); }
+.gm.has-codex .gm__effects { top: 3.1rem; }
+.gm.has-codex.has-readywhy .gm__effects { top: calc(3.1rem + max(.3rem, calc(16px * var(--sp-ui, 1)))); }
 .effects { display: flex; flex-direction: column; align-items: flex-end; gap: .08rem; }
 
 /* ---- 策略主动技能：入口圆钮 + 浮层（规程 ACTIVE 技能）----------------------------------------------------
@@ -1519,8 +1536,7 @@
 @keyframes downm-in { from { opacity: 0; transform: translateX(.3rem); } }
 @media (prefers-reduced-motion: reduce) {
   .downm__face.is-out, .downm__title { animation: none; }
-  .bstrip-dock__panel, .bstrip-dock.is-folded .bstrip-dock__panel, .gm__bonds .bstrip-dock__toggle,
-  .bstrip-dock__triangle, .bstrip-dock__label, .bstrip-dock__toggle::before { transition: none; }
+  .gm__bonds .bonds-toggle { transition: none; }
 }
 
 
@@ -1581,3 +1597,14 @@
 
 .ai-vote { display:flex; flex-wrap:wrap; gap:.12rem; align-items:center; margin:.15rem 0; padding:.1rem; border:1px solid #426055; }
 .ai-participation-entry { flex:none; }
+/* The arrow sprites only have positioning in the official skin. */
+.gm:not([data-ui="iso"]) .gtop__clock .gclock-chev,
+.gm.is-duel .gtop__clock .gclock-chev { display: none; }
+/* Preserve the seven-segment warning animation without additive light. */
+.gm--combat:not(.is-closure) .gtop__clock .countdown .seg { filter: none; }
+.gm--combat:not(.is-closure) .gtop__clock .countdown:not(.is-warn) {
+  --cd-c: #a1c9bc;
+}
+.gm--combat:not(.is-closure) .gtop__clock .countdown:not(.is-warn) .seg { --seg-on: var(--cd-c); }
+.gm--combat:not(.is-closure) .gtop__clock .countdown .countdown__gauge i.on { box-shadow: none; }
+.gm--combat:not(.is-closure) .gtop__clock .countdown:not(.is-warn) .countdown__gauge i.on { background: var(--cd-c); }

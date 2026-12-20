@@ -1,3 +1,4 @@
+import { composeRoomData } from '../../server/modes/index.js';
 // test/match/annihilation-ann-cards.test.js — 湮灭专属 mod 的两张盟誓牌（罗德岛 / 卡兹戴尔）进池与隔离。
 //
 // 背景：这两条盟约的成员**只**写在 `chess[].annBonds`（没有任何棋的 `bonds` 提到它们），所以
@@ -68,7 +69,7 @@ describe('湮灭模拟 · 两张盟誓牌（annOnly）进池与隔离', () => {
   });
 
   test('数据形状：两张牌与两个效果都带 annOnly（这道门的前提）', async () => {
-    const data = (await import('../../server/data.js')).getData({ log: { warn() {}, error() {}, info() {} } });
+    const data = composeRoomData({ difficulty: 'ANNIHILATION' }, (await import('../../server/data.js')).getData({ log: { warn() {}, error() {}, info() {} } }));
     const cards = (data.choices.cards && data.choices.cards.tactic) || [];
     for (const id of [R, K]) {
       const card = cards.find((c) => c && c.effectId === id);

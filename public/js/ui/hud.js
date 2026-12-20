@@ -27,6 +27,7 @@
 // 准备就绪 is refused while the temp overflow row (临时整备区) holds pieces: the reason shows under the button
 // (user playtest #3 item 3; the row's own label is ui/underframe.js TempRowNotice).
 
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { PHASE } from '../../../shared/constants.js';
 import { html, Button, Icon, PingPill, Countdown, Tooltip, MicroLabel, DifficultyTag, Modal, useTicker } from './components.js';
@@ -41,7 +42,6 @@ import { hotkeyLabelOf } from './settings.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { UnofficialMark, ruleLine } from './pluginTag.js';
 import { TestMark } from './testConsole.js';
-import { InfiniteSpeedToggle } from './infiniteHud.js';
 import { ClosureHudCenter, ClosureTv, closureNoChk } from './closureTheme.js';
 import { forgeOf, cardsOf, ForgeCardsView, FORGE_KILLS_PER } from './forge.js';
 import { JibianTabs, JibianCodexView, jibianPoolOf, ensureJibianCss } from './jibian.js';
@@ -258,11 +258,18 @@ function ClockChevrons() {
   </span>`;
 }
 
+function closurePoolBar(frac, label) {
+  return html`<div class="bossbar" role="progressbar" aria-label=${label}
+    aria-valuenow=${frac == null ? undefined : frac * 100}>
+    <div class="bossbar__fill" style=${`width:${(frac ?? 1) * 100}%`}></div>
+  </div>`;
+}
+
 /**
  * Phase capsule: prep label, kills n/m (combat/unite), kills + boss HP bar (boss rounds).
- * @param {{ pub:any, hud:any }} props
+ * @param {{ pub:any, hud:any, miss?:any, closure?:boolean }} props
  */
-export function PhaseCapsule({ pub, hud, miss = null }) {
+export function PhaseCapsule({ pub, hud, miss = null, closure = false }) {
   const phase = pub?.phase;
   if (isBossPhase(phase)) {
     // the battle on screen first: its snapshot carries the live pool (the local simulation's own damage on top of the
@@ -274,16 +281,17 @@ export function PhaseCapsule({ pub, hud, miss = null }) {
     if (Array.isArray(parts) && parts.length > 1) {
       return html`<div class="capsule capsule--boss" role="status" aria-label=${t('合约双领袖生命')}><span class="bossbars">${parts.map((p, i) => {
         const f = bossFrac(p);
+        if (closure) return closurePoolBar(f, `${t('领袖')} ${i + 1}`);
         return html`<div class="bossbar" title=${`${t('领袖')} ${i + 1}：${fmtNum(p.hp)} / ${fmtNum(p.max)}`}><div class="bossbar__fill" style=${`width:${(f ?? 1) * 100}%`}></div><span class="bossbar__txt num">${i + 1} · ${f == null ? '--' : bossPctText(f)}</span></div>`;
       })}</span></div>`;
     }
     return html`<div class="capsule capsule--boss" role="status">
       <${Sprite} k="hudPanel/icon_boss" class="capsule__icon" fallback=${html`<${GIcon} name="skull" class="capsule__icon" />`} />
       ${hud?.total != null ? html`<span class="capsule__kills num"><b key=${hud.resolved ?? hud.killed ?? 0}>${hud.resolved ?? hud.killed ?? 0}</b>/${hud.total}</span>` : null}
-      <div class="bossbar" title=${boss ? `${fmtNum(boss.hp)} / ${fmtNum(boss.max)}` : t('敌方领袖')}>
+      ${closure ? closurePoolBar(frac, t('敌方领袖')) : html`<div class="bossbar" title=${boss ? `${fmtNum(boss.hp)} / ${fmtNum(boss.max)}` : t('敌方领袖')}>
         <div class="bossbar__fill" style=${`width:${frac == null ? 100 : frac * 100}%`}></div>
         <span class="bossbar__txt num">${frac == null ? t('敌方领袖') : bossPctText(frac)}</span>
-      </div>
+      </div>`}
     </div>`;
   }
   if (isCombatPhase(phase) || (phase === PHASE.SETTLE && hud?.total != null)) {
@@ -564,10 +572,10 @@ export function ReadyToggle({ priv, onToggle, busy, readyCount, total, closure =
  * @param {{ pen: boolean, penAvail: boolean, infoOpen: boolean }} st
  * @returns {{ left: { sprite: string, back: boolean, label: string, tip: string }, right: { sprite: string, grey: boolean, label: string, tip: string } }}
  */
-export function checkButtons({ pen, penAvail, infoOpen }) {
+export function checkButtons({ pen, penAvail, infoOpen, duel = false }) {
   const left = pen
     ? { sprite: 'btn_check_player_back', back: true, label: t('返回'), tip: t('返回战场') }
-    : { sprite: infoOpen ? 'btn_check_player_unfold' : 'btn_check_player_normal', back: false, label: t('本局信息'), tip: t('本局信息（策略 / 禁用盟约 / 干员）') };
+    : { sprite: infoOpen ? 'btn_check_player_unfold' : 'btn_check_player_normal', back: false, label: t('本局信息'), tip: duel ? t('本局信息') : t('本局信息（策略 / 禁用盟约 / 干员）') };
   const right = pen
     ? { sprite: 'btn_check_enemy_unfold', grey: true, label: t('返回'), tip: t('返回') }
     : penAvail
@@ -669,7 +677,7 @@ export function PauseButton({ paused, busy = false, onToggle }) {
  */
 export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, onReady, readyBusy, readyCount, playerCount, pen = false, penAvail = false, onPen = () => {},
   config = null, frozenAt = null, pause = null, live = null, spectator = false,
-  spectators = null, myId = null, isHost = false, onRemoveSpectator = null, room = null, held = false, onCombatSpeed = null,
+  spectators = null, myId = null, isHost = false, onRemoveSpectator = null, room = null, held = false,
   modeEntry = null, closure = false }) {
   const phase = pub?.phase;
   const boss = isBossPhase(phase);
@@ -689,14 +697,14 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
   const lowLp = (Number.isFinite(lp) && lp - pending <= 5) || draining;
   const cap = Number(config?.lpCapPerRound) > 0 ? Number(config.lpCapPerRound) : 10;
   const frozenSecs = Number.isFinite(frozenAt) ? remainAt(pub?.deadline, frozenAt) : null;
-  const btn = checkButtons({ pen, penAvail, infoOpen: !!drawer });
+  const btn = checkButtons({ pen, penAvail, infoOpen: !!drawer, duel: isDuelRoom(pub) });
   const fx = useCapsuleFx(phase, pub?.round, held);
   useEffect(() => { preloadCapsuleArt(); }, []);
   const onLeft = () => (pen ? onPen(false) : onDrawer('info'));
   const onRight = () => (pen ? onPen(false) : penAvail ? onPen(true) : null);
   // 规程 closure 皮肤（UI 移植 B 阶段）：主题自己的中段（ui/closureTheme.js），同一份 capsule 数据、LP 塔与 🔍 绑定；
   // `.gtop__left` / `.gtop__right` 保持我方。`closure` 是对局屏传下来的双属性门控；false → 下面的默认中段逐字节不变。
-  const capsuleEl = html`<${PhaseCapsule} pub=${pub} hud=${hud} miss=${!boss && Number.isFinite(live?.left) ? live.left : null} />`;
+  const capsuleEl = html`<${PhaseCapsule} pub=${pub} hud=${hud} closure=${closure} miss=${!boss && Number.isFinite(live?.left) ? live.left : null} />`;
   const lpEl = html`<${LpTower} value=${lp} size="lg" tone=${lowLp ? 'danger' : boss ? 'team' : null} pending=${pending}
     note=${pending > 0 && live?.unite ? t('联防中') : null} tip=${pendingTip(lp, pending, { unite: !!live?.unite, cap, left: live?.left ?? null })} />`;
   return html`<header class=${cx('gtop', pen && 'is-pen', closure && 'gtop--closure')}>
@@ -756,9 +764,6 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
     </div>`}
 
     <div class="gtop__right">
-      ${pub?.isInfinite ? html`
-        <${InfiniteSpeedToggle} speed=${pub.speedPref || 1} onSpeed=${onCombatSpeed} />
-      ` : null}
       <div class=${cx('gtop__clock', fx.kind === 'clash' && 'is-fx-clash')}>
         ${/* 作战开始的四枚箭头只在默认顶栏；closure 的 CRT 自己有 ▶▶ 过场（acClosureTv.js 的 go 态） */ null}
         ${!closure && fx.kind === 'clash' ? html`<${ClockChevrons} key=${`chev${fx.seq}`} />` : null}

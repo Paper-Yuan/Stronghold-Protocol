@@ -25,6 +25,8 @@ import { collectViolations } from '../../server/match/invariants.js';
 import { slotFree } from '../../server/match/bot.js';
 import { pieceBonds } from '../../server/match/bondsMeta.js';
 
+
+
 const MORPH = 'chess_item_6_09_e_a';  // 变形同构体（canGiveBond: true）
 const ZJ_OP = 'chess_zj_39_a';        // 至简的炸惊记录
 const HAMMER = 'chess_item_1_01_e_a'; // giveBondId: victoriaShip
@@ -35,7 +37,7 @@ const OK = (r) => assert.deepEqual(r, { ok: true });
 function plainItems(n) {
   const out = Object.values(DATA.items)
     .filter((it) => it && it.itemType === 'EQUIP' && it.canGiveBond !== true && !it.isGolden
-      && it.mergeable !== true && !String(it.kind || '').startsWith('consume_on_equip'))
+      && !String(it.kind || '').startsWith('consume_on_equip'))
     .map((it) => it.id)
     .sort();
   return out.slice(0, n);
@@ -162,7 +164,7 @@ describe('炸惊模拟 · 变形同构体第三格（槽位与配对解耦）', 
 
     // 官方模式 + 内容集 plus：配对同样只给最左一件，但槽位来自房间规则本身（不是 morphEquipSlot）
     const plain = prep('NORMAL', { rules: { morphPairing: 'plus' } });
-    const pp = wearer(plain.h, plain.ps, ZJ_OP, [HAMMER, INDOM, MORPH]);
+    const pp = wearer(plain.h, plain.ps, 'chess_char_1_01_a', [HAMMER, INDOM, MORPH]);
     assert.equal(slotRule(plain.h.m.gd), 'plus', '官方模式的槽位来自房间规则本身');
     assert.equal(pp.items.length, 3, 'plus 也不占格（这是房间规则原有的语义）');
     assert.equal(plain.h.m.gd.morphEquipSlot, false, '官方模式没有第三格的数据字段');
@@ -172,7 +174,7 @@ describe('炸惊模拟 · 变形同构体第三格（槽位与配对解耦）', 
   test('官方模式仍然只有 2 格：第三件（含变形同构体）替换最左件', () => {
     const [a, b] = plainItems(3);
     const { h, ps } = prep('NORMAL');
-    const p = wearer(h, ps, ZJ_OP, [a, b, MORPH]);
+    const p = wearer(h, ps, 'chess_char_1_01_a', [a, b, MORPH]);
     assert.equal(p.items.length, 2, '官方：变形同构体占一个普通格');
     assert.deepEqual(p.items.map((it) => it.id), [b, MORPH], '最左件 a 被替换，新来的变形同构体占下这一格');
     assert.equal(slotsUsed(h.m.gd, p.items), 2);
@@ -192,7 +194,7 @@ describe('炸惊模拟 · 变形同构体第三格（槽位与配对解耦）', 
     zj.h.m.dispose();
 
     const plain = prep('NORMAL');
-    const pp = wearer(plain.h, plain.ps, ZJ_OP, [a]);
+    const pp = wearer(plain.h, plain.ps, 'chess_char_1_01_a', [a]);
     const pgd = plain.h.m.gd;
     assert.equal(slotFree(plain.h.m, plain.ps, pp, pgd.item(b)), true, '官方：还有一格');
     OK(plain.h.m.handle('p_0', { t: 'g.equip', itemUid: giveItem(plain.h.m, plain.ps, b).uid, targetUid: pp.uid }));

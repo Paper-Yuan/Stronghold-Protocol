@@ -142,8 +142,8 @@
 .lo-select__k { font-size: max(.13rem, 10px); color: var(--text-dim); letter-spacing: .06em; }
 .lo-select select {
   height: 100%; min-width: 1.6rem; padding: 0 .26rem 0 .06rem; border: 0; outline: none; cursor: pointer;
-  font: inherit; font-size: max(.15rem, 11px); color: var(--text-hi);
-  background: transparent url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%234ed8af' d='M7 9l5 6 5-6z'/></svg>") no-repeat right .04rem center / .2rem .2rem;
+  font: inherit; font-size: max(.15rem, 11px); line-height: 1.2; color: var(--text-hi);
+  background: transparent url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%234ed8af' d='M7 9l5 6 5-6z'/></svg>") no-repeat right .04rem center / .18rem .18rem;
   -webkit-appearance: none; appearance: none;
 }
 .lo-select select option { background: var(--bg-2); color: var(--text-hi); }
@@ -621,6 +621,10 @@
   .diy-pick__main { grid-template-columns: minmax(0, 1fr); }
   .diy-pick__main.is-detail .diy-pick__col { display: none; }
   .diy-pick__main.is-detail > .lo-detail-wrap { display: flex; }
+}
+/* 超宽屏（21:9）收口居中，避免干员行横向拉伸过长 */
+@media (min-aspect-ratio: 19/9) and (min-width: 1400px) {
+  .lo-top, .lo-body, .lo-deck { width: min(100%, 17.6rem); margin-inline: auto; }
 }
 /* narrow phones: the row's bonds give their line to the name, the columns keep their place */
 @media (max-width: 700px) {

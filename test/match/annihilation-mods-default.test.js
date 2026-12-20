@@ -1,15 +1,16 @@
+import { composeRoomData } from '../../server/modes/index.js';
 // test/match/annihilation-mods-default.test.js — 湮灭专属 mod：两条新盟约**默认开启**，且开关**实时**决定「干员调配」里
 // 看得到哪些干员与装备（业主 2026-10-29 · 引擎侧；docs/ANNIHILATION-MODS.md §2.2 第 7 / 8 行）。
 //
 // 口径：
 //   A. `rhodesShip` / `kazdelShip` 缺省开（gamedata.js 的 `ANN_MOD_DEFAULT_ON`）：房间没写过就用 true，写了 true / false 都
 //      按写的算 —— 所以「显式 false 仍可关」；官方四档与炸惊在任何开关组合下逐字节不变（它们连 `annOnly` 盟约都看不到）。
-//   B. 开关派生三张表，全部**由数据反推**，本文件不写死一个干员 / 装备 id：
-//        visibleChess     官方可见棋 − 只由已关闭 mod 带进来的棋（`chess[id].annBonds` 指向 `annOnly` 盟约的边）
+//   B. 开关派生三张表，名册按数据反推：
+//        visibleChess     官方可见棋 + 至少一条来源仍启用的专属干员
 //        shopItemsByTier  去掉 `giveBondId` / `requiresBondId` 指向已关闭 mod 盟约的装备
 //        bondIds / bond() 关掉的那条 `annOnly` 盟约整个摘掉（⇒「全关 = 官方行为」）
 //      房间改开关 → `room.setAnnMods` 重广播 `room.state` → 下一局 Match 用 room.annMods 造 GameData。
-//      客户端要读的是 `room.state.annMods`（只含开着的键）+ 缺省表 `ANN_MOD_DEFAULT_ON`。
+//      客户端要读的是 `room.state.annMods`（包含显式 true 和 false）+ 缺省表 `ANN_MOD_DEFAULT_ON`。
 //   缓存：三张表都在 GameData 构造期按**该实例**的 annMods 算，没有跨实例缓存（Match 每局新建 GameData，Match.js:359）；
 //   最后一组用例交替构造开关不同的实例，钉住「不串味」。
 import { describe, test } from 'node:test';
@@ -28,7 +29,7 @@ import { ANNIHILATION_DIFFICULTY } from '../../shared/annihilation-constants.js'
 import { RULE_SWITCHES } from '../../shared/plugins/rules.js';
 
 const QUIET = { info() {}, warn() {}, debug() {}, error() {} };
-const DATA = getData({ log: QUIET });
+const DATA = composeRoomData({ difficulty: 'ANNIHILATION' }, getData({ log: QUIET }));
 const CHESS = DATA.chess;
 const BONDS = DATA.bonds;
 
@@ -42,7 +43,8 @@ const NON_ANNIHILATION_MODES = Object.freeze([
   'mode_single_zhajing', 'mode_multi_zhajing',
 ]);
 
-const gdOf = (annMods, modeId = ANN) => new GameData(DATA, modeId, annMods === undefined ? {} : { annMods });
+const gdOf = (annMods, modeId = ANN) => new GameData(modeId.endsWith('_zhajing')
+  ? composeRoomData({ difficulty: 'ZHAJING' }, getData()) : DATA, modeId, annMods === undefined ? {} : { annMods });
 /** 官方名册（官方四档的 visibleChess）：112 条。 */
 const OFFICIAL_ROSTER = gdOf(undefined, 'mode_single_normal').visibleChess;
 /** 数据里属于内容 mod 的两条 `annOnly` 盟约（不写死：从 data/bonds.json 反推） */
@@ -54,15 +56,12 @@ const ANN_BROUGHT = Object.keys(CHESS).filter((id) => {
 }).sort();
 /** 某条棋「由 mod 带进来」的边（只算指向 annOnly 盟约的那几条） */
 const modEdgesOf = (id) => (Array.isArray(CHESS[id]?.annBonds) ? CHESS[id].annBonds.filter((b) => MOD_BONDS.includes(b)) : []);
-/** 关掉 `off` 这些 mod 之后应当仍在名册里的棋：官方棋去掉只由关闭的 mod 带进来的，加上 mod 自带、还有一条边开着的干员位。 */
+/** 关掉 `off` 这些 mod 之后应当仍在名册里的棋：官方棋全部保留，加上 mod 自带、还有一条边开着的干员位。 */
 const expectedRoster = (off = []) => [
-  ...OFFICIAL_ROSTER.filter((id) => {
-    const edges = modEdgesOf(id);
-    return edges.length === 0 || edges.some((b) => !off.includes(b));
-  }),
+  ...OFFICIAL_ROSTER,
   ...ANN_BROUGHT.filter((id) => modEdgesOf(id).some((b) => !off.includes(b))),
 ].sort();
-const droppedBy = (off = []) => OFFICIAL_ROSTER.filter((id) => !expectedRoster(off).includes(id));
+
 const annDroppedBy = (off = []) => ANN_BROUGHT.filter((id) => !expectedRoster(off).includes(id));
 
 describe('湮灭 mod · 默认开启（A）', () => {
@@ -128,8 +127,8 @@ describe('湮灭 mod · 开关派生名册与装备池（B）', () => {
 
     for (const off of [['rhodesShip'], ['kazdelShip'], ['rhodesShip', 'kazdelShip']]) {
       const gd = gdOf(Object.fromEntries(off.map((b) => [b, false])));
-      assert.deepEqual(gd.visibleChess, expectedRoster(off), `关 ${off.join('+')}：名册 = 官方 − 只由它带进来的棋 + 还有边的 mod 干员`);
-      assert.ok(droppedBy(off).every((id) => !gd.visibleChess.includes(id)), `关 ${off.join('+')}：带进来的棋真的没了`);
+      assert.deepEqual(gd.visibleChess, expectedRoster(off), `关 ${off.join('+')}：名册 = 官方 + 还有边的 mod 干员`);
+      assert.ok(OFFICIAL_ROSTER.every((id) => gd.visibleChess.includes(id)));
       assert.ok(annDroppedBy(off).every((id) => !gd.visibleChess.includes(id)), `关 ${off.join('+')}：mod 自带的干员也真的没了`);
     }
     // 只挂 rhodesShip 的棋关 kazdelShip 时不动，反之亦然（two-way 的两条棋也在数据里）
@@ -146,7 +145,7 @@ describe('湮灭 mod · 开关派生名册与装备池（B）', () => {
     const allOff = Object.fromEntries(MOD_BONDS.map((b) => [b, false]));
     assert.deepEqual(gdOf(allOff).visibleChess, expectedRoster(MOD_BONDS), '全关：所有带进来的棋都没了');
     assert.equal(gdOf(allOff).visibleChess.filter((id) => CHESS[id].annihilation === true).length, 0, '全关：mod 自带的 13 个干员位下线');
-    assert.ok(droppedBy(MOD_BONDS).length > 0, '数据里确实有只由 mod 带进来的官方棋');
+    assert.deepEqual(gdOf(allOff).visibleChess, OFFICIAL_ROSTER);
     assert.equal(annDroppedBy(MOD_BONDS).length, 13, '全关：13 个 mod 干员位全部下线');
     assert.deepEqual(gdOf(allOff, ANN_COOP).visibleChess, gdOf(allOff).visibleChess);
   });
@@ -252,8 +251,8 @@ describe('湮灭 mod · 官方四档与炸惊逐字节不变', () => {
 
   test('炸惊的专属记录一条都没漏进来（开关全开时也一样）', () => {
     const gd = gdOf(COMBOS[COMBOS.length - 1], 'mode_single_zhajing');
-    assert.equal(gd.visibleChess.filter((id) => CHESS[id]?.zhajing === true).length, gd.visibleChess.length, '炸惊池只含 zj 记录');
-    assert.ok(!gd.visibleChess.some((id) => CHESS[id]?.zhajing !== true), '一条官方棋都没混进来');
+    assert.equal(gd.visibleChess.filter((id) => gd.raw.chess[id]?.zhajing === true).length, gd.visibleChess.length, '炸惊池只含 zj 记录');
+    assert.ok(!gd.visibleChess.some((id) => gd.raw.chess[id]?.zhajing !== true), '一条官方棋都没混进来');
   });
 });
 
@@ -267,6 +266,42 @@ describe('湮灭 mod · 房间改开关 → 下一局引擎看到新集合', () 
       clientCombat: false, verify: 'off',
     });
   }
+
+  test('湮灭装备按层数补发，onGain 重入与回落再叠均不重复', (t) => {
+    const m = annMatch();
+    t.after(() => m.dispose());
+    m.start();
+    const ps = m.players.get('p0');
+    const got = [];
+    const acquire = ps.acquireItem.bind(ps);
+    ps.acquireItem = (id, opts) => {
+      got.push(id);
+      const item = acquire(id, opts);
+      assert.ok(item, id);
+      return item;
+    };
+    const ids = ['01', '02', '03', '04'].map((n) => 'chess_item_c_' + n + '_e_a');
+    const [horn, root, ring, arc] = ids;
+    for (const bond of ['rhodesShip', 'kazdelShip']) {
+      ps.board.clear();
+      BONDS[bond].members.slice(0, 3).forEach((id, i) => ps.board.set('2,' + i, ps.newPiece('chess', id)));
+      ps.recompute();
+      assert.ok(ps.bonds[bond]?.active, bond);
+      ps.addLayers(bond, 99);
+      assert.deepEqual(got, []);
+      ps.addLayers(bond, 1);
+      assert.deepEqual(got, [bond === 'rhodesShip' ? ring : horn]);
+      ps.addLayers(bond, 300);
+      ps.layers[bond] = 100;
+      ps.addLayers(bond, 300);
+      if (bond === 'rhodesShip') assert.deepEqual(got, [ring, arc, ring, arc]);
+      else assert.deepEqual(got.sort(), [horn, horn, horn, horn, root, root].sort());
+      for (const id of new Set(got)) {
+        assert.ok(ps._itemLocations(m.gd.item(id).goldenId).length > 0, id + ' 应自动合成金形');
+      }
+      got.length = 0;
+    }
+  });
 
   test('Match 把房间的 annMods 带到 GameData：缺省全开，显式 false 的名册立刻少掉那几条', () => {
     const dflt = annMatch(undefined);

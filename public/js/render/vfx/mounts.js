@@ -100,158 +100,164 @@ export function mountKind(type) {
   }
 }
 
-const fixes = new WeakMap();
-const _fixed = [0, 0, 0];
-/** The loaded index.json's version (FxLibrary.index sets it): version 2 placed every skin's points over the feet. */
-let indexVersion = 1;
+export function createMounts() {
+  const fixes = new WeakMap();
+  const _fixed = [0, 0, 0];
+  /** The loaded index.json's version (FxLibrary.index sets it): version 2 placed every skin's points over the feet. */
+  let indexVersion = 1;
 
-/** The version of the index.json in use (render/vfx/library.js index): from 2 on skinShift has nothing to move. */
-export function setIndexVersion(v) { indexVersion = Number.isInteger(v) && v > 0 ? v : 1; }
+  /** The version of the index.json in use (render/vfx/library.js index): from 2 on skinShift has nothing to move. */
+  function setIndexVersion(v) { indexVersion = Number.isInteger(v) && v > 0 ? v : 1; }
 
-/**
- * A skin whose points sit whole tiles away from the unit's feet (84 of the full set's 709 hit points — 72 enemies,
- * 10 tokens, 2 operators — are shifted by one constant x / y per skin: the prefab's Spine / FaceSwitcher placement,
- * which the client resets at run time, is part of the extracted composition) is moved back: its HitPoint over the feet
- * at the height it has (y = −0.9 z, the slope of the well-placed skins' hit points), every point by the same shift.
- * [ASSUMED] the shift. Index version 2 drops that placement (DESIGN §33.12 Skin, changelog (9)): nothing to move then.
- */
-export function skinShift(skin) {
-  if (!skin || !skin.points || indexVersion >= 2) return null;
-  let f = fixes.get(skin);
-  if (f !== undefined) return f;
-  f = null;
-  let ref = null;
-  for (const nm of ['HitPoint', 'Hit', 'HeadPoint', ...Object.keys(skin.points)]) {
-    const p = skin.points[nm];
-    const v = p && (p.front || p.all || p.back);
-    if (v && Array.isArray(v.pos)) { ref = { nm, pos: v.pos }; break; }
+  /**
+   * A skin whose points sit whole tiles away from the unit's feet (84 of the full set's 709 hit points — 72 enemies,
+   * 10 tokens, 2 operators — are shifted by one constant x / y per skin: the prefab's Spine / FaceSwitcher placement,
+   * which the client resets at run time, is part of the extracted composition) is moved back: its HitPoint over the feet
+   * at the height it has (y = −0.9 z, the slope of the well-placed skins' hit points), every point by the same shift.
+   * [ASSUMED] the shift. Index version 2 drops that placement (DESIGN §33.12 Skin, changelog (9)): nothing to move then.
+   */
+  function skinShift(skin) {
+    if (!skin || !skin.points || indexVersion >= 2) return null;
+    let f = fixes.get(skin);
+    if (f !== undefined) return f;
+    f = null;
+    let ref = null;
+    for (const nm of ['HitPoint', 'Hit', 'HeadPoint', ...Object.keys(skin.points)]) {
+      const p = skin.points[nm];
+      const v = p && (p.front || p.all || p.back);
+      if (v && Array.isArray(v.pos)) { ref = { nm, pos: v.pos }; break; }
+    }
+    if (ref) {
+      const [x, y, z] = ref.pos;
+      const head = ref.nm.startsWith('Head');
+      const yWant = -z * (head ? 1.3 : 0.9);
+      if (Math.abs(x) > 0.9 || y > 1.6 || y < -0.6) f = [-x, yWant - y, 0];
+    }
+    fixes.set(skin, f);
+    return f;
   }
-  if (ref) {
-    const [x, y, z] = ref.pos;
-    const head = ref.nm.startsWith('Head');
-    const yWant = -z * (head ? 1.3 : 0.9);
-    if (Math.abs(x) > 0.9 || y > 1.6 || y < -0.6) f = [-x, yWant - y, 0];
+
+  /**
+   * The skin point of a kind for a facing: `{ pos, bones, rot, followRot }` — `pos` its offset (Unity, unit root frame;
+   * skinShift applied), `bones` the BoneFollower bone names to look for in the model drawn (the facing's first, then the
+   * other skeleton's: a unit facing up without a Back model draws the Front one) or null for a point no bone moves, `rot`
+   * the point's local rotation (index.json's `rot`, quaternion [x, y, z, w]; null in an index extracted without it),
+   * `followRot` whether the bone's angle turns it (a BoneFollower's followBoneRotation: index.json's `followRot`, true
+   * when the index does not say) — or null when the skin lacks it.
+   */
+  function skinPoint(skin, kind, back) {
+    const pts = skin && skin.points;
+    if (!pts || !kind) return null;
+    const names = kind[0] === 's' ? special(kind.slice(1)) : POINT_NAMES[kind] || [];
+    for (const nm of names) {
+      const p = pts[nm];
+      if (!p) continue;
+      const f = (back ? p.back : p.front) || p.all || p.front || p.back;
+      if (!f || !Array.isArray(f.pos)) continue;
+      const other = f === p.front ? p.back : p.front;
+      const bones = f.bone ? (other && other.bone && other.bone !== f.bone ? [f.bone, other.bone] : [f.bone]) : null;
+      const rot = Array.isArray(f.rot) && f.rot.length === 4 && f.rot.every(Number.isFinite) ? f.rot : null;
+      const followRot = !!bones && f.followRot !== false;
+      const sh = skinShift(skin);
+      if (!sh) return { pos: f.pos, bones, rot, followRot };
+      return { pos: [f.pos[0] + sh[0], f.pos[1] + sh[1], f.pos[2] + sh[2]], bones, rot, followRot };
+    }
+    return null;
   }
-  fixes.set(skin, f);
-  return f;
-}
 
-/**
- * The skin point of a kind for a facing: `{ pos, bones, rot, followRot }` — `pos` its offset (Unity, unit root frame;
- * skinShift applied), `bones` the BoneFollower bone names to look for in the model drawn (the facing's first, then the
- * other skeleton's: a unit facing up without a Back model draws the Front one) or null for a point no bone moves, `rot`
- * the point's local rotation (index.json's `rot`, quaternion [x, y, z, w]; null in an index extracted without it),
- * `followRot` whether the bone's angle turns it (a BoneFollower's followBoneRotation: index.json's `followRot`, true
- * when the index does not say) — or null when the skin lacks it.
- */
-export function skinPoint(skin, kind, back) {
-  const pts = skin && skin.points;
-  if (!pts || !kind) return null;
-  const names = kind[0] === 's' ? special(kind.slice(1)) : POINT_NAMES[kind] || [];
-  for (const nm of names) {
-    const p = pts[nm];
-    if (!p) continue;
-    const f = (back ? p.back : p.front) || p.all || p.front || p.back;
-    if (!f || !Array.isArray(f.pos)) continue;
-    const other = f === p.front ? p.back : p.front;
-    const bones = f.bone ? (other && other.bone && other.bone !== f.bone ? [f.bone, other.bone] : [f.bone]) : null;
-    const rot = Array.isArray(f.rot) && f.rot.length === 4 && f.rot.every(Number.isFinite) ? f.rot : null;
-    const followRot = !!bones && f.followRot !== false;
-    const sh = skinShift(skin);
-    if (!sh) return { pos: f.pos, bones, rot, followRot };
-    return { pos: [f.pos[0] + sh[0], f.pos[1] + sh[1], f.pos[2] + sh[2]], bones, rot, followRot };
+  /** A skin point's offset (Unity, unit root frame) by kind and facing; null when the skin lacks it. */
+  function pointOffset(skin, kind, back) {
+    const p = skinPoint(skin, kind, back);
+    if (!p) return null;
+    _fixed[0] = p.pos[0]; _fixed[1] = p.pos[1]; _fixed[2] = p.pos[2];
+    return _fixed;
   }
-  return null;
-}
 
-/** A skin point's offset (Unity, unit root frame) by kind and facing; null when the skin lacks it. */
-export function pointOffset(skin, kind, back) {
-  const p = skinPoint(skin, kind, back);
-  if (!p) return null;
-  _fixed[0] = p.pos[0]; _fixed[1] = p.pos[1]; _fixed[2] = p.pos[2];
-  return _fixed;
-}
+  const _bo = { x: 0, up: 0, angle: 0, flip: 1 };
 
-const _bo = { x: 0, up: 0, angle: 0, flip: 1 };
-
-/**
- * The live bone of a bone-followed point on the unit's model (`unit.view.boneOffset`, render/units.js: the bone as the
- * model is drawn now — `unit.strike`: as its attack clip poses it at the strike frame —, its offset from the feet in
- * tiles — `x` along the screen's right with the facing applied, `up` along the model — its angle in the skeleton and
- * the drawn facing), or null (no model drawn, no such bone).
- */
-function liveBone(p, unit) {
-  const v = p && p.bones ? unit.view : null;
-  if (!v || typeof v.boneOffset !== 'function') return null;
-  const o = v.boneOffset(p.bones, _bo, !!unit.strike);
-  return o && Number.isFinite(o.x) && Number.isFinite(o.up) ? o : null;
-}
-
-/**
- * The Unity battle-frame position of a point of a unit: its feet (board x, y, z → (x − 10, y − 9, −z)) plus the
- * skin offset (x mirrored when the unit faces left; `scale` multiplies the offset) — for a bone-followed point the
- * bone where the model draws it now: `up` along the plane the camera sees face-on (`unit.tilt`, else SKELETON_TILT).
- */
-export function unitPoint(skin, kind, unit, out = [0, 0, 0]) {
-  const k = Number.isFinite(unit.scale) ? unit.scale : 1;
-  out[0] = unit.x - 10; out[1] = unit.y - 9; out[2] = -(unit.z || 0);
-  const p = kind ? skinPoint(skin, kind, !!unit.back) : null;
-  const b = p ? liveBone(p, unit) : null;
-  if (b) {
-    const t = (Number.isFinite(unit.tilt) ? unit.tilt : SKELETON_TILT) * DEG;
-    out[0] += b.x; out[1] += b.up * Math.cos(t); out[2] -= b.up * Math.sin(t);
-  } else if (p) {
-    const o = p.pos;
-    out[0] += (unit.left ? -o[0] : o[0]) * k;
-    out[1] += o[1] * k;
-    out[2] += o[2] * k;
-  } else if (kind) {
-    // no such point: a plausible fallback over the feet (hit ≈ a third of a tile up, muzzle a little higher, head ×2)
-    const h = kind === 'head' ? 0.75 : kind === 'muzzle' ? 0.4 : 0.3;
-    out[1] += h * 0.866 * k; out[2] -= h * 0.5 * k;
+  /**
+   * The live bone of a bone-followed point on the unit's model (`unit.view.boneOffset`, render/units.js: the bone as the
+   * model is drawn now — `unit.strike`: as its attack clip poses it at the strike frame —, its offset from the feet in
+   * tiles — `x` along the screen's right with the facing applied, `up` along the model — its angle in the skeleton and
+   * the drawn facing), or null (no model drawn, no such bone).
+   */
+  function liveBone(p, unit) {
+    const v = p && p.bones ? unit.view : null;
+    if (!v || typeof v.boneOffset !== 'function') return null;
+    const o = v.boneOffset(p.bones, _bo, !!unit.strike);
+    return o && Number.isFinite(o.x) && Number.isFinite(o.up) ? o : null;
   }
-  return out;
-}
 
-export function spawnPoint(skin, spawn, unit, out) { return unitPoint(skin, spawnKind(spawn), unit, out); }
-
-export function mountPoint(skin, type, unit, out) { return unitPoint(skin, mountKind(type), unit, out); }
-
-/**
- * The world rotation of a unit's mount point (Unity quaternion [x, y, z, w]) — what the client's effects take from it
- * (FollowMountPoint without `_keepOriginRotation`, a MUZZLE_POINT or Special-point spawn): the unit's Graphic tilt
- * (the skin's `graphic.rot`, −30° about X), the FaceSwitcher's turn for a unit drawn facing left (180° about the
- * skeleton plane's up axis: the client turns that node to face left) and the point's local rotation in its skeleton
- * node. A BoneFollower with followBoneRotation sets that to the bone's angle in the skeleton plane (Spine's world
- * rotation, counter-clockwise; 0 without the drawn bone); a point whose BoneFollower does not follow the bone's
- * rotation (`followRot: false` — 洛洛's SpecialPoint1, 令's SpecialPoint2: 30° about X, cancelling the Graphic's tilt)
- * and a point no bone moves keep their own (`rot`). An index extracted without them (no `rot` / `followRot`): the
- * bone's angle for every bone-followed point, the identity for the others (the ones read then, HitPoint / HeadPoint,
- * are the identity). Null without a kind (GROUND, UI: the unit's own, unturned rotation). 'foot' (a FollowMountPoint on
- * FOOT: CharacterAnimator.get_footTransform, the face's skeleton root under the FaceSwitcher) is no skin point: the
- * Graphic tilt and the facing turn alone.
- */
-export function mountRotation(skin, kind, unit, out = [0, 0, 0, 1]) {
-  if (!kind) return null;
-  const g = skin && skin.graphic && Array.isArray(skin.graphic.rot) && skin.graphic.rot.length === 4 ? skin.graphic.rot : GRAPHIC_ROT;
-  const p = skinPoint(skin, kind, !!unit.back);
-  const b = p ? liveBone(p, unit) : null;
-  const left = b ? b.flip < 0 : !!unit.left;
-  // the point's local rotation l: Rz(the bone's angle) = (0, 0, sin, cos) when the bone turns it, else its own
-  let lx = 0, ly = 0, lz = 0, lw = 1;
-  if (p && p.followRot) {
-    const ang = b && Number.isFinite(b.angle) ? b.angle * DEG : 0;
-    lz = Math.sin(ang / 2); lw = Math.cos(ang / 2);
-  } else if (p && p.rot) {
-    const r = p.rot;
-    lx = r[0]; ly = r[1]; lz = r[2]; lw = r[3];
+  /**
+   * The Unity battle-frame position of a point of a unit: its feet (board x, y, z → (x − 10, y − 9, −z)) plus the
+   * skin offset (x mirrored when the unit faces left; `scale` multiplies the offset) — for a bone-followed point the
+   * bone where the model draws it now: `up` along the plane the camera sees face-on (`unit.tilt`, else SKELETON_TILT).
+   */
+  function unitPoint(skin, kind, unit, out = [0, 0, 0]) {
+    const k = Number.isFinite(unit.scale) ? unit.scale : 1;
+    out[0] = unit.x - 10; out[1] = unit.y - 9; out[2] = -(unit.z || 0);
+    const p = kind ? skinPoint(skin, kind, !!unit.back) : null;
+    const b = p ? liveBone(p, unit) : null;
+    if (b) {
+      const t = (Number.isFinite(unit.tilt) ? unit.tilt : SKELETON_TILT) * DEG;
+      out[0] += b.x; out[1] += b.up * Math.cos(t); out[2] -= b.up * Math.sin(t);
+    } else if (p) {
+      const o = p.pos;
+      out[0] += (unit.left ? -o[0] : o[0]) * k;
+      out[1] += o[1] * k;
+      out[2] += o[2] * k;
+    } else if (kind) {
+      // no such point: a plausible fallback over the feet (hit ≈ a third of a tile up, muzzle a little higher, head ×2)
+      const h = kind === 'head' ? 0.75 : kind === 'muzzle' ? 0.4 : 0.3;
+      out[1] += h * 0.866 * k; out[2] -= h * 0.5 * k;
+    }
+    return out;
   }
-  // g · Ry(left ? 180° : 0) · l, with Ry(180°) · l = (0, 1, 0, 0) · (lx, ly, lz, lw) = (lz, lw, −lx, −ly)
-  const fx = left ? lz : lx, fy = left ? lw : ly, fz = left ? -lx : lz, fw = left ? -ly : lw;
-  const ax = g[0], ay = g[1], az = g[2], aw = g[3];
-  out[0] = aw * fx + ax * fw + ay * fz - az * fy;
-  out[1] = aw * fy - ax * fz + ay * fw + az * fx;
-  out[2] = aw * fz + ax * fy - ay * fx + az * fw;
-  out[3] = aw * fw - ax * fx - ay * fy - az * fz;
-  return out;
+
+  function spawnPoint(skin, spawn, unit, out) { return unitPoint(skin, spawnKind(spawn), unit, out); }
+
+  function mountPoint(skin, type, unit, out) { return unitPoint(skin, mountKind(type), unit, out); }
+
+  /**
+   * The world rotation of a unit's mount point (Unity quaternion [x, y, z, w]) — what the client's effects take from it
+   * (FollowMountPoint without `_keepOriginRotation`, a MUZZLE_POINT or Special-point spawn): the unit's Graphic tilt
+   * (the skin's `graphic.rot`, −30° about X), the FaceSwitcher's turn for a unit drawn facing left (180° about the
+   * skeleton plane's up axis: the client turns that node to face left) and the point's local rotation in its skeleton
+   * node. A BoneFollower with followBoneRotation sets that to the bone's angle in the skeleton plane (Spine's world
+   * rotation, counter-clockwise; 0 without the drawn bone); a point whose BoneFollower does not follow the bone's
+   * rotation (`followRot: false` — 洛洛's SpecialPoint1, 令's SpecialPoint2: 30° about X, cancelling the Graphic's tilt)
+   * and a point no bone moves keep their own (`rot`). An index extracted without them (no `rot` / `followRot`): the
+   * bone's angle for every bone-followed point, the identity for the others (the ones read then, HitPoint / HeadPoint,
+   * are the identity). Null without a kind (GROUND, UI: the unit's own, unturned rotation). 'foot' (a FollowMountPoint on
+   * FOOT: CharacterAnimator.get_footTransform, the face's skeleton root under the FaceSwitcher) is no skin point: the
+   * Graphic tilt and the facing turn alone.
+   */
+  function mountRotation(skin, kind, unit, out = [0, 0, 0, 1]) {
+    if (!kind) return null;
+    const g = skin && skin.graphic && Array.isArray(skin.graphic.rot) && skin.graphic.rot.length === 4 ? skin.graphic.rot : GRAPHIC_ROT;
+    const p = skinPoint(skin, kind, !!unit.back);
+    const b = p ? liveBone(p, unit) : null;
+    const left = b ? b.flip < 0 : !!unit.left;
+    // the point's local rotation l: Rz(the bone's angle) = (0, 0, sin, cos) when the bone turns it, else its own
+    let lx = 0, ly = 0, lz = 0, lw = 1;
+    if (p && p.followRot) {
+      const ang = b && Number.isFinite(b.angle) ? b.angle * DEG : 0;
+      lz = Math.sin(ang / 2); lw = Math.cos(ang / 2);
+    } else if (p && p.rot) {
+      const r = p.rot;
+      lx = r[0]; ly = r[1]; lz = r[2]; lw = r[3];
+    }
+    // g · Ry(left ? 180° : 0) · l, with Ry(180°) · l = (0, 1, 0, 0) · (lx, ly, lz, lw) = (lz, lw, −lx, −ly)
+    const fx = left ? lz : lx, fy = left ? lw : ly, fz = left ? -lx : lz, fw = left ? -ly : lw;
+    const ax = g[0], ay = g[1], az = g[2], aw = g[3];
+    out[0] = aw * fx + ax * fw + ay * fz - az * fy;
+    out[1] = aw * fy - ax * fz + ay * fw + az * fx;
+    out[2] = aw * fz + ax * fy - ay * fx + az * fw;
+    out[3] = aw * fw - ax * fx - ay * fy - az * fz;
+    return out;
+  }
+
+  return { setIndexVersion, skinShift, skinPoint, pointOffset, unitPoint, spawnPoint, mountPoint, mountRotation };
 }
+
+export const { setIndexVersion, skinShift, skinPoint, pointOffset, unitPoint, spawnPoint, mountPoint, mountRotation } = createMounts();

@@ -12,16 +12,14 @@
 //   * 炸惊外不可见: no official difficulty's `visibleChess` ever lists a `chess_zj_*` record, while the ZHAJING roster does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec, hashOf, checkInvariants } from '../helpers/battleHarness.js';
 import { ZHAJING_KIT_FILES, ZHAJING_KITS, KITS, KITTED_CHARS, OPERATOR_KITS } from '../../server/sim/content/kits/index.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { getData } from '../../server/data.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const CHESS = JSON.parse(readFileSync(join(ROOT, 'data/chess.json'), 'utf8'));
+import { zhajingData } from '../match/harness.js';
+const tables = zhajingData();
+const CHESS = tables.chess;
 
 /** The 炸惊 chess ids this file covers (each one is a `ZHAJING_KIT_FILES` entry). */
 const ZJ_IDS = ['chess_zj_amoris_a', 'chess_zj_dolris_a', 'chess_zj_mortis_a', 'chess_zj_oblvns_a', 'chess_zj_tmoris_a',
@@ -33,7 +31,7 @@ const bag = (hp = 1e6) => enemyRec({ key: BAG, hp, def: 0, res: 0, atk: 0, speed
 
 /** Field 炸惊 chess on the flat stage (rows 9–12) with zero-DEF bags. */
 function field(units, { enemies = [], seed = 7 } = {}) {
-  return makeBattle({ units, defs: { enemies: { [BAG]: bag() } }, enemies, seed });
+  return makeBattle({ modeId: 'mode_single_zhajing', units, defs: { enemies: { [BAG]: bag() } }, enemies, seed });
 }
 
 /** The unit of a 炸惊 chess id, asserting it runs the hand-authored ZHAJING kit. */
@@ -314,10 +312,12 @@ test('zj makoto 不羁之力: the <替身> carries the mask — ATK ×1.8, max H
 // engine-core's file); these assertions pin the numbers they must produce, so a regression shows up here.
 // ---------------------------------------------------------------------------------------------------------------
 /** A player whose two 盟约 are active, so a garrison trait's gains can be read off `bonds[id].layers`. */
+import { DataSource } from '../../server/sim/simdata.js';
 const BONDS = () => ({ seesShip: { count: 5, active: true, tier: 1, layers: 0 }, swiftShip: { count: 3, active: true, tier: 1, layers: 0 } });
 
 test('zj yukari garrison_zj_60_4_c: a 浮空 gives every active bond +1, seesShip +2 more, once per enemy', () => {
   const h = makeBattle({
+    modeId: 'mode_single_zhajing',
     units: [{ chessId: 'chess_zj_60_4_a', row: 10, col: 5, skillIndex: 0 }],
     defs: { enemies: { [BAG]: bag() } },
     enemies: [{ key: BAG, time: 0, pos: [10, 7] }],
@@ -344,6 +344,7 @@ test('zj yukari garrison_zj_60_4_c: a 浮空 gives every active bond +1, seesShi
 
 test('zj aigis garrison_zj_60_3_c: entering any abnormal state gives every active bond +10 (new entries only)', () => {
   const h = makeBattle({
+    modeId: 'mode_single_zhajing',
     units: [{ chessId: 'chess_zj_60_3_a', row: 10, col: 5 }],
     defs: { enemies: { [BAG]: bag() } },
     enemies: [{ key: BAG, time: 0 }],
@@ -406,7 +407,7 @@ test('炸惊外不可见: no official difficulty lists a chess_zj_* record, the 
       assert.ok(!new GameData(getData(), modeId).visibleChess.includes(id), `${modeId}: lists ${id}`);
     }
   }
-  const zj = new GameData(getData(), 'mode_single_zhajing');
+  const zj = new GameData(tables, 'mode_single_zhajing');
   assert.equal(zj.zhajing, true, 'the ZHAJING mode flag');
   for (const id of ZJ_IDS) assert.ok(zj.visibleChess.includes(id), `${id}: missing from the ZHAJING roster`);
   // and the other direction: the official roster never bleeds into the 炸惊 pool

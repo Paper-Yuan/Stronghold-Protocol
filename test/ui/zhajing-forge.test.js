@@ -15,13 +15,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 globalThis.fetch = async (url) => {
-  const name = String(url).split('/').pop();
+  const name = String(url).replace('/data/', '');
   try { const body = readFileSync(path.join(ROOT, 'data', name), 'utf8'); return { ok: true, status: 200, json: async () => JSON.parse(body) }; } catch { return { ok: false, status: 404, json: async () => ({}) }; }
 };
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
 const { data, getChess } = await import('../../public/js/data.js');
+await data.showZhajing('room', true);
 await data.load('chess');
 await data.load('config');
 await data.load('zjDefaultLoadout');
@@ -35,7 +36,7 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const GAME_SRC = read('public/js/screens/game.js');
 const ACTIONS_SRC = read('public/js/ui/gameActions.js');
 const FORGE_CSS = read('public/css/screens/forge.css');
-const DATA = JSON.parse(readFileSync(path.join(ROOT, 'data/zjDefaultLoadout.json'), 'utf8'));
+const DATA = JSON.parse(readFileSync(path.join(ROOT, 'data/modes/zhajing/zjDefaultLoadout.json'), 'utf8'));
 
 // ---- vnode helpers ----------------------------------------------------------------------------------
 const PLAIN = ['ForgeButtonView', 'ForgePanelView', 'ForgeCardsView', 'ForgedChipView', 'ForgedPanelView', 'KillCounter'];
@@ -238,7 +239,7 @@ test('预填: 本机有存档时以玩家为准；预填只喂炸惊档（普通
   assert.doesNotMatch(body, /byChar|LOADOUT_PREF|setEntries/, 'the official loadout never runs through it');
   // data 层认得这个文件（不存在 = null，不画假数据）
   const dataSrc = read('public/js/data.js');
-  assert.match(dataSrc, /zjDefaultLoadout: 'zjDefaultLoadout\.json',/);
+  assert.match(dataSrc, /zjDefaultLoadout: 'modes\/zhajing\/zjDefaultLoadout\.json',/);
 });
 
 // =====================================================================================================

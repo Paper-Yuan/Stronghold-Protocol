@@ -688,17 +688,17 @@ function LoadoutScreen({ st }) {
   // 这一档能看见的盟约（官方档没有 zjOnly / annOnly；炸惊档带 5 条 zjOnly，湮灭档带 2 条 annOnly）。
   // 湮灭那两条只把成员写在 `bonds[].members` 上（棋子上没有），下面一律用 bondIdsOf 补出来。
   const tierMode = setTier === 'zhajing' || setTier === 'annihilation' ? setTier : null;
-  const tierBonds = useMemo(() => officialBonds(data.list('bonds'), tierMode),
-    [tierMode, ready, data.locale(), data.contentId()]);
   // 房间的内容开关（湮灭档：`room.state.annMods`，只含显式键 —— 缺省由 shared 的 ANN_MOD_DEFAULT_ON 算）。
   // 房间改开关 → room.state 重广播 → 这里重算名册，与服务端 annihilationRoster / room.loadout 校验同一条口径。
   const roomAnnMods = useStore((s) => s.room?.annMods ?? null, Object.is);
+  const tierBonds = useMemo(() => officialBonds(data.list('bonds'), tierMode, roomAnnMods),
+    [tierMode, roomAnnMods, data.get('bonds'), ready, data.locale(), data.contentId()]);
   const roster = useMemo(() => (setTier === 'zhajing'
     ? zhajingRosterOf(data.list('chess'))
     : setTier === 'annihilation'
       ? annihilationRosterOf(data.list('chess'), roomAnnMods)
       : rosterOf(data.list('chess'))),
-  [setTier, roomAnnMods, ready, data.locale(), data.contentId()]); // names follow a language switch; the list follows the room's content and a version switch (§35.36, §35.23)
+  [setTier, roomAnnMods, data.get('chess'), ready, data.locale(), data.contentId()]); // names follow a language switch; the list follows the room's content and a version switch (§35.36, §35.23)
   const bonds = useMemo(() => {
     // 一条盟约「用得上」= 名册里有人属于它（棋子的 bonds，或盟约自己的 members —— 罗德岛 / 卡兹戴尔走后者）
     const used = new Set(roster.flatMap((c) => bondIdsOf(c, tierBonds)));

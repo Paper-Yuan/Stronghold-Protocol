@@ -71,7 +71,7 @@ export class FxProjectiles {
     pr.x0 = src.x + ux * hand; pr.y0 = src.y + uy * hand; pr.z0 = bodyZ(cam, src, SHOT_HEIGHT.launch);
     pr.tx = tgt.x; pr.ty = tgt.y; pr.tz = look === 'shell' ? feetZ(tgt) : bodyZ(cam, tgt, SHOT_HEIGHT.aim);
     pr.t = 0; pr.fade = 0; pr.hit = false; pr.emit = Math.random(); pr.ang = Math.atan2(-uy, ux);   // ≈ on screen (rows run up)
-    pr.dur = clamp(dist / projSpeed(kind) / this._ts(), 0.04, 1.5);
+    pr.dur = clamp(dist / (this.projectileSpeed || projSpeed)(kind) / this._ts(), 0.04, 1.5);
     pr.arc = spec.arc ? spec.arc * clamp(0.45 + dist * 0.18, 0.6, 1.8) : 0;
     pr.glow = spec.glow;
     pr.trailTint = spec.trail ?? spec.glow;
@@ -227,7 +227,7 @@ export class FxProjectiles {
     const spec = pr.spec;
     pr.t += dt;
     if (pr.t > BOOM_MAX_T) return false;
-    const step = projSpeed(pr.phase ? 'boomerangReturn' : pr.kind) * this._ts() * dt;
+    const step = (this.projectileSpeed || projSpeed)(pr.phase ? 'boomerangReturn' : pr.kind) * this._ts() * dt;
     let gx, gy, gz;
     if (pr.phase === 0) {
       const tg = pr.tgt;

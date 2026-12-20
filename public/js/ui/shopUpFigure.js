@@ -49,6 +49,7 @@ export function ShopUpFigure({ enabled = false, cls = 'shopbar-tab__figure', box
   useEffect(() => {
     if (!enabled) { setFailed(false); return undefined; }
     let dead = false;
+    let loaded = false;
     let app = null;
     let ro = null;
     (async () => {
@@ -57,6 +58,8 @@ export function ShopUpFigure({ enabled = false, cls = 'shopbar-tab__figure', box
       const res = await PIXI.Assets.load(SHOP_UP_SKEL);
       const cv = ref.current;
       if (dead || !cv) return;
+      loaded = true;
+      activeSpineMounts += 1;
       const data = (res && res.spineData) || res;
       app = new PIXI.Application({ view: cv, backgroundAlpha: 0, antialias: true, width: 1, height: 1 });
       const sp = new PIXI.spine.Spine(data);
@@ -95,8 +98,11 @@ export function ShopUpFigure({ enabled = false, cls = 'shopbar-tab__figure', box
       dead = true;
       if (ro) ro.disconnect();
       if (app) app.destroy(false, { children: true });
-      // 卸载 / 切主题 / 离开对局：把骨架与图集从 PIXI 的缓存里放掉，别让 1.38 MB json + 409 KB png 常驻
-      try { globalThis.PIXI?.Assets?.unload?.(SHOP_UP_SKEL); } catch { /* 缓存里没有就算了 */ }
+      // 卸载 / 切主题 / 离开对局：只剩最后一份卸掉时才释放骨架与图集，避免多处复用时相互清掉纹理
+      if (loaded && --activeSpineMounts <= 0) {
+        activeSpineMounts = 0;
+        try { globalThis.PIXI?.Assets?.unload?.(SHOP_UP_SKEL); } catch { /* 缓存里没有就算了 */ }
+      }
     };
   }, [enabled, figKey]);
   if (!enabled) return null;
@@ -107,3 +113,4 @@ export function ShopUpFigure({ enabled = false, cls = 'shopbar-tab__figure', box
 
 /** 商店右下「房间」的立绘参数（导出给 closureShopRoom.js / 测试用）。 */
 export const ROOM_FIG = Object.freeze({ box: ROOM_BOX_W, fig: Object.freeze({ x: ROOM_ORIGIN.x, y: ROOM_ORIGIN.y, scale: ROOM_SCALE }) });
+let activeSpineMounts = 0;

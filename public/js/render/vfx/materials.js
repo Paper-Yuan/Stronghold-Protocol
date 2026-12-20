@@ -61,23 +61,6 @@ const BY_NAME = {
   'Torappu/Particles/Multiply': 'multiply', 'Torappu/Particles-L2D/Multiply': 'multiply',
 };
 
-const fallbacks = new Map(); // shader name → family it falls back to
-
-/** Shader family of a shader name (see the header). */
-export function familyOf(name) {
-  const s = String(name || '');
-  if (BY_NAME[s]) return { family: BY_NAME[s] };
-  // unported (GrabPass distortions, RGB split, blur, toon / matcap, outline, SimSpine, erase …) or unknown: the closest
-  // simple family by name
-  let family = 'basic';
-  if (/Dissolve/.test(s)) family = /CustomData/.test(s) ? 'dissolveCd' : /Double/.test(s) ? 'dissolveDouble' : 'dissolve';
-  if (!fallbacks.has(s)) fallbacks.set(s, family);
-  return { family, fallback: true };
-}
-
-/** Shaders that fell back so far: [[shader name, family]] (logged by the dev viewer and the report). */
-export function fallbackLog() { return [...fallbacks.entries()]; }
-
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -88,43 +71,66 @@ export const UNIFORM_DEFAULTS = Object.freeze({
 });
 const DEFAULT_VEC = Object.freeze({ _Rotation0: [1, 0, 0, 1], _Rotation1: [1, 0, 0, 1], _Rotation2: [1, 0, 0, 1], _Rotation3: [1, 0, 0, 1], _Color: [1, 1, 1, 1] });
 
-/**
- * Compile a descriptor material.
- * @param {any} m descriptor.materials[i]
- * @param {{ lite?: boolean }} [opts]
- */
-export function compileMaterial(m, opts = {}) {
-  const lite = !!opts.lite;
-  let { family, fallback } = familyOf(m?.shader);
-  if (lite && (family === 'rimTex' || family === 'rimTint')) { family = 'basic'; fallback = true; }
-  const kw = new Set(Array.isArray(m?.keywords) ? m.keywords : []);
-  const floats = {}, vecs = {};
-  for (const [k, v] of Object.entries(isObj(m?.floats) ? m.floats : {})) if (Number.isFinite(v)) floats[k] = v;
-  for (const [k, v] of Object.entries(isObj(m?.colors) ? m.colors : {})) {
-    if (Array.isArray(v)) vecs[k] = [num(v[0], 0), num(v[1], 0), num(v[2], 0), num(v[3], 1)];
+export function createMaterials() {
+  const fallbacks = new Map(); // shader name → family it falls back to
+
+  /** Shader family of a shader name (see the header). */
+  function familyOf(name) {
+    const s = String(name || '');
+    if (BY_NAME[s]) return { family: BY_NAME[s] };
+    // unported (GrabPass distortions, RGB split, blur, toon / matcap, outline, SimSpine, erase …) or unknown: the closest
+    // simple family by name
+    let family = 'basic';
+    if (/Dissolve/.test(s)) family = /CustomData/.test(s) ? 'dissolveCd' : /Double/.test(s) ? 'dissolveDouble' : 'dissolve';
+    if (!fallbacks.has(s)) fallbacks.set(s, family);
+    return { family, fallback: true };
   }
-  for (const [k, v] of Object.entries(DEFAULT_VEC)) if (!vecs[k]) vecs[k] = v.slice();
-  if (family === 'stdUnlit') floats._EmissionEnabled = kw.has('_EMISSION') ? 1 : 0;
-  const textures = [];
-  for (const [name, t] of Object.entries(isObj(m?.textures) ? m.textures : {})) {
-    const s = Array.isArray(t?.st) ? t.st : [1, 1, 0, 0];
-    vecs[name + '_ST'] = [num(s[0], 1), num(s[1], 1), num(s[2], 0), num(s[3], 0)];
-    const key = typeof t?.tex === 'string' && !t.tex.startsWith('builtin:') ? t.tex : null;
-    textures.push({ name, key, def: typeof t?.default === 'string' ? t.default : (/Distur|Disturb|Add|Mask/.test(name) ? 'black' : 'white') });
+
+  /** Shaders that fell back so far: [[shader name, family]] (logged by the dev viewer and the report). */
+  function fallbackLog() { return [...fallbacks.entries()]; }
+
+  /**
+   * Compile a descriptor material.
+   * @param {any} m descriptor.materials[i]
+   * @param {{ lite?: boolean }} [opts]
+   */
+  function compileMaterial(m, opts = {}) {
+    const lite = !!opts.lite;
+    let { family, fallback } = familyOf(m?.shader);
+    if (lite && (family === 'rimTex' || family === 'rimTint')) { family = 'basic'; fallback = true; }
+    const kw = new Set(Array.isArray(m?.keywords) ? m.keywords : []);
+    const floats = {}, vecs = {};
+    for (const [k, v] of Object.entries(isObj(m?.floats) ? m.floats : {})) if (Number.isFinite(v)) floats[k] = v;
+    for (const [k, v] of Object.entries(isObj(m?.colors) ? m.colors : {})) {
+      if (Array.isArray(v)) vecs[k] = [num(v[0], 0), num(v[1], 0), num(v[2], 0), num(v[3], 1)];
+    }
+    for (const [k, v] of Object.entries(DEFAULT_VEC)) if (!vecs[k]) vecs[k] = v.slice();
+    if (family === 'stdUnlit') floats._EmissionEnabled = kw.has('_EMISSION') ? 1 : 0;
+    const textures = [];
+    for (const [name, t] of Object.entries(isObj(m?.textures) ? m.textures : {})) {
+      const s = Array.isArray(t?.st) ? t.st : [1, 1, 0, 0];
+      vecs[name + '_ST'] = [num(s[0], 1), num(s[1], 1), num(s[2], 0), num(s[3], 0)];
+      const key = typeof t?.tex === 'string' && !t.tex.startsWith('builtin:') ? t.tex : null;
+      textures.push({ name, key, def: typeof t?.default === 'string' ? t.default : (/Distur|Disturb|Add|Mask/.test(name) ? 'black' : 'white') });
+    }
+    const p = Array.isArray(m?.passes) && m.passes.length ? m.passes[0] : {};
+    const b = Array.isArray(p.blend) ? p.blend : ['SrcAlpha', 'OneMinusSrcAlpha', 'Zero', 'OneMinusSrcAlpha'];
+    const state = {
+      src: BLEND[b[0]] ?? BLEND.SrcAlpha, dst: BLEND[b[1]] ?? BLEND.OneMinusSrcAlpha,
+      srcA: BLEND[b[2]] ?? BLEND.Zero, dstA: BLEND[b[3]] ?? BLEND.OneMinusSrcAlpha,
+      op: String(p.blendOp || 'Add'),
+      zTest: Object.prototype.hasOwnProperty.call(ZTEST, p.zTest) ? ZTEST[p.zTest] : 'lequal',
+      zWrite: p.zWrite === true || p.zWrite === 1,
+      cull: p.cull === 'Back' || p.cull === 'Front' ? p.cull : 'Off',
+      colorMask: num(p.colorMask, 15) | 0,
+    };
+    const queue = typeof m?.queue === 'number' ? m.queue : m?.queue === 'Geometry' ? 2000 : m?.queue === 'AlphaTest' ? 2450 : m?.queue === 'Overlay' ? 4000 : 3000;
+    const defs = { cvs: kw.has('_HGCUSTOMVERTEXSTREAM_ON') || num(floats._HGCustomVertexStream, 0) > 0.5, weight: kw.has('_WEIGHT_ON') || num(floats._Weight, 0) > 0.5, lite };
+    const key = `${family}|${defs.cvs ? 1 : 0}${defs.weight ? 1 : 0}${lite ? 1 : 0}`;
+    return { name: m?.name || '', shader: m?.shader || '', family, defs, key, floats, vecs, textures, state, queue, fallback: !!fallback };
   }
-  const p = Array.isArray(m?.passes) && m.passes.length ? m.passes[0] : {};
-  const b = Array.isArray(p.blend) ? p.blend : ['SrcAlpha', 'OneMinusSrcAlpha', 'Zero', 'OneMinusSrcAlpha'];
-  const state = {
-    src: BLEND[b[0]] ?? BLEND.SrcAlpha, dst: BLEND[b[1]] ?? BLEND.OneMinusSrcAlpha,
-    srcA: BLEND[b[2]] ?? BLEND.Zero, dstA: BLEND[b[3]] ?? BLEND.OneMinusSrcAlpha,
-    op: String(p.blendOp || 'Add'),
-    zTest: Object.prototype.hasOwnProperty.call(ZTEST, p.zTest) ? ZTEST[p.zTest] : 'lequal',
-    zWrite: p.zWrite === true || p.zWrite === 1,
-    cull: p.cull === 'Back' || p.cull === 'Front' ? p.cull : 'Off',
-    colorMask: num(p.colorMask, 15) | 0,
-  };
-  const queue = typeof m?.queue === 'number' ? m.queue : m?.queue === 'Geometry' ? 2000 : m?.queue === 'AlphaTest' ? 2450 : m?.queue === 'Overlay' ? 4000 : 3000;
-  const defs = { cvs: kw.has('_HGCUSTOMVERTEXSTREAM_ON') || num(floats._HGCustomVertexStream, 0) > 0.5, weight: kw.has('_WEIGHT_ON') || num(floats._Weight, 0) > 0.5, lite };
-  const key = `${family}|${defs.cvs ? 1 : 0}${defs.weight ? 1 : 0}${lite ? 1 : 0}`;
-  return { name: m?.name || '', shader: m?.shader || '', family, defs, key, floats, vecs, textures, state, queue, fallback: !!fallback };
+
+  return { familyOf, fallbackLog, compileMaterial };
 }
+
+export const { familyOf, fallbackLog, compileMaterial } = createMaterials();

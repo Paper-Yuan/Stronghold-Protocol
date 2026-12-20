@@ -25,10 +25,12 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { makeMatch, give, legalTileFor, DATA } from './harness.js';
+import { makeMatch, give, legalTileFor, zhajingData } from './harness.js';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { computeBonds } from '../../server/match/bondsMeta.js';
+
+const DATA = zhajingData();
 
 const ZJ = 'mode_single_zhajing';
 /** 岳羽由加莉（炸惊池）——她本人就是【迅捷】成员，特质是「自身已激活盟约 +1 / 浮空每名敌人一次」。 */

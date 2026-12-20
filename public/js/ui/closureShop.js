@@ -116,27 +116,26 @@ export function ClosureConfirmIcon() {
  *     onFreeze?: Function, onRefresh?: Function, freezeLabel: string, freezeTip: string,
  *     hk: { freeze: string, refresh: string }, price: number } }} props
  */
-export function ClosureShop({ barRef, frozen, editable, armed, showReward, tracker, skillSlot, remain, level, item, cards, tools = null, collapsed = false }) {
+export function ClosureShop({ barRef, frozen, editable, armed, showReward, skillSlot, remain, level, item, cards, tools = null, collapsed = false }) {
   const { frzReason, refReason, refreshBusy, free, onFreeze, onRefresh, freezeLabel, freezeTip, hk, price } = tools || {};
-  // 折叠态 = 原版 `.cshop.is-collapsed`（acClosureShop.js:294-305）：工具条与卡排不渲染，追踪器与「剩余可放置角色」留着，
+  // 折叠态 = 原版 `.cshop.is-collapsed`（acClosureShop.js:294-305）：工具条与卡排不渲染，「剩余可放置角色」留着，
   // 右下房间（`.croom` + `.croom__fold`）照常挂 —— 收起 / 展开由房间那颗键给，屏幕不再另造 `.shopbar-tab`。
   return html`<section class=${cx('cshop', collapsed && 'is-collapsed', frozen && 'is-frozen', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed')}
       ref=${barRef} aria-label=${t('调度中心')}>
     <div class="cshop__head">
+      <div class="cshop__status">${collapsed ? null : skillSlot}
+        <span class="cshop__remain">${t('剩余可放置角色：')}<b class=${cx('num', remain === 0 && 't-orange')}>${remain}</b></span></div>
       <div class="cshop__tools">
-        ${tracker}
-        <div class="cshop__status">${collapsed ? null : skillSlot}
-          <span class="cshop__remain">${t('剩余可放置角色：')}<b class=${cx('num', remain === 0 && 't-orange')}>${remain}</b></span></div>
         ${collapsed ? null : html`<div class="cshop__action-pair">
           <button type="button" class=${cx('ctool', 'ctool--frz', frozen && 'is-frozen')} disabled=${!!frzReason}
             onClick=${() => { onFreeze?.(); closureVo('freeze'); }} title=${frzReason || freezeTip}>
-            <span class="ctool__txt">${freezeLabel}</span><kbd>${hk.freeze}</kbd>
+            <span class="toolbtn__txt">${freezeLabel}</span><kbd>${hk.freeze}</kbd>
           </button>
           <button type="button" class=${cx('ctool', 'ctool--ref', refreshBusy && 'is-busy')} disabled=${!!refReason || refreshBusy}
             onClick=${onRefresh} title=${refReason || (refreshBusy ? t('正在刷新…') : t('刷新商店 · {key}', { key: hk.refresh }))}>
-            <i class="ctool__icon" aria-hidden="true"></i>
-            <span class="ctool__txt">${t('刷新')}</span>
-            ${free > 0 ? html`<span class="ctool__free" title=${t('免费 ×{free}', { free })}><i>FREE </i>x${free}</span>`
+            <i class="toolbtn__img" aria-hidden="true"></i>
+            <span class="toolbtn__txt">${t('刷新')}</span>
+            ${free > 0 ? html`<span class="toolbtn__free" title=${t('免费 ×{free}', { free })}><i>FREE </i>x${free}</span>`
     : html`<${HexBadge} value=${price} tone=${refReason || refreshBusy ? 'dark' : 'gold'} size="sm" />`}
             <kbd>${hk.refresh}</kbd>
           </button>

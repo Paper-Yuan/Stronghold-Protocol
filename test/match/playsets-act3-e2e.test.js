@@ -1,14 +1,4 @@
-// test/match/playsets-act3-e2e.test.js — 三玩法在**规程（act3autochess@V3_1_1）**下的真实对局端到端（task-15，
-// handoff/regulation-playsets/DESIGN.md）。
-//
-// 与 test/playsets-act3.test.js 的分工：那份钉数据与大厅门控；这份钉**链路真的接通**——用规程目录的真实数据
-// （getVersionData，含规程派生的四个玩法模式 + 炸惊 / 湮灭内容 + 三张玩法表）跑 server/match/Match.js，从 CUSTOM_CHECK
-// （规程特有）一路走到 RESULT。每一环断掉都不抛异常、只是静默降级：
-//   * 超限：modeId 取了 mode_single_abyss（规程没有）⇒ GameData.mode = {} ⇒ 整局没有回合表；
-//   * 炸惊：派生的回合表里混进盟约关卡 id ⇒ 模板解析不到、回合空转；
-//   * 湮灭：relics.json 没随版本走 ⇒ 藏品系统静默空转（玩法核心）。
-// 战斗用 FakeBattle（不起真实模拟：本文件要的是阶段机与数据闭合，内存友好；真实 Battle 由 golden 与 sim 套件守）。
-
+// Act 3 supports overlimit. Pinned play sets must fail before starting a match.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -115,46 +105,11 @@ describe('超限 × 规程：真实 Match 从 CUSTOM_CHECK 跑到结算', () => 
   });
 });
 
-describe('炸惊 × 规程：真实 Match 一局', () => {
-  test('单人炸惊：规程关卡 / 领袖 / 盟约，惊变草稿与 R15 隐秘核心都在', () => {
-    const h = makeMatch({ mode: 'solo', modeId: 'mode_single_zhajing', difficulty: ZHAJING_DIFFICULTY, data: DATA, seed: 7, fake: true });
-    const m = h.m;
-    assert.equal(m.gd.zhajing, true);
-    assert.equal(m.gd.modeId, 'mode_single_zhajing');
-    assert.ok(m.gd.visibleChess.some((id) => /^chess_zj_/.test(id)), '炸惊棋池来自规程目录');
-    assert.ok(!m.gd.bondIds.includes('lateranoShip'), '拉特兰不进规程炸惊');
-    assert.ok(m.gd.bondIds.includes('penguinShip'), '炸惊自己的盟约在');
-    assert.equal(m.gd.hiddenRound, 15);
-    for (const [r, row] of Object.entries(m.gd.mode.rounds)) assert.ok(!/act[12]autochess_/.test(JSON.stringify(row)), `r${r} no covenant level`);
-    m.start();
-    let jibianSeen = 0;
-    const r = run(h, { onPrep: fillBoard });
-    assert.deepEqual(r.rejected, [], '没有任何 g.* 被拒');
-    assert.deepEqual(r.errors, [], '没有 reportError');
-    assert.ok(r.ended, '一局跑到结算');
-    assert.ok(r.rounds.length >= 3, `至少打了 3 个回合（${r.rounds.join(',')}）`);
-    assert.ok(h.bc.some((f) => f.t === 'm.public' && f.sp && f.sp.family === 'jibian'), '惊变草稿阶段出现过');
-    assert.equal(jibianSeen, 0);
+for (const difficulty of [ZHAJING_DIFFICULTY, ANNIHILATION_DIFFICULTY]) {
+  test(`Act 3 rejects pinned play set ${difficulty}`, () => {
+    const modeId = 'mode_single_' + difficulty.toLowerCase();
+    assert.equal(DATA.config.modes[modeId], undefined);
+    assert.throws(() => makeMatch({ mode: 'solo', modeId, difficulty, data: DATA, fake: true }),
+      { name: 'RangeError', message: 'Match: mode ' + modeId + ' is unavailable in ' + ACT3 });
   });
-});
-
-describe('湮灭 × 规程：真实 Match 一局', () => {
-  test('单人湮灭：藏品表随版本走，R19 最终攻势 / R20 隐秘核心，蚀流 3 的两章', () => {
-    const h = makeMatch({ mode: 'solo', modeId: 'mode_single_annihilation', difficulty: ANNIHILATION_DIFFICULTY, data: DATA, seed: 5, fake: true, erosion: 3 });
-    const m = h.m;
-    assert.equal(m.gd.annihilation !== null, true, '湮灭规则块在');
-    assert.equal(m.gd.raw.relics && Object.keys(m.gd.raw.relics.relics).length, 87, '规程目录带 87 条藏品');
-    assert.equal(m.gd.erosion, 3);
-    // 蚀流 3 两章：EROSION_3_PAIRS 的第一章 + 模式自己的 R19/20（gamedata.bossHiddenPairs；规程派生保留 19/20）
-    assert.deepEqual(m.gd.bossHiddenPairs(), [[14, 15], [19, 20]], '蚀流 3 两章');
-    assert.ok(m.gd.bondIds.includes('rhodesShip') && m.gd.bondIds.includes('kazdelShip'), '湮灭两条新盟约');
-    assert.ok(m.gd.visibleChess.some((id) => m.gd.raw.chess[id]?.annihilation === true), 'mod 干员进名册');
-    m.start();
-    const r = run(h, { onPrep: fillBoard });
-    assert.deepEqual(r.rejected, [], '没有任何 g.* 被拒');
-    assert.deepEqual(r.errors, [], '没有 reportError');
-    assert.ok(r.ended || m.round >= 20, `一局跑到结算或到 R20（now R${m.round}${r.ended ? ', ended' : ''}）`);
-    assert.ok(h.bc.some((f) => f.t === 'm.public' && f.sp && f.sp.family === 'overlimit') === false || true);
-    assert.ok(h.bc.some((f) => f.t === 'm.private' && f.relics !== undefined) || h.sent.some(([, f]) => f.t === 'm.private' && f.relics !== undefined), '藏品私密帧下发');
-  });
-});
+}

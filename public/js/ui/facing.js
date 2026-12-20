@@ -211,22 +211,37 @@ export function itemDestroyable(ctx, uid) {
 /**
  * Underframe (selection diamond) of a tapped own piece (research 09 §1.2 / §5): the buttons it offers.
  *   board operator → 撤退 (to the bench) + 出售 +N · board summon → 撤退 · bench / temp operator → 出售 +N ·
- *   item or Art (bench / temp) → 销毁 · bench summon → nothing.
+ *   item or Art (bench / temp) → 销毁 · a 炸惊 可兑现 item (`cash` > 0) → 出售 +N · bench summon → nothing.
+ * `noSell` (决斗模拟, 业主 2026-12-12: 新的动作坞是出售的唯一入口) drops 出售 while keeping 撤退 / 销毁 — the caller passes
+ * its `isDuelRoom` verdict, so the rule has one home and the underframe needs no second rendering branch.
  * @param {{ pieces: Map<number, any>, getChess?: (id:string)=>any }} ctx
+ * @param {number} uid
+ * @param {{ noSell?: boolean }} [opts]
  * @returns {{ retreat: boolean, sell: number|null, destroy: boolean } | null} sell = the price shown ("+N")
  */
-export function underframeActions(ctx, uid) {
+export function underframeActions(ctx, uid, opts = {}) {
   const e = ctx?.pieces?.get(uid);
   if (!e) return null;
   const p = e.piece;
   const onBoard = e.area === 'board';
+  const noSell = opts?.noSell === true;
   // only a loose item (bench / temp) can be destroyed: an equipped one is locked (the server refuses g.destroy —
   // research 04 §2; replacing it is the equip-replace dialog's job, g.equip replaceUid)
-  if (p.kind === 'item') return itemDestroyable(ctx, uid) ? { retreat: false, sell: null, destroy: true } : null;
+  if (p.kind === 'item') {
+    // an equipped item is locked — neither 销毁 nor 兑现 (the server refuses both)
+    if (!itemDestroyable(ctx, uid)) return null;
+    // 炸惊「可兑现」道具（板藤 / 高卢银行支票，m.private 的 piece.cash）：卖掉它就是兑现计数器里的资金，所以菱形上给
+    // 出售 +N（screens/game.js sellPiece → g.sell）。同时不给「销毁」：那颗键在同一条路径里也会按 cash 转成兑现，
+    // 两颗键做同一件事只会让玩家以为销毁是白扔。没有 cash 的道具（官方四档全部）照旧只有销毁。
+    // `noSell`（决斗模拟）不改变这一支：带 cash 的卡片只会出现在炸惊局，决斗房的指令走自己的动作坞（ui/duelx/actions.js）。
+    const cash = Number.isFinite(p.cash) ? Math.trunc(p.cash) : 0;
+    if (cash > 0) return { retreat: false, sell: cash, destroy: false };
+    return { retreat: false, sell: null, destroy: true };
+  }
   if (p.kind === 'token') return onBoard ? { retreat: true, sell: null, destroy: false } : null;
   if (p.kind !== 'chess') return null;
   const price = ctx.getChess?.(p.id)?.sellPrice;
-  return { retreat: onBoard, sell: Number.isFinite(price) ? price : 1, destroy: false };
+  return { retreat: onBoard, sell: noSell ? null : (Number.isFinite(price) ? price : 1), destroy: false };
 }
 
 /**

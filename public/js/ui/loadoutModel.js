@@ -589,7 +589,7 @@ export function annihilationRosterOf(list, annMods = null) {
       if (!c || c.isGolden || c.isDiy || c.isHidden || c.grantOnly === true || !Number.isInteger(c.tier) || typeof c.chessId !== 'string') return false;
       if (c.annihilation === true) return modEdges(c).length > 0 && kept(c);
       if (c.visible !== true || c.zhajing === true || (c.baseId && c.baseId !== c.chessId)) return false;
-      return modEdges(c).length === 0 || kept(c);
+      return true;
     })
     .sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || (a.shopSortId ?? 0) - (b.shopSortId ?? 0) || String(a.chessId).localeCompare(String(b.chessId)));
 }

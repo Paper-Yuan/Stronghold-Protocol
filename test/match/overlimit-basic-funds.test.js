@@ -26,7 +26,7 @@ function incomeRuns(opts, rounds) {
   const seen = [];
   const orig = h.m.dispatch.bind(h.m);
   h.m.dispatch = (ps, hook, ev, o) => {
-    if (hook === 'onIncome') seen.push({ round: h.m.round, income: ev.income, pending: ev.pending, funds: ps.funds });
+    if (hook === 'onIncome') seen.push({ round: h.m.round, income: ev.income, interest: ev.interest ?? 0, pending: ev.pending, funds: ps.funds });
     return orig(ps, hook, ev, o);
   };
   const prepFunds = {};
@@ -73,7 +73,7 @@ test('① 超限·同盟（coop_infinite）：两名玩家都拿 +2，一次不�
 // ─────────────────────────────────────────────────────────────────────────────
 // ② 其它模式逐字节不变
 // ─────────────────────────────────────────────────────────────────────────────
-test('② 普通单人 / 普通同盟 / 湮灭 / 炸惊：ev.income 与 gd.income(r) 严格相等（不加 2）', () => {
+test('② 普通单人 / 普通同盟 / 湮灭 / 炸惊：ev.income 扣除利息后与 gd.income(r) 严格相等（不加 2）', () => {
   const cases = [
     ['普通·单人·绝境', { mode: 'solo', difficulty: 'ABYSS', humans: 1 }, 1],
     ['普通·同盟·绝境', { mode: 'coop', difficulty: 'ABYSS', humans: 2 }, 2],
@@ -84,7 +84,7 @@ test('② 普通单人 / 普通同盟 / 湮灭 / 炸惊：ev.income 与 gd.incom
     const { h, seen, gd } = incomeRuns(opts, 2);
     // 每回合每名玩家各派发一次
     assert.equal(seen.length, 2 * humans, `${label}: 两回合 × ${humans} 名玩家各一次 onIncome`);
-    for (const ev of seen) assert.equal(ev.income, gd.income(ev.round), `${label} R${ev.round}: 收入必须还是 data 原值`);
+    for (const ev of seen) assert.equal(ev.income - ev.interest, gd.income(ev.round), `${label} R${ev.round}: 收入必须还是 data 原值`);
     h.m.dispose();
   }
 });

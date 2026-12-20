@@ -71,11 +71,11 @@ describe('炸惊模拟 · 房间到对局（服务端链路）', () => {
     // the records exist, so a create that reaches the match cannot quietly land on an official mode.
     assert.equal(modeIdFor('solo', ZHAJING_DIFFICULTY), 'mode_single_zhajing');
     assert.equal(modeIdFor('coop', ZHAJING_DIFFICULTY), 'mode_multi_zhajing');
-    const { getData } = await import('../../server/data.js');
-    const data = getData({ log });
+    const { zhajingData } = await import('./harness.js');
+    const data = zhajingData();
     for (const modeId of ZHAJING_MODE_IDS) {
       const mode = data.config?.modes?.[modeId];
-      assert.ok(mode, `${modeId} 必须在 data/config.json 里（玩法包的模式记录）`);
+      assert.ok(mode, `${modeId} 必须在 data/modes/zhajing/config.json 里（玩法包的模式记录）`);
       assert.equal(mode.difficulty, ZHAJING_DIFFICULTY);
       assert.equal(mode.type, modeId.startsWith('mode_single_') ? 'SINGLE' : 'MULTI');
     }

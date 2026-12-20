@@ -57,23 +57,13 @@ test('the version gate: only the registered 规程 id selects the iso renderer',
   }
 });
 
-test('fieldHost: the regulation branch is gated, and the covenant import path is untouched', () => {
+test('fieldHost passes the loaded version to the shared factory', () => {
   const src = read('public/js/ui/fieldHost.js');
-  // the gate reads the version of the data THIS PAGE loaded (data/config.json `version.id`), never the store: a 盟约
-  // page therefore takes the same path it always did, with no extra module in its graph
-  assert.match(src, /const cfg = data\.get\('config'\);/);
-  assert.match(src, /const regEngine = typeof cfg\?\.version\?\.id === 'string' && cfg\.version\.family === 'regulation';/,
-    'regulation only when the loaded data says so');
-  // the judgement is inlined on purpose: no module-level import would be added to every page's graph
-  assert.doesNotMatch(src, /from '\.\.\/ui\/regulation\.js'/);
-  assert.doesNotMatch(src, /from '\.\.\/versions\.js'/);
-  // both engines expose the same factory the loader calls
-  assert.match(src, /regEngine \? import\('\.\.\/render-guicheng\/app\.js'\) : import\('\.\.\/render\/app\.js'\)/,
-    'regulation → render-guicheng, everything else → render/app.js');
-  // the covenant path is the SAME literal it always was: exactly one real import of it, and it is the else branch
-  const realImports = [...src.matchAll(/(?<!['"`])\bimport\('(\.\.\/render[^']*)'\)/g)].map((m) => m[1]);
-  assert.deepEqual(realImports, ['../render-guicheng/app.js', '../render/app.js'],
-    'the only render-engine imports are the two branches; render/app.js is still the covenant one');
+  assert.ok(src.includes("const cfg = data.get('config');"));
+  assert.ok(src.includes('const versionId = cfg?.version?.id;'));
+  assert.ok(src.includes("import('../render/app.js')"));
+  assert.ok(src.includes('mod.createFieldView(host, { ...opts, versionId,'));
+  assert.doesNotMatch(src, /render-guicheng/);
   // the failure handling is unchanged: a missing engine still falls back to the DOM view
   assert.match(src, /if \(typeof mod\?\.createFieldView !== 'function'\) throw new Error\('createFieldView missing'\);/);
   assert.match(src, /console\.warn\('\[field\] render engine unavailable, using the simplified view:'/);
@@ -96,41 +86,38 @@ test('the ported renderer resolves inside this repo: no missing module, and no a
   assert.match(shim, /export const equipmentModels = Object\.freeze\(\{\}\);/, 'an empty model table');
   assert.match(shim, /export const equipmentArt = '';/);
   // the importer bails out on a missing stem instead of throwing (render-guicheng/equipment.js)
-  const eq = read('public/js/render-guicheng/equipment.js');
+  const eq = read('public/js/render/themes/regulation/equipment.js');
   assert.match(eq, /const stem = equipmentModels\[info\.trapId\];/);
   assert.match(eq, /if \(!stem \|\| !this\.store\) return;/, 'no model → no draw, no throw');
 });
 
-test('the ported renderer draws this repo\'s prep pieces as they come: no adapter, no rewrite of iso', () => {
+test('the ported renderer draws this repo\'s prep pieces as they come: no prep adapter', () => {
   // Both engines derive a hand piece's slot from its ARRAY POSITION, not from an `idx` field, so the private view this
   // server publishes (uid/kind/id/golden/tier/items/count/ownerUid — no idx) is already what render-guicheng reads.
   // Verified live on 2026-12-06: a 规程 match (act3autochess_m01) mounts the iso engine and reports
   // pieceScreenRect(uid) = {x:972, y:396, w:56, h:102} for a bought operator — the same shape our engine gives.
-  const iso = read('public/js/render-guicheng/app.js');
+  const iso = read('public/js/render/themes/regulation/app.js');
   assert.match(iso, /else list\.push\(\{ piece: pc, area, idx: i, uid: pc\.uid \}\);/,
     'iso derives idx from the array position, like this build');
   // a board piece needs row/col, which this server publishes — no mapping required
   assert.match(iso, /if \(!Number\.isInteger\(pc\.row\) \|\| !Number\.isInteger\(pc\.col\)\) return;/);
-  // NO adapter file exists: the port is the iso tree itself, byte for byte
+  // NO adapter file exists: the wire shape is unchanged
   assert.equal(existsSync(path.join(ROOT, 'public/js/ui/prep-view-adapter.js')), false,
     'no prep adapter — the pieces draw without one');
-  // and every ported file is still byte-identical to the iso source
+  // Old entry points must resolve to a concrete file in the shared renderer.
   const walk = (d) => readdirSync(d).flatMap((n) => { const p = path.join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
   const ported = walk(path.join(ROOT, 'public/js/render-guicheng'));
-  let checked = 0;
+  assert.equal(ported.length, 88);
   for (const f of ported) {
-    const rel = path.relative(path.join(ROOT, 'public/js/render-guicheng'), f).split(path.sep).join('/');
-    const src = path.join(ROOT, 'tmp/iso-server/public/js/render-guicheng', rel);
-    if (!existsSync(src)) continue;                       // a chunk we deliberately did not port
-    assert.ok(readFileSync(f).equals(readFileSync(src)), `render-guicheng/${rel} is byte-identical to the iso source`);
-    checked++;
+    const shim = readFileSync(f, 'utf8').trim();
+    const target = /^export [*] from '([^']+)';$/.exec(shim)?.[1];
+    assert.ok(target && existsSync(path.resolve(path.dirname(f), target)), f);
   }
-  assert.ok(checked > 80, `the renderer tree is really compared (${checked} files)`);
 });
 
 test('without art a piece still shows: iso draws the avatar-in-rarity-diamond fallback', () => {
   // 本机没有规程美术；缺美术只让画面回落成菱形头像，绝不能让棋子消失或白屏（task-9 阶段 1 的验收项）
-  const units = read('public/js/render-guicheng/units.js');
+  const units = read('public/js/render/units.js');
   assert.match(units, /avatar-in-rarity-diamond fallback/, 'the fallback is the documented behaviour');
   // the engine never blocks on a missing model: the fallback shows at once and cross-fades when Spine lands
   assert.match(units, /The fallback shows at once and\s*\n\/\/ cross-fades to the Spine model when it has loaded/);
@@ -138,7 +125,7 @@ test('without art a piece still shows: iso draws the avatar-in-rarity-diamond fa
 
 test('client-shared is iso\'s own copy: this repo\'s shared/ is not referenced by the ported renderer', () => {
   // the renderer imports /client-shared/* (iso's publish path), never this repo's /shared/*
-  const app = read('public/js/render-guicheng/app.js');
+  const app = read('public/js/render/themes/regulation/app.js');
   assert.match(app, /from '\/client-shared\/constants\.js'/);
   assert.doesNotMatch(app, /from '\/shared\//, 'the ported renderer never reaches into this repo\'s shared/');
   // and the README that keeps future maintainers from syncing the two

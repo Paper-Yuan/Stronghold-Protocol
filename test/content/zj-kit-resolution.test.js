@@ -16,17 +16,16 @@
 // Run: node --test test/content/zj-kit-resolution.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITS, OPERATOR_KITS, ZHAJING_KITS, ZHAJING_KIT_FILES } from '../../server/sim/content/kits/index.js';
 import { officialKitKey } from '../../server/sim/content/index.js';
-import { getDefaultSource } from '../../server/sim/simdata.js';
+import { DataSource } from '../../server/sim/simdata.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const CHESS = JSON.parse(readFileSync(join(ROOT, 'data/chess.json'), 'utf8'));
-const DATA = getDefaultSource();
+import { zhajingData, annihilationData } from '../match/harness.js';
+const ann = new DataSource(annihilationData());
+const tables = zhajingData();
+const CHESS = tables.chess;
+const DATA = new DataSource(tables);
 const ZJ12 = 'chess_zj_12_a';
 const KALTS2 = 'char_1052_kalts2';
 const S2 = 'skchr_kalts2_2';
@@ -156,7 +155,7 @@ test('别名档: chess_zj_01_a (能天使) takes the kit of its chess_char_3_01 
   assert.equal(KITS[def.kitSiblingId + '_a'], KITS.chess_char_3_01_a);
   // other records keep their def byte for byte (no new field)
   for (const id of ['chess_char_3_01_a', 'chess_char_3_01_b', 'chess_char_9_18_a', 'chess_char_5_diy1_a']) {
-    assert.equal(DATA.getChess(id).kitSiblingId, undefined, `${id}: no kitSiblingId`);
+    assert.equal((DATA.getChess(id) ?? ann.getChess(id)).kitSiblingId, undefined, `${id}: no kitSiblingId`);
   }
   const h = makeBattle({ modeId: 'mode_single_zhajing', units: [{ chessId: 'chess_zj_01_a', row: 10, col: 5 }], enemies: [{ key: BAG, time: 0 }], defs: { enemies: { [BAG]: bag() } }, seed: 3 });
   const u = h.unit('chess_zj_01_a');
@@ -180,8 +179,8 @@ test('the 9 hand-authored 炸惊 kits keep their own key (the by-id tier still w
   // hidden 盟约·干员 chess (this repository's own records, absent from the 0.3.1 pack): still the generic kit — the charId
   // tier is 炸惊-only on purpose, so their modes are untouched
   for (const id of ['chess_char_9_04_a', 'chess_char_9_18_a', 'chess_char_9_22_a']) {
-    assert.equal(officialKitKey(DATA.getChess(id)), null, `${id}: generic as before`);
-    assert.equal(typeof KITS[CHESS[id].charId], 'function', `${id}: its operator HAS a 自选 kit — the tier is what is gated`);
+    assert.equal(officialKitKey(ann.getChess(id)), null, `${id}: generic as before`);
+    assert.equal(typeof KITS[ann.getChess(id).charId], 'function', `${id}: its operator HAS a 自选 kit — the tier is what is gated`);
   }
   // a 自选 slot keeps its own (untouched) path
   assert.equal(officialKitKey(DATA.getChess('chess_chen3_a')), 'char_1050_chen3');

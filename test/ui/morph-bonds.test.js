@@ -1,3 +1,5 @@
+import { modeTable } from '../helpers/modeTable.js';
+import { composeRoomData } from '../../server/modes/index.js';
 // 变形同构体 on the client (player report after 0.1.0: "变形同构体配上对应装备能吃到盟约加成，但那个盟约的人口数量没有把
 // 转职之后的干员算进去"). The server counts the wearer (bondsMeta.pieceBonds; test/match/morph-bonds.test.js), so the
 // strip's "在场 n" was right — but the bond popup's member list (gameLogic bondMembers: "成员 x/y") and the wearer's own
@@ -20,8 +22,8 @@ import { GEO } from '../../shared/constants.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const load = (f) => JSON.parse(readFileSync(path.join(ROOT, 'data', f), 'utf8'));
 const chess = load('chess.json');
-const items = load('items.json');
-const bonds = load('bonds.json');
+const items = { ...modeTable('annihilation', 'items'), ...modeTable('zhajing', 'items') };
+const bonds = { ...modeTable('annihilation', 'bonds'), ...modeTable('zhajing', 'bonds') };
 const getChess = (id) => chess[id] || null;
 const getItem = (id) => items[id] || null;
 
@@ -61,7 +63,7 @@ describe('变形同构体 — the client rule', () => {
     // pairing rule instead of the room filter.
     const gds = new Map();
     const gdFor = (mode) => {
-      if (!gds.has(mode)) gds.set(mode, new GameData(getData({ log: { warn() {}, error() {}, info() {} } }), mode));
+      if (!gds.has(mode)) gds.set(mode, new GameData(composeRoomData({ difficulty: mode.split('_').at(-1).toUpperCase() }, getData()), mode));
       return gds.get(mode);
     };
     const grants = Object.values(items).filter((r) => r.giveBondId);
@@ -231,7 +233,7 @@ describe('变形同构体 — what the popup and the card show', () => {
 describe('炸惊 转职球 — 谜の假面 / “S.E.E.S”袖章 单件也生效（组合表）', () => {
   const gds = new Map();
   const gdFor = (mode) => {
-    if (!gds.has(mode)) gds.set(mode, new GameData(getData({ log: { warn() {}, error() {}, info() {} } }), mode));
+    if (!gds.has(mode)) gds.set(mode, new GameData(composeRoomData({ difficulty: mode.split('_').at(-1).toUpperCase() }, getData()), mode));
     return gds.get(mode);
   };
   const COMBOS = zjCombosOf(bonds);

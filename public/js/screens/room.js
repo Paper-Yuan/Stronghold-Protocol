@@ -50,6 +50,7 @@
 // never on entering a room), and a room whose version is not this browser's lobby choice says that leaving restores it.
 // Texts go through t() (docs/I18N.md).
 
+import { AnnSettingsView, annModRows, sendAnnMods } from '../ui/annihilationSettings.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { DIFFICULTY_NAMES, DIFFICULTY_COLORS, MAX_SEATS, MAX_SEATS_CAP, ROOM_SEAT_CAPS, MAX_SPECTATORS } from '../../../shared/constants.js';
 // 单人系房间（solo 与 solo_infinite）只显示 1 个座位、没有邀请 / 加 AI；之前用 mode === 'solo' 判断，
@@ -75,6 +76,8 @@ import { VersionPicker } from '../ui/versionPicker.js';
 import { DEFAULT_VERSION, lobbyVersion, needsContent, offeredDifficulties, roomVersion, serverDefaultVersion, soloTimedOf, soloTimeMsgid, versionLabel } from '../versions.js';
 // 玩法包房间的判据（官方 / 炸惊 / 湮灭）：版本、难度、插件由玩法包锁死；房里不跑版本检测链（业主 2026-10-28 P0-4/P0-5）
 import { extensionRoomOf } from '../ui/zjView.js';
+import { fieldName } from '../ui/duelx/effectText.js';
+import { DeckEntry } from '../ui/duelx/deckEditor.js';
 import { hasScriptConsent, rememberScriptConsent, pageVersion } from '../content.js';
 import { net } from '../net.js';
 import { store, useStore, shallowEqual, emptyMatch, isSpectating, savePref } from '../store.js';
@@ -94,7 +97,6 @@ import { difficultyInfo, ProtocolSelect, RegulationSelect, INFINITE_OPTION } fro
 import { isRegulationVersion, regulationModes, regulationModeById, regulationModeName, REGULATION_LABELS } from '../ui/regulation.js';
 // 炸惊模拟（拓展模式的第二个玩法包）：房内顶栏的「规则」按钮翻开它自己的规则速览（ui/zhajingRules.js）。
 // 难度的名字与颜色在 shared/constants.js 的 DIFFICULTY_NAMES / DIFFICULTY_COLORS 里（照 ANNIHILATION 的写法各加一项）。
-import { ZHAJING_DIFFICULTY } from './extensionModes.js';
 import { ZhajingRulesButton, ZhajingRulesDialog } from '../ui/zhajingRules.js';
 // 炸惊模拟的卡池预选（C 项）：房内改自己的 ban 名单，走已就绪的 `room.bans`（配额取自 config.bans.ZHAJING）
 import { ZhajingBansButton, ZhajingBanPicker } from '../ui/banPicker.js';
@@ -201,11 +203,12 @@ export function seatsOption(room, myId) {
 }
 
 /**
- * 这个房间是不是玩法包房（炸惊 / 湮灭），是哪一档。版本、难度、插件都由玩法包锁死（服务端
+ * 这个房间是不是玩法包房（炸惊 / 湮灭 / 决斗），是哪一档。版本、难度、插件都由玩法包锁死（服务端
  * `room.proposeVersion` → VERSION_UNSUPPORTED、`room.setDifficulty` / `room.setPlugins` → BAD_TARGET），
  * 于是房里既不该有版本切换 UI，也不该跑版本检测链（业主 2026-10-28 P0-4 / P0-5）。
+ * 决斗（`'duel'`，2026-12-12）同款：服务端把它钉在 act2autochess 且难度锁死，它也不带内容集可校验。
  * @param {any} room `room.state`
- * @returns {'zhajing'|'annihilation'|null}
+ * @returns {'zhajing'|'annihilation'|'duel'|null}
  */
 export function playSetOf(room) {
   if (!room) return null;
@@ -909,6 +912,7 @@ export function RoomScreen() {
   const [protoPick, setProtoPick] = useState(null);
   // the 超限 pick of the open 选择模拟协议 dialog (null until it opens: the room's own state is the starting point)
   const [protoInf, setProtoInf] = useState(null);
+  const [annEdits, setAnnEdits] = useState(null);
   const [opts, setOpts] = useState(false);
   // 12 人房（maxSeats > 4）: which team chip is open (1 / 2), or null for the two-column view. Reset when the room or
   // its capacity changes, so a shrink to 8 never leaves a 12-seat team panel on screen.
@@ -1011,6 +1015,7 @@ export function RoomScreen() {
   const setInfinite = (on) => run('infinite', () => net.request('room.setInfinite', { on }));
   // 蚀流 (erosion): host-only, before the match — this screen only exists before it starts, so no phase gate is needed;
   // the server refuses a non-host or a started room anyway (server/lobby.js setErosion → BAD_MSG).
+  const annDraft = { ...room.annMods, ...annEdits };
   const setErosion = (level) => run('erosion', () => net.request('room.setErosion', { level }));
   const setAiTakeover = (on) => run('aihandover', () => net.request('room.setAiTakeover', { on }));
   const setAiLast = (on) => run('ailast', () => net.request('room.setAiPicksLast', { on }));
@@ -1070,7 +1075,8 @@ export function RoomScreen() {
     const invite = what === 'link' && coop ? inviteText({
       host: facts.seats.find((s) => s && s.playerId === room.hostId)?.name || t('博士'),
       modeLabel: playSetKind === 'annihilation' ? t('湮灭模拟') : playSetKind === 'zhajing' ? t('炸惊模拟')
-        : isInfiniteMode(room.mode) ? t('超限模拟') : t('同盟模拟'),
+        : playSetKind === 'duel' ? t('决斗模拟')
+          : isInfiniteMode(room.mode) ? t('超限模拟') : t('同盟模拟'),
       difficultyLabel: DIFFICULTY_NAMES[room.difficulty] ? t(DIFFICULTY_NAMES[room.difficulty]) : '',
       isPlaySet: !!playSetKind || isInfiniteMode(room.mode),
       solo: !coop,
@@ -1125,8 +1131,8 @@ export function RoomScreen() {
   const playSet = playSetOf(room);
   const isPlaySetRoom = !!playSet;
   const playSetLock = isPlaySetRoom ? t('玩法包自带卡池，版本已锁定') : null;
-  // 锁死的版本名：湮灭一期 / 炸惊一期（两条都已在四包里）
-  const playSetVersionLabel = playSet === 'annihilation' ? t('湮灭一期') : t('炸惊一期');
+  // 锁死的版本名：湮灭一期 / 炸惊一期 / 决斗一期（三条都已在四包里）
+  const playSetVersionLabel = playSet === 'annihilation' ? t('湮灭一期') : playSet === 'duel' ? t('决斗一期') : t('炸惊一期');
   // the room's version (DESIGN §35.23): the pill and ⚙'s row on a server that enables versions (or in a version room)
   const vote = versionVoteOf(room);
   const curVersion = roomVersion(room);
@@ -1181,13 +1187,16 @@ export function RoomScreen() {
         ${shownTeam != null ? html`<button type="button" class="rs-back" onClick=${() => setOpenTeam(null)}><span class="rs-back__chev" aria-hidden="true">‹</span>${t('返回')}</button>` : null}<${Tooltip} text=${t('离开同盟')} placement="bottom">
           <button type="button" class="rs-exit" disabled=${busy === 'leave'} onClick=${leave} aria-label=${t('离开同盟')}><${Icon} name="exit" /></button>
         <//>
+        ${playSet === 'duel' && facts.mine && !facts.spectating && !room.inMatch
+          ? html`<${DeckEntry} key=${room.code + ':' + me.playerId} room=${room} disabled=${!online || !!busy}
+              submit=${(payload) => run('deck', () => net.request('room.setDeck', payload))} />` : null}
         <div class="rs-clock">
           <b>${modeName}${room.test ? html` <${TestMark} />` : null}<${VersionTag} room=${room} class="rs-clock__ver" />${wide ? html`<span class="rs-count num" data-testid="room-count">${facts.occupied.length}<i>/</i>${cap}</span>` : null}
             ${pluginMode ? html`<span class="rs-clock__sep"></span><span class="room-mode" data-testid="room-mode">${pluginMode}</span>` : null}</b>
           <span class="rs-clock__ping">${t('当前延迟')}<${PingPill} ms=${conn.ping} online=${online} /></span>
         </div>
         <div class="rs-tools">
-          ${room.difficulty === ZHAJING_DIFFICULTY ? html`<${ZhajingRulesButton} onClick=${() => setRulesOpen(true)} />
+          ${playSetOf(room) === 'zhajing' ? html`<${ZhajingRulesButton} onClick=${() => setRulesOpen(true)} />
             <${ZhajingBansButton} onClick=${() => setBansOpen(true)} />` : null}
           <${Button} variant="secondary" size="sm" square=${true} icon="chart" class="stats-entry" onClick=${openStats} title=${t('统计数据')} aria-label=${t('统计数据')} />
           <${SettingsButton} class="room-settings" variant="secondary" square=${true} />
@@ -1240,10 +1249,12 @@ export function RoomScreen() {
       ${coop ? null : html`<aside class="solo-brief rs-brief brackets">
         <${MicroLabel} tone="mint">BRIEFING<//>
         <h2>${infiniteRoom ? t('超限模拟') : DIFFICULTY_NAMES[room.difficulty] ? t(DIFFICULTY_NAMES[room.difficulty]) : ''} <span class="num t-dim">${info.code}</span></h2>
-        <p>${info.desc}</p>
+        <p>${playSet === 'duel' ? t('用三个时期的卡牌组建卡组，抽卡、召唤并守住防线。') : info.desc}</p>
+        ${playSet === 'duel' && html`<div class="dx-brief"><${Icon} name="book" />${t('主卡组')}
+          <b>${room.myDeck?.length ? room.myDeckFields.map(fieldName).join(' / ') + ' · ' + room.myDeck.length : t('自动构筑')}</b></div>`}
         <ul>
           ${info.effects.map((e) => html`<li key=${e}>${e}</li>`)}
-          <li>${t('共')} <b class="num">${info.rounds}</b> ${tc('rounds', '回合')}${info.hidden ? t('，满足条件时进入隐秘核心') : ''}</li>
+          <li>${t('共')} <b class="num">${info.rounds}</b> ${tc('rounds', '回合')}${info.hidden && playSet !== 'duel' ? t('，满足条件时进入隐秘核心') : ''}</li>
           ${soloBrief ? html`<li>${t(soloBrief)}</li>` : null}
         </ul>
       </aside>`}
@@ -1270,6 +1281,15 @@ export function RoomScreen() {
               title=${n === EROSION_MAX ? t('无尽湮灭') : t('由创建者设置')}
               disabled=${!facts.isHost || !!busy} onClick=${() => setErosion(n)}>${n === EROSION_MAX ? '∞' : n}</button>`)}
           </span>` : null}
+          ${room.difficulty === ANNIHILATION_DIFFICULTY ? html`
+            <button type="button" class="rs-pill__ver" data-testid="room-ann-settings" disabled=${!!busy}
+              onClick=${() => setAnnEdits({})}>${t('功能设置')}</button>
+            ${annEdits ? html`<${AnnSettingsView} rows=${annModRows(annDraft)} readOnly=${!facts.isHost}
+              hint=${t('由创建者设置')} busy=${!!busy} onClose=${() => setAnnEdits(null)}
+              onToggle=${(id, on) => setAnnEdits((prev) => ({ ...prev, [id]: on }))}
+              onSave=${async () => {
+                if (facts.isHost && await run('annMods', () => sendAnnMods(net, annDraft))) setAnnEdits(null);
+              }} />` : null}` : null}
           ${regulationMode ? html`<span class="rs-pill__reg" data-testid="room-regulation" title=${t(REGULATION_LABELS.modeLabel)}>
             <${Icon} name="rook" /><span class="rs-pill__vername">${regulationMode.label}</span>${regulationMode.code ? html`<span class="num rs-pill__code">${regulationMode.code}</span>` : null}
           </span>` : null}

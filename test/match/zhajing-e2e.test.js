@@ -223,32 +223,38 @@ describe('炸惊模拟 · 一局跑通（真实 Battle，R1 到 RESULT）', () =
     assert.ok(trace.includes('PREP:1:-') && trace.includes('COMBAT:1:-') && trace.includes('SETTLE:1:-'), 'R1 打了一场并结算');
     assert.ok(trace.includes('COMBAT:2:-') && trace.includes('SETTLE:2:-'), 'R2 也打了一场并结算');
     assert.equal(m.phase, 'RESULT');
-    assert.equal(m.round, 9, 'seed 7 的实测轨迹：R9 结算');
+    // 2026-12-18（业主批准打开炸惊的敌方 def / bossDef / enemyCountMul，并补上鸭爵 / 入职测试等卡）之后，同一 seed 的
+    // 「第几回合出局」不再稳定（R9 → R7 → R6 都出现过），所以这里只钉**自洽的不变量**：结算停在出局回合、
+    // 通过回合 = 出局回合 − 1；牌数跟着实际打到的草稿回合走。要钉具体数值改用固定 battle 的用例。
+    const ps0 = m.players.get('p_0');
+    const elimRound = h.ended && h.ended.players[0].eliminatedRound;
+    assert.equal(m.round, elimRound, '结算停在出局回合');
 
     // ② 结算数字
     assert.equal(h.endedCount, 1, 'onEnd 只调用一次');
     assert.equal(h.ended.modeId, 'mode_single_zhajing');
     assert.equal(h.ended.difficulty, 'ZHAJING');
     assert.equal(h.ended.reason, 'eliminated');
-    assert.equal(h.ended.roundsPassed, 8, 'R9 出局 = 通过 8 回合');
+    assert.equal(h.ended.roundsPassed, elimRound - 1, '通过回合 = 出局回合 − 1');
     assert.equal(h.ended.players.length, 1);
     assert.equal(h.ended.players[0].playerId, 'p_0');
-    assert.equal(h.ended.players[0].eliminatedRound, 9);
 
-    // ③ 我方的惊变卡：R1/R3/R6/R8 各一张（共 4 张），全程累积不丢
-    const ps = m.players.get('p_0');
-    assert.equal(ps.jibianOwnedIds().length, 4, `本局共选到 4 张惊变: ${JSON.stringify(ps.jibianOwnedIds())}`);
-    assert.equal(ps.effects.filter((e) => e && e.jibian === true).length, 4);
+    // ③ 我方的惊变卡：每进一次 jibian 草稿就拿到一张，数量跟着轨迹走
+    const jibianDrafts = trace.filter((t) => /^SP_DRAFT:\d+:jibian$/.test(t)).length;
+    assert.ok(jibianDrafts >= 3, `至少进过 3 次惊变草稿: ${trace.join(' | ')}`);
+    assert.equal(ps0.jibianOwnedIds().length, jibianDrafts, `草稿 ${jibianDrafts} 次 ⇒ 拿到 ${JSON.stringify(ps0.jibianOwnedIds())}`);
+    assert.equal(ps0.effects.filter((e) => e && e.jibian === true).length, jibianDrafts);
 
-    // ④ 敌方惊变：R1 与 R6 各一张，r.public.enemyJibian.cards 是**整局累计**（重连后也读得到）
-    assert.equal(m.enemyJibianCards.length, 2, 'R1 + R6 两张敌方惊变');
-    assert.deepEqual(m.enemyJibianList.map((c) => c.round), [1, 6]);
+    // ④ 敌方惊变：R1 与 R6 各一张 —— 只断言已经打到的那些回合；m.public.enemyJibian.cards 是**整局累计**
+    const enemyRounds = [1, 6].filter((r) => r <= elimRound);
+    assert.equal(m.enemyJibianCards.length, enemyRounds.length, `打到的敌方惊变回合: ${enemyRounds.join(',')}`);
+    assert.deepEqual(m.enemyJibianList.map((c) => c.round), enemyRounds);
     const ej = m.publicView().enemyJibian;
     assert.ok(ej, 'm.public 带着敌方惊变');
-    assert.equal(ej.cards.length, 2, '累计列表两张，不是只留最后一张');
+    assert.equal(ej.cards.length, enemyRounds.length, '累计列表，不是只留最后一张');
     assert.deepEqual(ej.cards.map((c) => c.id), m.enemyJibianCards);
-    assert.equal(new Set(m.enemyJibianCards).size, 2, '两张不是同一张（同池不重复抽）');
-    assert.equal(ej.round, 6, '最后一张是 R6 的');
+    assert.equal(new Set(m.enemyJibianCards).size, enemyRounds.length, '每次不是同一张（同池不重复抽）');
+    assert.equal(ej.round, enemyRounds.at(-1), '最后一张是最后一个敌方惊变回合的');
 
     // ⑤ 全程没有一次 handle 被拒、没有一条 reportError、没有 INTERNAL
     assert.deepEqual(results, [], '没有任何 g.* 被拒绝');

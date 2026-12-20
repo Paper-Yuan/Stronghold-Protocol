@@ -405,6 +405,7 @@ export function canPlace(ctx, uid, target) {
 
 function equipCheck(ctx, itemPiece, targetPiece) {
   const item = ctx.getItem(itemPiece.id);
+  if (itemPiece.id?.startsWith('duelx:')) return { ok: false, code: 'BAD_TARGET', reason: t('选中的不是装备') };
   if (item?.itemType === 'MAGIC') return { ok: false, code: 'BAD_TARGET', reason: t('该道具需要放置在战场上使用') };
   if (!isObj(targetPiece) || targetPiece.kind !== 'chess') return { ok: false, code: 'BAD_TARGET', reason: t('装备只能配发给干员') };
   return { ok: true, action: 'equip' };

@@ -15,7 +15,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
-import { makeMatch, DATA, give, legalTileFor } from './harness.js';
+import { makeMatch, zhajingData, give, legalTileFor } from './harness.js';
+import { withZjView } from '../../server/sim/content/support/index.js';
+const DATA = zhajingData();
 import { BATTLE_BUFF_KEYS, hasBattlePart, install } from '../../server/sim/content/bands/battle.js';
 import { bandMetaHandler } from '../../server/sim/content/bands/meta.js';
 
@@ -78,12 +80,12 @@ test('山岸风花 root cause: the band has a battle handler, so its one buff ke
     assert.equal(b.bbStr && b.bbStr.key, b.key, `${b.key}: bbStr.key 就是 install 的查表键`);
   }
   assert.equal(BATTLE_BUFF_KEYS.includes(BUFF_KEY), true, 'BATTLE_BUFF_KEYS 含 zj_fuuka_sees_deploy');
-  assert.equal(hasBattlePart(BAND), true, 'hasBattlePart(band_zj_fuuka) 为真');
+  assert.equal(withZjView({ data: DATA }, () => hasBattlePart(BAND)), true, 'hasBattlePart(band_zj_fuuka) 为真');
   assert.deepEqual(Object.keys(rec.params), ['mult'], '参数只有 mult（没有第二个黑码）');
   assert.equal(MULT, 2, 'data/bands.json: bb.mult = 2（「2 倍调度中心等级」）');
   // 整备侧：神通法没有整备期效果，原包（modref/v2.1 meta.js 的 K 表）同样没有它 —— 这里**必须**仍是 null，
   // 补一个空 handler 只会让「有没有整备期效果」这条判断失真，效果一点不会多。
-  assert.equal(bandMetaHandler(BAND), null, 'bandMetaHandler(band_zj_fuuka) 为 null（没有整备期效果，原包同）');
+  assert.equal(bandMetaHandler(BAND, DATA.bands[BAND]), null, 'bandMetaHandler(band_zj_fuuka) 为 null（没有整备期效果，原包同）');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

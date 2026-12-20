@@ -284,8 +284,13 @@
    1rem is clamped at 40 px and .3rem is only 12 px, less than the enlarged label). */
 .title-lang { display: inline-flex; margin-bottom: .1rem; }
 .title-lang button { min-width: .74rem; height: max(.3rem, 1.4em); font-size: calc(.14 * var(--t)); cursor: pointer; }
-.lang-select select { height: max(.38rem, 1.4em); min-width: 1.6rem; padding: 0 .12rem; background: #0a0d0c; border: 0; color: var(--text-hi); font-size: calc(.16 * var(--t)); cursor: pointer; }
-.title-lang.lang-select select { height: max(.3rem, 1.4em); font-size: calc(.14 * var(--t)); }
+.lang-select select {
+  height: max(.38rem, 1.4em); min-width: 1.6rem; padding: 0 .28rem 0 .12rem; border: 0; color: var(--text-hi);
+  font-size: calc(.16 * var(--t)); line-height: 1.2; cursor: pointer; -webkit-appearance: none; appearance: none;
+  background: #0a0d0c url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%234ed8af' d='M7 9l5 6 5-6z'/></svg>") no-repeat right .06rem center / .18rem .18rem;
+}
+.title-lang.lang-select select { height: max(.34rem, 22px); line-height: max(.34rem, 22px); padding: 0 .26rem 0 .1rem; font-size: calc(.14 * var(--t)); }
+.title-corner__tools .btn--sm { height: max(.34rem, 22px); min-height: max(.34rem, 22px); }
 html[data-script="alphabetic"] .title-login .btn--xl { letter-spacing: .3em; }
 .title-conn .ping { height: max(.26rem, 1.6em); font-size: calc(.15 * var(--t)); }
 
@@ -476,6 +481,43 @@ html[data-script="alphabetic"] .title-login .btn--xl { letter-spacing: .3em; }
   .title-foot { gap: .08rem; }
   .title-foot__row--thanks { justify-content: space-between; }
   .title-foot__row--thanks .title-thanks { width: auto; max-width: 46vw; margin-top: 0; }
+}
+/* 矮横屏适配（参考 iso-server 400px 双栏方案，扩展至 460px 覆盖 667×375 / 844×390）：
+   主区改为左右双栏，左栏放徽标与标题，右栏放登录框与存档操作，彻底避免纵向压到 .title-foot 跑马灯 */
+@media (orientation: landscape) and (max-height: 560px) {
+  .title-screen { justify-content: center; }
+  .title-corner--tl, .title-corner--tr { top: .16rem; }
+  .title-corner--tl { left: .24rem; }
+  .title-corner--tr { right: .24rem; }
+  .title-tag { display: none; }
+  .title-main { margin-top: -.14rem; }
+  .emblem { margin-bottom: .1rem; }
+  .emblem__svg { width: .62rem; height: .66rem; }
+  .emblem__bracket { height: .8rem; }
+  .title-login { margin-top: .18rem; padding: .16rem .22rem .14rem; gap: .1rem; }
+  .title-foot { left: .24rem; right: .24rem; bottom: .12rem; gap: .04rem; }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .title-main {
+    width: min(24rem, calc(100% - 40px));
+    margin-top: -.18rem;
+    display: grid;
+    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+    grid-template-rows: auto auto auto;
+    column-gap: .45rem;
+    justify-items: center;
+    align-items: center;
+  }
+  .emblem { grid-column: 1; grid-row: 1; margin-bottom: .08rem; }
+  .title-en { grid-column: 1; grid-row: 2; }
+  .title-cn { grid-column: 1; grid-row: 3; margin-top: .08rem; font-size: max(.66rem, 22px); white-space: nowrap; }
+  .title-cn--latin { font-size: max(.44rem, 16px); }
+  .title-en__a { font-size: .22rem; }
+  .title-en__b { font-size: .24rem; }
+  .title-login { grid-column: 2; grid-row: 1 / 3; margin-top: 0; width: 100%; }
+  .title-assets { grid-column: 2; grid-row: 3; width: 100%; margin-top: .08rem; }
+  .title-assets__item > small { display: none; }
+  .title-corner__mark, .title-corner__tl-text { display: none; }
 }
 /* 减动效 (prefers-reduced-motion): the ticker stands still instead of scrolling slowly (theme.css's global rule only
    shortens the duration, which made a 48 s crawl look like a jump) */

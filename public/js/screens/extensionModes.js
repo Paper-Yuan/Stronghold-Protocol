@@ -13,6 +13,11 @@
 // the same table as an entry and nothing else. It declares `forms: ['solo','coop']` instead of `erosionTiers`: it has the
 // two lobby forms but no 蚀流 ladder, so those two chips (and only those) show for it.
 //
+// 2026-12-12: the third play set, 决斗模拟 (DUEL, mode_single_duel / mode_multi_duel, code AC-10, colour #7a5cff,
+// shared/duel-constants.js) — its data is the merged pool of three periods (data/duelx/), read by the match through
+// server/lobby.js dataForRoom. Same shape again: an entry, `forms`, no `erosionTiers`; it has no theme art, so the hall
+// keeps the one-step 开始 for it.
+//
 // The layout is the reference page's second pass (public/dev/extension-hall-preview.html, 2026-10-26): a play set's dossier
 // at the left, an evenly spaced option list at the right. Its two fixes are the rules below — a row is a fixed height with a
 // one-line description (a longer text never pushes the next row down), and the dossier, not the row, holds the features.
@@ -27,16 +32,17 @@
 
 import { html, Icon, Modal } from '../ui/components.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { DeckEntry } from '../ui/duelx/deckEditor.js';
+import { ProtocolScene } from '../ui/protocolScene.js';
 import { ExtensionThemeHall } from './extensionThemeHall.js';
-import { ANNIHILATION_DIFFICULTY } from '../../../shared/annihilation-constants.js';
+import { getMode, ANNIHILATION_DIFFICULTY, ZHAJING_DIFFICULTY, DUEL_DIFFICULTY } from '../../../shared/modes/index.js';
 
-/**
- * 炸惊模拟's difficulty value — the play set's own wire value, mirrored from the server's
- * `shared/zhajing-constants.js` (ZHAJING_DIFFICULTY, the data worker's file). The client keeps its own copy so the entry
- * table does not depend on a server module landing first; the VALUE is the contract (`modeIdFor('solo', 'ZHAJING')` →
- * `mode_single_zhajing`), so the two must never drift.
- */
-export const ZHAJING_DIFFICULTY = 'ZHAJING';
+export { ZHAJING_DIFFICULTY, DUEL_DIFFICULTY };
+
+function modeLabel(id) {
+  const { name, code, color } = getMode(id);
+  return { name, code, color };
+}
 
 /**
  * The play sets the hall lists. `status`:
@@ -58,7 +64,7 @@ export const ZHAJING_DIFFICULTY = 'ZHAJING';
  */
 export const EXTENSION_MODES = Object.freeze([
   {
-    id: 'annihilation', name: N_('湮灭模拟'), en: 'ANNIHILATION', code: 'AC-5', color: '#5b0a14', icon: 'annihilation',
+    id: 'annihilation', ...modeLabel('annihilation'), en: 'ANNIHILATION', icon: 'annihilation',
     desc: N_('敌方攻击强度突破设定上限的无限推演：可选 1~6 级蚀流，逐级加码。'),
     features: [
       N_('作战环境完全崩坏，所有地图机制升级为致命级'),
@@ -111,7 +117,7 @@ export const EXTENSION_MODES = Object.freeze([
   // （`/assets/zhajing-intro/art/zhajing-key.webp`），所以它有和湮灭同一层的二级界面；列表页只画「进入」，
   // 「单人 / 同盟」两枚 chip 由 `forms` 带出来（有形态、没有蚀流档位，docs/EXTENSION_MODE.md §8.1）。
   {
-    id: 'zhajing', name: N_('炸惊模拟'), en: 'BLAST SIMULATION', code: 'AC-8', color: '#17d9a0', icon: 'blast',
+    id: 'zhajing', ...modeLabel('zhajing'), en: 'BLAST SIMULATION', icon: 'blast',
     desc: N_('惊变随机的推演：我方每轮 3 选 1，敌方抽一张全场共享。'),
     features: [
       N_('炸惊专属棋库：99 个干员位，只在本模式出现'),
@@ -141,6 +147,32 @@ export const EXTENSION_MODES = Object.freeze([
     // art = 业主给的背景原图（816×564 的 webp，137 KB —— 原图就这么大，不放大；CSS 用 cover + 渐变遮罩 + 轻模糊，
     // 既盖住放大噪点又保文字对比度 ≥ AA）。
     theme: { art: '/assets/zhajing-intro/art/zhajing-key.webp', kicker: 'BLAST SIMULATION // FIELD MANUAL' },
+    status: 'ready',
+  },
+  // 决斗模拟（拓展模式的第四个玩法包 / 第三个 ready 条目，2026-12-12）：`difficulty: 'DUEL'`、mode_single_duel /
+  // mode_multi_duel、code AC-10、colour #7a5cff（条目自己的色，与官方四档及另两个玩法集的色都不重复）。
+  // 数字取自**本仓数据**：data/duelx/ 的合并池（tools/build-duelx.mjs）—— 219 个干员位（p3 144 / p2 51 / p1 24）、
+  // 100 张装备魔法、76 张魔陷。它**没有 theme**（本机没有这个玩法包的主视觉）⇒ 大厅里是「开始」一步建房，不是「进入」主题大厅；
+  // 单人 / 同盟两枚 chip 由 `forms` 带出来（有形态、没有蚀流档位，与炸惊同款）。数据侧不写 data/config.json：
+  // 合并池由 server/lobby.js 的 dataForRoom 在建对局时注入。
+  {
+    id: 'duel', ...modeLabel('duelx'), en: 'DUEL SIMULATION', icon: 'sword',
+    desc: N_('用三个时期的卡牌组建卡组，抽卡、召唤并守住防线。'),
+    features: [
+      N_('三个时期的干员同场：第三期 144 位、第二期 51 位、第一期 24 位'),
+      N_('字段仅用于构筑，局内保留干员原生技能与装备装配'),
+      N_('独立的玩法集：不改动官方四档难度，与炸惊、湮灭互不可见'),
+    ],
+    stats: [
+      { value: '219', label: N_('干员位') },
+      { value: '100', label: N_('装备魔法') },
+      { value: '76', label: N_('魔法与陷阱') },
+    ],
+    pack: N_('决斗模拟 v1.0'),
+    // the room's difficulty (lobby.js createExtension); the mode ids are mode_single_duel / mode_multi_duel
+    difficulty: DUEL_DIFFICULTY,
+    // 形态（单人 / 同盟）而**不是**档位：没有 erosionTiers，蚀流缺省 1，建房时不发 erosion
+    forms: ['solo', 'coop'],
     status: 'ready',
   },
 ]);
@@ -228,6 +260,7 @@ function ExtBack({ onClick }) {
  * @param {{ selected?: string|null, onSelect?: (id: string) => void, onClose: () => void,
  *   onPick?: (id: string, erosion: number, party: 'solo'|'coop') => void, erosion?: number, onErosion?: (level: number) => void,
  *   party?: 'solo'|'coop', onParty?: (party: 'solo'|'coop') => void, onPoolEdit?: (id: string) => void,
+ *   duelDeck?: any, onDeck?: (deck: any) => void,
  *   busy?: string|null, online?: boolean, entered?: boolean, onEnter?: () => void, onBack?: () => void,
  *   modes?: ReadonlyArray<{ id: string, name: string, en: string, code: string, color: string, icon: string, desc: string,
  *     features: string[], stats: { value: string, label: string }[], pack: string, status: string, reason?: string,
@@ -241,7 +274,7 @@ function ExtBack({ onClick }) {
  */
 export function ExtensionHall({ selected = null, onSelect = () => {}, onClose, onPick = () => {}, erosion = 1, onErosion = () => {},
   party = 'solo', onParty = () => {}, onPoolEdit = () => {}, onRules = () => {}, onFeatureSettings = () => {},
-  busy = null, online = true, modes = EXTENSION_MODES,
+  duelDeck = null, onDeck = null, busy = null, online = true, modes = EXTENSION_MODES,
   entered = false, enterKey = 0, onEnter = () => {}, onBack = () => {} }) {
   const byId = (id) => modes.find((m) => m.id === id) || null;
   const mode = byId(selected) || byId(defaultExtensionPick(modes));
@@ -277,7 +310,7 @@ export function ExtensionHall({ selected = null, onSelect = () => {}, onClose, o
     const on = m.id === mode.id;
     return html`<li key=${m.id}>
       <button type="button" class=${`ext-row${on ? ' is-selected' : ''}${placeholder ? ' is-placeholder' : ''}`}
-          style=${`--n:${i}`}
+          style=${`--n:${i};--d-color:${m.color}`}
           data-ext=${m.id} data-testid=${`extension-row-${m.id}`} data-status=${m.status}
           aria-pressed=${on ? 'true' : 'false'} disabled=${placeholder}
           onClick=${() => { if (!placeholder) onSelect(m.id); }}>
@@ -289,7 +322,7 @@ export function ExtensionHall({ selected = null, onSelect = () => {}, onClose, o
           </span>
           <span class="ext-row__desc">${t(m.desc)}</span>
         </span>
-        <span class="ext-row__tail"><span class=${`chip ${st.cls}`}>${t(st.text)}</span></span>
+        <span class="ext-row__tail">${on ? html`<span class="ext-check" aria-hidden="true"></span>` : null}<span class=${`chip ${st.cls}`}>${t(st.text)}</span></span>
       </button>
     </li>`;
   };
@@ -313,7 +346,7 @@ export function ExtensionHall({ selected = null, onSelect = () => {}, onClose, o
           <span class="ext-stage__frame" aria-hidden="true"></span>
           ${mode.theme?.art ? html`<span class="ext-stage__art" aria-hidden="true">
             <img src=${mode.theme.art} alt="" decoding="async" onError=${(e) => { e.currentTarget.style.display = 'none'; }} />
-          </span>` : null}
+          </span>` : html`<span class="ext-stage__art ext-diagram" aria-hidden="true"><${ProtocolScene} difficulty="NORMAL" /></span>`}
           <div class="ext-hero">
             <span class="ext-hero__art" aria-hidden="true"><${Icon} name=${mode.icon} /></span>
             <div class="ext-hero__meta">
@@ -347,7 +380,8 @@ export function ExtensionHall({ selected = null, onSelect = () => {}, onClose, o
             ].map((f) => html`<span key=${f.k} class="ext-fact"><b>${f.v}</b><small>${f.k}</small></span>`)}
           </div>`}
           <div class="ext-foot">
-            <span class="ext-foot__pack num">${t(mode.pack)}</span>
+            ${mode.id === 'duel' && onDeck ? html`<${DeckEntry} choice=${duelDeck} disabled=${!!busy}
+              submit=${(d) => { onDeck(d); return true; }} />` : html`<span class="ext-foot__pack num">${t(mode.pack)}</span>`}
             ${showParty ? html`<div class="ext-party" role="group" aria-label=${`${t('单人')} / ${t('同盟')}`} data-testid="extension-party">
               ${PARTY_KINDS.filter((k) => partyIds.includes(k.id)).map((k) => html`<button type="button" key=${k.id}
                   class=${`ext-party__chip${partyKind === k.id ? ' is-on' : ''}`} data-party=${k.id}
@@ -363,11 +397,11 @@ export function ExtensionHall({ selected = null, onSelect = () => {}, onClose, o
             </div>` : null}
             ${poolEdit ? html`<button type="button" class="ext-foot__pool" data-testid="extension-pool-edit"
                 title=${t('卡池调整')} onClick=${() => onPoolEdit(mode.id)}>${t('卡池调整')}</button>` : null}
-            <button type="button" class="ext-foot__start" data-testid=${themed ? 'extension-enter' : 'extension-start'}
+            <button type="button" class="ext-foot__start proto-start" data-testid=${themed ? 'extension-enter' : 'extension-start'}
                 disabled=${!playable || busy === 'create' || !online}
                 title=${playable ? (themed ? t('进入') : startText) : t(mode.reason || status.text)}
                 onClick=${() => { if (!playable) return; if (themed) onEnter(); else onPick(mode.id, erosion, partyKind); }}>
-              ${enterText}
+              <span class="proto-start__mark" aria-hidden="true"></span><span>${enterText}</span>
             </button>
           </div>
         </section>

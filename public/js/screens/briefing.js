@@ -106,7 +106,7 @@ function InitialBriefing() {
         <span>${t('干员生命 ×{allyHp}、攻击 ×{allyAtk}、防御 ×{allyDef}；技力恢复加速', { allyHp: RANDOM_MODE.multipliers.allyHp, allyAtk: RANDOM_MODE.multipliers.allyAtk, allyDef: RANDOM_MODE.multipliers.allyDef })} ${Math.round((RANDOM_MODE.firepower.spRecoveryMul - 1) * 100)}${t('%（保留原生技能轴），再部署缩短')} ${Math.round((1 - RANDOM_MODE.firepower.redeployMul) * 100)}${t('%，部署上限 9 人。')}${(pub.variant === 'endurance' ? RANDOM_MODE.endurance.totalRounds : RANDOM_MODE.totalRounds)} ${t('回合轻松乱斗，保持防线迎战复合怪潮与悬赏 BOSS；终局领袖关卡 {seconds} 秒限时。', { seconds: RANDOM_MODE.finalLevel.seconds })}</span>
       </div>` : null}
 
-      <section class="brief-sec brief-sec--core" style="--i:2"><${MatchBondRow} title=${t('核心盟约')} micro="CORE BONDS" bonds=${info.core} model=${info} compactLegend=${true} /></section>
+      ${!info.duel ? html`<section class="brief-sec brief-sec--core" style="--i:2"><${MatchBondRow} title=${t('核心盟约')} micro="CORE BONDS" bonds=${info.core} model=${info} compactLegend=${true} /></section>
 
       ${/* 规程 solo · 核心盟约二选一 (g.bondGroup): only a match that publishes m.public.bondChoice draws it; the four
             盟约 versions never do. It sits right under 核心盟约 — the decision it changes — so it is on the first screen
@@ -115,7 +115,7 @@ function InitialBriefing() {
 
       <section class="brief-sec brief-sec--addon" style="--i:3">
         <${MatchBondRow} title=${t('附加盟约')} micro="ADD-ON BONDS" bonds=${info.addon} model=${info} compactLegend=${true} />
-      </section>
+      </section>` : null}
       <section class="brief-sec brief-sec--banned" style="--i:4"><${BannedOperators} model=${info} grouped=${true} /></section>
 
       ${zhajing ? html`<section class="brief-sec brief-sec--zj" style="--i:5" data-testid="brief-zhajing">

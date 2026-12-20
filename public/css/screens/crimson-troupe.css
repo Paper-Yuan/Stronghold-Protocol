@@ -203,8 +203,8 @@ body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn).has-sprite:hov
 }
 body[data-ui-skin="crimson-troupe"] .readybtn.is-on {
   border-color: transparent;
-  background: linear-gradient(90deg, transparent, rgba(57,255,176,.28) 28% 72%, transparent); /* fallback: no color-mix() */
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mint-500) 48%, transparent) 28% 72%, transparent);
+  background: linear-gradient(90deg, transparent, rgba(171,42,36,.42) 28% 72%, transparent);
+  color: var(--sk-bone);
   box-shadow: none;
 }
 body[data-ui-skin="crimson-troupe"] .readybtn.is-on .readybtn__box,
@@ -222,52 +222,58 @@ body[data-ui-skin="crimson-troupe"] .team__row.is-open .team__info { background:
 body[data-ui-skin="crimson-troupe"] .team__name { color: var(--sk-ink); }
 body[data-ui-skin="crimson-troupe"] .team__seat { background: var(--sk-bg-1); border-color: var(--sk-line); }
 
-/* 演员名牌：圆润扁六边形只画在外围，主图完整保留，不被边框缩进、遮住或套色。 */
+/* 演员名牌：完整保留头像与圆角边框，消除八角蒙版裁切与青色偏色，统一走剧团深绯绒底+古金双线裱框。 */
 body[data-ui-skin="crimson-troupe"] .team .pavatar {
-  background: linear-gradient(145deg, #5c142a, #260a17 64%, #12060d);
+  background: linear-gradient(145deg, #4b1022, #1c0710 64%, #0d0408);
   border-color: var(--sk-line);
-  border-radius: .1rem;
+  border-radius: .08rem;
   clip-path: none;
-  box-shadow: 0 .03rem .12rem rgba(0,0,0,.56);
+  box-shadow: inset 0 0 0 1px rgba(232,201,126,.22), 0 .03rem .12rem rgba(0,0,0,.62);
 }
 body[data-ui-skin="crimson-troupe"] .team .pavatar::before {
-  content: ''; position: absolute; top: -.05rem; right: -.05rem; bottom: -.05rem; left: -.05rem; z-index: 2; pointer-events: none;
-  background: linear-gradient(145deg, var(--sk-metal), var(--sk-accent-2) 62%, var(--sk-accent));
-  clip-path: polygon(26% 0, 74% 0, 92% 22%, 92% 78%, 74% 100%, 26% 100%, 8% 78%, 8% 22%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  padding: 1px;
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; pointer-events: none;
+  border-radius: .08rem;
+  border: 1px solid rgba(232,201,126,.46);
+  box-shadow: inset 0 1px 0 rgba(255,244,214,.26), inset 0 -1px 0 rgba(0,0,0,.48);
 }
 body[data-ui-skin="crimson-troupe"] .team .pavatar::after {
-  content: ''; position: absolute; right: -.09rem; bottom: -.09rem; z-index: 3;
-  width: .1rem; height: .1rem; pointer-events: none;
-  background: var(--sk-bg-1); border: 1px solid var(--sk-accent);
-  transform: rotate(45deg);
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; pointer-events: none;
+  border-radius: .08rem;
+  background: radial-gradient(circle at 50% 42%, transparent 56%, rgba(16,4,10,.46) 100%);
 }
 body[data-ui-skin="crimson-troupe"] .team__row.is-self .pavatar {
-  background: linear-gradient(145deg, #7a1b36, #340c1d 64%, #170711);
-  box-shadow: 0 0 0 1px var(--sk-accent), 0 0 .16rem rgba(143,32,56,.32);
+  background: linear-gradient(145deg, #741832, #2e0a19 64%, #14050d);
+  border-color: var(--sk-metal);
+  box-shadow: 0 0 0 2px var(--sk-metal), 0 0 .2rem rgba(171,42,36,.52);
 }
-/* 图片内的绿色也换为低饱和酒红；只旋转色相，主图尺寸与透明度不动。 */
+body[data-ui-skin="crimson-troupe"] .team__row.is-self .pavatar::before { border-color: var(--sk-metal); }
 body[data-ui-skin="crimson-troupe"] .team__row:not(.is-dead):not(.is-offline):not(.is-left) .pavatar__img img {
-  filter: hue-rotate(225deg) saturate(.58) brightness(.88);
+  filter: sepia(.76) saturate(1.38) hue-rotate(-24deg) brightness(.9) contrast(1.06);
 }
 body[data-ui-skin="crimson-troupe"] .team__row.is-watched .pavatar {
   background: linear-gradient(145deg, #65421c, #28150d 68%, #13080a);
+  box-shadow: 0 0 0 2px var(--amber), 0 0 .18rem rgba(246,163,41,.42);
 }
+body[data-ui-skin="crimson-troupe"] .team__row.is-watched .pavatar::before { border-color: var(--amber); }
 body[data-ui-skin="crimson-troupe"] .team__row:is(.is-dead,.is-offline) .pavatar {
   background: linear-gradient(145deg, #383034, #171215 70%);
   border-color: rgba(213,191,178,.32);
+  box-shadow: none;
 }
-body[data-ui-skin="crimson-troupe"] .team__row:is(.is-dead,.is-offline) .pavatar::after { border-color: #8d8580; }
+body[data-ui-skin="crimson-troupe"] .team__row:is(.is-dead,.is-offline) .pavatar::before { border-color: rgba(141,133,128,.45); }
 body[data-ui-skin="crimson-troupe"] .team__info {
   box-shadow: inset 2px 0 0 var(--sk-accent-2), inset 0 1px 0 rgba(200,162,74,.12), inset 0 -1px 0 rgba(200,162,74,.08);
 }
 body[data-ui-skin="crimson-troupe"] .team__seat {
-  background: linear-gradient(135deg, #521126, #190711);
-  border-color: var(--sk-line);
+  background: rgba(18,5,11,.94);
+  border-color: rgba(200,162,74,.52);
   color: var(--sk-metal);
+  box-shadow: 0 1px 3px rgba(0,0,0,.65);
+}
+body[data-ui-skin="crimson-troupe"] .team__ai {
+  background: rgba(18,5,11,.94);
+  border-color: var(--sk-line);
+  color: var(--sk-bone-dim);
 }
 body[data-ui-skin="crimson-troupe"] .team__status { background: rgba(19,5,12,.84); }
 body[data-ui-skin="crimson-troupe"] .gm__effects :is(.effectbtn,.gear,.btn),
@@ -305,11 +311,37 @@ body[data-ui-skin="crimson-troupe"] .bslot__count small { color: var(--sk-ink-di
 body[data-ui-skin="crimson-troupe"] :is(.bslot__count.is-max,.bslot.is-active .bslot__count) { border-color: var(--sk-accent); color: var(--sk-ink); }
 body[data-ui-skin="crimson-troupe"] .bslot.is-open .bond__core { box-shadow: 0 0 0 2px var(--sk-bone), 0 0 .18rem rgba(143,32,56,.4); }
 body[data-ui-skin="crimson-troupe"] :is(.bstrip--empty,.bstrip__more) { background: var(--sk-glass); border-color: var(--sk-line); color: var(--sk-ink-dim); }
-body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle { color: var(--sk-metal); }
-body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle::before { background: rgba(24,7,13,.92); border-color: var(--sk-line); }
-body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle:hover { color: var(--sk-ink); }
-body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle:hover::before { background: rgba(69,12,28,.96); border-color: var(--sk-accent); }
-body[data-ui-skin="crimson-troupe"] .gm__bonds .bstrip-dock__toggle:focus-visible { outline-color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bonds-toggle { color: var(--sk-bone); opacity: .9; }
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bonds-toggle:hover,
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bonds-toggle:focus-visible { color: var(--sk-metal); opacity: 1; }
+/* iso 基座的盟约圆盘贴图（bond_board/*.png 与 bond_icon_bg.png）自带薄荷绿扫描线：彻底去绿。
+   未激活圆盘与部分点亮分段全部落成暗炭黑+哑光古铜金，禁用落灰，激活走绯红宝石+亮古金。 */
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bond.has-board .bond__disc::after { background: none; opacity: 0; }
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bond.has-board:not(.is-active):not(.is-disabled) .bond__board {
+  filter: grayscale(1) sepia(.58) saturate(1.05) brightness(.72);
+  opacity: .84;
+}
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bond.has-board.is-disabled .bond__board {
+  filter: grayscale(1) brightness(.48);
+  opacity: .64;
+}
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bond.has-board.is-active .bond__board {
+  filter: grayscale(1) sepia(.85) saturate(1.65) brightness(1.05) drop-shadow(0 0 .06rem rgba(232,201,126,.45));
+}
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bslot .bond.has-board:not(.is-active) .bond__core {
+  background: radial-gradient(circle at 44% 28%, #541328, #210813 70%, #10050b);
+  box-shadow: inset 0 0 0 1px var(--sk-line), inset 0 0 0 .04rem rgba(9,5,7,.86), 0 .02rem .08rem rgba(0,0,0,.62);
+}
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bslot .bond.has-board.is-active .bond__core {
+  background: radial-gradient(circle at 44% 28%, #a12b47, #64142b 54%, #2a0a16 100%);
+  box-shadow: inset 0 0 0 1px rgba(232,201,126,.64), inset 0 0 0 .04rem rgba(26,6,14,.72), 0 0 .16rem rgba(171,42,36,.36);
+}
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bslot .bond.has-board .bond__icon {
+  filter: brightness(0) invert(.86) sepia(.18) opacity(.8);
+}
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bslot .bond.has-board.is-active .bond__icon {
+  filter: brightness(0) invert(.95) sepia(.24) opacity(.96);
+}
 
 /* L4 · 后台票房：一块深红台面，一道绯红台口，齿孔只留在主容器与票根。 */
 body[data-ui-skin="crimson-troupe"] .shopbar__remain {
@@ -720,6 +752,256 @@ body[data-ui-skin="crimson-troupe"] .gm__effects .effect__n {
   color: var(--sk-paper-ink);
 }
 body[data-ui-skin="crimson-troupe"] .efftip b { color: var(--sk-metal); }
+
+/* ---- iso 基座贴图剥离与剧团双层描边/高光重塑（参考 closure 的材质层级，全纯 CSS 渐变/阴影实现，零 url / 零几何位移） ---- */
+body[data-ui-skin="crimson-troupe"] .gtop .capsule--prep { --cap-ink: var(--sk-bone); }
+body[data-ui-skin="crimson-troupe"] .readywrap__count b { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .gtop .readybtn:not(.is-on):not(:disabled) .readybtn__box {
+  background: linear-gradient(155deg, rgba(64,12,28,.9), rgba(20,5,12,.96));
+  box-shadow: inset 0 0 0 1px rgba(200,162,74,.65), 0 0 .08rem rgba(171,42,36,.32);
+}
+body[data-ui-skin="crimson-troupe"] .gm__bonds .bslot.is-open::before {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--sk-metal), 0 0 .18rem rgba(171,42,36,.45);
+  border-radius: .08rem;
+}
+
+/* 左下角功能栏：剥离薄荷青边框与图标，统一为暗红天鹅绒底 + 古金雕花图标 */
+body[data-ui-skin="crimson-troupe"] .gm__corner :is(.gm__gear,.ewheel__btn) {
+  background: linear-gradient(180deg, rgba(46,12,24,.95), rgba(16,6,11,.97));
+  border-color: rgba(200,162,74,.44);
+  color: var(--sk-bone);
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.14), inset 0 -1px 0 rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.55);
+}
+body[data-ui-skin="crimson-troupe"] .gm__corner :is(.gm__gear,.ewheel__btn) .icon { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .gm__corner :is(.gm__gear,.ewheel__btn):hover:not(:disabled) {
+  border-color: var(--sk-metal);
+  color: var(--sk-bone);
+  box-shadow: inset 0 1px 0 rgba(232,201,126,.22), 0 0 0 1px rgba(200,162,74,.25), 0 0 .16rem rgba(171,42,36,.42), 0 2px 8px rgba(0,0,0,.55);
+}
+body[data-ui-skin="crimson-troupe"] .gm__corner :is(.gm__gear,.ewheel__btn):hover:not(:disabled) .icon { color: var(--sk-bone); }
+body[data-ui-skin="crimson-troupe"] .gm__corner :is(.gm__gear.is-on,.gm__gear[aria-pressed="true"],.ewheel__btn.is-on) {
+  color: var(--sk-bone);
+  border-color: var(--sk-metal);
+  background: linear-gradient(180deg, rgba(94,16,37,.95), rgba(34,8,18,.97));
+  box-shadow: 0 0 0 1px rgba(200,162,74,.32), 0 0 .14rem rgba(171,42,36,.45);
+}
+
+/* 商店工具键（谢幕 / 刷新）：彻底清除 iso-skin 蓝冰/黄牌贴图，改绘剧场天鹅绒 + 锻金台面 */
+body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__tools .toolbtn.toolbtn::before {
+  background: radial-gradient(circle at 22% 50%, rgba(232,201,126,.22), rgba(143,32,56,.1) 52%, transparent 74%);
+  box-shadow: none;
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__tools .toolbtn.toolbtn--ice.is-on::before {
+  background: radial-gradient(circle at 22% 50%, rgba(232,201,126,.34), rgba(171,42,36,.24) 52%, transparent 74%);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__tools .toolbtn.toolbtn--ice:not(.is-on):not(:disabled) {
+  background: linear-gradient(180deg, rgba(72,14,32,.97), rgba(18,5,11,.99));
+  border-color: rgba(200,162,74,.52);
+  box-shadow: inset 0 0 0 1px rgba(200,162,74,.48), inset 0 1px 0 rgba(232,201,126,.22), 0 .04rem .14rem rgba(0,0,0,.62);
+  color: var(--sk-bone);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__tools .toolbtn.toolbtn--amber:not(:disabled) {
+  background: linear-gradient(180deg, rgba(132,92,32,.96), rgba(66,40,12,.98) 58%, rgba(30,16,6,.99));
+  border-color: rgba(232,201,126,.68);
+  box-shadow: inset 0 0 0 1px rgba(232,201,126,.64), inset 0 1px 0 rgba(255,244,214,.28), 0 .04rem .14rem rgba(0,0,0,.62);
+  color: #fff4dc;
+  text-shadow: 0 1px 2px rgba(20,8,4,.9);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__tools .toolbtn.toolbtn--amber:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(154,108,38,.98), rgba(82,50,16,.99) 58%, rgba(36,19,8,.99));
+  box-shadow: inset 0 0 0 1px var(--sk-metal), 0 0 .18rem rgba(232,201,126,.38);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__tools .toolbtn:disabled {
+  background: linear-gradient(180deg, rgba(28,12,18,.94), rgba(12,5,9,.97));
+  border-color: rgba(141,133,120,.36);
+  box-shadow: inset 0 0 0 1px rgba(141,133,120,.32);
+  color: var(--text-dim);
+  filter: none;
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .toolbtn--amber .toolbtn__img {
+  filter: sepia(.72) hue-rotate(-14deg) saturate(1.5) brightness(.95) drop-shadow(0 1px 2px rgba(0,0,0,.75));
+}
+
+/* 剩余可放置人数与资金面板：剥离青色线框贴图（bg_close / bg_money / btn_open） */
+body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__remain::before {
+  background: linear-gradient(90deg, rgba(64,12,28,.92), rgba(20,6,12,.92));
+  box-shadow: inset 2px 0 0 var(--sk-spark), inset 0 0 0 1px var(--sk-line);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__remain { color: var(--sk-bone); }
+body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__remain b { color: var(--sk-metal); text-shadow: var(--sk-halo-num); }
+body[data-ui-skin="crimson-troupe"] .shopbar .funds::before {
+  left: 0; width: 100%;
+  background: linear-gradient(155deg, rgba(58,12,26,.9), rgba(14,5,10,.96));
+  box-shadow: inset 0 0 0 1px rgba(200,162,74,.42), inset 0 1px 0 rgba(232,201,126,.16), 0 .06rem .22rem rgba(0,0,0,.65);
+  border-radius: .06rem;
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .funds__hex {
+  background: linear-gradient(90deg, rgba(84,19,40,.92), rgba(28,7,17,.86));
+  box-shadow: inset 2px 0 0 var(--sk-metal), inset 0 0 0 1px rgba(200,162,74,.48), 0 0 .12rem rgba(171,42,36,.3);
+  border-radius: .04rem;
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .funds__num { color: var(--sk-metal); text-shadow: var(--sk-halo-num); }
+body[data-ui-skin="crimson-troupe"] .shopbar .funds__collapse {
+  color: var(--sk-metal);
+  border-bottom-color: rgba(200,162,74,.42);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .funds__collapse:hover {
+  color: var(--sk-bone);
+  border-bottom-color: var(--sk-metal);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar-tab .shopbar-tab__btn { color: var(--sk-metal); }
+
+/* 商店 LV 票与卡面：剥离 iso 青灰框贴图 + 修正骨纸高对比深红墨 */
+body[data-ui-skin="crimson-troupe"] .shopbar .lvcard:not(.is-disabled):not(.is-max):not(.is-armed) {
+  background: linear-gradient(135deg, #faf0db 0%, var(--sk-bone) 48%, #d4b784 100%);
+  box-shadow: inset 0 0 0 1px rgba(138,104,44,.65), inset 0 0 .2rem rgba(143,32,56,.2);
+  color: var(--sk-paper-ink);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .lvcard:not(.is-disabled):not(.is-max):not(.is-armed) .lvcard__num {
+  color: var(--sk-paper-ink);
+  text-shadow: 0 1px 0 rgba(255,248,232,.7), 0 .02rem .08rem rgba(143,32,56,.22);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .lvcard:not(.is-disabled):not(.is-max):not(.is-armed) .lvcard__label {
+  color: var(--sk-paper-ink);
+  background-color: transparent;
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .lvcard.is-disabled {
+  background: linear-gradient(170deg, #28131a, #13080d);
+  box-shadow: inset 0 0 0 1px rgba(141,133,120,.32);
+  color: var(--sk-ink-dim);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .lvcard.is-disabled .lvcard__num { color: var(--sk-ink-dim); text-shadow: none; }
+body[data-ui-skin="crimson-troupe"] .shopbar .lvcard.is-max {
+  background: linear-gradient(150deg, #5c142a, #240812 75%);
+  box-shadow: inset 0 0 0 1px var(--sk-metal);
+  color: var(--sk-metal);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .lvcard.is-armed {
+  background: linear-gradient(145deg, #fff5df 0%, #f0dab1 62%, #d8ae68 100%);
+  box-shadow: 0 0 0 2px var(--sk-metal), 0 0 .26rem rgba(171,42,36,.68);
+  color: var(--sk-paper-ink);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .lvcard.is-armed .lvcard__num { color: #7a1428; text-shadow: none; }
+body[data-ui-skin="crimson-troupe"] .shopbar .scard::before {
+  background: none;
+  box-shadow: inset 0 0 0 1px rgba(200,162,74,.44), inset 0 2px 0 rgba(171,42,36,.52), inset 0 0 .14rem rgba(9,5,7,.72);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .scard.is-armed::before,
+body[data-ui-skin="crimson-troupe"] .shopbar .scard[aria-pressed="true"]::before {
+  background: none;
+  box-shadow: 0 0 0 2px var(--sk-metal), 0 0 .26rem rgba(171,42,36,.72), inset 0 0 .24rem rgba(232,201,126,.24);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .hex:not(.hex--discount):not(.hex--premium):not(.hex--dark) {
+  background: linear-gradient(155deg, #64162e, #240812 80%);
+  clip-path: polygon(16% 0, 84% 0, 100% 50%, 84% 100%, 16% 100%, 0 50%);
+  box-shadow: inset 0 0 0 1px rgba(232,201,126,.72);
+}
+body[data-ui-skin="crimson-troupe"] .shopbar .hex:not(.hex--discount):not(.hex--premium):not(.hex--dark) .hex__value {
+  color: var(--sk-metal);
+  text-shadow: 0 1px 2px #000;
+}
+body[data-ui-skin="crimson-troupe"] .shopbar :is(.hex--dark,.lvcard.is-disabled .hex) {
+  background: linear-gradient(155deg, #322426, #171012);
+  clip-path: polygon(16% 0, 84% 0, 100% 50%, 84% 100%, 16% 100%, 0 50%);
+}
+body[data-ui-skin="crimson-troupe"] .scard__confirm {
+  background: linear-gradient(135deg, rgba(114,22,46,.96), rgba(40,8,18,.97));
+  border-color: var(--sk-metal);
+  color: var(--sk-bone);
+  box-shadow: 0 .04rem .18rem rgba(0,0,0,.72), 0 0 .14rem rgba(171,42,36,.42);
+}
+body[data-ui-skin="crimson-troupe"] .scard__confirm b { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .scard__confirm.is-no {
+  background: linear-gradient(135deg, rgba(58,18,24,.96), rgba(20,8,12,.97));
+  border-color: rgba(213,191,178,.42);
+}
+
+/* 左上延迟 / 队伍状态等非语义薄荷点缀统一柔化为剧场古金 */
+body[data-ui-skin="crimson-troupe"] .ping--low { --pc: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .team__status.is-mint { color: var(--sk-metal); border-color: var(--sk-line); }
+
+/* 全玩法扩展 HUD（玩法包栏 / 超限 / 炸惊 / 湮灭 / 8·12人多人房） */
+body[data-ui-skin="crimson-troupe"] .gm .gm__packrail { --pack-color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .gm .gm__packrail__key {
+  background: var(--sk-well);
+  border-color: var(--sk-line);
+  color: var(--sk-bone);
+  box-shadow: inset 0 0 0 1px rgba(200,162,74,.22), 0 .03rem .1rem rgba(0,0,0,.55);
+}
+body[data-ui-skin="crimson-troupe"] .gm .gm__packrail__key.is-on {
+  box-shadow: inset 0 0 0 1px var(--sk-metal), 0 0 .14rem rgba(171,42,36,.42);
+}
+body[data-ui-skin="crimson-troupe"] .gm .gm__packrail :is(.gm__packrail__icon,.gm__packrail__badge,.gm__packrail__read) {
+  color: var(--sk-metal);
+  border-color: var(--sk-line);
+}
+body[data-ui-skin="crimson-troupe"] .gm .gm__packrail__read { background: var(--sk-well); }
+body[data-ui-skin="crimson-troupe"] .team .lp:not(.lp--danger):not(.is-pending) { color: var(--sk-bone); }
+body[data-ui-skin="crimson-troupe"] .team .lp:not(.lp--danger):not(.is-pending) .lp__icon {
+  filter: grayscale(1) sepia(.6) saturate(1.4) brightness(1.06);
+}
+body[data-ui-skin="crimson-troupe"] .gm__corner :is(.gm__jibian,.gm__relics).is-on {
+  border-color: var(--sk-metal);
+  background: linear-gradient(180deg, rgba(94,16,37,.95), rgba(34,8,18,.97));
+  box-shadow: 0 0 .14rem rgba(171,42,36,.45);
+}
+body[data-ui-skin="crimson-troupe"] .gm__erosion:not(.is-endless) {
+  background: var(--sk-well);
+  border-color: var(--sk-line);
+  color: var(--sk-ink-dim);
+  box-shadow: inset 2px 0 0 var(--sk-accent-2);
+}
+body[data-ui-skin="crimson-troupe"] .gm__erosion:not(.is-endless) b { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .rlcodex-btn {
+  background: var(--sk-well);
+  border-color: var(--sk-line);
+  color: var(--sk-bone);
+}
+body[data-ui-skin="crimson-troupe"] .rlcodex-btn:hover {
+  border-color: var(--sk-metal);
+  background: rgba(58,12,26,.94);
+}
+body[data-ui-skin="crimson-troupe"] .rlcodex-btn__mark {
+  border-color: var(--sk-line);
+  background: rgba(143,32,56,.28);
+  color: var(--sk-metal);
+}
+body[data-ui-skin="crimson-troupe"] :is(.zjpanel__box,.rlcodex__panel,.forgeov__box) {
+  background: linear-gradient(160deg, rgba(26,7,14,.98), rgba(10,4,8,.99));
+  border-color: var(--sk-line);
+  box-shadow: 0 .18rem .46rem rgba(0,0,0,.78), inset 0 0 0 1px rgba(232,201,126,.1);
+  color: var(--sk-ink);
+}
+body[data-ui-skin="crimson-troupe"] .gm__modetools__plate {
+  background: var(--sk-well);
+  border-color: var(--sk-line);
+  box-shadow: 0 0 .1rem rgba(171,42,36,.38), inset 0 1px 0 rgba(232,201,126,.14);
+}
+body[data-ui-skin="crimson-troupe"] .gm__modetools__sep { background: rgba(200,162,74,.38); }
+body[data-ui-skin="crimson-troupe"] .gm__modetools__n { color: var(--sk-metal); }
+body[data-ui-skin="crimson-troupe"] .gm__modetools__icon { color: var(--sk-bone); }
+body[data-ui-skin="crimson-troupe"] .gm-teams { --rs-lit: #e8c97e; }
+body[data-ui-skin="crimson-troupe"] .gm-team {
+  background: rgba(20,12,9,.9);
+  box-shadow: inset 0 0 0 1px rgba(200,162,74,.28);
+}
+body[data-ui-skin="crimson-troupe"] .gm-team.is-mine {
+  box-shadow: inset 0 0 0 1px rgba(200,162,74,.68);
+}
+body[data-ui-skin="crimson-troupe"] .gm-team.is-open {
+  box-shadow: inset 0 0 0 1px rgba(232,201,126,.92), 0 0 .14rem rgba(171,42,36,.42);
+}
+body[data-ui-skin="crimson-troupe"] .gm-unite {
+  --rs-lit: #e8c97e;
+  background: rgba(16,6,11,.92);
+  border-color: rgba(200,162,74,.52);
+}
+body[data-ui-skin="crimson-troupe"] .gm-unite__state { color: var(--sk-paper-ink); }
+body[data-ui-skin="crimson-troupe"] .gm-unite__state.is-done {
+  color: var(--sk-ink-dim);
+  background: var(--sk-well);
+}
 
 /* 局部面板沿用同一材料；不声称改动战场引擎。 */
 body[data-ui-skin="crimson-troupe"] :is(.dpanel,.bpop,.edrawer,.pauseov__plate,.mpop__panel,.modal__box) {

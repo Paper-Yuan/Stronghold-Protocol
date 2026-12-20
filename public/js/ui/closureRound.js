@@ -20,6 +20,7 @@ import { useEffect, useLayoutEffect, useState } from '../../vendor/hooks.module.
 import { html } from './components.js';
 import { t } from '../../../shared/i18n.js';
 import { closureVo } from './closureVoice.js';
+import { ShopUpFigure } from './shopUpFigure.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const two = (n) => String(Math.max(0, Math.trunc(Number(n) || 0)) % 100).padStart(2, '0');
@@ -152,7 +153,7 @@ function ClosureWindowPopup({ variant = 'round', round, gain = null, left = null
         <i class="crs__star crs__star--tv"></i>
         <i class="crs__tint"></i>
       </div>
-      <img class="crs__fig" src=${ROUND_FIG_STATIC} alt="" draggable=${false} />
+      <${ShopUpFigure} enabled=${true} cls="crs__fig" box=${430} fig=${{ x: 215, y: 295, scale: 0.44 }} />
       <i class="crs__pop"></i>
       <i class="crs__stk crs__stk--2"></i>
       <i class="crs__stk crs__stk--1"></i>
@@ -181,7 +182,7 @@ export const CLOSURE_TURN_MS = 1250;
 let turnArtReady;
 export function preloadClosureTurnArt() {
   if (!turnArtReady) {
-    const urls = [...TURN_ART.map((n) => `${artRoot()}${encodeURIComponent(n)}.png`), ROUND_FIG_STATIC];
+    const urls = TURN_ART.map((n) => `${artRoot()}${encodeURIComponent(n)}.png`);
     turnArtReady = Promise.all(urls.map((src) => new Promise((resolve) => {
       if (typeof Image !== 'function') return resolve();
       const im = new Image(); im.onload = im.onerror = () => resolve(); im.src = src;
@@ -218,7 +219,7 @@ export function ClosureTurnPopup({ onDone }) {
       ${A('bg', 'cturn__floor')}<${TurnGrid} />${A('img_screen_line_hori', 'cturn__scan')}${A('turn_burst', 'cturn__burst')}
       <i class="cturn__tvs">${A('tv_desc_left', 'cturn__screen cturn__screen--l')}${A('tv_desc_right', 'cturn__screen cturn__screen--r')}</i>
       ${A('turn_label_left', 'cturn__label cturn__label--l')}${A('turn_label_right', 'cturn__label cturn__label--r')}${A('turn_cube', 'cturn__cube')}
-      <img class="cturn__fig" src=${ROUND_FIG_STATIC} alt="" draggable="false" />
+      <${ShopUpFigure} enabled=${true} cls="cturn__fig" box=${430} fig=${{ x: 215, y: 295, scale: 0.44 }} />
       <b class="cturn__title">${t('轮到你选')}</b>
       ${A('desc_your_turn', 'cturn__caption')}${A('img_hand', 'cturn__hand')}
       <span class="cturn__letters">${TURN_LETTERS.map(([n, x, y], i) => html`<i key=${i}

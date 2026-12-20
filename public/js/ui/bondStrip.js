@@ -38,7 +38,6 @@ import { formatBondEffect } from './richText.js';
 import { OverlimitValueLine } from './overlimitBondText.js';
 import { bondIconUrl } from './assetUrls.js';
 import { data, getBond } from '../data.js';
-import { loadPref, savePref } from '../store.js';
 import { t, tc, tParts, tName } from '../../../shared/i18n.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -150,46 +149,6 @@ export function bondBoardKey(count, thresholds, active) {
 const boardRoot = () => (globalThis.location?.origin || '') + '/ui-art-20261112-r1/img/official/hub/ac/battle/bond_board/';
 const boardUrl = (key) => `${boardRoot()}${key}.png`;
 
-/** The strip's dock: the fold key and the panel that folds (the original's `BondDock`, ui/bondStrip.js — the strip
- *  stays mounted while folded, so live counts and the horizontal scroll survive reopening). */
-export function BondDock({ children }) {
-  const [folded, setFolded] = useState(() => loadPref('bondStripFolded', false) === true);
-  const dockRef = useRef(null);
-  useEffect(() => {
-    const dock = dockRef.current;
-    const band = dock?.closest('.gm__hud')?.querySelector('.gtop__band');
-    if (!dock || !band) return;
-    const position = () => {
-      const here = dock.getBoundingClientRect();
-      const top = band.getBoundingClientRect();
-      dock.style.setProperty('--bstrip-dock-x', `${top.left + top.width / 2 - here.left}px`);
-      dock.style.setProperty('--bstrip-dock-y', `${top.bottom - here.top + 24}px`);
-    };
-    position();
-    const observer = new ResizeObserver(position);
-    observer.observe(dock);
-    observer.observe(band);
-    window.addEventListener('resize', position);
-    return () => { observer.disconnect(); window.removeEventListener('resize', position); };
-  }, []);
-  const toggle = (event) => {
-    event.stopPropagation();
-    const next = !folded;
-    savePref('bondStripFolded', next);
-    setFolded(next);
-  };
-  return html`<div ref=${dockRef} class=${cx('bstrip-dock', folded && 'is-folded')}>
-    <div class="bstrip-dock__panel" inert=${folded} aria-hidden=${folded ? 'true' : null}>${children}</div>
-    <button type="button" class="bstrip-dock__toggle" aria-expanded=${!folded}
-        aria-label=${folded ? t('展开盟约栏') : t('收起盟约栏')}
-        title=${folded ? t('展开盟约栏') : t('收起盟约栏')}
-        onPointerDown=${(event) => event.stopPropagation()}
-        onKeyDown=${(event) => { if (event.key === ' ' || event.key === 'Enter') event.stopPropagation(); }} onClick=${toggle}>
-      <span class="bstrip-dock__triangle" aria-hidden="true"></span><span class="bstrip-dock__label">${t('盟约')}</span>
-    </button>
-  </div>`;
-}
-
 /**
  * @param {{ bonds: any[], layersDisabled?: boolean, onOpen:(bondId:string)=>void, openId?: string|null,
  *   owner?: string|null }} props — owner: the watched teammate's name (null = your own bonds)
@@ -197,8 +156,8 @@ export function BondDock({ children }) {
 export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null, owner = null }) {
   const sorted = sortBonds(bonds, (id) => getBond(id));
   if (!sorted.length) {
-    return html`<${BondDock}><div class=${cx('bstrip', 'bstrip--empty', owner && 'is-other')} data-owner=${owner || null}>
-      ${owner ? html`<${OwnerTag} owner=${owner} />` : html`<${MicroLabel}>BONDS</${MicroLabel}>`}<span>${owner ? t('{owner} 尚未激活盟约', { owner }) : t('部署干员以激活盟约')}</span></div><//>`;
+    return html`<div class=${cx('bstrip', 'bstrip--empty', owner && 'is-other')} data-owner=${owner || null}>
+      ${owner ? html`<${OwnerTag} owner=${owner} />` : html`<${MicroLabel}>BONDS</${MicroLabel}>`}<span>${owner ? t('{owner} 尚未激活盟约', { owner }) : t('部署干员以激活盟约')}</span></div>`;
   }
   const m = data.get('assets');
   const shown = sorted;
@@ -232,8 +191,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
   })}
   </div>`;
   const content = html`<${BondScroller} count=${sorted.length}>${strip}<//>`;
-  const body = layersDisabled ? html`<${Tooltip} text=${t('层数叠加已禁用')} placement="bottom">${content}<//>` : content;
-  return html`<${BondDock}>${body}<//>`;
+  return layersDisabled ? html`<${Tooltip} text=${t('层数叠加已禁用')} placement="bottom">${content}<//>` : content;
 }
 
 /**

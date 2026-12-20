@@ -1,0 +1,1482 @@
+/* ==========================================================================================
+   screens/duelx.css — 决斗模拟 (DUEL) 的独立底栏界面（插件式：public/js/ui/duelx/*）。
+
+   定位（业主 2026-12-11 裁决）：**不是**给官方商店条加修饰类，而是一整套自己的界面 —— `screens/game.js` 在
+   `isDuelRoom(room)` 为真时渲染 `<${DuelxRoot}>` 并**不**渲染 `ShopBar`；为假时本文件一个元素都不命中。
+
+   结构（两段）：
+     .duelx-host          ← Preact 的锚点（插件把自己的 DOM 挂在它里面；不进 Preact 的 diff）
+       .duelx-root        ← 底栏外壳，落在原商店条同一条保留带上
+         .duelx-dock      ← 左：动作坞（3.6rem，单行；上场 / 出售 / 装备）
+         .duelx-decktop   ← 右：牌库顶只读预览（标题 + 5 格：真实卡面 / 空槽虚线位）
+
+   尺寸铁律：底栏总高仍是 `2.64rem + 3px`（`HUD_REM.shopBarTop`，public/js/ui/fieldHost.js:59；相机按它退让）。
+   算式照原商店条：`.2rem` 下边距 + `.1rem × 2` 内边距 + `2.24rem` 卡格体 + `3px` 边框 = `2.64rem + 3px`。
+   所以 `.duelx-root` 的 height 写成 `calc(2.44rem + 3px)`（= 2.24rem + .2rem + 3px），再由 `bottom` 补上 `.2rem`。
+
+   让开左下角键：`.gm__corner` 是 `left:.24rem; bottom:.24rem; z-index:130`（screens/game.css:983），宽度随视口与
+   指针档变化（devices.css:151-168 里 767/粗指针两档还会换行），CSS 读不到 ⇒ 由 `mountDuelx()` 实测后写进组件
+   局部变量 `--duelx-inset`（不是主题变量，只在 `.duelx-root` 上）。没有实测值时它退化成 0（坞从最左起）。
+
+   约束：不写 `:has()` / `@container` / `@layer`；不引用 `.shopbar` / `.scard` / `.lvcard` / `.funds` 任何选择器；
+   不新增主题变量与配色：外观用既有 token（--line-2 / --mint-700 / --mint-400 / --text-lo / --text-dim / --tap-min）
+   + 本文件在 `.duelx-root` 上定义的组件局部色（--duelx-surface-1 / --duelx-surface-2 / --duelx-slot-fill；
+   它们不是主题 token，只服务本文件，改底栏配色只改那几行）。S3-fix 另加一个**每张卡**的组件局部变量
+   --duelx-field-color（字段专属色，值来自 deckCards.js 的 FIELD_COLORS 表，写进卡面的 inline style），
+   它同样不是主题变量、不参与换肤。
+   S3p（业主 2026-12-12「立绘 + 名字」）：卡面换成**立绘为主体 + 名字压在下沿**，字段/阶/期数降为角标。名字的
+   字号/字重/描边/字距**只抄官方 `.scard__name` 的值**（不引用它的选择器）；三个新的组件局部色
+   （--duelx-card-ink / --duelx-card-ink-shadow / --duelx-chip-fill）同样只在本文件的 `.duelx-root` 里定义。
+   S3b（art-S3b 复审的 2 高 + 2 中，2026-12-12）：① 坞列宽取 `max(设计值, 3 × --tap-min + .4rem + 1px)` —— 列宽按 rem、
+   命中区按绝对 44px，界面大小 75% 时 4.4rem 装不下三格；② 占位首字 `max(16px, .34 × --t)` / `--text-md` / 不压 opacity，
+   字段底色 8% → 18%（792 档原来是 11.33px + 4.16:1）；③ 兜底字段抬到 `--text-md`、无字段的边改成虚线（两个灰在 3px 下
+   分不开）；④ 卡面在 duelxBar.js 补 `role="img"`（项目先例：shopBar.js 的 SoldCard / EmptyCard）。三档实测见
+   handoff/ygo-mode/integration/shots/s3b-measure.txt。
+   注册顺序：放在 `/css/devices.css` 之前（index.html；test/client-static.test.js:1237 要求 devices.css 最后）。
+   ========================================================================================== */
+
+/* ---- 锚点：铺满 HUD 的透明层，插件自己的底栏挂在里面 --------------------------------------------- */
+.duelx-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---- 底栏外壳：两段网格，落在原商店条同一条保留带（底 .2rem、右 .26rem，安全区同 devices.css:46） ------- */
+.duelx-root {
+  --duelx-inset: 0px;                        /* 左端让开左下角键的实测宽度（mountDuelx 写入；组件局部） */
+  /* 三个组件局部色：本文件里唯一的颜色字面量都收在这里（不是主题 token，不参与换肤，见文件头约束） */
+  --duelx-surface-1: rgba(14, 19, 17, .94);
+  --duelx-surface-2: rgba(8, 11, 10, .97);
+  --duelx-slot-fill: rgba(8, 11, 10, .45);
+  /* S3p 卡面用的三个组件局部色（同样不是主题 token）。前两个是**抄官方 `.scard__name` 的值**（只抄值，不引用那个
+     选择器）：名字的墨色与描边；第三个是压在立绘上的角标底（量级同官方的 rgba(0,0,0,.6) / rgba(0,0,0,.75)）。 */
+  --duelx-card-ink: #fff;
+  --duelx-card-ink-shadow: 0 1px 3px #000;
+  --duelx-chip-fill: rgba(8, 11, 10, .72);
+  position: absolute;
+  left: 0;
+  right: calc(.26rem + var(--sa-r, 0px));
+  bottom: calc(.2rem - var(--sa-b, 0px));
+  height: calc(2.44rem + 3px);               /* + .2rem bottom = 2.64rem + 3px，与 HUD_REM.shopBarTop 同式 */
+  box-sizing: border-box;
+  display: grid;
+  /* 左列 3.6rem：1280×800 下 rem≈66.7px ⇒ 240px，容下 3 个 ≤1.04rem 的 44px 动作 + 2 个 .2rem 间隔（≤235px）。
+     原来的 2.7rem（180px）只够一行两枚，动作项只能换行；S3 起坞是单行横滑的，所以列宽跟着改。
+     窄档（≤860px）另有 4.4rem 的覆盖规则，见下面那条 @media —— 792 下 3.6rem 只有 119.98px，装不下 3 项。
+
+     第二档 = max(设计列宽, 命中区地板)（art-S3b 高 1）：列宽按 rem 走，可动作项的命中区是**绝对**的 --tap-min
+     （devices.css:20 = 44px，见下面 :370 的 min-width），而「界面大小」允许 75–100%（ui/screenFit.js:36）——
+     rem 被压到 41.5px 以下时 3.6rem 就跟不上 3 × 44px 了。地板算式 = 3 × --tap-min + 2 × .2rem（坞的间隔）
+     + 1px（.duelx-dock 的 border-right，border-box 下从内容宽里吃掉的那 1px）。
+     1280×800（rem 66.7）与界面大小 75%（rem 50）下 3.6rem 都赢，1280 的实测几何不变；只有当 1.04rem 落到 44px
+     以下（rem < 42.3）时后一项才接管，而那时动作项的实际宽度就是 44px，所以算式正好等于它的实际需求。 */
+  grid-template-columns: max(3.6rem, calc(3 * var(--tap-min, 44px) + .4rem + 1px)) minmax(0, 1fr);
+  gap: .08rem;
+  padding: .1rem .1rem .1rem calc(var(--duelx-inset, 0px) + .1rem);
+  border: 1px solid var(--line-2);
+  border-top: 2px solid var(--mint-700);
+  background: linear-gradient(180deg, var(--duelx-surface-1), var(--duelx-surface-2));
+  /* `.gm__hud > *` 是 pointer-events:auto（screens/game.css:50）：整条底栏不吃指针，否则会盖掉待部署区的命中区。
+     可交互子元素各自复位成 auto —— 见文件末的 S2 前置规则 */
+  pointer-events: none;
+  z-index: 2;                                /* 低于 .dpanel(9) / .uframe(12) / .gm__corner(130) */
+}
+
+/* ---- 窄档（≤860px）：坞列宽 4.4rem --------------------------------------------------------------------------
+   判据（art-S3.md P1-1 实测）：792×360 下 rem = 33.33px，3.6rem 只有 119.98px，而 3 个 44px 动作 + 2 个 .2rem
+   间隔要 145.34px ⇒「装备」只剩 18/44px 可见、标签只剩 1 字。4.4rem 在 792 下 = 146.67px，刚好装下这 145.34px。
+   667×375 **不再**溢出（S4 实测，rem 34.72 ⇒ 列宽 152.77px、三项各 44px 可见、溢出 0）：下面那条 max() 地板
+   已经按「3 × 44px + 2 × .2rem + 1px」把列宽钉住，.2rem 间隔跟着 rem 一起缩，所以地板永远够。
+   边缘渐隐（.duelx-dock[data-overflow-*]，duelxBar.js 的 syncDockOverflow 实测写入）留给真正的极窄档与
+   以后的第四项动作 —— 现在这三项在 667 / 792 / 1280 三档都是 0 溢出。
+   只改列宽，不改 `.duelx-root` 的 height / bottom ⇒ 底栏总高仍是 2.64rem + 3px。
+
+   max() 地板（art-S3b 高 1）：4.4rem 在 792×360 只剩 0.32px 余量，而「界面大小」80% / 75%（screenFit.js:36
+   的 UI_MIN）会把 rem 一路压低 —— 桌面 40px 地板档 ⇒ 32 / 30px；粗指针短横屏档（theme.css 的 30px 地板 × 0.8）
+   ⇒ 26.67 / 25px，实测就是这一档。4.4rem 于是只剩 140.8 / 132px（117.3 / 110px），末格被裁 4–32px。
+   地板算式同上一条注释：3 × --tap-min + 2 × .2rem + 1px = 145px（rem 30）/ 143px（rem 25）；实测坞宽
+   143.66 / 143px、三格 44px 与两段间隔刚好排满内容宽、溢出 0（100 / 80 / 75% 三档见
+   handoff/ygo-mode/integration/shots/s3b-measure.txt 与 s3b-792-*.png）。 */
+@media (max-width: 860px) {
+  .duelx-root {
+    grid-template-columns: max(4.4rem, calc(3 * var(--tap-min, 44px) + .4rem + 1px)) minmax(0, 1fr);
+  }
+}
+
+/* ---- 两段公共：内容高 = 卡格体 2.24rem，永不撑高外壳 ---------------------------------------------- */
+.duelx-dock,
+.duelx-decktop {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: .06rem;
+  overflow: hidden;
+}
+
+/* ---- 左：动作坞（无选中 = 「选一张卡」提示；有选中 = 动作项，S2 起） -------------------------------- */
+.duelx-dock {
+  justify-content: center;
+  gap: .2rem;                                /* = 8px@rem40：动作项之间的触控间距地板（外层 44px 命中区之外再留 8px） */
+  border-right: 1px dashed var(--line-2);
+}
+/* 有动作项时**单行**（业主 S3：坞加宽的目的就是不换行）：4 个 44px 动作在 3.6rem 里排得下；更长的原因 / 译文
+   不缩命中区、不换行、不撑高底栏 —— 动作项自己设了宽度上限（见 .duelx-act 的 max-width），放不下就横向滑动。
+   `.duelx-dock[data-empty]` 是「无选中」，仍居中显示提示。 */
+.duelx-dock:not([data-empty]) {
+  flex-wrap: nowrap;
+  align-content: normal;
+  justify-content: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.duelx-dock:not([data-empty])::-webkit-scrollbar { width: 0; height: 0; }
+/* 横滑的可视提示（art-S3.md P1-1）：滚动条是藏起来的（上面那条），所以溢出时靠**边缘渐隐**告诉玩家还能往那边滑。
+   两个属性由 duelxBar.js 的 syncDockOverflow 实测写入 —— 只有真的溢出、且该侧确实还有内容时才挂，
+   所以内容装得下时不会把第一项的左沿虚掉。遮罩用的色标是「不透明 = 显示」的蒙板，不是可见颜色，故写 #000；
+   渐隐宽度 .18rem 在 1280 下 12px、792 下 6px（跟随 rem，与坞内其它间距同一套比例）。 */
+.duelx-dock[data-overflow-start] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 .18rem);
+  mask-image: linear-gradient(to right, transparent, #000 .18rem);
+}
+.duelx-dock[data-overflow-end] {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 .18rem);
+  mask-image: linear-gradient(to left, transparent, #000 .18rem);
+}
+.duelx-dock[data-overflow-start][data-overflow-end] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 .18rem, #000 calc(100% - .18rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 .18rem, #000 calc(100% - .18rem), transparent);
+}
+.duelx-dock__hint {
+  font-size: max(10px, calc(.18 * var(--t))); /* 跟随 设置→文字大小（--t，theme.css:165-168）；地板 10px 不乘 --sp-ui（ui-size.test.js:215） */
+  color: var(--text-lo);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.duelx-dock[data-locked] .duelx-dock__hint { opacity: .55; }
+
+/* ---- 右：卡组顶（标题 + 5 个空卡位，右对齐贴着底栏右沿） ----------------------------------------- */
+.duelx-decktop { justify-content: space-between; gap: .08rem; }
+.duelx-decktop__title {
+  font-size: max(10px, calc(.18 * var(--t))); /* 同 .duelx-dock__hint：跟 --t，地板仍是 10px */
+  color: var(--text-lo);
+  letter-spacing: .16em;
+  white-space: nowrap;
+  padding-right: .04rem;
+}
+.duelx-decktop__slots {
+  display: flex;
+  align-items: center;
+  gap: .08rem;
+  min-width: 0;
+  /* 五个预览槽等分余量，整排居右。 */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+/* 牌库顶的格体（空槽与真实卡面共用）：沿用 `.scard` 的 1.72 × 2.24rem（同一组尺寸，不是复用它的选择器） */
+.duelx-card {
+  position: relative;
+  flex: 0 1 1.72rem;
+  min-width: 0;
+  width: 1.72rem;
+  height: 2.24rem;
+  box-sizing: border-box;
+  overflow: hidden;                          /* 立绘铺到边：圆角与边框处要裁掉，图不能压出卡框 */
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--duelx-slot-fill);
+  /* 字段专属色（组件局部变量，不是主题变量）：由 deckCards.js 的 FIELD_COLORS 表按 14 个字段写进卡面的 inline style，
+     只给左沿那 3px 边与字段名用。缺省 = 中性色（没有字段的装备）—— 那档的边是虚线，见下面 :not([data-field]) 那条。 */
+  --duelx-field-color: var(--line-3);
+}
+/* 空槽：虚线位（这一档只露出几格）——不是卡、不吃指针 */
+.duelx-card.is-empty {
+  border-style: dashed;
+  background: var(--duelx-slot-fill);
+}
+/* 真实卡面（S3p，业主 2026-12-12「立绘 + 名字」）：**只读预览**（商店被卡组/抽牌取代，购买整项删除）——
+   一张卡 = 立绘（上 70%）/ 左沿 3px 字段边 / 左上「阶」角标 / 右上「期数」角标 / 下沿：名字 + 一行小字；
+   没有 hover、没有焦点环、没有选中态。 */
+div.duelx-card {
+  display: block;
+  padding: 0;
+  color: var(--text-md);
+  font-family: inherit;
+  font-size: max(10px, calc(.14 * var(--t)));
+  line-height: 1.15;
+  text-align: left;
+}
+
+/* ① 立绘：卡面主体（**卡高 70%**，验收量的就是这一块），铺满卡宽、`object-fit: cover`。
+   下沿渐隐照官方 `.scard__art` 的手法（同一条 mask），比例按本盒高度换算成 78%→100%：名字那一行压在渐隐里，
+   不会出现一条硬边。立绘解析不到时这一块里是中性占位（名字首字），不空、不裂。 */
+.duelx-card__art {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 70%;
+  overflow: hidden;
+  background: var(--duelx-surface-2);
+  -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
+}
+.duelx-card__artimg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;                    /* 半身立绘的头肩在上：cover 裁掉的是下半身，不是头顶 */
+}
+/* 装备不是立绘：图标是**带透明边的方形小图**（121×160 的 png），`cover` 会把刀身裁掉 —— 这一档用 contain
+   （官方 `.scard__itemart` 也是 contain + `object-fit` 不裁）。立绘那一档仍是 cover。 */
+.duelx-card[data-kind="item"] .duelx-card__artimg {
+  object-fit: contain;
+  object-position: 50% 45%;
+}
+/* 中性占位（解析不到 / `<img>` 报错）：名字首字。不是空图、不是裂图，也不假装是立绘。
+   色取 --text-md（art-S3b 高 2：--text-lo 在 792 的 11.33px 下只有 4.16:1，而且只比名字高 1px，读成「空卡中间飘一个灰字」；
+   --text-md #c3cbc7 在占位底色上实测 ≥8:1，同时仍明显低于名字的纯白，不抢名字的第一读位）。
+   占位块再叠一层 18% 的字段色（同 --duelx-field-color，用 opacity 而不是 color-mix）：一排卡里它仍读得出是哪个字段，
+   而不是四块一模一样的黑（8% 在 art-S3b 里被实测为「起作用但在可觉阈」，所以抬到 18%，让占位一眼看得出是有意的）。 */
+.duelx-card__artglyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  /* 16px 地板（art-S3b 高 2）：.34 × --t 在 792×360 只有 11.33px，与名字（10px/900）、「阶 1」角标同号；
+     16px 在同样的卡面（57px 宽）上是「一块图」的第一读位，1280 档的 22.67px 不受影响（≥16px 时 max 取后者）。 */
+  font-size: max(16px, calc(.34 * var(--t)));
+  font-weight: 900;
+  color: var(--text-md);
+  /* 不再压 opacity（原来 .8 把 --text-lo 从 6.2:1 压到 4.16:1，低于小字 4.5:1 的门槛） */
+}
+.duelx-card[data-art="glyph"] .duelx-card__art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--duelx-field-color);
+  opacity: .18;
+}
+
+/* ② 字段：左沿 3px 边（原来是卡顶色条 + 中段底板；业主口径：缩成 2–3px 边或角标） */
+.duelx-card__field {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 3px;
+  border-radius: 2px 0 0 2px;
+  background: var(--duelx-field-color);
+}
+/* 没有字段的装备（`fieldOf` 返回 ''）：左沿边改成**分段虚线**，不是第 15 个颜色（art-S3b 中 1）。
+   3px 宽的纯色边里，兜底的协防（--text-md）与无字段（--line-3）是两个并排读不出差别的灰；断续本身是第二信号，
+   所以这一格的「没有字段」不靠色觉也认得出（颜色不是唯一信息指示方式）。14 个字段仍是实心的。 */
+.duelx-card:not([data-field]) .duelx-card__field {
+  background: repeating-linear-gradient(180deg, var(--line-3) 0 3px, transparent 3px 6px);
+}
+
+/* ③④ 阶 / 期数：角标（左上 / 右上，压在立绘上）。底是组件局部色 --duelx-chip-fill：压在图上要够暗才读得出。 */
+.duelx-card__tier,
+.duelx-card__period {
+  position: absolute;
+  top: .03rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: .01rem;
+  max-width: calc(100% - 3px - .1rem);
+  padding: 0 .03rem;
+  border-radius: 1px;
+  background: var(--duelx-chip-fill);
+  color: var(--text-hi);
+  font-size: max(10px, calc(.11 * var(--t)));  /* 角标：跟 --t，地板仍是 10px（本文件既有口径） */
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.duelx-card__tier { left: calc(3px + .04rem); }   /* 让开左沿那 3px 字段边 */
+.duelx-card__period { right: .04rem; }
+.duelx-card__period i { font-style: normal; font-size: .9em; }
+.duelx-card[data-period="p1"] .duelx-card__period { color: var(--ext-400); }
+.duelx-card[data-period="p2"] .duelx-card__period { color: var(--gold-2); }
+.duelx-card[data-period="p3"] .duelx-card__period { color: var(--inf-400); }
+
+/* ⑤ 名字（从 70% 那条线往下，压在立绘下沿）+ 一行小字（字段名 / 钉）。
+   字号 / 字重 / 描边 / 字距**抄官方 `.scard__name` 的值**：.19rem / 900 / 0 1px 3px #000 / .04em（只抄值，
+   不引用 `.scard` 的选择器 —— 美术审查指出旧卡面是「第二个设计语言」，现在与官方卡同一个字号档）。
+   窄档仍守本文件既有的 10px 可读地板（写法与 .duelx-dock__hint 一致，ui-size.test.js:215 只禁 font-size 乘 --sp-ui）。 */
+.duelx-card__plate {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 70%;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .02rem;
+  min-height: 0;
+  padding: .02rem .05rem .03rem calc(3px + .05rem);   /* 左边留出那 3px 字段边 */
+  overflow: hidden;
+}
+.duelx-card__name {
+  max-width: 100%;
+  font-size: max(10px, calc(.19 * var(--t)));   /* 官方 .scard__name 值（同上：只抄值） */
+  font-weight: 900;
+  letter-spacing: .04em;
+  line-height: 1.1;
+  color: var(--duelx-card-ink);
+  text-shadow: var(--duelx-card-ink-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.duelx-card__aux {
+  display: flex;
+  align-items: center;
+  gap: .04rem;
+  min-width: 0;
+}
+.duelx-card__fieldname {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--duelx-field-color);
+  font-size: max(10px, calc(.12 * var(--t)));
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 没有字段的装备：字段边与字段名都走中性色（--line-3），字段名写「无字段」—— 那档色当文字太暗，改 --text-lo */
+.duelx-card:not([data-field]) .duelx-card__fieldname { color: var(--text-lo); }
+/* 钉（冻结）：官方商店条那张卡角上的标记，判据是 slotFrozen(slot, shop.frozen)。
+   定在**右下角**、不进名字那一行：792 档下沿带只有 ~22px，跟着名字排一行会被裁掉半个字（钉 15px + 名字 11px > 22px）。 */
+.duelx-card__pin {
+  position: absolute;
+  right: .04rem;
+  bottom: .03rem;
+  z-index: 2;
+  padding: 0 .03rem;
+  border: 1px solid var(--ice);
+  border-radius: 1px;
+  background: var(--ice-900);
+  color: var(--ice);
+  font-size: max(10px, calc(.11 * var(--t)));
+  line-height: 1.3;
+}
+
+/* 窄档（≤860px，792×360 实测卡体 57.3 × 74.7px，rem≈33.3px）：下沿带只有 32% ≈ 24px，名字（10px 地板）已经占满。
+   两处降级（都是**辅助信息**，主体「立绘 + 名字」不动）：
+     · 字段名那一行撤掉（字段仍有左沿色边，也在 title / aria-label 里）；
+     · 期数角标撤掉 —— 卡面只有 57px 宽，两个角标会叠在一起（实测「阶 1」28px + 「●一期」30px > 可画宽 54px）。
+       期数仍在 `data-period`、title 与 aria-label 里；阶是数字、最短、最该留，所以留下的是阶。 */
+@media (max-width: 860px) {
+  .duelx-card__fieldname,
+  .duelx-card__period { display: none; }
+  /* 钉跟着挪到右上角：窄档名字要占满整行，右下角会被钉压掉半个字（实测「源石溶剂」被盖住末字）。
+     右上角此时是空的（期数角标在这一档撤掉了），所以不新增遮挡。 */
+  .duelx-card__pin { top: .03rem; bottom: auto; }
+}
+
+/* ---- S2 前置（只加规则，不加交互）：本切片还没有一个可点元素，先把命中区、焦点环与指针复位钉在这里 --------------
+   外壳 `.duelx-root` 保持 `pointer-events:none`（不吃待部署区的命中区，见 :50）：S2 往坞里放动作项时，每个可点元素
+   都要自己复位成 auto，否则整条底栏都点不动（10-ui-review.md P1-1）；这里先把复位与命中区写上，S2 只加 DOM。
+   命中区 44px 取 devices.css:20 的 --tap-min（不是行高：行内小按钮本身也要 ≥44 CSS px，10-ui-review.md P1-4）。
+   焦点环与 theme.css:200 的全局 :focus-visible 同值（2px --mint-400 + 2px 偏移），所以坞里和全站看起来一致。
+   注意：`:focus-visible` 单独一条选择器表 —— Safari < 15.4 会整条丢弃含它的选择器表（components.css:64 同一条口径），
+   丢的只是焦点环，pointer-events / 命中区不受影响。 */
+.duelx-root button,
+.duelx-root [role="button"],
+.duelx-root .duelx-act {
+  pointer-events: auto;
+  min-width: var(--tap-min, 44px);
+  min-height: var(--tap-min, 44px);
+}
+.duelx-root button:focus-visible,
+.duelx-root [role="button"]:focus-visible,
+.duelx-root .duelx-act:focus-visible {
+  outline: 2px solid var(--mint-400);
+  outline-offset: 2px;
+}
+
+/* Commands float just above the hand. Only the buttons intercept board taps. */
+.duelx-dock[data-empty] { display: none; }
+.duelx-root .duelx-dock:not([data-empty]) {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: clamp(6px, .14rem, 14px);
+  height: auto;
+  width: max-content;
+  max-width: 90%;
+  padding: 3px;
+  border: none;
+  z-index: 4;
+}
+.duelx-root .duelx-decktop { grid-column: 2; }
+.duelx-act {
+  --command: #ffd797;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--command);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: clamp(12px, .18rem, 16px);
+  line-height: 1.3;
+  cursor: pointer;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 46%));
+}
+.duelx-act[data-act="effect"] { --command: #a5f0dc; }
+.duelx-act[data-act="equip"] { --command: #accff3; }
+.duelx-act svg {
+  width: clamp(34px, .7rem, 62px);
+  padding: clamp(6px, .11rem, 10px);
+  box-sizing: border-box;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  border-radius: 50%;
+  border: 2px solid;
+  background: radial-gradient(circle at 50% 25%, #32515b, #102030 68%);
+  box-shadow: inset 0 0 0 2px #0c1822, inset 0 0 0 3px #b2c9c54a;
+}
+.duelx-act__label {
+  color: #fff;
+  white-space: nowrap;
+  background: linear-gradient(100deg, #0d1b26eb, #213342f5 60%, #0d1b26eb);
+  padding: 3px 12px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  border-bottom: 2px solid var(--command);
+}
+.duelx-act:focus-visible svg, .duelx-act:hover svg {
+  color: #0f2130;
+  border-color: var(--command);
+  background: var(--command);
+}
+
+/* ---- M5#10：牌库顶头栏（标题 + 只读徽标 + 洗切 / 额外抽） --------------------------------------------
+   落在原来的标题行里：`.duelx-decktop__head` 与卡面同一行（flex），不增加 `.duelx-root` 的高度
+   （外壳仍是 calc(2.44rem + 3px)）。两个按钮是**真 <button>**，命中区自动继承下面那条 `.duelx-root button`
+   规则（44px 地板 + pointer-events: auto），所以这里只画皮，不再写 pointer-events。 */
+.duelx-decktop__head {
+  display: flex;
+  align-items: center;
+  gap: .06rem;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.duelx-decktop__stats {
+  display: inline-flex;
+  align-items: center;
+  gap: .04rem;
+  min-width: 0;
+  max-width: 40vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
+  font-size: max(10px, calc(.13 * var(--t)));
+  letter-spacing: .02em;
+}
+/* 两个按钮：胶囊、密排；窄档只留图标级宽度（标签由 aria-label 保住可及名称） */
+.duelx-decktop__btn {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  padding: 0 .08rem;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--duelx-chip-fill);
+  color: var(--text-md);
+  font-size: max(10px, calc(.14 * var(--t)));
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.duelx-decktop__btn[hidden] { display: none; }
+.duelx-decktop__btn:hover { border-color: var(--mint-700); }
+.duelx-decktop__btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.duelx-decktop__btn[aria-busy="true"] { opacity: .35; }
+@media (max-width: 860px) {
+  /* 窄档：徽标让位（信息仍在 title 里），按钮与卡面优先 */
+  .duelx-decktop__stats { display: none; }
+}
+
+/* ---- M5#10：魔陷卡种角标与配色（SPELL 用 --inf-400，TRAP 用 --amber） -------------------------------
+   魔陷没有立绘也有名字首字占位；这里再把左上角标换成卡种，并在左沿叠一条对应色的细边，卡类一眼可分。 */
+.duelx-card[data-item-type="SPELL"] .duelx-card__tier {
+  background: var(--inf-400);
+  color: var(--duelx-surface-2);
+}
+.duelx-card[data-item-type="TRAP"] .duelx-card__tier {
+  background: var(--amber);
+  color: var(--duelx-surface-2);
+}
+.duelx-card[data-item-type="SPELL"] .duelx-card__art {
+  box-shadow: inset 3px 0 0 var(--inf-400);
+}
+.duelx-card[data-item-type="TRAP"] .duelx-card__art {
+  box-shadow: inset 3px 0 0 var(--amber);
+}
+
+/* ---- M5#11：头栏改双行竖叠（保住 5 张卡全显） ------------------------------------------------------
+   `.duelx-decktop__head` 从「一行」改成两行：上行标题 + 态势，下行四个真按钮。头栏宽度只占它自己那一列，
+   卡面仍是 5 × 1.72rem —— 1280 档不再被横向挤压。外壳高度不变（仍是 calc(2.44rem + 3px)）。 */
+.duelx-decktop__head {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .04rem;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.duelx-decktop__meta {
+  display: flex;
+  align-items: center;
+  gap: .06rem;
+  min-width: 0;
+}
+.duelx-decktop__btns {
+  display: flex;
+  align-items: center;
+  gap: .06rem;
+  min-width: 0;
+}
+/* 窄档：态势让位，只留标题 + 按钮（按钮仍有 44px 命中区，来自 .duelx-root button 那一条） */
+@media (max-width: 860px) {
+  .duelx-decktop__stats { display: none; }
+}
+
+/* ---- M5#11：墓地 / 除外抽屉（只读清单浮层，挂在 .duelx-root 里，不碰 .dpanel） ------------------- */
+.duelx-zonepop {
+  position: absolute;
+  right: .1rem;
+  bottom: calc(100% + .06rem);
+  z-index: 3;
+  width: min(18rem, 60vw);
+  max-height: 46vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: .06rem;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--duelx-surface-2);
+  color: var(--text-md);
+  font-size: max(10px, calc(.14 * var(--t)));
+  display: none;
+}
+.duelx-zonepop[data-open] { display: block; }
+.duelx-zonepop__tabs {
+  display: flex;
+  gap: .04rem;
+  margin-bottom: .04rem;
+}
+.duelx-zonepop__tab {
+  flex: 0 0 auto;
+  padding: 0 .06rem;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--duelx-chip-fill);
+  color: var(--text-md);
+  font-size: max(10px, calc(.13 * var(--t)));
+  cursor: pointer;
+}
+.duelx-zonepop__tab[data-on] { border-color: var(--mint-400); color: var(--mint-400); }
+.duelx-zonepop__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .02rem;
+}
+.duelx-zonepop__row {
+  display: flex;
+  justify-content: space-between;
+  gap: .06rem;
+  padding: .02rem .04rem;
+  border-bottom: 1px dashed var(--line-2);
+}
+.duelx-zonepop__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duelx-zonepop__why { flex: 0 0 auto; color: var(--text-dim); }
+.duelx-zonepop__empty { padding: .04rem; color: var(--text-dim); }
+
+/* ---- M5#11：检索三选一浮条（决斗房没有 ShopBar） ------------------------------------------------ */
+.duelx-offer {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + .06rem);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: .06rem;
+  padding: .06rem;
+  border: 1px solid var(--mint-700);
+  border-radius: 2px;
+  background: var(--duelx-surface-1);
+}
+.duelx-offer__label { color: var(--text-lo); font-size: max(10px, calc(.14 * var(--t))); white-space: nowrap; }
+.duelx-offer__card {
+  padding: 0 .08rem;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--duelx-chip-fill);
+  color: var(--text-hi);
+  font-size: max(10px, calc(.14 * var(--t)));
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 3px 0 0 var(--duelx-field-color, var(--line-3));
+}
+.duelx-offer__card:hover { border-color: var(--mint-400); }
+
+/* ---- M5#11：详情面板里的「可发动效果」区（官方房不渲染） ---------------------------------------- */
+.duelx-fxlist { display: flex; flex-direction: column; gap: .04rem; }
+.duelx-fxrow {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0 0;
+  border-top: 1px solid rgb(213 227 223 / 28%);
+  color: var(--text-hi);
+  font-size: clamp(13px, .21rem, 17px);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.duelx-fxrow ul { margin: 0; padding-inline-start: 1.25em; list-style: disc; }
+.duelx-fxrow li::marker { color: #a9d8ca; }
+.duelx-fxrow__cost, .duelx-fxrow__why { color: var(--text-md); font-size: .9em; }
+.duelx-fxpop__text { white-space: pre-line; line-height: 1.5; }
+.duelx-fxpop__name { flex: 0 0 4em; white-space: normal; }
+
+/* ---- M5#13b：可发动效果清单（.duelx-fxpop，机制同 .duelx-zonepop） ------------------------------ */
+.duelx-fxpop {
+  position: absolute;
+  right: .1rem;
+  bottom: calc(100% + .06rem);
+  z-index: 3;
+  width: min(22rem, 66vw);
+  max-height: 46vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: .06rem;
+  border: 1px solid var(--mint-700);
+  border-radius: 2px;
+  background: var(--duelx-surface-2);
+  color: var(--text-md);
+  font-size: max(10px, calc(.14 * var(--t)));
+  display: none;
+}
+.duelx-fxpop[data-open] { display: block; }
+.duelx-fxpop__head { color: var(--text-hi); font-weight: 700; margin-bottom: .04rem; }
+.duelx-fxpop__row {
+  display: flex;
+  align-items: center;
+  gap: .06rem;
+  padding: .03rem .04rem;
+  border-bottom: 1px dashed var(--line-2);
+  box-shadow: inset 3px 0 0 var(--duelx-field-color, transparent);
+}
+.duelx-fxpop__name { min-width: 0; color: var(--text-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duelx-fxpop__text { flex: 1 1 auto; min-width: 0; color: var(--text-lo); }
+.duelx-fxpop__empty { color: var(--text-dim); }
+
+/* ---- M5#14：态势胶囊 + 浮层统一美学 ---------------------------------------------------------------
+   `.duelx-stat` 把原来那串「·」分隔的纯文字变成紧凑芯片：非零资源各自带语义色边框，召唤满额时柔和警示。
+   浮层统一：顶部 2px 语义线（grave 用 --line-3 / exile 用 --inf-400 / 其余 --mint-700）、2px 圆角、左沿 3px 字段色带。 */
+.duelx-decktop__stats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .03rem;
+  max-width: none;
+}
+.duelx-decktop__stats:empty { display: none; }
+.duelx-stat {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 .04rem;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--duelx-chip-fill);
+  color: var(--text-md);
+  font-size: max(10px, calc(.12 * var(--t)));
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.duelx-stat[data-kind="summon"] { border-color: var(--mint-700); color: var(--text-hi); }
+.duelx-stat[data-kind="summon"][data-full] { border-color: var(--amber); color: var(--amber); }
+.duelx-stat[data-kind="yan"] { border-color: var(--red-premium); }
+.duelx-stat[data-kind="ammo"] { border-color: var(--amber); }
+.duelx-stat[data-kind="alchemy"] { border-color: var(--inf-400); }
+.duelx-stat[data-kind="frozen"] { border-color: var(--ice); }
+.duelx-stat[data-kind="grave"] { border-color: var(--line-3); }
+.duelx-stat[data-kind="exile"] { border-color: var(--inf-400); }
+
+/* 可发动提醒：克制的呼吸描边（不是闪烁），只在真有可发效果时出现 */
+.duelx-decktop__btn[data-duelx-act="fx"]:not([aria-disabled="true"]) {
+  border-color: var(--mint-400);
+  animation: duelx-pulse 2.4s ease-in-out infinite;
+}
+@keyframes duelx-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
+  50% { box-shadow: 0 0 0 1px var(--mint-400); }
+}
+
+/* 浮层统一外观 */
+.duelx-zonepop { border-top: 2px solid var(--line-3); }
+.duelx-zonepop[data-tab="exile"] { border-top-color: var(--inf-400); }
+.duelx-zonepop__sub { color: var(--text-dim); font-size: max(10px, calc(.12 * var(--t))); margin-bottom: .04rem; }
+.duelx-zonepop__item {
+  display: flex;
+  align-items: center;
+  gap: .05rem;
+  width: 100%;
+  padding: .02rem .04rem;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-md);
+  text-align: left;
+  box-shadow: inset 3px 0 0 var(--duelx-field-color, transparent);
+  cursor: pointer;
+}
+.duelx-zonepop__item:hover { border-color: var(--line-2); }
+.duelx-zonepop__idx { color: var(--text-dim); font-size: max(10px, calc(.12 * var(--t))); }
+.duelx-zonepop__revived { color: var(--text-dim); font-size: max(10px, calc(.12 * var(--t))); }
+.duelx-fxpop, .duelx-offer, .duelx-gravepick { border-top: 2px solid var(--mint-700); }
+
+/* 苏生选卡浮条（M5#14）：底栏上方的卡片条，每张是 44px 命中区的真按钮 */
+.duelx-gravepick {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(2.64rem + 3px + .12rem);   /* 锚在底栏正上方（不再按 .gm__hud 的比例飞出屏幕） */
+  z-index: 131;
+  display: flex;
+  align-items: center;
+  gap: .06rem;
+  max-width: 80vw;
+  overflow-x: auto;
+  padding: .06rem;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--duelx-surface-1);
+}
+.duelx-gravepick__card {
+  min-height: var(--tap-min, 44px);
+  min-width: var(--tap-min, 44px);
+  display: flex;
+  flex-direction: column;
+  gap: .02rem;
+  padding: 0 .08rem;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--duelx-chip-fill);
+  color: var(--text-hi);
+  font-size: max(10px, calc(.14 * var(--t)));
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 3px 0 0 var(--duelx-field-color, var(--line-3));
+}
+.duelx-gravepick__card:hover { border-color: var(--mint-400); }
+.duelx-gravepick__why { color: var(--text-dim); font-size: max(10px, calc(.12 * var(--t))); }
+.duelx-gravepick__cancel { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); padding: 0 .08rem; border: 1px solid var(--line-2); border-radius: 2px; background: var(--duelx-chip-fill); color: var(--text-md); cursor: pointer; }
+
+/* 冻结卡面：冷色微框（牌库顶） */
+.duelx-card[data-frozen] { border-color: var(--inf-400); box-shadow: inset 0 0 0 1px var(--inf-400); }
+
+/* 效果行：相位徽标与条件左右对齐 */
+.duelx-fxrow__phase { display: flex; align-items: center; gap: .5em; color: #bfe0d7; font-size: .92em; }
+.duelx-fxrow__phase b { color: #ebd2aa; font-size: 1.25em; line-height: 1; }
+
+.duelx-payment {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 131;
+  width: min(92%, 560px);
+  max-height: 80%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 12px;
+  background: var(--bg-1);
+  color: var(--text-hi);
+  border: 1px solid var(--line-3);
+  border-top: 3px solid var(--mint-400);
+  font-size: max(14px, calc(.16 * var(--t)));
+}
+.duelx-payment__row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.duelx-payment button {
+  flex: 1 1 140px;
+  min-width: var(--tap-min, 44px);
+  min-height: var(--tap-min, 44px);
+  padding: 6px;
+  background: var(--bg-3);
+  color: inherit;
+  border: 1px solid var(--line-2);
+  cursor: pointer;
+}
+.duelx-payment button[aria-pressed="true"] { background: var(--mint-400); color: var(--bg-0); }
+.duelx-payment button:disabled { color: var(--text-dim); cursor: default; }
+.duelx-payment button:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 2px; }
+
+.duelx-branches { display: grid; gap: 8px; }
+.duelx-branches button { display: grid; gap: 4px; align-content: center; text-align: left; }
+.duelx-branches button:not(:disabled):hover { border-color: var(--mint-400); }
+.duelx-branches button:not(:disabled) span:last-child { color: var(--mint-400); }
+
+
+.duelx-deckpick { display: flex; flex-direction: column; gap: 8px; max-height: 90%; }
+.duelx-deckpick__body { overflow-y: auto; overscroll-behavior: contain; min-height: 44px; }
+.duelx-deckpick__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 6px; margin: 6px 0; }
+.duelx-deckpick__grid button, .duelx-deckpick__order {
+  border-left: 4px solid var(--duelx-field-color);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.duelx-deckpick__order {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  padding-left: 8px;
+  background: var(--bg-2);
+}
+.duelx-deckpick__footer { display: flex; gap: 6px; }
+.duelx-deckpick__footer button:last-child:not(:disabled) { color: var(--mint-400); border-color: currentColor; }
+.duelx-deckpick button { min-height: max(44px, var(--tap-min, 44px)); min-width: max(44px, var(--tap-min, 44px)); }
+.duelx-deckpick button:disabled { opacity: .72; }
+
+.duelx-zonepop__ready, .duelx-fxpop__row[data-zone] .duelx-fxpop__name {
+  color: var(--mint-400);
+  font-weight: 700;
+}
+.duelx-zonepop__ready { flex: none; margin-left: auto; }
+.duelx-zonepop__item, .duelx-zonepop__tab, .duelx-fxpop__go,
+.duelx-gravepick__card, .duelx-gravepick__cancel {
+  min-height: max(44px, var(--tap-min, 44px));
+  min-width: max(44px, var(--tap-min, 44px));
+}
+
+.duelx-inhand {
+  flex: 1 1 1.72rem;
+  min-width: 44px;
+  max-width: 1.72rem;
+  padding: 0;
+  border: 0;
+  background: var(--duelx-slot-fill);
+  cursor: pointer;
+}
+.duelx-inhand .duelx-card { width: 100%; border-color: var(--line-3); }
+.duelx-inhand .duelx-card__period { display: none; }
+.duelx-inhand:is(:hover, [aria-pressed="true"]) .duelx-card {
+  border: 2px solid var(--mint-400);
+  background: var(--mint-a20);
+}
+.duelx-switch { min-height: 44px; color: var(--mint-400); }
+@media (max-height: 480px) {
+  .duelx-switch { position: relative; }
+  .duelx-decktop__head { gap: 0; }
+}
+.duelx-decktop__slots { flex: 1 1 auto; justify-content: flex-end; }
+.duelx-decktop__slots .duelx-inhand { flex: 0 1 1.72rem; }
+@media (max-height: 480px) {
+  .duelx-decktop__btns { gap: 1px; }
+  .duelx-decktop__meta .duelx-decktop__stats { display: none; }
+}
+
+/* Translucent activation surfaces, with room for portrait card artwork. */
+.duelx-root .duelx-fxpop, .duelx-payment, .gm.is-duel .duelx-aim {
+  background: linear-gradient(115deg, rgb(13 29 37 / 71%), rgb(10 18 26 / 50%));
+  -webkit-backdrop-filter: blur(10px) saturate(.75);
+  backdrop-filter: blur(10px) saturate(.75);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+  border: 1px solid rgb(213 241 244 / 34%);
+  border-radius: 10px;
+  padding: 12px;
+  color: var(--text-hi);
+  font-size: clamp(13px, .2rem, 16px);
+}
+.duelx-root .duelx-fxpop { width: min(430px, 68vw); bottom: calc(100% + 10px); }
+.duelx-fxpop__row { gap: 12px; padding: 8px; border: 0; box-shadow: none; }
+.duelx-fxpop__text { color: var(--text-hi); }
+.duelx-source, .duelx-fxpop__row { display: flex; align-items: center; gap: 12px; }
+.duelx-source { font-size: 18px; margin-bottom: 4px; }
+.duelx-source small { display: block; font-size: 13px; font-weight: 500; color: var(--text-md); }
+.duelx-source img, .duelx-fxpop__row img, .duelx-source i, .duelx-fxpop__row i {
+  width: 44px;
+  aspect-ratio: 5 / 7;
+  object-fit: contain;
+  background: rgb(9 18 24 / 34%);
+  border: 1px solid rgb(246 223 174 / 55%);
+  border-radius: 4px;
+}
+.duelx-payment button, .duelx-root .duelx-fxpop__go, .gm.is-duel .duelx-aim button {
+  background: rgb(6 18 27 / 35%);
+  color: var(--text-hi);
+  border: 1px solid rgb(225 245 255 / 26%);
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.duelx-payment button:enabled:hover, .duelx-root .duelx-fxpop__go {
+  background: rgb(91 203 178 / 22%);
+  border-color: var(--mint-400);
+}
+.duelx-effects__options button { grid-template-columns: 1fr auto; }
+.duelx-effects__options button span:first-of-type { grid-column: 1; }
+.duelx-effects__options button span:last-child { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.gm.is-duel .duelx-aim { padding: 5px 6px 5px 16px; }
+.gm.is-duel .duelx-aim b { color: var(--text-hi); font-size: max(14px, .2rem); }
+.duelx-source i, .duelx-fxpop__row i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  font: 700 22px var(--font-num);
+  color: var(--text-hi);
+  background: linear-gradient(145deg, rgb(172 217 207 / 23%), rgb(10 25 34 / 65%));
+  box-shadow: inset 0 0 0 3px rgb(5 16 23 / 30%);
+}
+.duelx-payment.duelx-branches {
+  left: auto;
+  right: max(12px, .36rem);
+  top: 48%;
+  transform: translateY(-50%);
+  width: clamp(310px, 33vw, 430px);
+  max-height: 74%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border-top: 2px solid rgb(174 230 211 / 72%);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 80%);
+}
+.duelx-branches button { line-height: 1.45; text-shadow: inherit; }
+.duelx-branches button:disabled { color: var(--text-md); border-style: dashed; }
+.duelx-branches button:not(:disabled) span:last-child { color: #bcfbe6; }
+.duelx-effects__options { display: grid; gap: 6px; overflow-y: auto; }
+.duelx-effects__options button[aria-pressed="true"] {
+  border-color: #e3c783;
+  background: rgb(154 123 61 / 38%);
+  color: var(--text-hi);
+}
+.duelx-effects__options button span:last-child { max-width: 9em; }
+.duelx-effects__actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.duelx-effects__actions button { justify-items: center; }
+.duelx-effects__actions button:last-child:enabled {
+  background: #b6ded0;
+  color: #102720;
+  text-shadow: none;
+  font-weight: 700;
+}
+.duelx-source small { color: var(--text-hi); }
+.duelx-root .duelx-fxpop__row { background: rgb(5 17 25 / 28%); border-radius: 6px; margin-top: 6px; }
+.duelx-root .duelx-fxpop__go { flex: none; }
+@media (max-height: 480px) {
+  .duelx-payment.duelx-branches { gap: 5px; padding: 8px; max-height: 78%; }
+  .duelx-branches button { padding: 5px 9px; gap: 2px; }
+  .duelx-source { font-size: 15px; margin: 0; }
+  .duelx-source img, .duelx-source i { width: 32px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .duelx-payment, .duelx-root .duelx-fxpop, .gm.is-duel .duelx-aim { background: var(--bg-1); }
+}
+.duelx-root[data-aiming] { opacity: .36; transition: opacity 140ms ease-out; }
+.duelx-root[data-aiming]:focus-within, .duelx-root[data-aiming]:hover { opacity: 1; }
+.duelx-inhand[data-ready] .duelx-card {
+  border-top: 3px solid var(--mint-400);
+  box-shadow: inset 0 0 .16rem var(--mint-a20);
+}
+.duelx-inhand[data-ready] .duelx-card::after {
+  content: '◆';
+  position: absolute;
+  top: 0;
+  right: 2px;
+  color: var(--mint-400);
+  text-shadow: var(--duelx-card-ink-shadow);
+}
+
+/* Hand view only. The deck preview keeps its five fixed slots. */
+.duelx-root[data-hand] {
+  border: 0;
+  background: linear-gradient(0deg, rgb(5 14 18 / 78%), transparent);
+  padding-block: 0;
+}
+.duelx-root[data-hand] .duelx-decktop { flex-direction: row-reverse; }
+.duelx-root[data-hand] .duelx-decktop__head {
+  background: rgb(12 24 30 / 70%);
+  border: 1px solid rgb(174 207 200 / 30%);
+  border-radius: 6px;
+  padding: .06rem;
+}
+.duelx-root[data-hand] .duelx-decktop__title { color: var(--text-hi); }
+.duelx-root[data-hand] .duelx-decktop__btn { border: none; background: transparent; }
+.duelx-root[data-hand] .duelx-decktop__slots {
+  height: 100%;
+  justify-content: safe center;
+  gap: 0;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  padding-inline: .08rem;
+}
+.duelx-root[data-hand] .duelx-inhand {
+  flex: 0 1 1.8rem;
+  min-width: calc(44px + .24rem);
+  height: 2.15rem;
+  position: relative;
+  transform: translateY(var(--fan-drop)) rotate(var(--fan-angle));
+  background: transparent;
+}
+.duelx-root[data-hand] .duelx-inhand .duelx-card {
+  height: 100%;
+  border: 1px solid #a9bcb7;
+  background: #15212a;
+  border-radius: 5px;
+}
+.duelx-root[data-hand] .duelx-inhand .duelx-card__art {
+  height: 100%;
+  -webkit-mask-image: linear-gradient(black 56%, transparent 99%);
+  mask-image: linear-gradient(black 56%, transparent 99%);
+}
+.duelx-root[data-hand] .duelx-card__plate { top: 74%; align-items: center; padding: 0; }
+.duelx-root[data-hand] .duelx-card__field { display: none; }
+.duelx-root[data-hand] .duelx-inhand[data-ready],
+.duelx-root[data-hand] .duelx-inhand:focus-visible,
+.duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] {
+  transform: translateY(-.1rem);
+  z-index: 1;
+}
+.duelx-root[data-hand] .duelx-inhand[data-ready] .duelx-card { border: 2px solid #a9d8ca; }
+.duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] .duelx-card { border: 2px solid #ebd2aa; }
+@media (max-width: 1000px), (max-height: 500px) {
+  .duelx-root[data-hand] .duelx-decktop__stats { display: none; }
+  .duelx-root[data-hand] .duelx-decktop__head { gap: 0; padding: 0; }
+  .duelx-root[data-hand] .duelx-decktop__btns { gap: 0; }
+  .duelx-root[data-hand] .duelx-decktop { overflow: visible; }
+  .duelx-root[data-hand] .duelx-decktop__meta { min-height: 30px; }
+}
+
+.gm.is-duel .duelx-aim button { font-size: max(12px, .17rem); }
+
+.duelx-root[data-hand] .duelx-inhand + .duelx-inhand { margin-left: -.24rem; }
+.duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] { z-index: 3; }
+.duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] .duelx-card {
+  border-color: #f6d47c;
+  box-shadow: inset 0 0 0 2px #a37d38;
+}
+.duelx-root[data-hand] .duelx-inhand .duelx-card__plate {
+  top: 0;
+  bottom: auto;
+  height: 22%;
+  background: linear-gradient(100deg, #775839, #473729);
+}
+.duelx-root[data-hand] .duelx-card[data-item-type="SPELL"] .duelx-card__plate { background: #285e57; }
+.duelx-root[data-hand] .duelx-card[data-item-type="TRAP"] .duelx-card__plate { background: #784265; }
+.duelx-root[data-hand] .duelx-card__name { max-width: 94%; font-size: max(10px, .16rem); }
+.duelx-root[data-hand] .duelx-inhand .duelx-card__art {
+  inset: 23% 4% 3%;
+  height: auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+  border: 1px solid #ddc18d80;
+}
+.duelx-root[data-hand] .duelx-card__tier { top: auto; bottom: 4%; }
+.duelx-root[data-hand] .duelx-inhand[data-ready] .duelx-card::after { top: 24%; }
+
+/* Stable title and portrait. Only the rules pane scrolls. */
+.duelx-reader {
+  --reader-band: linear-gradient(105deg, #55402c, #856947);
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  color: #f4f6f5;
+}
+.duelx-reader[data-type="SPELL"] { --reader-band: linear-gradient(105deg, #214b49, #387970); }
+.duelx-reader[data-type="TRAP"] { --reader-band: linear-gradient(105deg, #54334e, #865378); }
+.duelx-reader__title, .duelx-reader__type {
+  background: var(--reader-band);
+  font-weight: 700;
+  padding: 5px 10px;
+  line-height: 1.25;
+}
+.duelx-reader__title {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-right: 46px;
+  box-sizing: border-box;
+  font-size: clamp(16px, .31rem, 24px);
+  overflow-wrap: anywhere;
+}
+.duelx-reader__identity {
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  gap: 16px;
+  background: linear-gradient(140deg, #17192380, #70513d59);
+}
+.duelx-reader__art {
+  width: clamp(68px, 13vh, 145px);
+  aspect-ratio: 5 / 7;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 2px solid #d7c6a4;
+  border-radius: 3px;
+  background: #151e23;
+  overflow: hidden;
+  font-size: 24px;
+}
+.duelx-reader__art img { width: 100%; height: 100%; object-fit: contain; }
+.duelx-reader__meta { font-size: clamp(14px, .26rem, 21px); }
+.duelx-reader__meta span { display: block; font-size: .78em; color: #f3ca75; letter-spacing: .08em; }
+.duelx-reader__type { font-size: clamp(13px, .22rem, 18px); }
+.duelx-reader__rules {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px;
+  scrollbar-color: #adbbb9 transparent;
+  background: rgb(6 10 13 / 46%);
+  font-size: clamp(14px, .22rem, 18px);
+  line-height: 1.55;
+}
+.duelx-reader__rules .duelx-fxrow { font-size: inherit; padding-top: 0; border: 0; }
+.duelx-reader__rules .duelx-fxrow__phase { color: #e9cd85; }
+.duelx-reader__equip { display: flex; gap: 6px; align-items: center; border-top: 1px solid var(--line-2); }
+.duelx-reader__equip button { min-height: 44px; min-width: 44px; margin-left: auto; }
+@media (max-height: 500px) {
+  .duelx-reader__identity { padding: 4px 10px; }
+  .duelx-reader__art { width: 36px; }
+  .duelx-reader__type { padding-block: 3px; }
+  .duelx-reader__rules { font-size: 13px; padding: 4px 8px; }
+  .duelx-reader .duelx-fxrow { line-height: 1.35; gap: 2px; }
+}
+
+/* Finely etched card edges, type-coloured foil and a gold selection mark. */
+.duelx-reader {
+  --reader-band: linear-gradient(111deg, #573422, #92633d 43%, #613c2a 73%, #402c24);
+  background: repeating-linear-gradient(0deg, #c2eaff06 0 1px, transparent 1px 4px);
+}
+.duelx-reader__title, .duelx-reader__type {
+  box-shadow: inset 0 1px #ffe4b87a, inset 0 -1px #f6d29380;
+  text-shadow: 0 1px 2px #170d0b;
+}
+.duelx-reader__identity {
+  background: repeating-linear-gradient(120deg, transparent 0 10px, #ffd4930a 10px 11px),
+    radial-gradient(ellipse at bottom left, #814328b8, transparent 78%), #0b141d8c;
+}
+.duelx-reader__art {
+  width: clamp(74px, 15vh, 160px);
+  background: radial-gradient(ellipse at 50% 55%, #4b5a64, #0d161c 75%);
+  border: 2px solid #d7b677;
+  box-shadow: 0 0 0 2px #281807, 0 4px 10px #0006;
+}
+.duelx-reader__art img { object-fit: cover; object-position: 50% 30%; }
+.duelx-reader__meta b { font-size: 1.16em; font-variant-numeric: tabular-nums; }
+.duelx-reader__meta span { color: #ffce67; text-shadow: 0 1px #662a0b; }
+.duelx-reader__meta small { display: block; margin-top: 5px; color: #c4ddd9; }
+.duelx-reader__rules .duelx-fxrow__phase { font-size: 1em; font-weight: 700; }
+.duelx-root[data-hand] .duelx-inhand .duelx-card {
+  border-color: #e6c695;
+  box-shadow: 0 3px 8px #0008, inset 0 0 0 2px #31241c;
+}
+.duelx-root[data-hand] .duelx-inhand[data-ready] .duelx-card { border-color: #a5f0dc; }
+.duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] .duelx-card {
+  border-color: #ffda83;
+  box-shadow: 0 4px 8px #0008, inset 0 0 0 2px #c69344;
+}
+.duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] .duelx-card__plate {
+  background: linear-gradient(100deg, #c88f42, #ffe6a4 51%, #ca964c);
+  color: #221811;
+}
+.duelx-inhand[aria-pressed="true"] .duelx-card__name { color: #221811; text-shadow: none; }
+.duelx-payment.duelx-branches {
+  padding: 0;
+  gap: 0;
+  border: 1px solid #adbeb880;
+  border-radius: 2px 14px 2px 14px;
+  background: linear-gradient(120deg, #102431e6, #09141fba);
+}
+.duelx-branches .duelx-source {
+  padding: 8px 14px;
+  margin: 0;
+  background: repeating-linear-gradient(120deg, transparent 0 10px, #d4fff408 10px 11px),
+    linear-gradient(100deg, #36716aab, #21444d80 62%, transparent);
+  border-bottom: 1px solid #abd9cb82;
+}
+.duelx-branches .duelx-source small { color: #bde9dd; }
+.duelx-branches .duelx-source img { border-radius: 2px; object-fit: cover; }
+.duelx-branches .duelx-effects__options { padding: 10px; gap: 6px; }
+.duelx-effects__options button {
+  padding: 10px;
+  border-radius: 1px;
+  border: 1px solid #a6c7d044;
+  border-left: 3px solid #82adad;
+  background: #112734a1;
+  text-wrap: pretty;
+}
+.duelx-effects__options button[aria-pressed="true"] {
+  border-color: #e7c080;
+  background: linear-gradient(110deg, #865d30bb, #352717ab);
+}
+.duelx-effects__options button span:first-of-type { color: #cad6d7; font-size: .9em; }
+.duelx-effects__options button[aria-pressed="true"] span:last-child { color: #ffdc8f; }
+.duelx-option-id {
+  display: inline-block;
+  color: #bde6d8;
+  border-right: 1px solid #badad886;
+  padding-right: .5em;
+  margin-right: .4em;
+  font-style: normal;
+}
+.duelx-effects__options button[aria-pressed="true"] .duelx-option-id { color: #ffdc8f; }
+.duelx-branches .duelx-effects__actions { padding: 0 10px 10px; }
+.duelx-branches .duelx-effects__actions button { border-radius: 2px 8px; }
+.duelx-effects__actions button:last-child:enabled {
+  background: linear-gradient(115deg, #6ab7a5, #b7ead4 52%, #78c0b1);
+  border-color: #d0f5e7;
+}
+@media (max-height: 500px) {
+  .duelx-reader__art { width: 46px; }
+  .duelx-branches .duelx-source { padding: 5px 10px; }
+  .duelx-branches .duelx-effects__options { padding: 6px; }
+  .duelx-branches .duelx-effects__actions { padding: 0 6px 6px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .duelx-payment.duelx-branches { background: var(--bg-1); }
+}
+
+.gm.is-duel .duelx-aim {
+  gap: 12px;
+  padding-left: 14px;
+  border-radius: 2px 12px;
+  border-left: 3px solid #efcf87;
+  background: linear-gradient(100deg, #172f3be8, #0b1825db);
+}
+.gm.is-duel .duelx-aim[data-step="target"],
+.gm.is-duel .duelx-aim[data-step="sacrifice"],
+.gm.is-duel .duelx-aim[data-step="tile"] {
+  bottom: max(10px, .5rem);
+  max-width: 76%;
+}
+.duelx-reticle {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  background: radial-gradient(circle, #f8d480 0 2px, transparent 3px 7px, #edce8a 8px 9px, transparent 10px),
+    linear-gradient(#f6d98e, #f6d98e) center / 100% 1px no-repeat,
+    linear-gradient(#f6d98e, #f6d98e) center / 1px 100% no-repeat;
+}
+
+/* DUEL portrait layouts. Keep rules and touch targets identical in all three. */
+.gm[data-duel-style] .duelx-reader,
+.gm[data-duel-style] .duelx-root,
+.gm[data-duel-style] .duelx-branches,
+.gm[data-duel-style] .duelx-aim {
+  --duel-edge: #e7be75;
+  --duel-ink: #151b27;
+  --duel-foil: #a47543;
+}
+.gm.is-duel .duelx-reader[data-type="SPELL"] { --duel-foil: #267e73; }
+.gm.is-duel .duelx-reader[data-type="TRAP"] { --duel-foil: #984e79; }
+.gm.is-duel .duelx-reader__title {
+  background: linear-gradient(105deg, var(--duel-foil), var(--duel-ink));
+  border-left: 4px solid var(--duel-edge);
+}
+.gm.is-duel .duelx-reader__type {
+  background: linear-gradient(110deg, var(--duel-foil), transparent);
+  color: #fff6df;
+}
+.gm.is-duel .duelx-reader__rules { background: linear-gradient(120deg, #070e16bd, var(--duel-ink)); }
+.gm.is-duel .duelx-reader__rules .duelx-fxrow__phase { color: var(--duel-edge); }
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand .duelx-card {
+  border-radius: 3px;
+  background: linear-gradient(135deg, #473d34, #181c22 70%, #675037);
+}
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand[data-summon] .duelx-card { border: 2px solid #92dafa; }
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand[data-ready] .duelx-card { border: 2px solid #ffdb8c; }
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] .duelx-card {
+  outline: 1px solid var(--duel-edge);
+  outline-offset: 1px;
+}
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] {
+  transform: translateY(-.08rem) scale(1.035);
+}
+.gm.is-duel .duelx-act[data-act="effect"] { --command: #ffe29c; }
+.gm.is-duel .duelx-act[data-act="deploy"] { --command: #ace2fa; }
+.gm.is-duel .duelx-act:active { transform: translateY(2px); }
+.gm.is-duel .duelx-branches .duelx-effects__options button[aria-pressed="true"] {
+  border-color: var(--duel-edge);
+  background: linear-gradient(100deg, var(--duel-foil), var(--duel-ink));
+}
+.gm.is-duel .duelx-branches .duelx-effects__actions button:last-child:enabled {
+  background: linear-gradient(110deg, var(--duel-edge), #fff5dd 54%, var(--duel-edge));
+  border-color: var(--duel-edge);
+  color: #102032;
+}
+.gm.is-duel .duelx-branches .duelx-source {
+  background: linear-gradient(110deg, var(--duel-foil), var(--duel-ink));
+  border-color: var(--duel-edge);
+}
+.gm.is-duel .duelx-branches .duelx-effects__options button span:last-child { max-width: 6em; }
+.gm.is-duel .duelx-branches .duelx-effects__options button b { overflow-wrap: anywhere; }
+.gm.is-duel .duelx-aim { border-color: var(--duel-edge); }
+@media (prefers-reduced-motion: no-preference) {
+  .duelx-root[data-hand] .duelx-inhand { transition: transform 100ms ease-out; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]):hover { transform: translateY(-.08rem); z-index: 2; }
+}
+
+/* A — centred arc, engraved coins and a compact central choice sheet. */
+.gm[data-duel-style="A"] .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]):not(:hover),
+.gm[data-duel-style="fusion"] .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]):not(:hover) {
+  transform: translateY(calc(var(--fan-drop) * 1.35)) rotate(calc(var(--fan-angle) * 1.4));
+}
+.gm[data-duel-style="A"] .duelx-act svg {
+  background: radial-gradient(circle at 50% 0, #404c64, #0a1422 69%);
+  box-shadow: inset 0 0 0 2px #06101b, inset 0 0 0 3px currentColor;
+  width: clamp(40px, .8rem, 68px);
+}
+.gm[data-duel-style="A"] .duelx-act__label { color: var(--command); border-top: 1px solid; }
+.gm[data-duel-style="A"] .duelx-branches {
+  left: 50%; right: auto; top: 46%; transform: translate(-50%, -50%);
+  width: min(480px, 64vw); border: 1px solid #e6c28c; border-radius: 0;
+  box-shadow: inset 0 0 0 3px #121925, inset 0 0 0 4px #c59a5f77, 0 8px 24px #0006;
+}
+.gm[data-duel-style="A"] .duelx-branches .duelx-source { margin: 5px 5px 0; }
+.gm[data-duel-style="A"] .duelx-reader__art { transform: rotate(-3deg); margin: 0 4px; }
+.gm[data-duel-style="A"] .duelx-reader__identity {
+  background: repeating-radial-gradient(circle at 90% 50%, #e9c7831f 0 1px, transparent 1px 16px),
+    linear-gradient(120deg, #58371eaa, #111b29);
+}
+
+/* B — level hand, horizontal command keys and a short side reader. */
+.gm[data-duel-style="B"] .duelx-reader,
+.gm[data-duel-style="fusion"] .duelx-reader,
+.gm[data-duel-style="B"] .duelx-root,
+.gm[data-duel-style="fusion"] .duelx-root,
+.gm[data-duel-style="B"] .duelx-branches,
+.gm[data-duel-style="fusion"] .duelx-branches,
+.gm[data-duel-style="B"] .duelx-aim,
+.gm[data-duel-style="fusion"] .duelx-aim { --duel-edge: #a3ecda; --duel-foil: #255d58; --duel-ink: #0d2429; }
+.gm[data-duel-style="B"] .duelx-cardpanel { bottom: auto; height: min(5.8rem, 58%); min-height: min(57vh, 245px); }
+.gm[data-duel-style="B"] .duelx-reader__identity { background: linear-gradient(110deg, #234f4f, #10212e); padding: 6px 12px; }
+.gm[data-duel-style="B"] .duelx-reader__art { width: clamp(44px, 9vh, 90px); aspect-ratio: 1; grid-template-rows: minmax(0, 1fr); border: 1px solid var(--duel-edge); }
+.gm[data-duel-style="B"] .duelx-reader__meta { display: flex; align-items: center; gap: 14px; }
+.gm[data-duel-style="B"] .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]) { transform: translateY(.11rem); }
+.gm[data-duel-style="B"] .duelx-root[data-hand] .duelx-inhand {
+  margin: 0; flex-basis: 1.59rem; min-width: 44px; padding: 0 2px;
+}
+.gm[data-duel-style="B"] .duelx-root[data-hand] .duelx-inhand .duelx-card__plate {
+  top: auto; bottom: 0; height: 25%; background: #102832ee; color: #fff;
+}
+.gm[data-duel-style="B"] .duelx-root[data-hand] .duelx-inhand .duelx-card__art { inset: 0 0 20%; border: none; }
+.gm[data-duel-style="B"] .duelx-root[data-hand] .duelx-inhand .duelx-card__tier { bottom: auto; top: 2px; }
+.gm[data-duel-style="B"] .duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] .duelx-card__plate { background: var(--duel-edge); }
+.gm[data-duel-style="B"] .duelx-act,
+.gm[data-duel-style="fusion"] .duelx-act {
+  display: flex; align-items: center; padding: 0 12px; gap: 6px;
+  border-left: 3px solid var(--command); background: #0a1f2bef;
+  clip-path: polygon(0 0, 100% 0, 100% 75%, calc(100% - 10px) 100%, 0 100%);
+}
+.gm[data-duel-style="B"] .duelx-act svg,
+.gm[data-duel-style="fusion"] .duelx-act svg { width: 24px; border: 0; padding: 0; background: none; box-shadow: none; color: var(--command); }
+.gm[data-duel-style="B"] .duelx-act__label,
+.gm[data-duel-style="fusion"] .duelx-act__label { background: none; padding: 0; border: none; clip-path: none; }
+.gm[data-duel-style="B"] .duelx-branches { border-radius: 0; border-left: 3px solid var(--duel-edge); }
+.gm[data-duel-style="B"] .duelx-branches .duelx-effects__actions button { border-radius: 0; }
+
+/* C — illustrated title plate and a portrait beside the effect list. */
+.gm[data-duel-style="C"] .duelx-reader,
+.gm[data-duel-style="C"] .duelx-root,
+.gm[data-duel-style="C"] .duelx-branches,
+.gm[data-duel-style="C"] .duelx-aim { --duel-edge: #e3cafa; --duel-foil: #65487d; --duel-ink: #221832; }
+.gm[data-duel-style="C"] .duelx-reader__identity { position: relative; isolation: isolate; min-height: clamp(55px, 17vh, 180px); justify-content: flex-end; padding: 0 16px; }
+.gm[data-duel-style="C"] .duelx-reader__art { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: -1; background: #352045; }
+.gm[data-duel-style="C"] .duelx-reader__art img {
+  position: absolute; inset: 0; width: 74%; object-position: 50% 40%; -webkit-mask-image: linear-gradient(95deg, black 35%, transparent 84%);
+  mask-image: linear-gradient(95deg, black 35%, transparent 84%);
+}
+.gm[data-duel-style="C"] .duelx-reader__meta { text-align: right; text-shadow: 0 1px 2px #130d1c; }
+.gm[data-duel-style="C"] .duelx-act svg { border-radius: 8px; transform: rotate(45deg); background: #2b1f3b; color: var(--command); }
+.gm[data-duel-style="C"] .duelx-act svg path { transform: rotate(-45deg); transform-origin: center; }
+.gm[data-duel-style="C"] .duelx-act { padding-top: 7px; gap: 6px; }
+.gm[data-duel-style="C"] .duelx-act__label { background: #231634f0; border-bottom: 2px solid var(--duel-edge); }
+.gm[data-duel-style="C"] .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]) { transform: translateY(.13rem) rotate(-4deg); }
+.gm[data-duel-style="C"] .duelx-root[data-hand] .duelx-inhand .duelx-card__plate { background: linear-gradient(120deg, #513761, #1f162f); }
+.gm[data-duel-style="C"] .duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] .duelx-card__plate { background: #e3cafa; }
+.gm[data-duel-style="C"] .duelx-branches {
+  width: min(62vw, 580px); grid-template-columns: 30% 70%; grid-template-rows: minmax(0, 1fr) auto;
+  border-color: var(--duel-edge); background: #130f20da;
+}
+.gm[data-duel-style="C"] .duelx-branches .duelx-source,
+.gm[data-duel-style="fusion"] .duelx-branches .duelx-source {
+  grid-row: 1 / 3; flex-direction: column; justify-content: center; text-align: center;
+  padding: 6px; gap: 4px; min-height: 0; overflow: auto;
+}
+.gm[data-duel-style="C"] .duelx-source img,
+.gm[data-duel-style="fusion"] .duelx-source img { width: min(13vw, 16vh); max-height: 43vh; border: 1px solid #ddc697; }
+.gm[data-duel-style="C"] .duelx-branches .duelx-effects__options button { background-color: #231e33aa; }
+
+
+/* Full card reader. Keep the printed frame visible even on short landscape screens. */
+.gm[data-duel-style="fusion"] .duelx-reader__identity {
+  background: repeating-linear-gradient(120deg, #a9e7dc08 0 1px, transparent 1px 9px),
+    radial-gradient(ellipse at bottom left, #275d58, #101d29 80%);
+  padding: clamp(4px, 1vh, 10px) 12px;
+}
+.gm[data-duel-style="fusion"] .duelx-reader__art {
+  width: clamp(48px, 14vh, 168px);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid #a3ecda99;
+  box-shadow: 0 3px 8px #0006;
+}
+.gm[data-duel-style="fusion"] .duelx-reader__art img { object-fit: contain; object-position: center; }
+.gm[data-duel-style="fusion"] .duelx-reader__meta span { color: #f3dc99; letter-spacing: 0; }
+.gm[data-duel-style="fusion"] .duelx-branches {
+  width: min(56vw, 484px);
+  grid-template-columns: 24% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  border: 1px solid #a3ecda99;
+  border-radius: 2px 10px;
+}
+.gm[data-duel-style="fusion"] .duelx-branches .duelx-source img {
+  width: min(100%, 11vh); height: auto; aspect-ratio: 5 / 7; object-fit: contain;
+  border: 1px solid #c9e7dc88; border-radius: 2px;
+}
+.gm[data-duel-style="fusion"] .duelx-source span { min-width: 0; overflow-wrap: anywhere; }
+.gm[data-duel-style="fusion"] .duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] .duelx-card__plate {
+  background: linear-gradient(100deg, #72b8ae, #ceeee1);
+}
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand .duelx-card[data-full-card] .duelx-card__art {
+  inset: 0; height: 100%; border: 0;
+}
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand .duelx-card[data-full-card] .duelx-card__artimg {
+  object-fit: contain; object-position: center;
+}
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand .duelx-card[data-full-card] > span:not(.duelx-card__art) { display: none; }
+
+
+.gm.is-duel .duelx-normal .duelx-effects__actions { grid-template-columns: repeat(auto-fit, minmax(26%, 1fr)); }
+.gm.is-duel .duelx-normal button { min-height: 44px; overflow-wrap: anywhere; }
+.gm.is-duel .duelx-normal .duelx-effects__options { grid-auto-rows: max-content; }

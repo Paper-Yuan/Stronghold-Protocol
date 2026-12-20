@@ -71,6 +71,34 @@ test('upgrade price: base per mode, −1 per round start (floor 0), resets to th
   m.dispose();
 });
 
+// S4 还债 7（官方房升级键真扣 5 资金）：浏览器那半条判据在 devtools/render-check-duel-room.mjs 的 LOCK 行，
+// 这里钉的是同一条意图在**服务端**的算术 —— 因为官方房 PREP-1 的资金恒为 4（config.economy.income[1]）、而
+// NORMAL 一级升级价是 5，浏览器里不抬资金根本触发不到扣款那一支（官方房没有任何在 PREP-1 加钱的合法动作：
+// 棋子买入 2–4 / 卖出恒 1、道具不可卖、利息与余额结转到回合末才结算）。
+// 所以这一条用与浏览器 `g.test {cmd:'funds'}` 同义的 fixture：先把资金摆到 5，再发同一支 g.levelUp。
+test('S4: 官方房 PREP-1 的升级键 —— 资金 4 时被拒（一分不扣），抬到 5 后真扣 5、等级 +1', () => {
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 7 }).start();
+  h.toPrep(1);
+  const m = h.m;
+  const ps = h.ps('p_0');
+  assert.equal(ps.funds, 4, '官方房 PREP-1 的资金 = income[1] = 4（这就是浏览器里按 D 扣不动的原因）');
+  assert.equal(ps.shop.upgradePrice, 5, 'NORMAL 一级升级价 = 5（config.modes.mode_single_normal.upgradePrices[0]）');
+  // 拒绝支：意图被服务端拒，资金与等级一个字段都不动
+  assert.deepEqual(m.handle('p_0', { t: 'g.levelUp' }), { error: ERR.NO_FUNDS });
+  assert.equal(ps.funds, 4, '被拒的升级一分不扣');
+  assert.equal(ps.shop.level, 1, '被拒的升级不升级');
+  // 扣款支（fixture：资金抬到 5）⇒ 资金 −5、等级 +1，私有帧同步
+  ps.funds = 5;
+  assert.deepEqual(m.handle('p_0', { t: 'g.levelUp' }), { ok: true });
+  assert.equal(ps.funds, 0, '扣的正好是升级价 5');
+  assert.equal(ps.shop.level, 2, '等级 +1');
+  const v = ps.privateView();
+  assert.equal(v.funds, 0, '浏览器读的私有帧里资金也是 0');
+  assert.equal(v.shop.level, 2, '浏览器读的私有帧里等级也是 2');
+  assert.equal(v.shop.upgradePrice, 8, '升级后重置到下一档基价（[5,8,11,12,13] 的第二项）');
+  m.dispose();
+});
+
 test('shop slots per level (+ the item slot), buy prices by tier, SOLD_OUT, NO_FUNDS, HAND_FULL', () => {
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 6 }).start();
   h.toPrep(1);

@@ -14,7 +14,6 @@
 // import 路径按本仓约定改成相对路径；`/client-shared/i18n.js` → 本仓 `shared/i18n.js`。
 
 import { formatItemEffect } from './richText.js';
-import { BondTracker } from './bondTracker.js';
 import { trackedShopBonds, shopBondMatches } from './bondBuildHints.js';
 import { bondHighlightStore } from './bondHighlightPrefs.js';
 import { ShopUpFigure } from './shopUpFigure.js';
@@ -463,17 +462,17 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
     const row = el.querySelector('.cshop__row') || el.querySelector('.shopbar__row');
     if (!row) return undefined;
     const fit = () => {
-      // 原版 `useFitScale`（acClosureShop.js:88-100）口径：可用宽 = HUD 宽 −（角落控件右缘 + 16）；
-      // 需求量 = 卡排宽 + 右侧 188cp 偏移 + 4cp 间隙。触发条件不扣 LEVEL 卡与 head（head 另起，本就不在 `.cshop__row` 里）。
+      // 可用宽：左边避开 .gm__corner（+12px），右边紧贴桌面小房间 .croom（留出 224cp，使卡排不断开并允许末尾干员格边缘轻微衔接）。
       const host = el.closest('.gm__hud') || el.closest('.gm') || document.documentElement;
       const corner = host.querySelector('.gm__corner');
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
       const px = rem / 66.6667;                      // = 一设计像素（`--cp`）的像素值
-      const need = row.offsetWidth + 192 * px;       // 188cp 右侧偏移 + 4cp 间隙
-      const left = Math.max(0, (corner?.getBoundingClientRect().right || 0) - host.getBoundingClientRect().left) + 16;
-      const room = Math.max(1, (host.clientWidth || window.innerWidth) - left);
-      // 0.55 是兜底地板（原版无地板，仅 floor(…*1000)/1000）；四档实测 756 档 k≈0.82 远未触到。
-      const next = need > room ? Math.max(0.55, Math.floor((room / need) * 1000) / 1000) : 1;
+      const left = Math.max(0, (corner?.getBoundingClientRect().right || 0) - host.getBoundingClientRect().left) + 12;
+      const avail = Math.max(1, (host.clientWidth || window.innerWidth) - left - 224 * px);
+      const next = row.offsetWidth > avail ? Math.max(0.5, Math.floor((avail / row.offsetWidth) * 1000) / 1000) : 1;
+      // 宽屏把多出的空间平分给卡排两端，收起后不改变右侧房间的锚点。
+      const gutter = Math.max(0, (avail - row.offsetWidth) / 2);
+      row.style.setProperty('--cshop-gutter', `${gutter}px`);
       if (next === 1) el.style.removeProperty('--cshop-k');
       else el.style.setProperty('--cshop-k', String(next));
     };
@@ -491,11 +490,11 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
     // `.shopbar-tab` 只留给默认主题。
     if (closure) {
       return html`<${ClosureShop} barRef=${barRef} collapsed=${true} frozen=${frozen} editable=${editable} armed=${false} showReward=${false}
-        tracker=${html`<${BondTracker} priv=${priv} offBonds=${offBonds} />`} skillSlot=${null} remain=${remaining}
+        skillSlot=${null} remain=${remaining}
         level=${null} item=${null} cards=${null} />`;
     }
     return html`<div class="shopbar-tab" ref=${barRef}>
-      <div class="shopbar-tab__head"><${BondTracker} priv=${priv} offBonds=${offBonds} /></div>
+      <div class="shopbar-tab__head"></div>
       <div class="shopbar-tab__funds"><${CoinGlyph} /><b class="num">${funds}</b></div>
       <span class="shopbar-tab__label">${t('当前资金')}</span>
       <${ShopUpFigure} enabled=${closure} />
@@ -550,14 +549,13 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
 
   if (closure) {
     return html`<${ClosureShop} barRef=${barRef} frozen=${frozen} editable=${editable} armed=${!!armed} showReward=${showReward}
-      tracker=${html`<${BondTracker} priv=${priv} offBonds=${offBonds} />`} skillSlot=${skillSlot} remain=${remaining}
+      skillSlot=${skillSlot} remain=${remaining}
       level=${levelEl} item=${itemEl} cards=${cardsEl}
       tools=${{ frzReason, refReason, refreshBusy, free, onFreeze, onRefresh, freezeLabel, freezeTip, hk, price: shop.refreshPrice ?? 1 }} />`;
   }
   return html`<section class=${cx('shopbar', frozen && 'is-frozen', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed')} ref=${barRef} aria-label=${t('调度中心')}>
     <div class="shopbar__head">
     <div class="shopbar__tools">
-      <${BondTracker} priv=${priv} offBonds=${offBonds} />
       <div class="shopbar__status">${skillSlot}
       <span class="shopbar__remain">${t('剩余可放置角色：')}<b class=${cx('num', remaining === 0 && 't-orange')}>${remaining}</b></span></div>
       <div class="shopbar__action-pair">

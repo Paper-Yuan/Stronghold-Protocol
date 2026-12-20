@@ -341,3 +341,128 @@
   .zjrev.is-spinning .zjrev__card { filter: none; }
   .zjcard__reroll { transition: none; }
 }
+
+/* 炸惊专用。超限藏品复用竖卡，不参与这里的对齐与确认栏预留。 */
+[data-testid="jibian-overlay"] {
+  --zj-foot: max(26px, calc(.5 * var(--t)));
+  --zj-pad: max(8px, calc(.2 * var(--zj-u)));
+  --zj-active: #17d9a0;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+[data-testid="jibian-overlay"] .zjov__grid {
+  align-items: stretch;
+  padding: 5px;
+  scrollbar-color: var(--zj-active) transparent;
+  scrollbar-width: thin;
+}
+[data-testid="jibian-overlay"] .zjcardwrap { gap: max(6px, calc(.12 * var(--zj-u))); }
+[data-testid="jibian-overlay"] .zjcard {
+  flex: 1 0 auto;
+  min-height: calc(4.6 * var(--zj-u));
+  padding: var(--zj-pad);
+  padding-bottom: calc(var(--zj-foot) + var(--zj-pad));
+}
+[data-testid="jibian-overlay"] .zjcard__confirm {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: var(--zj-foot);
+  background: var(--zj-active);
+  border: none;
+}
+[data-testid="jibian-overlay"] .zjcard__confirm :is(b, small) { color: #08181f; }
+[data-testid="jibian-overlay"] .zjcard__name { white-space: normal; overflow-wrap: anywhere; }
+[data-testid="jibian-overlay"] .zjcard__desc { font-size: max(12px, calc(.23 * var(--t))); overflow-wrap: anywhere; }
+[data-testid="jibian-overlay"] .zjcard__reroll,
+[data-testid="jibian-panel"] :is(.zjpanel__tab, .zjpanel__x) {
+  min-height: max(32px, .52rem);
+  touch-action: manipulation;
+}
+[data-testid="jibian-panel"] .zjpanel__x { min-width: max(32px, .52rem); }
+[data-testid="jibian-panel"] .zjpanel__body { overscroll-behavior: contain; }
+[data-testid="jibian-panel"] .zjsel__desc { display: block; overflow: visible; overflow-wrap: anywhere; }
+[data-testid="jibian-panel"] .zjpanel__tab:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+@media (max-height: 520px), (pointer: coarse) {
+  [data-testid="jibian-panel"] .zjsel__meta { flex-direction: column; gap: 4px; }
+  [data-testid="jibian-overlay"] .zjcard__reroll,
+  [data-testid="jibian-panel"] .zjpanel__tab { min-height: 36px; }
+  [data-testid="jibian-overlay"] .zjcard { gap: 4px; }
+}
+
+/* 可露希尔的青色屏幕和粉色状态灯，卡片顶边保留稀有度。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] {
+  --zj-active: #59f3fe;
+  inset: 0;
+  display: flex;
+  padding: clamp(10px, 3svh, .5rem) max(12px, 4vw);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjov__inner {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: inherit;
+  width: min(100%, 16rem);
+  max-height: 100%;
+  min-width: 0;
+  margin: auto;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjov__veil {
+  background: radial-gradient(ellipse at 50% 0, #15536b70, transparent 65%),
+    repeating-linear-gradient(0deg, transparent 0 3px, #59f3fe06 3px 4px), #050d17e8;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjov__head { margin-inline: 5px; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjov__micro { color: var(--zj-active); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjov__micro::before { content: ''; display: inline-block; width: 1.8em; height: .75em; margin-right: .65em;
+  background: repeating-linear-gradient(-60deg, #ff76b6 0 3px, transparent 3px 5px); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjov__title { color: #f2fbff; text-shadow: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjov__sub,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__flavor { color: #9cb6c7; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard {
+  background: linear-gradient(145deg, #1a3040, #0b1623 76%);
+  border: 1px solid #355065;
+  border-top: 3px solid var(--zj-r);
+  border-radius: 5px;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard::before { inset: 0 0 auto auto; width: 22%; height: 6px;
+  background: repeating-linear-gradient(-55deg, var(--zj-r) 0 3px, transparent 3px 6px); opacity: .55; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__icon { background: #081723; border-color: #415868; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__top { padding-bottom: var(--zj-pad); border-bottom: 1px solid #91dcff26; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__desc { color: #e3eff7; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__bondbox { background: #051724a6; border-color: #285362; padding: max(calc(5px * var(--sp-ui, 1)), .1rem); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__bondtag { background: var(--zj-active); color: #082032; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__bondname { color: var(--zj-active); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__bondeffect,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__bondtiers { color: #b9ceda; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard.is-armed {
+  background: linear-gradient(145deg, #174353, #0b202e 80%);
+  box-shadow: 0 0 0 2px var(--zj-active), inset 0 0 .45rem #59f3fe15;
+  border-color: transparent;
+  border-top-color: var(--zj-r);
+  transform: none;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__reroll,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjov__state.is-mine {
+  background: #102635;
+  border: 1px solid #386075;
+  color: var(--zj-active);
+  border-radius: 4px;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__reroll:is(:active, :focus-visible):not(:disabled),
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjov__confirm {
+  background: var(--zj-active); color: #071c29;
+}
+@media (max-height: 520px) {
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] {
+    padding-block: 6px;
+    padding-inline: 8px;
+    gap: 3px;
+  }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__desc { line-height: 1.45; }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-overlay"] .zjcard__top { padding-bottom: 5px; }
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-panel"] .zjpanel__box { width: min(12rem, 92vw); background: #0a1723fa; border-top: 3px solid #59f3fe; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-panel"] .zjpanel__tab { flex: 1; justify-content: center; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-panel"] .zjpanel__micro,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-panel"] .zjpanel__tab b,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-panel"] .zjsel__bondname { color: #59f3fe; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-panel"] .zjpanel__tab.is-on { background: #14384a; border-color: #59f3fe; box-shadow: inset 0 -2px #59f3fe; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-panel"] .zjsel { background: #122533; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] [data-testid="jibian-panel"] .zjsel__desc { color: #d2e2ed; }

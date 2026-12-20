@@ -17,14 +17,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { composeRoomData } from '../../server/modes/index.js';
 import { getData, loadData, versionDataDir, VERSION_DATA_FILES } from '../../server/data.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { DIFFICULTIES, modeIdFor } from '../../shared/constants.js';
 import { SOLO_INFINITE, COOP_INFINITE } from '../../shared/infiniteMode.js';
 import { DEFAULT_VERSION, VERSIONS } from '../../shared/versions.js';
 
-const data = getData();
-const MODES = data.config.modes;
+const official = getData();
+const data = composeRoomData({ difficulty: 'ZHAJING' }, official);
+const ann = composeRoomData({ difficulty: 'ANNIHILATION' }, official);
+const MODES = { ...data.config.modes, ...ann.config.modes };
+const sourceOf = id => MODES[id]?.annihilation ? ann : data;
 
 /** The data with every 炸惊 record removed — what every non-ZHAJING mode must look like. */
 function stripped(d) {
@@ -121,8 +125,8 @@ for (const modeId of [...OFFICIAL_IDS, 'mode_training_1']) {
 // ---------------------------------------------------------------------------------------------------------------
 for (const modeId of ['mode_single_annihilation', 'mode_multi_annihilation']) {
   test(`${modeId}：有藏品/毒雾，池子 = 基线，无惊变门`, () => {
-    const g = new GameData(data, modeId);
-    const gb = new GameData(bare, modeId);
+    const g = new GameData(ann, modeId);
+    const gb = new GameData(stripped(ann), modeId);
 
     assert.equal(g.difficulty, 'ANNIHILATION');
     assert.ok(g.annihilation, 'gd.annihilation 非 null');
@@ -141,14 +145,14 @@ for (const modeId of ['mode_single_annihilation', 'mode_multi_annihilation']) {
 
     // 湮灭的两条内容 mod 缺省开 ⇒ 名册 = 官方 112 + mod 自带的 13 个干员位（26 条记录的基础形）= 125。
     // 这 13 个位是 `annihilation: true` + `visible: false`，官方四档（上面的 OFFICIAL_ROSTER）永远看不见。
-    const ANN_BROUGHT = Object.keys(data.chess).filter((id) => {
-      const c = data.chess[id];
+    const ANN_BROUGHT = Object.keys(ann.chess).filter((id) => {
+      const c = ann.chess[id];
       return c.annihilation === true && !c.isGolden && !c.isDiy && !c.isHidden && Number.isInteger(c.tier);
     }).sort();
     assert.deepEqual(g.visibleChess, [...OFFICIAL_ROSTER, ...ANN_BROUGHT].sort(), '湮灭 = 官方名册 + mod 自带干员（默认开关）');
     assert.equal(g.visibleChess.length, 125);
     assert.equal(ANN_BROUGHT.length, 13);
-    assert.equal(g.visibleChess.filter((id) => data.chess[id].zhajing === true).length, 0);
+    assert.equal(g.visibleChess.filter((id) => ann.chess[id].zhajing === true).length, 0);
     assert.deepEqual(shopPool(g), shopPool(gb), '商店池与基线相等');
     assert.equal(g.bandIds().length, 40);
     assert.deepEqual(g.bondIds, gb.bondIds, 'bondIds 与基线相等');
@@ -241,20 +245,20 @@ for (const modeId of ['mode_single_zhajing', 'mode_multi_zhajing']) {
 // 4. 三条方向性断言
 // ---------------------------------------------------------------------------------------------------------------
 test('方向①：只有湮灭有藏品与毒雾', () => {
-  const withAnn = ALL_IDS.filter((id) => new GameData(data, id).annihilation).sort();
+  const withAnn = ALL_IDS.filter((id) => new GameData(sourceOf(id), id).annihilation).sort();
   assert.deepEqual(withAnn, ['mode_multi_annihilation', 'mode_single_annihilation']);
   for (const id of ALL_IDS) {
-    const g = new GameData(data, id);
+    const g = new GameData(sourceOf(id), id);
     assert.equal(g.annihilationFlags('normal', 1) !== null, g.difficulty === 'ANNIHILATION', `${id}: annihilationFlags`);
     if (g.difficulty !== 'ANNIHILATION') assert.equal(g.annihilation, null, `${id}: annihilation`);
   }
 });
 
 test('方向②：只有炸惊有惊变 / 白值膨胀 / 炸惊棋库', () => {
-  const withZj = ALL_IDS.filter((id) => { const g = new GameData(data, id); return g.zhajing || g.jibian() || g.allyScale; }).sort();
+  const withZj = ALL_IDS.filter((id) => { const g = new GameData(sourceOf(id), id); return g.zhajing || g.jibian() || g.allyScale; }).sort();
   assert.deepEqual(withZj, ['mode_multi_zhajing', 'mode_single_zhajing']);
   for (const id of ALL_IDS) {
-    const g = new GameData(data, id);
+    const g = new GameData(sourceOf(id), id);
     const isZj = MODES[id].difficulty === 'ZHAJING';
     assert.equal(g.zhajing, isZj, `${id}: gd.zhajing`);
     assert.equal(g.jibian() !== null, isZj, `${id}: gd.jibian()`);
@@ -262,7 +266,7 @@ test('方向②：只有炸惊有惊变 / 白值膨胀 / 炸惊棋库', () => {
     assert.equal(g.allyScale !== null, isZj, `${id}: gd.allyScale`);
     assert.equal(g.zjCombos !== null, isZj, `${id}: gd.zjCombos`);
     assert.equal(g.bondLayerCap !== null, isZj, `${id}: gd.bondLayerCap`);
-    assert.equal(g.visibleChess.some((c) => data.chess[c].zhajing === true), isZj, `${id}: 棋库里有 zhajing 记录`);
+    assert.equal(g.visibleChess.some((c) => sourceOf(id).chess[c].zhajing === true), isZj, `${id}: 棋库里有 zhajing 记录`);
   }
 });
 
@@ -280,7 +284,7 @@ test('方向③：官方四档互相同构（SINGLE×4、MULTI×4 各自逐字�
     assert.equal(ids.length, 4, `${type} 有 4 档`);
     const ref = new GameData(data, ids[0]);
     for (const id of ids.slice(1)) {
-      const g = new GameData(data, id);
+      const g = new GameData(sourceOf(id), id);
       const a = view(g);
       const b = view(ref);
       for (const key of Object.keys(b)) assert.deepEqual(a[key], b[key], `${ids[0]} vs ${id}: ${key} 必须逐字节相同`);
@@ -288,9 +292,9 @@ test('方向③：官方四档互相同构（SINGLE×4、MULTI×4 各自逐字�
     // 隐藏 Boss 权重只跟着 hiddenRound 走（FUNNY 没有隐藏核心）
     const withHidden = ids.filter((id) => MODES[id].hiddenRound != null);
     const withoutHidden = ids.filter((id) => MODES[id].hiddenRound == null);
-    for (const id of withoutHidden) assert.deepEqual(new GameData(data, id).bossWeights(true), [], `${id}: 无隐藏 Boss`);
+    for (const id of withoutHidden) assert.deepEqual(new GameData(sourceOf(id), id).bossWeights(true), [], `${id}: 无隐藏 Boss`);
     const refHidden = new GameData(data, withHidden[0]).bossWeights(true);
-    for (const id of withHidden.slice(1)) assert.deepEqual(new GameData(data, id).bossWeights(true), refHidden, `${id}: 隐藏 Boss 权重`);
+    for (const id of withHidden.slice(1)) assert.deepEqual(new GameData(sourceOf(id), id).bossWeights(true), refHidden, `${id}: 隐藏 Boss 权重`);
   }
   const solo = new GameData(data, OFFICIAL_IDS.find((id) => MODES[id].type === 'SINGLE'));
   const coop = new GameData(data, OFFICIAL_IDS.find((id) => MODES[id].type === 'MULTI'));
@@ -312,7 +316,7 @@ test('超限房（solo_infinite / coop_infinite）：推出的 modeId = base 房
     for (const d of DIFFICULTIES) {
       const modeId = modeIdFor(roomMode, d);
       assert.equal(modeId, modeIdFor(base, d), `${roomMode}/${d} 的 modeId 必须与 ${base} 相同`);
-      assert.ok(MODES[modeId], `${modeId} 必须在 data/config.json 里`);
+      assert.ok(MODES[modeId], `${modeId} 必须在合成数据里`);
       assert.equal(Object.hasOwn(MODES[modeId], 'infinite'), false, `${modeId} 不许长 infinite 键`);
       // 同一份 gd：超限不改变池子
       const a = new GameData(data, modeIdFor(roomMode, d));
@@ -324,7 +328,7 @@ test('超限房（solo_infinite / coop_infinite）：推出的 modeId = base 房
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// 6. data/versions/*：3 个历史版本目录不得长出任何玩法包字段（缺省版本 = data/*，zj 记录按设计留在里面）
+// 6. data/versions/*：3 个历史版本目录不得长出任何玩法包字段（缺省版本 = data/*，zj 记录只在 overlay 内）
 // ---------------------------------------------------------------------------------------------------------------
 test('data/versions/*（盟约版本目录）：零 zj 记录、零玩法包 mode、无 jibianBonds.json 镜像', () => {
   const quiet = { warn() {}, info() {}, error() {}, log() {} };
@@ -359,8 +363,14 @@ test('data/versions/*（盟约版本目录）：零 zj 记录、零玩法包 mod
   assert.equal(checked.length, 3);
 });
 
-test('缺省版本（data/*）：4 个官方/训练模式仍然干净，玩法包模式只有 4 条', () => {
-  const gd = (id) => new GameData(data, id);
+test('缺省数据无炸惊记录，合成后官方和训练模式仍然干净，玩法包模式只有 4 条', () => {
+  assert.notEqual(data, official);
+  assert.equal(official.jibianBonds, undefined);
+  assert.equal(Object.values(official.config.modes).some((mode) => mode.difficulty === 'ZHAJING'), false);
+  assert.equal(Object.values(official.chess).some((c) => c.zhajing === true), false);
+  assert.equal(Object.values(official.bonds).some((b) => b.zj || b.zjOnly), false);
+  assert.equal(composeRoomData({ difficulty: 'NORMAL' }, official), official);
+  const gd = (id) => new GameData(sourceOf(id), id);
   for (const id of [...OFFICIAL_IDS, 'mode_training_1']) {
     const g = gd(id);
     assert.equal(g.zhajing, false, `${id}: 没有 gd.zhajing`);

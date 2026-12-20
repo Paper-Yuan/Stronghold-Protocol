@@ -109,7 +109,8 @@ function idcKeys() {
 }
 
 // ---- styles (injected once) ------------------------------------------------------------------------------------
-const CSS = ` // i18n-ignore
+// i18n-ignore
+const CSS = `
 .spa-stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%);transform-origin:50% 50%;overflow:hidden;background:#000;
   font-family:Bender,"Microsoft YaHei","Noto Sans SC",sans-serif;color:#dfe9ea;line-height:normal;text-align:left;contain:layout paint}
 .spa-stage *{box-sizing:border-box;margin:0;padding:0}

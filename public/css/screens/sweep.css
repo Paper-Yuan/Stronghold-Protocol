@@ -303,16 +303,24 @@ button.sw-eth:hover { border-color: #fff; }
 .sw-cd__types { display: flex; flex-wrap: wrap; gap: .08rem; margin: 0; }
 .sw-cd__h { margin: .04rem 0 0; padding: .06rem .14rem; font-size: max(calc(.2 * var(--t)), 12px); font-weight: 800; background: rgba(255, 255, 255, .08); }
 .sw-cd__abil { margin: 0; padding: 0 .1rem 0 .3rem; display: flex; flex-direction: column; gap: .05rem; font-size: max(calc(.18 * var(--t)), 12px); line-height: 1.5; color: #e4e9e7; }
+@media (max-width: 900px), (max-height: 520px) {
+  .sw-top, .sw-codex__top { gap: .12rem; padding: 0 .16rem; }
+  .sw-back__mark { display: none; }
+  .sw-back { padding: 0 .16rem 0 .1rem; }
+  .sw-tab { min-width: max(1.3rem, 32px, calc(62px * var(--sp-ui, 1))); padding: 0 .12rem; font-size: max(calc(.22 * var(--t)), 12px); }
+  .sw-var { min-width: max(1.05rem, 32px); padding: 0 .1rem; font-size: max(calc(.18 * var(--t)), 11px); }
+}
 @media (max-height: 520px) {
   .sw-top, .sw-codex__top { height: 44px; }
   /* 原版 / 超限 keeps its 32 px touch height on a short screen; only its padding gives way */
-  .sw-var { min-width: max(1.4rem, 32px); padding: 0 .12rem; }
+  .sw-var { min-width: max(1.1rem, 32px); padding: 0 .1rem; }
   .sw-banner { margin-bottom: .05rem; padding: 0 .12rem; min-height: max(.44rem, 32px); }
   .sw-pending { padding: 0; font-size: max(calc(.13 * var(--t)), 9px); }
   .sw-body { gap: .3rem; padding-bottom: .16rem; }
   /* too short for a fixed column: the whole detail scrolls */
   .sw-left { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
-  .sw-detail { flex: none; }
+  .sw-detail { flex: none; height: auto; }
+  .sw-facts { flex: none; position: relative; z-index: 1; margin-bottom: .04rem; }
   .sw-text { flex: none; overflow: visible; min-height: 0; }
   .sw-hero__box { height: 64px; } .sw-hero__box.is-art { width: 64px; }
   .sw-hero__img { width: 50px; height: 50px; }
@@ -364,3 +372,6 @@ button.sw-eth:hover { border-color: #fff; }
 .sw-chip img, .sw-chip .sw-chip__txt { width: max(.22rem, 14px); height: max(.22rem, 14px); flex: none; }
 .sw-chip .sw-chip__txt { display: grid; place-items: center; font-size: max(10px, calc(.15 * var(--t)));
   color: var(--text-lo); border: 1px dashed var(--line-2); border-radius: 2px; }
+@media (min-aspect-ratio: 19/9) and (min-width: 1400px) {
+  .sw-top, .sw-banner, .sw-body, .sw-codex__top, .sw-codex__body { width: min(100%, 17.6rem); margin-inline: auto; }
+}

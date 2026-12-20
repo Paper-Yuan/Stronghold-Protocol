@@ -131,9 +131,10 @@
    上游仓没有藏品图鉴（局内零命中），这件是本仓自有玩法的入口，不迁移；按「玩法包徽记家族规则」收敛到同一套语言
    （HOME-12：暗底 + 1px 边 + 2px 圆角、无阴影/渐变、字号像素地板 `max(11px, .1*--t)`、数字用 `var(--font-num)`，
    因为它是可点入口，`pointer-events` 保持 auto 而不是徽记的 none）。 */
-.rlcodex-btn { position: absolute; top: 92px; right: 18px; z-index: 14; display: flex; align-items: center; gap: 7px;
+.rlcodex-btn { position: absolute; top: 158px; right: 20px; z-index: 14; display: flex; align-items: center; gap: 7px;
   height: 34px; padding: 0 10px 0 5px; border: 1px solid rgba(216, 180, 106, .55); border-radius: 2px; pointer-events: auto;
   background: rgba(20, 16, 12, .72); color: #e9dcc4; cursor: pointer; font-family: var(--font-num); }
+.gm.has-readywhy .rlcodex-btn { top: 190px; }
 .rlcodex-btn:hover { border-color: #d8b46a; background: rgba(34, 27, 20, .82); }
 .rlcodex-btn__mark { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid rgba(216, 180, 106, .55);
   color: #f0d79b; font-family: var(--font-num); font-weight: 700; font-size: max(11px, calc(.1 * var(--t))); line-height: 1; border-radius: 2px; background: rgba(216, 180, 106, .08); }

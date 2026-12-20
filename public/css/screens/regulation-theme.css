@@ -603,6 +603,7 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__star--tv { left: calc(var(--cp) * 8); top: calc(var(--cp) * 88); width: calc(var(--cp) * 22); height: calc(var(--cp) * 24); animation-delay: 900ms; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__fig { left: calc(var(--cp) * 330); top: calc(var(--cp) * 140); width: calc(var(--cp) * 430); height: calc(var(--cp) * 320);
   transform-origin: calc(var(--cp) * 220) calc(var(--cp) * 288.6); animation: crs-fig 450ms linear both; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] :is(.crs__fig, .cturn__fig).is-static { display: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .crs__pop { left: calc(var(--cp) * 403.7); top: calc(var(--cp) * 224.1); width: calc(var(--cp) * 83); height: calc(var(--cp) * 40);
   background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/avatar_pop.png"); transform-origin: 80% 100%;
   animation: crs-cell 100ms cubic-bezier(.2, 1.6, .5, 1) 370ms both; }
@@ -738,10 +739,12 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.has-armed { z-index: 10; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .num { font-family: 'ac-closur-wide', 'ac-closur-cn', monospace; font-variant-numeric: normal; letter-spacing: 0; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain {
-  position: absolute; right: calc(var(--cp) * 1); bottom: calc(var(--cp) * 313.4); height: calc(var(--cp) * 33);
-  display: flex; align-items: center; padding: 0 calc(var(--cp) * 13) 0 calc(var(--cp) * 18); white-space: nowrap;
-  font-size: calc(var(--cp) * 17.5); line-height: 1; color: #efedeb; background: rgba(8, 8, 10, .72);
+  position: absolute; right: calc(var(--cp) * 4); bottom: calc(var(--cp) * 354); height: calc(var(--cp) * 32); z-index: 5;
+  display: flex; align-items: center; padding: 0 calc(var(--cp) * 12) 0 calc(var(--cp) * 14); white-space: nowrap;
+  font-size: calc(var(--cp) * 17); line-height: 1; color: #eef8fa;
+  background: rgba(8, 16, 20, .86); border: 1px solid rgba(89, 243, 254, .28); border-radius: calc(var(--cp) * 2);
 }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop kbd { display: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain b { margin-left: calc(var(--cp) * 3); font-weight: 400; font-size: calc(var(--cp) * 18); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain b.is-zero { color: #ff8c5a; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__head { position: absolute; right: calc(var(--cp) * 1); bottom: calc(var(--cp) * 353); display: flex; align-items: flex-end; gap: calc(var(--cp) * 8); pointer-events: auto; }
@@ -761,12 +764,12 @@
    closure 的框挂在按钮自身（.ctool--frz / --ref 的 172×76 / 168×72），两代同时开会叠出双框 + 双图标，这里关掉旧框。 */
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .ctool::before { content: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .toolbtn__txt { position: absolute; top: 50%; translate: 0 -50%; white-space: nowrap; font-size: calc(var(--cp) * 19.5); line-height: 1; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz { right: calc(var(--cp) * 153.7); bottom: calc(var(--cp) * 220.3); width: calc(var(--cp) * 172); height: calc(var(--cp) * 76);
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz { right: calc(var(--cp) * 160); bottom: calc(var(--cp) * 220.3); width: calc(var(--cp) * 172); height: calc(var(--cp) * 76);
   background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frozen_bg_normal.png"); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz.is-frozen { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frozen_bg_unlock.png"); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz:disabled { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/frozen_bg_disable.png"); }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz .toolbtn__txt { left: calc(var(--cp) * 93); top: calc(var(--cp) * 35.5); color: #f4f6ff; text-shadow: 0 0 calc(var(--cp) * 3) rgba(20, 30, 120, .6); }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz.is-frozen .toolbtn__txt { color: #eafffd; text-shadow: 0 0 calc(var(--cp) * 3) rgba(0, 90, 100, .6); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz .toolbtn__txt { left: calc(var(--cp) * 96); top: calc(var(--cp) * 35.5); color: #f4f6ff; font-weight: 700; letter-spacing: .04em; text-shadow: 0 1px calc(var(--cp) * 4) rgba(12, 22, 90, .82); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz.is-frozen .toolbtn__txt { color: #eafffd; text-shadow: 0 1px calc(var(--cp) * 4) rgba(0, 80, 96, .85); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz:disabled .toolbtn__txt { color: #c8c8cc; text-shadow: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref { right: calc(var(--cp) * 5); bottom: calc(var(--cp) * 221.4); width: calc(var(--cp) * 168); height: calc(var(--cp) * 72);
   background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/refresh_bg_normal.png"); }
@@ -776,7 +779,7 @@
    1187×602 实测 `(955.5, 391.4)` → 补后回到参考包的 `(955.5, 363.8)`。 */
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--frz { bottom: calc(var(--cp) * 259.2); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref { bottom: calc(var(--cp) * 260.5); }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref .toolbtn__txt { left: calc(var(--cp) * 91.8); top: calc(var(--cp) * 33.2); color: #3a2709; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref .toolbtn__txt { left: calc(var(--cp) * 95); top: calc(var(--cp) * 33.2); color: #2e1d04; font-weight: 700; letter-spacing: .04em; text-shadow: 0 1px 0 rgba(255, 245, 210, .45); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref:disabled .toolbtn__txt { color: #4a4a4e; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .toolbtn__img { position: absolute; left: calc(var(--cp) * 3.2); top: calc(var(--cp) * 2.3); width: calc(var(--cp) * 58); height: calc(var(--cp) * 58);
   background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/refresh_icon_bg.png") 0 0 / 100% 100% no-repeat; }
@@ -785,7 +788,7 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref:disabled .toolbtn__img { filter: grayscale(1) brightness(.9); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref:active:not(:disabled) .toolbtn__img::after,
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool--ref.is-busy .toolbtn__img::after { animation: cshop-spin 600ms linear infinite; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool > .hex { left: calc(var(--cp) * 64); top: calc(var(--cp) * -11); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .ctool > .hex { left: calc(var(--cp) * 112); top: calc(var(--cp) * -12); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .toolbtn__free { position: absolute; left: calc(var(--cp) * 56); top: calc(var(--cp) * -12); padding: 0 calc(var(--cp) * 6); font-family: 'ac-closur-wide', monospace; font-weight: 700;
   font-size: calc(var(--cp) * 13); line-height: calc(var(--cp) * 20); color: #0b2a2a; background: #4cf0d8; border-radius: calc(var(--cp) * 10); white-space: nowrap; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex {
@@ -798,7 +801,7 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--grey { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/battle/cost_bg_2.png"); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--grey b { color: #d6d6d8; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row {
-  position: absolute; right: calc(var(--cp) * 188); bottom: calc(var(--cp) * 2.8);
+  position: absolute; right: calc(var(--cp) * 222 / var(--cshop-k, 1)); bottom: calc(var(--cp) * 2.8);
   display: flex; align-items: flex-end; gap: calc(var(--cp) * 1); padding: 0; border: 0; background: none; box-shadow: none;
   pointer-events: auto; animation: cshop-up 260ms cubic-bezier(.2, .8, .3, 1);
 }
@@ -1312,11 +1315,23 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond__count { color: #b9b9bc; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bond.is-active .bond__count { color: #fff; }
 
-/* ---- 队伍面板：closure 的头像底（avatar_desc 44×44） ------------------------------------------- */
+/* ---- 队伍面板：closure 的头像框（外青框 + 右上角高光角标，不遮挡人物立绘） -------------------------------- */
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__btn { background: none; border-color: transparent; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__btn .pavatar { position: relative; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__btn .pavatar::after {
-  content: ''; position: absolute; inset: calc(var(--cp) * -2); pointer-events: none;
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__btn .pavatar {
+  position: relative;
+  border: 1px solid rgba(89, 243, 254, .46);
+  border-radius: calc(var(--cp) * 4);
+  background: #0e141b;
+  box-shadow: inset 0 0 0 1px rgba(89, 243, 254, .12), 0 2px 8px rgba(0, 0, 0, .55);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__btn .pavatar__img { border-radius: calc(var(--cp) * 3); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__row.is-self .team__btn .pavatar {
+  border-color: #59F3FE;
+  box-shadow: 0 0 0 1px #59F3FE, 0 0 .18rem rgba(89, 243, 254, .38);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__row.is-self .team__btn .pavatar::after {
+  content: ''; position: absolute; right: calc(var(--cp) * -8); top: calc(var(--cp) * -8);
+  width: calc(var(--cp) * 14); height: calc(var(--cp) * 14); pointer-events: none; z-index: 3;
   background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/avatar_desc.png") center / 100% 100% no-repeat;
 }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__line .num { color: #dcdcdf; }
@@ -1554,6 +1569,19 @@
   max-width: none !important;
   margin-inline: 0 !important;
 }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .gm__bond-list { flex: 0 1 auto; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bonds-toggle {
+  position: static; flex: none; align-self: flex-start; margin-top: calc(var(--cp) * 4);
+  left: auto; top: auto; transform: none; color: #e2e6eb; opacity: .9;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bonds-toggle .icon {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .92));
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds.is-collapsed .bonds-toggle {
+  left: auto; margin-top: calc(var(--cp) * 26); transform: none;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bonds-toggle:hover,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__bonds .bonds-toggle:focus-visible { color: #59F3FE; }
 /* 队伍面板：容器给下限（125cp），按钮**不加** min-width —— 上游 `.team__btn` 无宽度、按钮=头像（正方形）。
    旧规则 `min-width:52cp` 把按钮撑得比头像宽 8px（1.18 长方），1280/2K/1187 都被拉长，已去掉。 */
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team { min-width: calc(var(--cp) * 125); }
@@ -1631,3 +1659,114 @@
   border-color: rgba(89, 243, 254, .38); background: linear-gradient(160deg, rgba(10, 18, 24, .99), rgba(6, 10, 14, 1));
 }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .rlcodex__micro { color: #59F3FE; }
+
+/* v0.3.3-Yuan 的锻造胶囊。按钮外框保留触控范围，内部图标和数量横排。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .gm__packrail__key {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  width: auto; min-width: 44px; height: 44px; padding: 0 7px;
+  border: 0; background: none; box-shadow: none; isolation: isolate;
+  color: #06241d; touch-action: manipulation;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .gm__packrail__key::before {
+  content: ''; position: absolute; inset: 0; margin: auto; z-index: -1;
+  height: clamp(28.8px, .396rem, 34px); border-radius: 99px;
+  background: #e7fcf3dc; border: 1px solid #17d9a0;
+  box-shadow: 0 2px 6px #0008;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .gm__packrail__key:is(:hover, :focus-visible, .is-on)::before { background: #82f5df; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .gm__packrail__icon { width: max(.2rem, 12px); height: max(.2rem, 12px); color: inherit; fill: currentColor; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .gm__packrail__badge { position: static; color: inherit; font-size: max(12px, calc(.2 * var(--t))); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .gm__packrail__dot { top: 6px; right: 1px; width: 7px; height: 7px; background: #ff5378; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .gm__packrail__read { display: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] :is(.forgeov__box, .fgedov__box) {
+  background: linear-gradient(145deg, #142e3e, #081421);
+  border-color: #397184;
+  border-top: 3px solid #59f3fe;
+  max-height: calc(100dvh - .6rem);
+  overscroll-behavior: contain;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__box { width: min(9rem, 94vw); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__left b { color: #59f3fe; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__box .fcard {
+  background: linear-gradient(145deg, #1c394c, #0c1d2a);
+  border-color: #395969;
+  border-top: 2px solid var(--fr);
+  padding: max(calc(10px * var(--sp-ui, 1)), .16rem);
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__box .fcard--normal { --fr: #59f3fe; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__box .fcard:is(:focus-visible, :active, .is-picked) {
+  outline: 2px solid var(--fr);
+  outline-offset: -2px;
+  background: #204354;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__box .fcard__top .micro { opacity: .85; font-size: max(10px, calc(.15 * var(--t))); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__tip, .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__foot { color: #b5cdd9; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] :is(.forgeov__x, .fgedov__x) { min-width: 32px; min-height: 32px; }
+@media (min-width: 600px) and (max-height: 520px) {
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__box { width: min(12rem, 94vw); }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .forgeov__grid[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (pointer: coarse), (max-height: 500px) {
+
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .cshop__remain { min-height: 22px; font-size: max(11px, calc(var(--cp) * 17.5)); }
+}
+@media (max-height: 500px) {
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .gm__packrail { top: calc(6px - 2.36rem); left: 2.18rem; margin-top: 0; }
+}
+
+/* 领袖窗口展开后需要 332 个设计像素。中段两侧分别给回合、生命留一列。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc--boss .gtopc__win { overflow: visible; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc--boss .gtopc__winback { visibility: hidden; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc--boss .cfinal { left: calc(var(--cp) * -85.2); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc--boss .gtopc__round { left: calc(var(--cp) * -247); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc--boss .gtopc__lp { left: calc(var(--cp) * 181); }
+
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row { margin-right: var(--cshop-gutter, 0px); }
+@media (max-height: 500px) and (max-width: 980px) {
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure[data-game-pack="zhajing"] .gm__corner {
+    scale: none;
+    display: grid;
+    grid-template-columns: repeat(2, 36px);
+    gap: 4px;
+    width: auto;
+    left: max(8px, env(safe-area-inset-left));
+  }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure[data-game-pack="zhajing"] .gm__corner :is(.gm__gear, .ewheel__btn) {
+    width: 36px;
+    height: 36px;
+    min-width: 0;
+  }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure[data-game-pack="zhajing"] .gm__corner :is(.gm__gear, .ewheel__btn)::after { height: 100%; }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .team:not(.team--scroll) { top: 56px; gap: 4px; }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .team:not(.team--scroll) { width: clamp(154px, 21vw, 190px); }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .team:not(.team--scroll) .team__heading .team__name { font-size: max(.15rem, 9px); line-height: 1.2; min-height: 0; }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .team:not(.team--scroll) .team__info { gap: 1px; padding-block: 1px; }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .team:not(.team--scroll) :is(.team__build-bonds, .team__build-strategy) { line-height: 1.2; }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .team:not(.team--scroll) .gm__packrail { top: -50px; }
+}
+
+/* 可露商店：状态栏与操作键独立锚定，按钮的缩放不改变整组的基线。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .cshop__tools { bottom: calc(230 * var(--cp) / var(--cshop-k, 1)); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__tools .ctool--frz { bottom: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__tools .ctool--ref { bottom: calc(1.1 * var(--cp)); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__status {
+  position: absolute; right: var(--cp); bottom: calc((230 * var(--cp) + max(56px, 81 * var(--cp))) / var(--cshop-k, 1));
+  scale: calc(1 / var(--cshop-k, 1)); transform-origin: right bottom;
+  display: flex; width: max-content; gap: calc(12 * var(--cp)); align-items: center;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__status .cshop__remain { position: static; pointer-events: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.is-collapsed .cshop__status { bottom: calc(242 * var(--cp) / var(--cshop-k, 1)); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold {
+  min-width: 0; min-height: 0; justify-content: center; padding: 0;
+  background: #9c9da2; color: #17191e; box-shadow: inset 0 0 0 1px #47484e;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold i { filter: grayscale(1) contrast(1.25); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold::after {
+  content: ''; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%;
+  width: max(100%, 64px); height: max(100%, 44px);
+}
+@media (pointer: coarse), (max-height: 500px) {
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold { width: max(60px, calc(75 * var(--cp))); height: max(22px, calc(24.5 * var(--cp))); font-size: max(12px, calc(18.5 * var(--cp))); }
+}

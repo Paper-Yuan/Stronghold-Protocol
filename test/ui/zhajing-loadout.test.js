@@ -16,13 +16,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 globalThis.fetch = async (url) => {
-  const name = String(url).split('/').pop();
+  const name = String(url).replace('/data/', '');
   try { const body = readFileSync(path.join(ROOT, 'data', name), 'utf8'); return { ok: true, status: 200, json: async () => JSON.parse(body) }; } catch { return { ok: false, status: 404, json: async () => ({}) }; }
 };
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
 const { data, getChess } = await import('../../public/js/data.js');
+await data.showZhajing('room', true);
 await data.load('chess');
 await data.load('assets');
 const { ExtensionHall, extensionModeById } = await import('../../public/js/screens/extensionModes.js');
@@ -75,7 +76,9 @@ test('A2 房内锁定: 炸惊房写「炸惊一期」并 disabled，官方房仍
   assert.match(ROOM_SRC, /export function playSetOf\(room\) \{/);
   assert.match(ROOM_SRC, /const playSet = playSetOf\(room\);\s*\n\s*const isPlaySetRoom = !!playSet;/);
   assert.match(ROOM_SRC, /const playSetLock = isPlaySetRoom \? t\('玩法包自带卡池，版本已锁定'\) : null;/);
-  assert.match(ROOM_SRC, /const playSetVersionLabel = playSet === 'annihilation' \? t\('湮灭一期'\) : t\('炸惊一期'\);/);
+  // 2026-12-18：决斗（`playSet === 'duel'`）接进同一行三元后，旧的二段断言过期；这里放宽成「决斗段可选」，
+  // 三种玩法包各自的名字都在，且炸惊仍是最后的兜底。
+  assert.match(ROOM_SRC, /const playSetVersionLabel = playSet === 'annihilation' \? t\('湮灭一期'\) :(?: playSet === 'duel' \? t\('决斗一期'\) :)? t\('炸惊一期'\);/);
   assert.match(ROOM_SRC, /label: isPlaySetRoom \? playSetVersionLabel : null,/);
   assert.match(ROOM_SRC, /disabled: isPlaySetRoom \? true : \(versionEditable \? !!versionWhy \|\| !!busy : !Array\.isArray\(versions\)\),/);
   assert.match(ROOM_SRC, /\$\{versionCtl\.playSet \? versionCtl\.label : versionLabel\(curVersion\)\}/, '官方房仍显示版本名');

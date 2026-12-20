@@ -155,6 +155,22 @@ describe('underframe (research 09 §5): 撤退 / 出售 +N / 销毁', () => {
     assert.equal(underframeActions(ctx, 999999), null);
   });
 
+  test('决斗模拟 (业主 2026-12-12「新坞唯一入口」): noSell hides 出售 and keeps 撤退 / 销毁', () => {
+    const b = { ...piece(MELEE), row: 9, col: 3 };
+    const h = piece(RANGED);
+    const it = item(EQUIP);
+    const ctx = ctxFor(privWith({ board: [b], hand: [h, it] }));
+    // 场上干员：撤退保留、出售消失（不是整块 null —— 藏错范围会把撤退一起藏掉）
+    assert.deepEqual(underframeActions(ctx, b.uid, { noSell: true }), { retreat: true, sell: null, destroy: false }, 'board operator: 撤退 only');
+    // 手牌干员：本来只有出售 ⇒ 一项都不剩，仍是 null 以外的空动作集（renderer 只看 sell != null）
+    assert.deepEqual(underframeActions(ctx, h.uid, { noSell: true }), { retreat: false, sell: null, destroy: false }, 'bench operator: nothing to offer');
+    // 装备的销毁不受影响（它不是出售）
+    assert.deepEqual(underframeActions(ctx, it.uid, { noSell: true }), { retreat: false, sell: null, destroy: true }, 'items: 销毁 unchanged');
+    // 不传 / 传 false ⇒ 一字不差地等于没有这个参数（官方房走这一支）
+    assert.deepEqual(underframeActions(ctx, b.uid, { noSell: false }), underframeActions(ctx, b.uid));
+    assert.deepEqual(underframeActions(ctx, b.uid), { retreat: true, sell: chess[MELEE].sellPrice, destroy: false });
+  });
+
   test('retreatSlot: the first free bench slot; a full bench → null (summons always go back onto their stack)', () => {
     const b = { ...piece(MELEE), row: 9, col: 3 };
     const tok = { uid: ++uid, kind: 'token', id: Object.keys(tokens)[0], count: 1, ownerUid: b.uid, row: 10, col: 4 };

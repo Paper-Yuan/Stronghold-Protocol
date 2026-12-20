@@ -1,3 +1,4 @@
+import { modeTable } from '../helpers/modeTable.js';
 // test/ui/zhajing.test.js — 炸惊模拟 (ZHAJING) 的客户端三块：惊变三选一浮层、已选惊变面板（我方 / 敌方 / 羁绊）、规则速览。
 //
 // 契约（与 engine-core / data 对齐，2026-10-28）：
@@ -15,13 +16,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 globalThis.fetch = async (url) => {
-  const name = String(url).split('/').pop();
+  const name = String(url).replace('/data/', '');
   try { const body = readFileSync(path.join(ROOT, 'data', name), 'utf8'); return { ok: true, status: 200, json: async () => JSON.parse(body) }; } catch { return { ok: false, status: 404, json: async () => ({}) }; }
 };
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
 const { data } = await import('../../public/js/data.js');
+await data.showZhajing('room', true);
 await data.load('config');
 await data.load('bonds');
 await data.load('jibianBonds');
@@ -37,7 +39,7 @@ const { phaseBanner, prepCapsuleLabel, draftFamilyOf, isJibianDraft } = await im
 const { PHASE } = await import('../../shared/constants.js');
 const { normalizeSp } = await import('../../public/js/ui/gameLogic/draft.js');
 
-const CFG = JSON.parse(readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
+const CFG = modeTable('zhajing', 'config');
 const MODE = CFG.modes.mode_single_zhajing;
 
 // ---- vnode helpers ----------------------------------------------------------------------------------
@@ -95,6 +97,12 @@ test('惊变三选一: 一张卡一张卡地画（名称 / 稀有度 / 描述 / 
   assert.equal(cards[0].props.disabled, false);
   cards[0].props.onClick();
   assert.deepEqual(picked, [['tap', 0]], 'a first tap only selects');
+  const refreshing = view({ rerollBusy: 0, onReroll: () => {} });
+  assert.ok(byClass(refreshing, 'zjcard').every((card) => card.props.disabled), '重抽未返回时禁止选卡');
+  const submitting = view({ busyIdx: 0, onReroll: () => {} });
+  const refreshButtons = byClass(submitting, 'zjcard__reroll');
+  assert.equal(refreshButtons.length, 3);
+  assert.ok(refreshButtons.every((button) => button.props.disabled), '选卡提交中禁止重抽');
   const armed = view({ armed: 1 });
   assert.ok(hasClass(find(armed, (v) => hasClass(v, 'zjcard'))[1], 'is-armed'), 'the selected card lifts');
   assert.equal(textOf(byClass(find(armed, (v) => hasClass(v, 'zjcard'))[1], 'zjcard__confirm')[0]), '确认选择再次点击');
@@ -310,11 +318,17 @@ test('规则速览: 每一条数字都从本仓 config 的炸惊 mode 现算（�
   assert.equal(mode.code, 'AC-8');
   const rows = zhajingRules();
   const byKey = Object.fromEntries(rows.map((r) => [r.key, r.text]));
-  assert.deepEqual(rows.map((r) => r.key), ['bench', 'equip', 'mine', 'enemy', 'pool', 'scale', 'bans', 'rounds', 'phases']);
+  // 规则10（2026-12-18）：资金保留 + 模式利息两行插在 equip 之后
+  assert.deepEqual(rows.map((r) => r.key), ['bench', 'equip', 'funds', 'interest', 'mine', 'enemy', 'pool', 'scale', 'bans', 'rounds', 'phases']);
 
   // 待部署区：mode.economy.benchSize（0.3.3 全局是 10）
   assert.ok(byKey.bench.includes(String(MODE.economy.benchSize)), byKey.bench);
   assert.ok(byKey.equip.includes(String(MODE.economy.equipPerChess)), byKey.equip);
+  // 资金保留与利息：数字同样现算自 mode.economy
+  assert.ok(byKey.funds.length > 0);
+  assert.ok(byKey.interest.includes(String(MODE.economy.interest.capital)), byKey.interest);
+  assert.ok(byKey.interest.includes(String(MODE.economy.interest.interest)), byKey.interest);
+  assert.ok(byKey.interest.includes(String(MODE.economy.interest.max)), byKey.interest);
   // 我方惊变：spPhaseKinds 里 kind = jibian 的回合 / 每次几张 / 重抽次数
   const jibianRounds = Object.entries(MODE.spPhaseKinds).filter(([, k]) => k === 'jibian').map(([r]) => r).join(' / ');
   assert.ok(byKey.mine.includes(jibianRounds), `${byKey.mine} names the 惊变 rounds (${jibianRounds})`);
@@ -390,4 +404,19 @@ test('准备就绪: 惊变草稿没选完时被拦住（照藏品那条的写法
   assert.equal(shopBlockReason('ready', { priv, editable: true, jibianDraft: true }), '请先完成惊变选择');
   // 藏品那条仍然先说话（两个草稿不会同时开，但顺序不能变）
   assert.equal(shopBlockReason('ready', { priv: { ...priv, relics: { draft: { cards: [] } } }, editable: true, jibianDraft: true }), '请先完成藏品选择');
+});
+
+test('leaving a Zhajing room during a download preserves the official cache', async () => {
+  const { createDataStore } = await import('../../public/js/data.js');
+  const store = createDataStore({ fetch: globalThis.fetch });
+  const original = await store.load('config');
+  const pending = store.showZhajing('room', true);
+  store.showZhajing('room', false);
+  await pending;
+  assert.equal(store.get('config'), original);
+  store.showZhajing('room', true);
+  assert.ok(store.get('config').modes.mode_single_zhajing);
+  assert.equal(store.getRaw('config'), original);
+  store.showZhajing('room', false);
+  assert.equal(store.get('config'), original);
 });

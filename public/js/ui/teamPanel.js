@@ -19,6 +19,7 @@
 // the player watches, so the number moves with the kills on screen), else m.public players[].uniteLeft (the authority's
 // report, ~1 Hz).
 
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { PHASE } from '../../../shared/constants.js';
 import { html, Icon, Tooltip } from './components.js';
@@ -104,7 +105,7 @@ export function prepDblClickWatches(o = {}) {
 const AVATAR_CLICK_GAP_MS = 500;
 
 /** Highest-layer primary and secondary bonds, plus every chosen strategy. */
-function TeamBuildDetails({ player }) {
+function TeamBuildDetails({ player, duel }) {
   const build = teamBuildSummary(player, (id) => data.lookup('bonds', id), (id) => data.lookup('bands', id));
   const names = build.strategies.map((strategy) => strategy.name).join(' / ');
   const strategyTip = build.strategies.map((strategy) => (strategy.effect ? `${strategy.name} · ${strategy.effect}` : strategy.name)).join(' / ');
@@ -112,7 +113,7 @@ function TeamBuildDetails({ player }) {
     [build.main, t('主'), t('主盟约'), false],
     [build.secondary, t('副'), t('副盟约'), true],
   ];
-  return html`<div class="team__build-bonds">
+  return html`${duel ? null : html`<div class="team__build-bonds">
     ${pairs.map(([bond, label, fullLabel, secondary]) => html`
       <span class=${cx('team__build-bond', secondary && 'is-secondary', (!bond || !bond.active) && 'is-inactive')}
         title=${bond
@@ -122,7 +123,7 @@ function TeamBuildDetails({ player }) {
           : t('{fullLabel}：暂无', { fullLabel })}>
         <small>${label}</small><span class="team__bond-name">${bond?.name || t('暂无')}</span>${bond ? html`<b>${t('{layers}层', { layers: bond.layers })}</b>` : null}
       </span>`)}
-  </div><div class="team__build-strategy" title=${strategyTip || t('尚未选择策略')}><small>${t('策略')}</small><span>${names || t('待选择')}</span></div>`;
+  </div>`}<div class="team__build-strategy" title=${strategyTip || t('尚未选择策略')}><small>${t('策略')}</small><span>${names || t('待选择')}</span></div>`;
 }
 
 /**
@@ -225,7 +226,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
             <//>
             ${watched && !self ? html`<span class="team__eye" title=${t('正在查看')}><${GIcon} name="eye" /></span>` : null}
           </div>
-          <${TeamBuildDetails} player=${p} />
+          <${TeamBuildDetails} duel=${isDuelRoom(pub)} player=${p} />
           ${open ? html`<button type="button" class="btn btn--primary btn--sm team__ob"
             onClick=${() => { setOpenPid(null); onWatch(p); }}><span class="btn__label">${t('前往查看')}</span></button>` : null}
           ${back ? html`<button type="button" class="btn btn--secondary btn--sm team__back"

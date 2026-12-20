@@ -21,6 +21,19 @@ const dummy = enemyRec({ key: 'e_dummy', hp: 1e8, speed: 0, def: 0, res: 0 });
 const buffOf = (u, key) => u.buffs.find((b) => b.key === key) ?? null;
 const OL = { overlimit: true };
 
+test('only overlimit converts attack speed above the interval limit to ATK', () => {
+  for (const flags of [{}, OL]) {
+    const h = makeBattle({
+      flags, units: lineup(['fast_a']),
+      defs: defsOf([['fast_a', [], { stats: { bat: 0.3, aspd: 600 } }]]),
+      enemies: [{ key: 'e_dummy', time: 0 }],
+    });
+    const { interval, atk } = h.unit('fast_a').s;
+    close(interval, flags.overlimit ? 0.066 : 0.05);
+    close(atk, flags.overlimit ? 1320 : 1000);
+  }
+});
+
 function lineup(ids, { row = 10, col = 3, items: it = {} } = {}) {
   return ids.map((chessId, i) => ({ chessId, row: row + Math.floor(i / 7), col: col + (i % 7), items: it[i] }));
 }

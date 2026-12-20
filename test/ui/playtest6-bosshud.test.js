@@ -55,3 +55,17 @@ test('PhaseCapsule: the live pool of the battle on screen wins over the ~1 Hz m.
   assert.equal(barText(PhaseCapsule({ pub: { phase: PHASE.FINAL_ASSAULT, bossHp: { hp: 900000, max: 1800000 } }, hud: { killed: 1, total: 20, boss: null } })), '50%');
   assert.equal(barText(PhaseCapsule({ pub: { phase: PHASE.FINAL_ASSAULT }, hud: null })), '敌方领袖');
 });
+
+test('可露领袖仅绘制实时进度条，不显示数字或悬停血量', () => {
+  for (const phase of [PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]) {
+    const pub = { phase, bossHp: { hp: 5e12, max: 5e12 } };
+    for (const hp of [0, 1, 3.1e12, 5e12]) {
+      const node = PhaseCapsule({ pub, hud: { boss: { hp, maxHp: 5e12 } }, closure: true });
+      const bar = [...walk(node)].find((v) => v.props?.role === 'progressbar');
+      assert.equal(textOf(bar), '');
+      assert.equal(bar.props.title, undefined);
+      assert.equal(bar.props['aria-valuenow'], hp / 5e12 * 100);
+      assert.equal(bar.props.children.props.style, `width:${hp / 5e12 * 100}%`);
+    }
+  }
+});

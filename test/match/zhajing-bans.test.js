@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { startServer } from '../../server/index.js';
 import { StubMatch } from '../../server/match/StubMatch.js';
 import { TestClient } from '../helpers/wsClient.js';
-import { makeMatch } from './harness.js';
+import { makeMatch, zhajingData } from './harness.js';
 import { ZHAJING_DIFFICULTY } from '../../shared/zhajing-constants.js';
 import { ANNIHILATION_DIFFICULTY } from '../../shared/annihilation-constants.js';
 
@@ -22,7 +22,7 @@ describe('炸惊模拟 · 卡池预选（room.bans）', () => {
   let BONDS;
   before(async () => {
     srv = await startServer({ port: 0, host: '127.0.0.1', log: QUIET, MatchClass: StubMatch });
-    const data = (await import('../../server/data.js')).getData({ log: QUIET });
+    const data = zhajingData();
     const all = Object.entries(data.bonds || {}).filter(([, r]) => r && !r.zjOnly && !r.annOnly);
     BONDS = {
       core: all.filter(([, r]) => r.isCore === true).map(([id]) => id),

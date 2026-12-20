@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- public/dev/mobile-frame.html — 手机视口外壳（临时实机检查用）
+     把游戏放进一个 w×h 的 iframe 里（默认 667×375，iPhone SE 横屏），并在应用脚本之前注入
+     /dev/mobile-emulate.js，让 device.js 的特性检测读成触摸 + 粗指针。
+     打开：/dev/mobile-frame.html?w=667&h=375 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>mobile frame</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0a0c0b; display: grid; place-items: center; overflow: hidden; }
+    #stage { position: relative; background: #000; box-shadow: 0 0 0 8px #1b1f1e, 0 14px 44px rgba(0, 0, 0, .65); border-radius: 14px; overflow: hidden; }
+    #stage iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+    #meta { position: fixed; left: 8px; bottom: 6px; color: #4d5a55; font: 12px/1.2 system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="meta"></div>
+  <script type="module" src="/dev/mobile-frame.js"></script>
+</body>
+</html>

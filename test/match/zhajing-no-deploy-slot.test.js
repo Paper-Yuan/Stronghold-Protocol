@@ -1,3 +1,4 @@
+import { modeTable } from '../helpers/modeTable.js';
 // test/match/zhajing-no-deploy-slot.test.js — 炸惊模拟 卫戍「部署后不占用可部署位置」(虎狼丸 chess_zj_60_2_a/_b,
 // garrison_zj_60_2_c/_d 的 bb.no_deploy_slot = 1)。
 //
@@ -17,16 +18,12 @@
 // Run: node --test --experimental-test-isolation=none test/match/zhajing-no-deploy-slot.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { makeMatch, give, legalTileFor } from './harness.js';
+import { makeMatch, give, legalTileFor, zhajingData } from './harness.js';
 import { ERR } from '../../shared/constants.js';
 import { noDeploySlot } from '../../server/match/player/placement.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const CHESS = JSON.parse(readFileSync(join(ROOT, 'data/chess.json'), 'utf8'));
-const GARRISONS = JSON.parse(readFileSync(join(ROOT, 'data/garrisons.json'), 'utf8'));
+const CHESS = modeTable('zhajing', 'chess');
+const GARRISONS = modeTable('zhajing', 'garrisons');
 
 const STAGE = 'act2autochess_m04';
 const TIGER = 'chess_zj_60_2_a';       // 虎狼丸（普通）；chess_zj_60_2_b 是精锐，同一个特质
@@ -40,7 +37,7 @@ function noSlotTraits(chessId) {
 
 /** R1 的整备期，空棋盘空手牌（几何固定：战场#08，deploy 图与地形无关的那一半）。 */
 function prepMatch(difficulty = 'ZHAJING') {
-  const h = makeMatch({ mode: 'coop', difficulty, humans: 1, bots: 0, seed: 7, fake: true }).start();
+  const h = makeMatch({ data: zhajingData(), mode: 'coop', difficulty, humans: 1, bots: 0, seed: 7, fake: true }).start();
   h.toPrep(1);
   h.setStage(STAGE);
   const ps = h.ps('p_0');

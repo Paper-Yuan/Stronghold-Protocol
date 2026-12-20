@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 
 import { makeBattle } from '../helpers/battleHarness.js';
 
+import { zhajingData } from '../match/harness.js';
 const ZJ = 'mode_single_zhajing';
 const NORMAL = 'mode_single_normal';
 
@@ -16,6 +17,7 @@ const NORMAL = 'mode_single_normal';
 function fight({ modeId, bonds, chessId, enemies = [] }) {
   return makeBattle({
     modeId,
+    defs: { chess: { [chessId]: zhajingData().chess[chessId] } },
     stageId: 'flat',
     players: [{
       playerId: 'p1', seat: 0, side: 'L', colOffset: 0, bonds, playerEffects: [], bandId: null,

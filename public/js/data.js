@@ -1,3 +1,5 @@
+import { applyModeDelta } from '../../shared/modes/delta.js';
+import { ANNIHILATION_TABLES } from '../../shared/modes/annihilation.js';
 // Lazy loader + cache for the generated game data served at /data/*.json.
 //
 // Files are fetched on first use and cached for the page's lifetime (the Promise is shared, so concurrent callers
@@ -71,7 +73,8 @@ export const DATA_FILES = Object.freeze({
   skinVoices: 'skin-voices.json',
   // 炸惊档的默认模组装配 (data T14): { version, note, count, byBaseId: { <baseId>: { op, module, moduleName, typeName, choices } } }
   // — the 干员调配 炸惊档 prefills from it when this browser has no save of its own (ui/loadoutSync.js zjInitialEntries).
-  zjDefaultLoadout: 'zjDefaultLoadout.json',
+  zjDefaultLoadout: 'modes/zhajing/zjDefaultLoadout.json',
+  jibianBonds: 'modes/zhajing/jibianBonds.json',
 });
 
 const ID_KEYS = ['id', 'chessId', 'bondId', 'itemId', 'bandId', 'enemyKey', 'enemyId', 'stageId', 'bossId', 'tokenId', 'choiceId', 'key'];
@@ -319,7 +322,54 @@ export function createDataStore(opts = {}) {
     return l;
   }
 
+  const encounterNames = ['stages', 'enemies', 'bosses', 'factions'];
+  // Presentation only. Never replace official raw files used by combat or a version's content.
+  let duelEncounter = null;
+  // Keep the room, pre-game editor and report independent. A late download
+  // cannot replace a different room's data or the raw simulation cache.
+  function playSet(id, names) {
+    const owners = new Set();
+    let tables = null;
+    let pending = null;
+    function show(owner, on, alreadyNotified = null) {
+      if (on && owners.has(owner) && (tables || pending)) return pending;
+      if (on) owners.add(owner);
+      else if (!owners.delete(owner)) return;
+      if (!owners.size || tables) {
+        if (tables) names.forEach(name => { if (name !== alreadyNotified) notify(name); });
+        return;
+      }
+      if (!pending) {
+        const source = createDataStore({ ...opts, base: base + 'modes/' + id + '/' });
+        const official = content ? createDataStore({ ...opts, base }) : { load };
+        pending = Promise.all(names.map(async name => {
+          if (name === 'relics') return source.load(name);
+          const [original, delta] = await Promise.all([official.load(name), source.load(name)]);
+          return applyModeDelta(original, delta);
+        })).then(values => {
+          if (values.some(v => !v)) throw new Error('Incomplete ' + id + ' overlay');
+          tables = new Map(names.map((name, i) => [name, { value: values[i], index: buildIndex(name, values[i]) }]));
+          if (owners.size) names.forEach(notify);
+        }).catch(err => console.error('[data] ' + id, err)).finally(() => { pending = null; });
+      }
+      return pending;
+    }
+    return { show, owners, get: name => tables?.get(name), ready: () => pending };
+  }
+  const zj = playSet('zhajing', ['config', 'chess', 'bonds', 'items', 'bands', 'garrisons', 'backups']);
+  const ann = playSet('annihilation', ANNIHILATION_TABLES);
+  function encounter(name) {
+    for (const owner of ['loadout', 'rules', 'codex', 'room', 'bonds']) {
+      if (content && (owner === 'room' || owner === 'bonds')) continue;
+      if (ann.owners.has(owner)) return ann.get(name);
+      if (zj.owners.has(owner)) return zj.get(name);
+    }
+    return !content && duelEncounter?.has(name) ? duelEncounter.get(name) : null;
+  }
+
   function index(name) {
+    const table = encounter(name);
+    if (table) return table.index;
     const e = entries.get(name);
     if (!e || e.status !== 'ready') return null;
     const l = localizedEntry(name);
@@ -422,7 +472,31 @@ export function createDataStore(opts = {}) {
     /** Load several files; resolves when all settled. */
     loadAll: (...names) => Promise.all(names.flat().map(load)),
     /** JSON of a loaded file in the current locale, through its view (setView); null when missing / not loaded yet. */
+    showZhajing: zj.show,
+    showAnnihilation: ann.show,
+    // Closing the editor releases its view before its debounced save completes.
+    async annihilationChess() {
+      await ann.ready();
+      return ann.get('chess')?.value ?? null;
+    },
+    async loadDuelEncounter() {
+      const source = createDataStore({ ...opts, base: base + 'duelx/' });
+      const pairs = await Promise.all(encounterNames.map(async (name) => {
+        const table = await source.load(name);
+        if (!table) throw new Error('Missing DUEL ' + name);
+        return [name, table];
+      }));
+      return Object.fromEntries(pairs);
+    },
+    showDuelEncounter(tables) {
+      const names = encounterNames;
+      duelEncounter = tables ? new Map(names.map((name) =>
+        [name, { value: tables[name], index: buildIndex(name, tables[name]) }])) : null;
+      for (const name of names) notify(name);
+    },
     get: (name) => {
+      const table = encounter(name);
+      if (table) return table.value;
       const v = localizedEntry(name)?.value ?? entries.get(name)?.value ?? null;
       const view = views.get(name);
       return view && v != null ? view(v) : v;
@@ -585,6 +659,8 @@ export function setZjBonds(on) {
   zjBondsOn = v;
   bondsMergedRaw = null;
   bondsMergedView = null;
+  // Notify bonds once per toggle, even when cached tables switch synchronously.
+  data.showZhajing('bonds', v, 'bonds');
   data.notifyBonds();
 }
 /** 当前是否开着炸惊盟约视图。 */

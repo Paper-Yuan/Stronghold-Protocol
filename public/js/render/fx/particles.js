@@ -15,7 +15,10 @@ export class FxParticles {
   /** The view's adaptive load level (0–3, render/app.js): a struggling device gets fewer particles / numbers. */
   get load() { return this.ctx.loadLevel ? this.ctx.loadLevel() | 0 : 0; }
 
-  get maxParticles() { return Math.round((MAX_PARTICLES[this.quality] || MAX_PARTICLES.high) * LOAD_PARTICLES[Math.min(3, this.load)]); }
+  get maxParticles() {
+    const limits = this.particleLimits || MAX_PARTICLES;
+    return Math.round((limits[this.quality] || limits.high) * LOAD_PARTICLES[Math.min(3, this.load)]);
+  }
 
   /** Cosmetic extras on (trails, muzzle flashes, afterimages, debris, scorch, motes): not at 'low', not under heavy load. */
   get rich() { return this.quality !== 'low' && this.load < 2; }

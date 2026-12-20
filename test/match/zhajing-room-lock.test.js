@@ -28,6 +28,21 @@ describe('炸惊模拟 · 房间锁（难度 / 版本 / 内容集）', () => {
     return c;
   };
   const ok = async (c, msg) => { const r = await c.request(msg); assert.equal(r.t, 'ok', JSON.stringify(r)); return r; };
+  for (const difficulty of [ZHAJING_DIFFICULTY, ANNIHILATION_DIFFICULTY, 'DUEL']) {
+    test(difficulty + ' rejects infinite rooms on creation and on toggle', async () => {
+      const c = await join('Lock');
+      try {
+        for (const mode of ['solo_infinite', 'coop_infinite']) {
+          const r = await c.request({ t: 'room.create', mode, difficulty });
+          assert.equal(r.code, 'BAD_TARGET', JSON.stringify(r));
+        }
+        await ok(c, { t: 'room.create', mode: 'solo', difficulty });
+        const r = await c.request({ t: 'room.setInfinite', on: true });
+        assert.equal(r.code, 'BAD_TARGET', JSON.stringify(r));
+      } finally { await c.terminate().catch(() => {}); }
+    });
+  }
+
   const zjRoom = async (c) => {
     await ok(c, { t: 'room.create', mode: 'solo', difficulty: ZHAJING_DIFFICULTY });
     const st = await c.waitFor('room.state', (s) => !!s.code, 4000);

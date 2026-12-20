@@ -23,6 +23,8 @@
 import assert from 'node:assert/strict';
 import { Match } from '../../server/match/Match.js';
 import { VirtualScheduler } from '../../server/match/scheduler.js';
+import { composeRoomData } from '../../server/modes/index.js';
+import { isZhajingDifficulty, isZhajingMode, ZHAJING_DIFFICULTY } from '../../shared/zhajing-constants.js';
 import { getData } from '../../server/data.js';
 import { FIELD, canPlace, placeClass, positionClass, tileKey } from '../../server/match/board.js';
 import { FakeBattle } from './fakeBattle.js';
@@ -30,10 +32,19 @@ import { GEO } from '../../shared/constants.js';
 import { diySlot, diySlotIds } from '../../shared/diy.js';
 import { defaultDiyBring } from '../../shared/diyBring.js';
 import { collectViolations } from '../../server/match/invariants.js';
+import { isDuelRoom } from '../../shared/duelxMode.js';
 import { attachSimClients } from './simClient.js';
 import { morphSlotPolicy, ruleOption } from '../../shared/plugins/rules.js';
 
 export const DATA = getData({ log: { warn() {}, error() {}, info() {} } });
+
+// Keep DATA as the unmodified official pool, even when a test hosts both kinds of room.
+export function annihilationData() {
+  return composeRoomData({ difficulty: 'ANNIHILATION' }, DATA);
+}
+export function zhajingData() {
+  return composeRoomData({ difficulty: ZHAJING_DIFFICULTY }, DATA);
+}
 
 export function makeMatch(o = {}) {
   const mode = o.mode ?? 'coop';
@@ -62,7 +73,9 @@ export function makeMatch(o = {}) {
     if (o.script) FakeBattle.script = o.script;
   }
   h.m = new Match({
-    roomCode: 'TEST', mode, difficulty, modeId: o.modeId, seats, spectators: o.spectators, seed: o.seed ?? 1, matchNo: o.matchNo, data: o.data ?? DATA, log,
+    roomCode: 'TEST', mode, difficulty, modeId: o.modeId, seats, spectators: o.spectators, seed: o.seed ?? 1, matchNo: o.matchNo, log,
+    data: o.data ?? (isZhajingDifficulty(difficulty) || isZhajingMode(o.modeId) ? zhajingData()
+      : difficulty === 'ANNIHILATION' || o.modeId?.endsWith('_annihilation') ? annihilationData() : DATA),
     // 房间人数 (room.setSeats, docs/TWELVE_PLAYER_MODE.md): the lobby hands `maxSeats` down only for a room above
     // MAX_SEATS. Omitted unless a test passes one, so a harness match's opts keep exactly the keys they had.
     ...(o.maxSeats !== undefined ? { maxSeats: o.maxSeats } : {}),
@@ -145,7 +158,7 @@ export function makeMatch(o = {}) {
     return h;
   };
   /** drive human decisions (info, band, 机变, ready) until `pred` holds */
-  h.drive = (pred, { ready = true, band = 'band_bldsk', maxSteps = 3e6 } = {}) => {
+  h.drive = (pred, { ready = true, band = isDuelRoom(m) ? 'band_emperor' : 'band_bldsk', maxSteps = 3e6 } = {}) => {
     for (let i = 0; i < maxSteps; i++) {
       if (pred()) return true;
       if (h.ended) return !!pred();
@@ -272,12 +285,16 @@ function legacyInvariants(m) {
         assert.ok(chessUids.has(p.ownerUid), `orphan token ${p.uid}`);
       }
     }
-    // merges are immediate: never 3 normal copies (风丸 2) of one chess owned at once
-    const counts = new Map();
-    for (const p of all) if (p.kind === 'chess' && !m.gd.isGolden(p.id)) { const b = m.gd.baseIdOf(p.id); counts.set(b, (counts.get(b) || 0) + 1); }
-    for (const [b, n] of counts) {
-      const need = m.gd.mergeCount(b);
-      if (need > 1 && m.gd.goldenIdOf(b)) assert.ok(n < need, `${ps.playerId} owns ${n} copies of ${b} (merge ${need})`);
+    // merges are immediate: never 3 normal copies (风丸 2) of one chess owned at once — official rooms only:
+    // 决斗模拟 keeps same-name cards apart on purpose (业主 2026-12-12 裁决: 精锐 only from a card effect), exactly
+    // like server/match/invariants.js, which this mirror must agree with.
+    if (!isDuelRoom(m)) {
+      const counts = new Map();
+      for (const p of all) if (p.kind === 'chess' && !m.gd.isGolden(p.id)) { const b = m.gd.baseIdOf(p.id); counts.set(b, (counts.get(b) || 0) + 1); }
+      for (const [b, n] of counts) {
+        const need = m.gd.mergeCount(b);
+        if (need > 1 && m.gd.goldenIdOf(b)) assert.ok(n < need, `${ps.playerId} owns ${n} copies of ${b} (merge ${need})`);
+      }
     }
     for (const [base, e] of ps.diyStock ? ps.diyStock.entries : []) {
       assert.equal(e.left + (diyHeld.get(base) || 0), e.cap, `${ps.playerId} 自选 stock ${base}: left ${e.left} + held ${diyHeld.get(base) || 0} != cap ${e.cap}`);

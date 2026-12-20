@@ -1,3 +1,4 @@
+import { modeTable } from '../helpers/modeTable.js';
 // test/match/zhajing-sees-ops.test.js — 业主 2026-11-01「局内所有 S.E.E.S 干员不生效」的服务端验收。
 //
 // 这条报的是**局内**，所以本文件不再用 test/helpers/battleHarness.js 直接摆棋子，而是走真实的 Match：
@@ -13,28 +14,24 @@
 //      看起来就是「干员不生效」（kit 本身却是好的，所以 test/content/zj-ops.test.js 一直绿）；
 //   ③ 盟约的两处倍率/里程碑在数据里（bonds.json 的 `zj.bb` + items.json 的召唤器 desc），漏一处就是静默少一截。
 //
-// 数值一律从 data/*.json 现算（不写死）：期望值 = bb 的公式 × 战斗里的实际层数，改动数据时断言跟着走。
+// 数值一律从 data/modes/zhajing/*.json 现算（不写死）：期望值 = bb 的公式 × 战斗里的实际层数，改动数据时断言跟着走。
 // 只读：不起 ws、不写文件、不依赖 Math.random / 真实时钟（harness 的虚拟调度器）。
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-import { makeMatch, give, legalTileFor } from './harness.js';
+import { makeMatch, give, legalTileFor, zhajingData } from './harness.js';
 import { applyCard } from '../../server/match/choices.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const BONDS = JSON.parse(readFileSync(join(ROOT, 'data/bonds.json'), 'utf8'));
-const CHESS = JSON.parse(readFileSync(join(ROOT, 'data/chess.json'), 'utf8'));
-/** S.E.E.S 的数值袋（data/bonds.json 的 `zj.bb`；炸惊视图把它合并进记录）。 */
+const BONDS = modeTable('zhajing', 'bonds');
+const CHESS = modeTable('zhajing', 'chess');
+/** S.E.E.S 的数值袋（data/modes/zhajing/bonds.json 的 `zj.bb`；炸惊视图把它合并进记录）。 */
 const BB = BONDS.seesShip.zj.bb;
 /** 四人（本体）；惊变卡发的是精锐 `_b`。 */
 const BASE = ['chess_zj_60_2_a', 'chess_zj_60_3_a', 'chess_zj_60_4_a', 'chess_zj_60_5_a'];
 const ELITE = ['chess_zj_60_2_b', 'chess_zj_60_3_b', 'chess_zj_60_4_b', 'chess_zj_60_5_b'];
 /** 两张发 S.E.E.S 成员的卡（jibian.js 的 ON_PICK）。 */
 const CARDS = ['jibian_zonggongji', 'jibian_sanyuewuri'];
-/** 召唤器：装备者的【S.E.E.S】盟约效果翻倍（data/items.json）。 */
+/** 召唤器：装备者的【S.E.E.S】盟约效果翻倍（data/modes/zhajing/items.json）。 */
 const EVOKER = 'chess_item_sees_evoker_a';
 
 /** 走完 INFO_CHECK → 惊变/策略草稿，停在第一个 PREP。 */
@@ -57,7 +54,7 @@ function drive(h, until, maxSteps = 200000) {
   return until();
 }
 
-/** 一场停在 PREP 的真实炸惊局（真实 BattleClass、真实 data/*.json）。 */
+/** 一场停在 PREP 的真实炸惊局（真实 BattleClass、真实 data/modes/zhajing/*.json）。 */
 function zjMatch(seed = 7) {
   const h = makeMatch({ mode: 'solo', difficulty: 'ZHAJING', seed });
   h.start();
@@ -210,7 +207,7 @@ describe('炸惊模拟 · 局内 S.E.E.S 四人真的生效（业主 2026-11-01�
   });
 
   test('⑥ 非炸惊局一条都不装：同样的四人摆上去没有 bond:seesShip', () => {
-    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 7 });
+    const h = makeMatch({ data: zhajingData(), mode: 'solo', difficulty: 'NORMAL', seed: 7 });
     h.start();
     assert.ok(drive(h, () => h.m.phase === 'PREP'));
     const ps = h.ps('p_0');
@@ -283,15 +280,15 @@ describe('炸惊模拟 · 局内 S.E.E.S 四人真的生效（业主 2026-11-01�
     h2.dispose?.();
   });
 
-  test('⑦c 三件赠礼的 id 都在 data/items.json 里，且是「炸惊专属、不在商店」的赠品', () => {
-    const ITEMS = JSON.parse(readFileSync(join(ROOT, 'data/items.json'), 'utf8'));
+  test('⑦c 三件赠礼的 id 都在 data/modes/zhajing/items.json 里，且是「炸惊专属、不在商店」的赠品', () => {
+    const ITEMS = modeTable('zhajing', 'items');
     for (const [id, bondId, name] of [
       ['chess_item_sees_armband_a', 'seesShip', '“S.E.E.S”袖章'],
       ['chess_item_sees_uniform_a', null, '月光馆学园校服'],
       ['chess_item_sees_evoker_a', null, '人格面具召唤器'],
     ]) {
       const it = ITEMS[id];
-      assert.ok(it, `${id} 在 data/items.json 里`);
+      assert.ok(it, `${id} 在 data/modes/zhajing/items.json 里`);
       assert.equal(it.name, name, `${id} 的名字`);
       assert.equal(it.zjOnly, true, `${id} 是炸惊专属（普通难度不出）`);
       assert.equal(it.giveBondId, bondId, `${id} 的 giveBondId`);

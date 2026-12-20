@@ -203,7 +203,7 @@ export function ForgeCardsView({ rarity, picks = [], left = 0, forged = null, pi
       <span class=${cx('forgeov__rarity', `is-${rarity}`)}>${t(rarityName(rarity))}</span>
       <span class="forgeov__left">${t('剩余')}<b class="num" data-testid="forge-left">${left}</b></span>
     </div>` : null}
-    ${picks.length ? html`<p class="forgeov__tip">${t('悬停预览，点击确认')}</p>
+    ${picks.length ? html`<p class="forgeov__tip">${t('选择一项')}</p>
       <div class="forgeov__grid" data-count=${picks.length}>
         ${picks.map((o, i) => html`<button key=${o.id} type="button" style=${`--i:${i}`}
           class=${cx('fcard', `fcard--${rarity}`, picked === o.id && 'is-picked')}

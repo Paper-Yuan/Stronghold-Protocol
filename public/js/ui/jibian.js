@@ -217,7 +217,7 @@ export function JibianOverlay({ sp, myId, solo = false, busyIdx = null, onPick =
   // 羁绊效果（modern_strongest / layers_fan 只在 jibianBonds.json 里）：等它到货再重画一次竖卡
   useData('jibianBonds');
   const [sel, setSel] = useState(null);
-  const armed = armedCard(sel, sp, { myId, solo, busyIdx });
+  const armed = rerollBusy == null ? armedCard(sel, sp, { myId, solo, busyIdx }) : null;
   // a selection whose card can no longer be picked (taken, the turn moved on, a pick in flight) is dropped
   useEffect(() => { if (sel != null && armed == null) setSel(null); }, [sel, armed]);
   useEffect(() => {
@@ -228,6 +228,7 @@ export function JibianOverlay({ sp, myId, solo = false, busyIdx = null, onPick =
   }, [armed]);
   if (!sp || sp.family !== 'jibian' || !sp.cards.length) return null;
   const tap = (idx) => {
+    if (rerollBusy != null) return;
     const card = sp.cards.find((c) => c && c.idx === idx);
     const r = spTap(armed, idx, cardPickable(sp, card, { myId, solo, busyIdx }));
     setSel(r.armed);
@@ -283,13 +284,13 @@ export function JibianDraftView({ sp, myId, solo = false, busyIdx = null, armed 
       </header>
       <div class=${cx('zjov__grid', sp.cards.length <= 3 && 'zjov__grid--3')}>
         ${sp.cards.map((card) => {
-          const can = cardPickable(sp, card, { myId, solo, busyIdx });
+          const can = rerollBusy == null && cardPickable(sp, card, { myId, solo, busyIdx });
           // 重抽 only where it can do something: my turn, nothing picked yet, this card still on the table. An exhausted
           // budget (0 left) keeps the button and disables it — the count is information the player is owed.
           const mayReroll = !!onReroll && myTurn && mine == null && !card.takenBy;
           return html`<${JibianCard} key=${card.idx} card=${card} can=${can} armed=${can && armed === card.idx}
             busy=${pickBusy(busyIdx, card, mine)} onTap=${onTap}
-            rerollLeft=${mayReroll ? rerollsLeft : 0} rerollBusy=${rerollBusy}
+            rerollLeft=${mayReroll ? rerollsLeft : 0} rerollBusy=${rerollBusy ?? busyIdx}
             onReroll=${mayReroll ? onReroll : null} />`;
         })}
       </div>
@@ -458,14 +459,24 @@ export function JibianPanelView({ tab = 'mine', onTab = () => {}, jibian, enemy 
     { id: 'enemy', text: t('敌方惊变'), n: enemyCards.length },
     { id: 'bond', text: t('惊变羁绊'), n: null },
   ];
-  const tablist = html`<div class="zjpanel__tabs" role="tablist">
+  const moveTab = (e) => {
+    const i = tabs.findIndex((x) => x.id === tab);
+    const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length,
+      Home: 0, End: tabs.length - 1 }[e.key];
+    if (next == null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.children[next].focus();
+    onTab(tabs[next].id);
+  };
+  const tablist = html`<div class="zjpanel__tabs" role="tablist" onKeyDown=${moveTab}>
         ${tabs.map((x) => html`<button type="button" key=${x.id} role="tab" aria-selected=${tab === x.id ? 'true' : 'false'}
             class=${cx('zjpanel__tab', tab === x.id && 'is-on')} data-testid=${`jibian-tab-${x.id}`}
-            onClick=${() => onTab(x.id)}>${x.text}${x.n == null ? null : html`<b class="num">${x.n}</b>`}</button>`)}
+            tabIndex=${tab === x.id ? 0 : -1} onClick=${() => onTab(x.id)}>${x.text}${x.n == null ? null : html`<b class="num">${x.n}</b>`}</button>`)}
       </div>`;
   // 两页列表都是**横行**（业主 2026-10-29）：一行一张惊变，.zjpanel__grid 是竖排容器（一行一张、面板正文自己竖滚），
   // 敌方的一行前面多一列「R1 / R6」轮次徽标。三选一浮层（.zjov / JibianCard）仍是竖版卡，两套版式不共用。
-  const body = html`<div class="zjpanel__body">
+  const body = html`<div class="zjpanel__body" key=${tab}>
         ${tab === 'mine' ? (mine.length
           ? html`<div class="zjpanel__grid" data-testid="jibian-mine">${mine.map((c, i) => html`<${SelectedCard} key=${c.key || c.id || i} card=${c} />`)}</div>`
           : html`<p class="zjpanel__none" data-testid="jibian-mine-empty">${t('还没有选过惊变')}</p>`)

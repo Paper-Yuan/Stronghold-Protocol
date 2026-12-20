@@ -1,3 +1,4 @@
+import { composeRoomData } from '../../server/modes/index.js';
 // test/match/overlimit-basic-time.test.js — 「超限模式的基本时间 +15 秒」（业主 2026-11-02）。
 //
 // 「基本时间」= 一回合的**作战基本时限**（= 玩家顶栏那枚七段倒计时 / 战斗硬时限；数据源
@@ -89,7 +90,7 @@ test('② 普通单人 / 普通同盟 / 湮灭 / 炸惊：wave.timeLimit 与 gd.
     ['炸惊·单人', { mode: 'solo', difficulty: 'ZHAJING', humans: 1 }, 'mode_single_zhajing'],
   ];
   for (const [label, opts, modeId] of cases) {
-    const gd = new GameData(DATA, modeId);
+    const gd = new GameData(composeRoomData(opts, DATA), modeId);
     for (const r of [1, 2]) {
       const got = combatClock(label, () => makeMatch({ ...opts, seed: 11, fake: true, instant: false, script: SCRIPT }).start(), r);
       assert.equal(got.waveTimeLimit, gd.combatTimeLimit(r), `${label} R${r}: wave.timeLimit 必须与改动前逐字节相同`);

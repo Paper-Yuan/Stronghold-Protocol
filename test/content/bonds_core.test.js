@@ -3,6 +3,7 @@
 // the 维多利亚 hammer milestone in a real match.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { bondBb, deps, prdConstant, reached, yanyouShare, registerMeta as coreRegisterMeta } from '../../server/sim/content/bonds/core.js';
 import * as items from '../../server/sim/content/items.js';
@@ -129,7 +130,7 @@ test('萨尔贡 6: each stack also ATK +12 % (additive, one multiplier), dropped
   checkInvariants(h.b);
 });
 
-test('萨尔贡 6 + 娜仁图亚: no ATK stacks; skill start lends the caster’s equipment (tier ≤ 5, 60 s) to its 8 neighbours', () => {
+test('萨尔贡 6 + 娜仁图亚: equipment sharing and version-specific ATK stacks', () => {
   const list = sargonDefs(6);
   const calls = [];
   deps.lendItemEffects = (battle, from, to, opts) => calls.push([from.defId, to.defId, opts]);
@@ -155,6 +156,14 @@ test('萨尔贡 6 + 娜仁图亚: no ATK stacks; skill start lends the caster’
     h.unit('s1_a').skill.activate('test', { free: true });
     assert.equal(calls.length, 0);
     checkInvariants(h.b);
+    const data = new DataSource({ ...defsOf(list), config: { version: { id: 'act2autochess@V2_1' } } }, getDefaultSource());
+    const early = makeBattle({ data, units, bandId: 'band_narant', bonds: { sargonShip: bondOn(6, 0, null, [3, 6]) } });
+    early.step(1);
+    early.unit('s0_a').skill.activate('test', { free: true });
+    assert.deepEqual(calls.map(c => c[1]).sort(), ['none_a', 's1_a', 's2_a']);
+    assert.equal(early.unit('s1_a').s.aspd, 112);
+    assert.equal(early.unit('s1_a').s.atk, 1000);
+    checkInvariants(early.b);
   } finally { deps.lendItemEffects = null; }
   if (typeof items.lendItemEffects === 'function') {
     const h = makeBattle({ defs: defsOf(list), units: [{ chessId: 's0_a', row: 10, col: 4, items: ['chess_item_1_01_e_a'] }, { chessId: 's1_a', row: 10, col: 5 }],

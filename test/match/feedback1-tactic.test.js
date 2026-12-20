@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DATA, makeMatch } from './harness.js';
+import { DATA, makeMatch, annihilationData } from './harness.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { generateDraft, cardView, tacticDraftCards } from '../../server/match/choices.js';
 import { botPickCard } from '../../server/match/bot.js';
@@ -22,7 +22,7 @@ const TACTIC = DATA.choices.cards.tactic;
 const ALLY = TACTIC.filter((c) => c.kind === 'ally');
 /** 湮灭模拟's two 盟誓 (罗德岛 / 卡兹戴尔) carry `annOnly`: choices.js tacticDraftCards offers them only in an annihilation
  *  match (the flag sits on the card and on its effect). They live in the same default-data table as the official cards. */
-const ANN_ALLY = ALLY.filter((c) => c.annOnly === true);
+const ANN_ALLY = annihilationData().choices.cards.tactic.filter((c) => c.annOnly === true);
 const OFFICIAL_ALLY = ALLY.filter((c) => c.annOnly !== true);
 const byName = (name) => TACTIC.filter((c) => c.name === name);
 /** The official 战术决策: [{ match, names }]. */
@@ -175,7 +175,7 @@ test('tacticDraftCards: a draw over one card fills every place; dead-bond cards 
   const yan = byName('炎盟约驰援')[0].effectId;
   for (let s = 1; s <= 300; s++) assert.ok(!tacticDraftCards(gd, createRng(s), 6, { round: 11, bondAvailable: (b) => b !== 'yanShip' }).some((c) => c.id === yan));
   // 湮灭模拟: the two annOnly 盟誓 do come there — the flag is a mode switch, not a dead card
-  const annGd = new GameData(DATA, 'mode_multi_annihilation');
+  const annGd = new GameData(annihilationData(), 'mode_multi_annihilation');
   const annNames = new Set();
   for (let s = 1; s <= 400; s++) for (const c of tacticDraftCards(annGd, createRng(s), 6, { round: 11 })) annNames.add(c.name);
   assert.deepEqual(ANN_ALLY.map((c) => c.name).filter((n) => annNames.has(n)).sort(), ANN_ALLY.map((c) => c.name).sort());

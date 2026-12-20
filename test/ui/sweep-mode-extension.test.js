@@ -7,6 +7,7 @@
 // `sweepModeOf` 补上「没有显式玩法包 ⇒ 用当前房间/对局的模式」这一档。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { modeTable } from '../helpers/modeTable.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,14 +38,14 @@ test('the 炸惊 room keeps S.E.E.S (and every other zjOnly bond) in both report
 
   // 炸惊房（这次修的路径）：5 条 zjOnly 都在，S.E.E.S 也在
   const zjMode = sweepModeOf(undefined, 'mode_single_zhajing');
-  const zjBonds = officialBonds(BONDS, zjMode).map((b) => b.bondId);
+  const zjBonds = officialBonds(Object.values(modeTable('zhajing', 'bonds')), zjMode).map((b) => b.bondId);
   assert.equal(zjBonds.includes('seesShip'), true, 'S.E.E.S is listed in the 炸惊 report');
   for (const id of ['suiShip', 'penguinShip', 'physicianShip', 'mujicaShip']) assert.equal(zjBonds.includes(id), true, id);
   assert.equal(zjBonds.length, 28);
-  assert.equal(officialBands(BANDS, zjMode).some((b) => b.bandId === 'band_zj_si'), true, '祀 is listed too');
+  assert.equal(officialBands(Object.values(modeTable('zhajing', 'bands')), zjMode).some((b) => b.bandId === 'band_zj_si'), true, '祀 is listed too');
 
   // 湮灭房不会因此多出炸惊的东西
-  const annBonds = officialBonds(BONDS, sweepModeOf(undefined, 'mode_single_annihilation')).map((b) => b.bondId);
+  const annBonds = officialBonds(Object.values(modeTable('annihilation', 'bonds')), sweepModeOf(undefined, 'mode_single_annihilation')).map((b) => b.bondId);
   assert.equal(annBonds.includes('seesShip'), false);
   assert.equal(annBonds.includes('rhodesShip'), true);
 });

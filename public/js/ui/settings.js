@@ -511,7 +511,7 @@ function StorageSection() {
   </section>`;
 }
 
-export function SettingsModal({ open, onClose }) {
+export function SettingsModal({ open, onClose, combatSpeed = null, onCombatSpeed = null }) {
   const s = useSettings();
   const [tested, setTested] = useState(false);
   const [touchUi] = useState(() => detectFeatures().coarse && !detectFeatures().fine);
@@ -533,6 +533,17 @@ export function SettingsModal({ open, onClose }) {
                         actions=${html`<${Button} variant="secondary" icon="book" class="set-guide" onClick=${() => openGuide(0)}>${t('玩法说明')}<//>
                         <${Button} variant="primary" icon="check" onClick=${onClose}>${t('完成')}<//>`}>
     <div class="set-list">
+      ${combatSpeed != null ? html`
+        <div class="set-row" data-testid="combat-speed">
+          <span class="set-row__label">${t('战斗倍速')}<${MicroLabel}>COMBAT SPEED<//></span>
+          <div class="set-seg" role="radiogroup" aria-label=${t('战斗倍速')}>
+            ${[[1, '1×'], [2, '2×']].map(([v, label]) => html`<button key=${v} type="button" role="radio"
+              aria-checked=${Number(combatSpeed) === v ? 'true' : 'false'}
+              class=${Number(combatSpeed) === v ? 'is-on' : ''} onClick=${() => onCombatSpeed?.(v)}>${label}</button>`)}
+          </div>
+        </div>
+        <p class="set-hint">${t('战斗倍速（只影响战斗推进，倒计时不变）')}</p>
+      ` : null}
       <div class="set-row">
         <span class="set-row__label">${t('语言')}<${MicroLabel}>LANGUAGE<//></span>
         <${LangToggle} class="set-lang" />

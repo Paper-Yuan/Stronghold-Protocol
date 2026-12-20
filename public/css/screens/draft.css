@@ -15,14 +15,15 @@
   display: grid; grid-template-columns: 7.3rem .8rem minmax(0, 1fr) 0; grid-template-rows: minmax(0, 1fr);
   padding: .04rem .5rem .3rem .46rem;
 }
-.draft--detail .draft__main { grid-template-columns: 4.7rem .2rem minmax(0, 1fr) 4.6rem; }
+.draft--detail .draft__main { grid-template-columns: minmax(195px, 4.7rem) .2rem minmax(0, 1fr) 4.6rem; }
 .draft--detail .draft-order__rows { padding: .08rem .12rem .1rem .28rem; }
-.draft--detail .dorder { grid-template-columns: minmax(0, 1fr) 1.1rem .42rem; gap: .06rem; }
-.draft--detail .dorder__box { width: 1.1rem; height: 1.1rem; }
+.draft--detail .dorder { grid-template-columns: minmax(0, 1fr) .92rem .36rem; gap: .05rem; }
+.draft--detail .dorder__box { width: .92rem; height: .92rem; }
 .draft--detail .dorder__card { padding: 0 .1rem 0 .14rem; gap: .1rem; }
-.draft--detail .dorder__name { gap: .04rem; font-size: calc(.21 * var(--t)); }
+.draft--detail .dorder__name { gap: .04rem; font-size: max(11px, calc(.18 * var(--t))); }
+.draft--detail .dorder__name .acct-tag { display: none; }
 .draft--detail .dorder__medal { width: .26rem; height: .26rem; }
-.draft--detail .dorder .pavatar { --pa: .74rem; }
+.draft--detail .dorder .pavatar { --pa: .66rem; }
 
 /* ---- the order: name-card rows ---- */
 .draft-order {
@@ -488,4 +489,14 @@
 @media (prefers-reduced-motion: reduce) {
   .pboot::before, .pboot__bg, .pboot__chip, .pboot__chip rect, .pboot__flash, .pboot__mark, .pboot__lines line, .pboot__node, .pboot__anchor, .pcardx, .pboot__title, .pboot__sub, .pboot__conn { animation: none; }
   .pboot__dots { width: auto; animation: none; }
+}
+/* 矮横屏策略选择（667×375 / 844×390）与超宽屏（21:9）自适应 */
+@media (max-height: 500px) {
+  .draft--detail .draft__main { grid-template-columns: 3.8rem .12rem minmax(0, 1fr) 4.1rem; padding-inline: .24rem; }
+  .draft--detail .draft-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .12rem; }
+  .draft .dband__name { font-size: max(10px, calc(.15 * var(--t))); }
+}
+@media (min-aspect-ratio: 19/9) and (min-width: 1400px) {
+  .draft__main { max-width: 17.6rem; width: 100%; margin-inline: auto; }
+  .draft-grid { grid-template-columns: repeat(auto-fill, minmax(1.5rem, 1fr)); }
 }

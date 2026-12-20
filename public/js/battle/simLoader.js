@@ -1,3 +1,5 @@
+import { applyModeDelta } from '../../../shared/modes/delta.js';
+import { ANNIHILATION_TABLES } from '../../../shared/modes/annihilation.js';
 // Browser/Worker engine loader. Workers receive data and never fetch it (DESIGN §32.11).
 export const SIM_DATA_FILES = Object.freeze(['chess', 'enemies', 'tokens', 'stages', 'waves', 'bonds', 'items', 'garrisons', 'bands', 'effects', 'backups']);
 
@@ -27,7 +29,7 @@ function deepFreeze(root) {
 let loadedScripts = false, loadedTraits = false, traitInstaller = null;
 export async function loadBrowserSim({ base = '/sim/', dataBase = '/data/', fetchFn = (...a) => globalThis.fetch(...a), data = null, cs = null, bounds = null,
   scripts = [], hashInput = null, nativeVerified = false, deferScripts = false, traitRuntimeVerified = null, reuse = null,
-  reuseOwner = null } = {}) {
+  reuseOwner = null, duel = false, zhajing = false, annihilation = false } = {}) {
   // The page's store holds the original content only while `reuseOwner()` returns null: a room's content set may
   // already be in it when a vanilla simulation starts, or be adopted while this load is in flight (content.js).
   // `original()` is checked around every retrieval, so either case falls back to fetching — the behaviour before reuse.
@@ -35,9 +37,13 @@ export async function loadBrowserSim({ base = '/sim/', dataBase = '/data/', fetc
   const [spec, simdata, support] = await Promise.all([
     import(`${base}spec.js`), import(`${base}simdata.js`), import(`${base}content/support/index.js`),
   ]);
-  const fetchOnce = async (n) => {
+  // DUEL resolves the period-three encounters from the same pool as its cards.
+  const overlay = duel ? 'duelx/' : annihilation ? 'modes/annihilation/' : 'modes/zhajing/';
+  const overlayFiles = duel ? new Set(['chess', 'items', 'tokens', 'garrisons', 'bonds', 'enemies', 'stages', 'waves'])
+    : annihilation ? new Set(ANNIHILATION_TABLES) : zhajing ? new Set(['chess', 'items', 'bonds', 'garrisons', 'backups', 'bands', 'config']) : null;
+  const fetchOnce = async (n, prefix) => {
     try {
-      const res = await fetchFn(`${dataBase}${n}.json`, { cache: 'no-cache' });
+      const res = await fetchFn(`${dataBase}${prefix}${n}.json`, { cache: 'no-cache' });
       return res && res.ok ? await res.json() : null;
     } catch { return null; }
   };
@@ -50,10 +56,15 @@ export async function loadBrowserSim({ base = '/sim/', dataBase = '/data/', fetc
     : await Promise.all(SIM_DATA_FILES.map(async (n) => {
       // Checked before and after the retrieval: the store can change hands while the load is in flight, or during the
       // retrieval itself — an object from a content set is thrown away and the file fetched instead.
+      const selected = overlayFiles?.has(n);
+      const fetchTable = async prefix => (await fetchOnce(n, prefix)) ?? fetchOnce(n, prefix);
+      if (selected && duel) return fetchTable(overlay);
       let local = original && original() ? reuse(n) : null;
       if (local && original && !original()) local = null;
-      if (local && typeof local === 'object') return local;
-      return (await fetchOnce(n)) ?? fetchOnce(n);
+      const baseTable = local && typeof local === 'object' ? local : fetchTable('');
+      if (!selected) return baseTable;
+      const [table, delta] = await Promise.all([baseTable, fetchTable(overlay)]);
+      return applyModeDelta(table, delta);
     }));
   // a battle simulated without part of the data would still produce a plausible result the server accepts: never run
   // one — the loader fails (the next b.start retries it; meanwhile the server's deadline takes the field over)

@@ -1,3 +1,4 @@
+import { modeTable } from '../helpers/modeTable.js';
 // test/content/zhajing_garrison_traits.test.js — 炸惊模拟 卫戍特质里「敌人消耗麻痹次数」那一条（酒神）。
 //
 // 数据（data/garrisons.json，编号全部从文件里现读，不写死）：
@@ -19,14 +20,10 @@
 // Run: node --test --experimental-test-isolation=none test/content/zhajing_garrison_traits.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const GARRISONS = JSON.parse(readFileSync(join(ROOT, 'data/garrisons.json'), 'utf8'));
-const CHESS = JSON.parse(readFileSync(join(ROOT, 'data/chess.json'), 'utf8'));
+const GARRISONS = modeTable('zhajing', 'garrisons');
+const CHESS = modeTable('zhajing', 'chess');
 
 const ZJ = 'mode_single_zhajing';
 const PLAIN = 'mode_multi_normal';
@@ -53,7 +50,7 @@ function field({ chessId = DLL, modeId = ZJ, active = true, seed = 7 } = {}) {
   const h = makeBattle({
     modeId, timeLimit: 900, autoFinish: false, seed,
     units: [{ chessId, row: 11, col: 2 }, { chessId: SENTINEL, row: 11, col: 5 }],
-    defs: { enemies: { [BAG]: bag() } },
+    defs: { enemies: { [BAG]: bag() }, ...(modeId !== ZJ ? { chess: CHESS } : {}) },
     enemies: [{ key: BAG, time: 0, pos: [11, 7] }],
     bonds: { [BOND]: { count: 4, active, tier: 1, layers: 0 } },
   });

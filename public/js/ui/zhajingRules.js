@@ -8,7 +8,8 @@
 //
 // 数据缺一项就整条不画：没有这个玩法包的服务器不会长出一页假数字（一页空表比一页假表诚实）。
 import { html, Modal, Button } from './components.js';
-import { data } from '../data.js';
+import { data, useData } from '../data.js';
+import { useEffect } from '../../vendor/hooks.module.js';
 import { t } from '../../../shared/i18n.js';
 
 /** The play set's mode record (single first: both carry the same rules in this build). */
@@ -56,6 +57,15 @@ export function zhajingRules({ cfg = data.get('config'), bonds = data.get('bonds
   if (equip && equip !== 1) {
     rows.push({ key: 'equip', text: t('装备：每名干员可装备 {n} 件（普通难度是 1 件）。', { n: equip }) });
   }
+  // 规则10（业主 2026-12-18 批准修复；数字同样现算自 mode.economy，不抄包内速览）：资金跨回合保留 + 模式利息。
+  if (econ.leftoverFundsLost === false) {
+    rows.push({ key: 'funds', text: t('资金：每回合剩余的资金会保留到下一回合（不清零）。') });
+  }
+  const interest = econ.interest && typeof econ.interest === 'object' ? econ.interest : null;
+  if (interest && Number.isInteger(interest.capital) && interest.capital > 0 && Number.isInteger(interest.interest) && interest.interest > 0) {
+    rows.push({ key: 'interest', text: t('利息：回合开始时每 {capital} 资金 +{interest}，每回合最多 +{max}。',
+      { capital: interest.capital, interest: interest.interest, max: Number.isInteger(interest.max) ? interest.max : 0 }) });
+  }
   const jibianRounds = roundList(roundsOfKind(mode, 'jibian'));
   if (jibianRounds && j && Number.isInteger(j.cards) && j.cards > 0) {
     rows.push({ key: 'mine', text: t('我方惊变：第 {rounds} 回合各抽一次，每次 {cards} 张任选其一（每人 {rerolls} 次重抽）。',
@@ -99,6 +109,11 @@ export function zhajingRules({ cfg = data.get('config'), bonds = data.get('bonds
  * @param {{ onClose: () => void, open?: boolean }} props
  */
 export function ZhajingRulesDialog({ onClose, open = true }) {
+  useData('config', 'bonds');
+  useEffect(() => {
+    data.showZhajing('rules', open);
+    return () => data.showZhajing('rules', false);
+  }, [open]);
   const rows = zhajingRules();
   return html`<${Modal} open=${open} onClose=${onClose} title=${t('炸惊模拟 · 规则速览')} micro="BLAST // FIELD MANUAL" class="zjrules">
     <ul class="zjrules__list">

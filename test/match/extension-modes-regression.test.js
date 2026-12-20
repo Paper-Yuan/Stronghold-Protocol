@@ -15,6 +15,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { composeRoomData } from '../../server/modes/index.js';
 import { getData } from '../../server/data.js';
 import { Match } from '../../server/match/Match.js';
 import { VirtualScheduler } from '../../server/match/scheduler.js';
@@ -27,6 +28,7 @@ import { ANNIHILATION_DIFFICULTY, EROSION_MAX } from '../../shared/annihilation-
 const QUIET = { info() {}, warn() {}, debug() {}, error() {} };
 /** 真实 data/*.json（与生产 server/data.js 的 getData() 同一份）。 */
 const DATA = getData({ log: QUIET });
+const ZJ_DATA = composeRoomData({ difficulty: 'ZHAJING' }, DATA);
 
 /** 固定种子：所有逐字节比较与回合号都建立在这一条轨迹上。 */
 const SEED = 7;
@@ -47,7 +49,7 @@ function mk({ mode = 'solo', difficulty = 'NORMAL', erosion = null, seed = SEED,
   const h = { sent: [], bc: [], ended: null, endedCount: 0, sched, logs };
   h.m = new Match({
     roomCode: 'REG', mode, difficulty, ...(erosion != null ? { erosion } : {}), seed, seats,
-    data: DATA,
+    data: composeRoomData({ mode, difficulty }, DATA),
     log: { info() {}, debug() {}, warn: (...a) => logs.warn.push(a.map(String).join(' ')), error: (...a) => logs.error.push(a.map(String).join(' ')) },
     scheduler: sched,
     send: (id, msg) => { h.sent.push([id, msg]); return true; },
@@ -220,7 +222,7 @@ describe('本体回归锁 · 普通局的 m.public 不带任何炸惊痕迹', ()
 
   test('数据面：卡池 / 道具池 / 盟约册 / 策略池里一条炸惊记录都没有（数字）', () => {
     const gd = mk({ difficulty: 'NORMAL' }).start().m.gd;
-    const marks = zjMarks(gd);
+    const marks = zjMarks({ raw: ZJ_DATA });
     assert.equal(gd.zhajing, false, '普通局不是炸惊');
     assert.equal(gd.jibian(), null, '没有惊变池');
     assert.equal(gd.enemyJibian(), null, '没有敌方惊变池');
@@ -237,7 +239,7 @@ describe('本体回归锁 · 普通局的 m.public 不带任何炸惊痕迹', ()
     // ② 盟约册：23 条官方盟约，5 条 zjOnly 一条不在；21 条带 zj 覆盖块的记录把 zj 键剥掉了
     assert.equal(gd.bondIds.length, 23, '28 条盟约 − 5 条 zjOnly');
     assert.deepEqual(gd.bondIds.filter((id) => marks.bonds.includes(id)), [], '没有 zjOnly 盟约');
-    const withZj = Object.keys(DATA.bonds).filter((id) => DATA.bonds[id] && DATA.bonds[id].zj);
+    const withZj = Object.keys(ZJ_DATA.bonds).filter(id => ZJ_DATA.bonds[id].zj);
     assert.equal(withZj.length, 21, 'data/bonds.json 里有 21 条带 zj 覆盖块');
     // 其中 16 条是官方盟约（覆盖块必须被剥掉），另 5 条是 zjOnly（整条不进册，上面已断言）
     const officialZj = withZj.filter((id) => gd.bondIds.includes(id));
@@ -248,7 +250,7 @@ describe('本体回归锁 · 普通局的 m.public 不带任何炸惊痕迹', ()
     const sold = Object.values(gd.shopItemsByTier).flat();
     assert.deepEqual(sold.filter((id) => marks.items.includes(id)), [], '商店池里没有炸惊专属道具');
     // ④ 策略池：zjOnly 策略不在册
-    const zjBands = Object.keys(DATA.bands).filter((id) => DATA.bands[id] && DATA.bands[id].zjOnly === true);
+    const zjBands = Object.keys(ZJ_DATA.bands).filter(id => ZJ_DATA.bands[id].zjOnly === true);
     assert.ok(zjBands.length >= 1, 'data/bands.json 里有 zjOnly 策略');
     assert.deepEqual(gd.bandIds().filter((id) => zjBands.includes(id)), [], '策略池里没有 zjOnly 策略');
     // ⑤ m.public 里能被客户端直接看到的两个池子也不含炸惊标记

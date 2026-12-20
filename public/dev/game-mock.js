@@ -305,6 +305,15 @@ function setPhase(phase, variant) {
   } else {
     store.set({ room: { ...store.get().room, mode: 'coop' } });
   }
+  if (VARIANTS.has('zhajing')) {
+    pub.modeId = solo ? 'mode_single_zhajing' : 'mode_multi_zhajing';
+    pub.difficulty = 'ZHAJING';
+    store.set({ room: { ...store.get().room, difficulty: pub.difficulty } });
+    const pool = data.get('config').modes[pub.modeId].jibian.pool;
+    const cards = [1, 32, 11].map((i) => pool[i]);
+    S.priv.jibian = { cards, owned: cards.map((c) => c.effectId) };
+    S.priv.forge = { count: 3, killsPaid: 0, rolled: { rarity: 'normal', picks: ['atk', 'def', 'hp'] } };
+  }
   switch (phase) {
     case PHASE.INFO_CHECK:
       pub.round = 0; pub.deadline = Date.now() + 21000;
@@ -423,6 +432,10 @@ function startCombat(phase) {
     rect = { ...GEO.BOSS_RECT };
     pub.teamLp = 61;
     pub.bossHp = { hp: 1_240_000, max: 1_990_000 };
+    if (pub.difficulty === 'ZHAJING') {
+      const max = pub.players.length * (kind === 'hidden' ? 1e13 : 5e12);
+      pub.bossHp = { hp: Math.round(max * .62), max };
+    }
   } else if (phase === PHASE.UNITE) {
     kind = 'unite';
     fields = [{ fieldId: 'u', kind: 'unite', players: ['p1', 'ai_2'], live: true }];

@@ -91,7 +91,9 @@ test('the message this panel sends is a valid `room.bans` (mode is a loadout mod
 test('room.js wiring: 炸惊 only, opens the picker, sends room.bans through the one-request-at-a-time runner', () => {
   const room = read('public/js/screens/room.js');
   assert.match(room, /import \{ ZhajingBansButton, ZhajingBanPicker \} from '\.\.\/ui\/banPicker\.js'/);
-  assert.match(room, /room\.difficulty === ZHAJING_DIFFICULTY \? html`<\$\{ZhajingRulesButton\}[^`]*?<\$\{ZhajingBansButton\}/s,
+  // 2026-12-18 审计：判据从裸 `difficulty === ZHAJING_DIFFICULTY` 改成 `playSetOf(room) === 'zhajing'`（与同屏版本锁
+  // 同一把尺），否则只带 modeId 的炸惊房会把「规则 / 卡池预选」两个入口静默藏掉。
+  assert.match(room, /playSetOf\(room\) === 'zhajing' \? html`<\$\{ZhajingRulesButton\}[^`]*?<\$\{ZhajingBansButton\}/s,
     'the entry sits next to 规则 and only in a 炸惊 room');
   assert.match(room, /<\$\{ZhajingBanPicker\} room=\$\{room\} myId=\$\{me\.playerId\} busy=\$\{busy === 'bans'\}/);
   assert.match(room, /run\('bans', \(\) => net\.request\('room\.bans', \{ mode: 'zhajing', core: next\.core, addon: next\.addon \}\)\)/);

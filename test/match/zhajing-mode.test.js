@@ -15,11 +15,13 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { composeRoomData } from '../../server/modes/index.js';
 import { getData } from '../../server/data.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { makeMatch } from './harness.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 import { MODULES, jibianBonds } from '../../server/sim/content/index.js';
+import { DataSource } from '../../server/sim/simdata.js';
 import { setGameData, bondRecord, zjView, withZjView, unitBonds } from '../../server/sim/content/support/index.js';
 import { MetaRegistry } from '../../server/match/effectsMeta.js';
 import { registerAllMeta } from '../../server/sim/content/index.js';
@@ -28,7 +30,7 @@ import { allyScaleOf, zhajingBaseStats } from '../../shared/zhajingBase.js';
 import { generateDraft, jibianDraftCards, ownedJibianIds } from '../../server/match/choices.js';
 
 const QUIET = { info() {}, warn() {}, error() {}, debug() {} };
-const BASE = getData({ log: QUIET });
+const BASE = composeRoomData({ difficulty: 'ZHAJING' }, getData({ log: QUIET }));
 
 /** 官方四档 × 单/同盟 —— 这些模式下 zj 记录必须一条都拿不到。 */
 const OFFICIAL = [
@@ -537,15 +539,15 @@ describe('炸惊模拟 · withZjView 不泄漏（先后 / 交替推进）', () =
       yanShip: { ...real.bonds.yanShip, zj: { thresholds: [1, 2, 3], desc: '炸惊·炎（测试）', buffs: [{ key: 'env_gbuff_new', bb: { atk: 9 } }] } },
     };
     setGameData({ ...real, bonds });
-    try { return fn(); } finally { setGameData(real); }
+    try { return fn(new DataSource({ ...real, bonds })); } finally { setGameData(real); }
   };
 
   test('一场 zj 战与一场普通战先后 / 交替推进后：普通战读到的仍是基础记录，且 zjView() 复原为 null', () => {
-    withFixtureData(() => {
+    withFixtureData((data) => {
       const baseThresholds = BASE.bonds.yanShip.thresholds;
       const seen = { normal: [], zj: [] };
       const mk = (modeId, sink) => makeBattle({
-        modeId,
+        data, modeId,
         units: [{ chessId: 'chess_char_1_01_a', row: 10, col: 5 }],
         enemies: [{ key: 'enemy_1007_slime', time: 0, route: 0 }],
         hooks: ['tick'],

@@ -178,6 +178,10 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .rotate-hint__pwa { pointer-events: auto; margin-top: 6px; }
 .rotate-hint__pwa[hidden] { display: none; }
 
+/* ---- 4b. GPU tile memory (upstream §37.413) -------------------------------------------------------------------------
+   Phones and tablets: no backdrop blur behind a veil (each keeps its own tint), freeing GPU tile memory. */
+.sp-coarse :is(.modal__box, .sw-tabs, .sw-vars, .title-login, .olarch, .dpanel) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
 /* ---- 5. 异形屏适配 (设置, ui/screenFit.js) ------------------------------------------------------------------------
    The player's own insets for a screen whose cutout / curved edge the browser does not report (or reports wrongly in
    fullscreen): .app-root becomes the inset box — every .screen is absolute inset 0, so it lands inside, and the board is
@@ -214,6 +218,34 @@ html[data-fit] :is(.app-root, .st, .lo, .guide) {
     font-size: calc(clamp(30px, min(calc((100vw - var(--fit-l, 0px) - var(--fit-r, 0px)) / 19.2), calc((100vh - var(--fit-t, 0px) - var(--fit-b, 0px)) / 10.8)), 240px) * var(--sp-ui, 1));
     font-size: calc(clamp(30px, min(calc((100vw - var(--fit-l, 0px) - var(--fit-r, 0px)) / 19.2), calc((100svh - var(--fit-t, 0px) - var(--fit-b, 0px)) / 10.8)), 240px) * var(--sp-ui, 1));
   }
+  /* 同步根字号缩至 30px 档与 fieldHost.js hudBands(2.64rem)：矮横屏保持 1.0x / 2.24rem，防止商店上缘压住 3D 部署格 */
+  html.sp-in-match.sp-coarse .gm__hud > .shopbar { scale: 1; }
+  html.sp-in-match.sp-coarse .shopbar :is(.scard, .lvcard) { height: 2.24rem; }
+}
+/* 矮横屏大厅（参考 iso-server §6）：无弹窗/全屏面板时下调大厅布局根至 30px 地板，避免右侧栏与顶栏挤压截断 */
+@media (orientation: landscape) and (max-height: 430px) {
+  html:has(.lobby-hub):not([data-fit]):not(:has(.modal__box, .st, .lo, .guide)) {
+    font-size: calc(clamp(30px, min(calc(100vw / 19.2), calc(100vh / 10.8)), 240px) * var(--sp-ui, 1));
+    font-size: calc(clamp(30px, min(calc(100vw / 19.2), calc(100svh / 10.8)), 240px) * var(--sp-ui, 1));
+  }
+  html[data-fit]:has(.lobby-hub):not(:has(.modal__box, .st, .lo, .guide)) {
+    font-size: calc(clamp(30px, min(calc((100vw - var(--fit-l, 0px) - var(--fit-r, 0px)) / 19.2), calc((100vh - var(--fit-t, 0px) - var(--fit-b, 0px)) / 10.8)), 240px) * var(--sp-ui, 1));
+    font-size: calc(clamp(30px, min(calc((100vw - var(--fit-l, 0px) - var(--fit-r, 0px)) / 19.2), calc((100svh - var(--fit-t, 0px) - var(--fit-b, 0px)) / 10.8)), 240px) * var(--sp-ui, 1));
+  }
+}
+/* 触屏矮横屏局内左下角工具栏与队友栏紧凑化（参考 iso-server）：隐藏左下角文字标签防止折行撞向商店，队友栏只保留头像/观战可点 */
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse), (orientation: landscape) and (max-height: 600px) and (any-pointer: coarse) {
+  .gm__corner .gm__tool-label, .gm__corner .ewheel__label { display: none; }
+  .gm__corner .gm__gear, .gm__corner .ewheel__btn { padding: 0 6px; min-width: 28px; height: 28px; gap: 0; }
+  .gm__corner { gap: 4px; }
+}
+/* 超宽屏（19:9 ~ 21:9）与窄比例横屏（4:3 / 16:10）对局 HUD 适配 */
+@media (min-aspect-ratio: 19/9) {
+  .gm__hud { padding-left: max(var(--sa-l), 16px); padding-right: max(var(--sa-r), 16px); }
+  .gm__hud > .shopbar { right: max(calc((100% - 17.6rem) / 2), .26rem); }
+}
+@media (max-aspect-ratio: 16/10) {
+  .gm__hud > .shopbar { bottom: calc(.1rem + var(--sa-b)); }
 }
 .set-fit { display: flex; flex-direction: column; gap: .06rem; }
 .set-fit__row { grid-template-columns: minmax(0, 1.5rem) auto minmax(.8rem, 1fr) auto minmax(.36rem, auto); gap: .1rem; }

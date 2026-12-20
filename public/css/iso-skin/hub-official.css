@@ -634,6 +634,8 @@
     background: rgba(46, 46, 46, .94); border: 0; box-shadow: 0 calc(var(--p) * 2) calc(var(--p) * 8) rgba(0, 0, 0, .35); }
    :where(.lobby-hub--official) .sw .sw-back .icon { position: absolute; left: calc(var(--p) * 14); top: calc(var(--p) * 9); width: calc(var(--p) * 32); height: calc(var(--p) * 32); }
    :where(.lobby-hub--official) .sw .sw-back__mark { display: none; }
+   :where(.lobby-hub--official) .sw .sw-vars { position: absolute; left: calc(var(--p) * 175); top: calc(var(--p) * 16); z-index: 2; padding: calc(var(--p) * 3); }
+   :where(.lobby-hub--official) .sw .sw-var { min-width: calc(var(--p) * 92); height: calc(var(--p) * 38); padding: 0 calc(var(--p) * 14); font-size: calc(var(--p) * 16); }
    :where(.lobby-hub--official) .sw .sw-info { position: absolute; left: calc(var(--p) * 391); top: calc(var(--p) * 13); width: calc(var(--p) * 50); height: calc(var(--p) * 50); border: 0;
     background: rgba(46, 46, 46, .94) url("/ui-art-20261112-r1/img/official/hub/btn_info.png") calc(var(--p) * -9) calc(var(--p) * -1) / calc(var(--p) * 69) calc(var(--p) * 71) no-repeat; }
    :where(.lobby-hub--official) .sw .sw-info .icon { display: none; }
@@ -736,6 +738,11 @@
    :where(.lobby-hub--official) .sw .sw-op { overflow: visible; border: calc(var(--p) * 2) solid #f2f4f3; }
    :where(.lobby-hub--official) .sw .sw-op .sw-op__tier { position: absolute; left: calc(var(--p) * -8); bottom: calc(var(--p) * -7); width: calc(var(--p) * 30); height: calc(var(--p) * 28); min-width: 0; padding: 0;
     --tier-h: calc(var(--p) * 28); background: none; border: 0; }}
+@media (min-aspect-ratio: 4/3) and (max-height: 520px) {
+   :where(.lobby-hub--official) .sw .sw-hero__name { top: calc(var(--p) * 268); }
+   :where(.lobby-hub--official) .sw .sw-facts { top: calc(var(--p) * 304); flex-wrap: nowrap; }
+   :where(.lobby-hub--official) .sw .sw-text { top: calc(var(--p) * 372); height: calc(var(--p) * 86); }
+}
 
 @media (min-aspect-ratio: 4/3) {
   /* per tab, the layout's own detail panels: 策略 (panel_band_detail) sits 110 lower; 领袖 (panel_boss_detail) on
@@ -947,7 +954,7 @@
  .oh-sidebar { position:absolute; z-index:4; top:calc(var(--fit-t,0px) + var(--hub-edge)); right:calc(var(--fit-r,0px) + var(--hub-edge));
   bottom:calc(var(--fit-b,0px) + var(--p) * 190); width:var(--hub-side); display:flex; flex-direction:column; gap:8px; pointer-events:none; }
  .oh-sidebar > * { pointer-events:auto; }
- .oh-profilebar { display:grid; grid-template-columns:90px minmax(0,1fr); grid-template-rows:40px 24px; gap:4px 8px; flex:none; }
+ .oh-profilebar { display:grid; grid-template-columns:78px minmax(0,1fr); grid-template-rows:40px 24px; gap:4px 6px; flex:none; }
  .oh-profilebar > .me-chip { grid-column:2; grid-row:1; position:relative; display:flex; align-items:center; text-align:left; color:#e3ece9; background:#17211fe8; border:1px solid #73938c66; border-radius:0; cursor:pointer;
   width:100%; height:40px; min-height:40px; min-width:0; margin:0; padding:3px 5px; gap:5px; box-sizing:border-box; overflow:hidden; }
  .oh-profilebar .me-chip__text { display:flex; flex-direction:column; min-width:0; flex:1; position:relative; z-index:1; line-height:1.2; }
@@ -1003,7 +1010,7 @@
 @media(max-height:600px), (max-width:900px) {
    .oh-sidebar-actions { flex-direction:row; gap:4px; }
    .oh-sidebar-actions .oh-plate { width:calc(50% - 2px); height:auto; }
-   .oh-sidebar-actions .oh-plate span { left:34%; font-size:11px; max-width:56%; }}
+   .oh-sidebar-actions .oh-plate span { left:26%; font-size:10px; max-width:72%; line-height:1.1; white-space:normal; }}
 @media(max-height:420px) {
    .lobby-hub--official { --hub-edge:8px; }
    .oh-sidebar .hub-recruit__head { height:36px; min-height:36px; }
@@ -1277,4 +1284,44 @@
   margin-left: auto; min-width: 20px; height: 20px; display: inline-grid; place-items: center;
   border-radius: 0; background: #ffc800; color: #141414;
   font-family: 'ArkWide', monospace; font-size: 11px; font-weight: 700;
+}
+
+@media (max-height: 480px), (max-width: 760px) {
+  :where(.lobby-hub--official) .oh-extra { width: clamp(168px, calc(var(--p) * 250), 210px); left: 10px; bottom: 10px; }
+  :where(.lobby-hub--official) .oh-extra__btn { height: 44px; padding: 0 10px 0 12px; gap: 6px; }
+  :where(.lobby-hub--official) .oh-extra__code { min-width: 32px; font-size: 12px; }
+  :where(.lobby-hub--official) .oh-extra__name { font-size: 14px; white-space: nowrap; }
+}
+
+/* Keep the protocol ladder scrollable instead of shrinking twenty levels into four slots. */
+.lobby-hub--official .proto .proto-top { min-height: max(58px, calc(86 * var(--p))); }
+.lobby-hub--official .proto .proto-title { top: max(6px, calc(13 * var(--p))); }
+.lobby-hub--official .proto .proto-title h2 { font-size: max(17px, calc(25 * var(--p))); }
+.lobby-hub--official .proto .proto-title__mode { font-size: max(11px, calc(13 * var(--p))); }
+.lobby-hub--official .proto-body[data-ladder="true"] .proto-list {
+  gap: 7px; padding-block: 5px; scrollbar-width: thin; overscroll-behavior: contain;
+}
+.lobby-hub--official .proto-body[data-ladder="true"] .pcard {
+  min-height: max(46px, calc(62 * var(--p))); justify-content: center; overflow: hidden;
+  padding: 6px 12px; border-radius: 6px;
+}
+.lobby-hub--official .proto-body[data-ladder="true"] .pcard__name { font-size: max(14px, calc(20 * var(--p))); }
+.lobby-hub--official .proto-body[data-ladder="true"] .pcard__glyph { width: 17px; height: 17px; }
+.lobby-hub--official .proto-body[data-ladder="true"] .pcard.is-on > .pcard__head { padding-right: 38px; }
+.lobby-hub--official .proto-body[data-ladder="true"] .pcard.is-on .pcard__stamp {
+  width: 48px; height: 38px; right: 2px; top: 50%;
+}
+.lobby-hub--official .proto-body[data-ladder="true"] .pcard.is-on .pcard__tick {
+  width: 20px; height: 20px; left: 14px; top: 9px;
+}
+.lobby-hub--official .proto-body[data-ladder="true"] .pcard__ok { display: none; }
+.lobby-hub--official .ally .ally-links { display: flex; justify-content: flex-end; }
+.lobby-hub--official .ally .ally-pill--invite { padding-left: calc(18 * var(--p)); justify-content: flex-start; }
+.lobby-hub--official .ally .ally-key input { font-size: max(13px, calc(18 * var(--p))); }
+.lobby-hub--official .ally .ally-radar { top: 50%; transform: translateY(-50%); }
+/* 超宽屏（21:9）大厅与协议列表收口，避免中空与单边贴边 */
+@media (min-aspect-ratio: 19/9) and (min-width: 1400px) {
+  .lobby-hub--official { --hub-side: clamp(280px, 22vw, 360px); }
+  .lobby-hub--official > .oh-layer { max-width: 1920px; margin-inline: auto; }
+  .lobby-hub--official .proto-body { max-width: 1760px; width: 100%; margin-inline: auto; }
 }

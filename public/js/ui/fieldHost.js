@@ -8,8 +8,10 @@
 // `?render=engine` never falls back silently (errors are logged and the fallback still mounts).
 
 // relative, like every other client module (the import map only resolves to this same URL; no bare specifier here)
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { createFallbackView } from './fallbackField.js';
+import { ensureDuelPool } from './duelx/deckCards.js';
 import { data } from '../data.js';
 import { audio } from '../audio.js';
 import { store } from '../store.js';
@@ -227,8 +229,18 @@ export function seedAssets(store) {
 export async function mountFieldView(host, { signal } = {}) {
   checkActive(signal);
   const pref = renderPref();
+  // Capture before any asynchronous pool or asset loads.
+  const cfg = data.get('config');
+  const versionId = cfg?.version?.id;
   let fallbackReason = 'explicit';
-  const opts = { data, assets: data.get('assets'), audio, settings: settingsStore.get(), padding: hudPadding, hud: hudBands };
+  // Only this view resolves the merged pool's prefixed ids. Never replace the shared data store.
+  const pool = isDuelRoom(store.get().match?.public) ? await ensureDuelPool() : null;
+  checkActive(signal);
+  const fieldData = pool ? {
+    ...data,
+    lookup: (file, id) => (file === 'chess' || file === 'items' ? pool[file]?.[id] : null) ?? data.lookup(file, id),
+  } : data;
+  const opts = { data: fieldData, assets: data.get('assets'), audio, settings: settingsStore.get(), padding: hudPadding, hud: hudBands };
   if (pref !== 'fallback') {
     const controller = new AbortController();
     const onAbort = () => controller.abort(abortError(signal));
@@ -248,21 +260,14 @@ export async function mountFieldView(host, { signal } = {}) {
         opts.assets = am.assets;
         seedAssets(am.assets);
       }
-      // 规程版本（act3autochess@V3_1_1）走 iso 的 render-guicheng 引擎；四个盟约版本一字不动，仍走本仓自己的
-      // 渲染引擎（task-9 阶段 1）。门控读**本页已载入数据自己的版本**（data/config.json 的 `version.id`；data.js
-      // 载入的就是房间/大厅那一份）。判定**内联**而不 import ui/regulation.js：本模块每个对局都要加载，加模块级
-      // 依赖会让盟约局的模块图多一项（test/ui/fieldHost-lifecycle.test.js 的 fixture 只剥离 import、不提供这些符号）。
-      // 缺 `version`（第二期下半的 config 没有这个键）或 family 不是 regulation → false → 本仓引擎。
-      const cfg = data.get('config');
-      const regEngine = typeof cfg?.version?.id === 'string' && cfg.version.family === 'regulation';
       const mod = await withTimeout(
-        regEngine ? import('../render-guicheng/app.js') : import('../render/app.js'),
+        import('../render/app.js'),
         LOAD_TIMEOUT_MS, 'render engine import', controller.signal,
       );
       checkActive(controller.signal);
       if (typeof mod?.createFieldView !== 'function') throw new Error('createFieldView missing');
       // A factory that ignores cancellation still belongs to this attempt when it eventually returns.
-      const pending = Promise.resolve(mod.createFieldView(host, { ...opts, signal: controller.signal })).then((view) => {
+      const pending = Promise.resolve(mod.createFieldView(host, { ...opts, versionId, signal: controller.signal })).then((view) => {
         if (controller.signal.aborted) dispose(view); else engineView = view;
         return view;
       });

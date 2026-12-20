@@ -517,7 +517,7 @@
  :where(.gm[data-ui="iso"]) .gm__bonds .bslot .bond__disc { pointer-events: auto; }
  :where(.gm[data-ui="iso"]) .bstrip { display: flex; align-items: flex-start; gap: .1rem; flex-wrap: nowrap; }
  :where(.gm[data-ui="iso"]) .bstrip.is-frozen .bslot { opacity: .5; filter: saturate(.4); }
- :where(.gm[data-ui="iso"]) .bstrip--empty { display: inline-flex; align-items: center; gap: .12rem; padding: .08rem .16rem; font-size: .15rem; color: var(--text-dim); background: rgba(8, 11, 10, .6); border: 1px dashed var(--line-2); }
+ :where(.gm[data-ui="iso"]) .bstrip--empty { display: inline-flex; align-items: center; gap: .12rem; padding: .08rem .16rem; font-size: .15rem; color: var(--text-md); background: rgba(8, 11, 10, .86); border: 1px dashed var(--line-2); }
 /* a watched teammate's bonds (DESIGN §20.15): an amber "👁 name" pill in front of the discs, amber rings. Horizontal at
    every width with a pixel floor (a vertical .12rem name was ~6-8 px per glyph on desktop / tablet, ~5 px on phones
    where 1rem is clamped at 40 px); centred on the discs, clear of the team panel below */
@@ -633,6 +633,8 @@
 /* 准备就绪 refused (the temp row holds pieces): its reason shows under the button and pushes the ready count down —
    the effects column follows, or the count runs into it on phones */
  :where(.gm[data-ui="iso"]).has-readywhy .gm__effects { top: calc(2.4rem + max(.3rem, calc(16px * var(--sp-ui, 1)))); }
+ :where(.gm[data-ui="iso"]).has-codex .gm__effects { top: 3.1rem; }
+ :where(.gm[data-ui="iso"]).has-codex.has-readywhy .gm__effects { top: calc(3.1rem + max(.3rem, calc(16px * var(--sp-ui, 1)))); }
  :where(.gm[data-ui="iso"]) .effects { display: flex; flex-direction: column; align-items: flex-end; gap: .08rem; }
  :where(.gm[data-ui="iso"]) .effect {
   position: relative; width: .5rem; height: .5rem; display: grid; place-items: center;
@@ -1178,10 +1180,10 @@
  :where(.gm[data-ui="iso"]) .damage-panel footer { padding-top:8px; font-size:max(calc(.11 * var(--t)),10px); color:var(--mint-400); }
  :where(.gm[data-ui="iso"]) .gm__gear.gm__damage { width:auto; min-width:max(.56rem,32px,calc(34px * var(--sp-ui, 1))); padding:0 max(.08rem,calc(6px * var(--sp-ui, 1))); font-size:max(.12rem,10px); }
 
-/* Visible tool names and compact damage report, 2026-10-12. */
- :where(.gm[data-ui="iso"]) .gm__corner .gm__gear { display:flex; align-items:center; justify-content:center; gap:6px; width:auto; min-width:34px; min-height:34px; padding:0 max(.1rem,calc(7px * var(--sp-ui, 1))); color:var(--text-hi); border-color:var(--mint-700); font-size:max(.14rem,11px); }
- :where(.gm[data-ui="iso"]) .gm__tool-label { white-space:nowrap; font-weight:700; }
- :where(.gm[data-ui="iso"]) .gm__corner .ewheel__label { display:inline !important; font-size:max(.14rem,11px); }
+/* Icon-only corner buttons aligned to square dimensions. */
+ :where(.gm[data-ui="iso"]) .gm__corner .gm__gear { display:grid; place-items:center; width:max(.56rem,32px,calc(34px * var(--sp-ui, 1))); height:max(.56rem,32px,calc(34px * var(--sp-ui, 1))); padding:0; color:var(--text-hi); border-color:var(--mint-700); }
+ :where(.gm[data-ui="iso"]) .gm__tool-label { display:none; }
+ :where(.gm[data-ui="iso"]) .gm__corner .ewheel__label { display:none; }
  :where(.gm[data-ui="iso"]) .damage-panel { left:max(.24rem,env(safe-area-inset-left)); right:auto; width:min(3.8rem,calc(100vw - 24px)); bottom:calc(.3rem + max(.56rem,32px,calc(34px * var(--sp-ui, 1)))); }
  :where(.gm[data-ui="iso"]) .damage-panel__tabs { display:flex; gap:4px; margin:10px 0; }
  :where(.gm[data-ui="iso"]) .damage-panel__tabs button { flex:1; padding:6px; color:var(--text-lo); background:transparent; border:1px solid var(--line-2); }
@@ -1210,18 +1212,17 @@
  :where(.gm[data-ui="iso"]) .damage-panel__scroll { flex:1; min-height:0; }
 
 /* Compact toolbar, collapsible ranking, 2026-10-12b. */
- :where(.gm[data-ui="iso"]) .gm__corner { gap:max(.06rem,calc(5px * var(--sp-ui, 1))); }
+ :where(.gm[data-ui="iso"]) .gm__corner { gap:.1rem; }
  :where(.gm[data-ui="iso"]) .gm__corner .gm__gear, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn {
-  position:relative; display:flex; align-items:center; justify-content:center; gap:5px;
-  height:max(.46rem,30px); min-height:0; min-width:max(.46rem,30px); padding:0 max(.12rem,calc(9px * var(--sp-ui, 1))) 0 max(.1rem,calc(7px * var(--sp-ui, 1)));
-  color:#dcefe8; font-size:max(.13rem,11px); font-weight:600; letter-spacing:.08em;
+  position:relative; display:grid; place-items:center;
+  width:max(.56rem,32px,calc(34px * var(--sp-ui, 1))); height:max(.56rem,32px,calc(34px * var(--sp-ui, 1))); padding:0;
+  color:#dcefe8;
   background:linear-gradient(180deg,rgba(34,46,41,.94),rgba(11,16,14,.94));
   border:1px solid rgba(78,216,175,.34); border-radius:4px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.07), inset 0 -1px 0 rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.5);
   transition:color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), background var(--t-fast), transform var(--t-fast);
 }
- :where(.gm[data-ui="iso"]) .gm__corner .gm__gear .icon, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn .icon { width:max(.2rem,15px); height:max(.2rem,15px); color:var(--mint-500); }
- :where(.gm[data-ui="iso"]) .gm__corner .gm__tool-label, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__label { font-size:inherit; font-weight:600; letter-spacing:.08em; }
+ :where(.gm[data-ui="iso"]) .gm__corner .gm__gear .icon, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn .icon { width:max(.26rem,16px); height:max(.26rem,16px); color:var(--mint-500); }
  :where(.gm[data-ui="iso"]) .gm__corner .gm__gear:hover, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn:hover:not(:disabled) {
   color:#fff; border-color:rgba(89,244,202,.75);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px rgba(89,244,202,.12), 0 0 12px rgba(89,244,202,.22), 0 2px 8px rgba(0,0,0,.5);
@@ -1341,8 +1342,8 @@
  :where(.gm[data-ui="iso"]) .gm__bonds .bstrip { justify-content:center; max-width:100%; }
 
 @media (max-height:500px), (max-width:900px) {
-   :where(.gm[data-ui="iso"]) .gm__corner .gm__gear, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn { height:28px; min-width:28px; gap:4px; padding:0 7px 0 6px; font-size:11px; }
-   :where(.gm[data-ui="iso"]) .gm__corner .gm__gear .icon, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn .icon { width:14px; height:14px; }
+   :where(.gm[data-ui="iso"]) .gm__corner .gm__gear, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn { width:max(.56rem,32px); height:max(.56rem,32px); padding:0; }
+   :where(.gm[data-ui="iso"]) .gm__corner .gm__gear .icon, :where(.gm[data-ui="iso"]) .gm__corner .ewheel__btn .icon { width:16px; height:16px; }
    :where(.gm[data-ui="iso"]) .damage-panel.dpx { padding:7px 9px 4px; font-size:10px; }
    :where(.gm[data-ui="iso"]) .dpx__tabs { margin:6px 0 5px; }
    :where(.gm[data-ui="iso"]) .dpx__tabs button { height:22px; }
@@ -1844,35 +1845,12 @@
  :where(.gm[data-ui="iso"]) .ai-vote { display:flex; flex-wrap:wrap; gap:.12rem; align-items:center; margin:.15rem 0; padding:.1rem; border:1px solid #426055; }
  :where(.gm[data-ui="iso"]) .ai-participation-entry { flex:none; }
 
-/* The triangle folds bonds up into the top HUD; only the visible control captures board clicks. */
- :where(.gm[data-ui="iso"]) .bstrip-dock { position:relative; min-width:0; max-width:100%; --bstrip-dock-x:50%; --bstrip-dock-y:-.35rem; }
- :where(.gm[data-ui="iso"]) .bstrip-dock__panel { display:flex; justify-content:center; min-width:0; max-width:100%; transform-origin:50% 0;
-  transition:transform 240ms cubic-bezier(.2,.75,.25,1),opacity 180ms ease,visibility 0s; }
- :where(.gm[data-ui="iso"]) .bstrip-dock__panel > .tt-anchor { min-width:0; max-width:100%; }
- :where(.gm[data-ui="iso"]) .bstrip-dock.is-folded .bstrip-dock__panel { transform:translateY(var(--bstrip-dock-y)) scale(.68); opacity:0; visibility:hidden;
-  transition:transform 240ms cubic-bezier(.2,.75,.25,1),opacity 180ms ease,visibility 0s 240ms; }
- :where(.gm[data-ui="iso"]) .gm__bonds .bstrip-dock.is-folded .bstrip-dock__panel, :where(.gm[data-ui="iso"]) .gm__bonds .bstrip-dock.is-folded .bstrip-dock__panel * { pointer-events:none !important; }
- :where(.gm[data-ui="iso"]) .gm__bonds .bstrip-dock__toggle { position:absolute; z-index:2; left:-18px; top:24px; transform:translate(-50%,-50%);
-  display:flex; align-items:center; justify-content:center; gap:0; width:44px; height:44px; min-height:0; padding:0;
-  color:#a7f5de; background:transparent; border:0; border-radius:4px; cursor:pointer; isolation:isolate;
-  pointer-events:auto; touch-action:manipulation;
-  transition:left 240ms cubic-bezier(.2,.75,.25,1),top 240ms cubic-bezier(.2,.75,.25,1),width 240ms ease; }
- :where(.gm[data-ui="iso"]) .bstrip-dock__toggle::before { content:''; position:absolute; inset:8px 7px; z-index:-1;
-  background:#10241ee8; border:1px solid #509780; border-radius:4px; transition:inset 240ms ease; }
- :where(.gm[data-ui="iso"]) .gm__bonds .bstrip-dock.is-folded .bstrip-dock__toggle { left:var(--bstrip-dock-x); top:var(--bstrip-dock-y); width:72px; }
- :where(.gm[data-ui="iso"]) .bstrip-dock.is-folded .bstrip-dock__toggle::before { inset:8px 2px; }
- :where(.gm[data-ui="iso"]) .bstrip-dock__triangle { width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent;
-  border-bottom:6px solid currentColor; transition:transform 240ms ease; }
- :where(.gm[data-ui="iso"]) .bstrip-dock.is-folded .bstrip-dock__triangle { transform:rotate(180deg); }
- :where(.gm[data-ui="iso"]) .bstrip-dock__label { overflow:hidden; max-width:0; opacity:0; white-space:nowrap; font:600 11px/1.2 sans-serif;
-  transition:max-width 240ms ease,opacity 160ms ease,margin 240ms ease; }
- :where(.gm[data-ui="iso"]) .bstrip-dock.is-folded .bstrip-dock__label { max-width:44px; opacity:1; margin-left:5px; }
- :where(.gm[data-ui="iso"]) .bstrip-dock__toggle:hover { color:#d0ffed; }
- :where(.gm[data-ui="iso"]) .bstrip-dock__toggle:hover::before { background:#1e4437; }
- :where(.gm[data-ui="iso"]) .bstrip-dock__toggle:focus-visible { outline:2px solid #83ffcf; outline-offset:2px; }
- :where(.gm[data-ui="iso"]).is-pen .gm__bonds .bstrip-dock__toggle, :where(.gm[data-ui="iso"]).has-sp .gm__bonds .bstrip-dock__toggle { pointer-events:none; visibility:hidden; }
-@media (prefers-reduced-motion: reduce) {
-   :where(.gm[data-ui="iso"]) .bstrip-dock__panel, :where(.gm[data-ui="iso"]) .bstrip-dock.is-folded .bstrip-dock__panel, :where(.gm[data-ui="iso"]) .gm__bonds .bstrip-dock__toggle, :where(.gm[data-ui="iso"]) .bstrip-dock__triangle, :where(.gm[data-ui="iso"]) .bstrip-dock__label, :where(.gm[data-ui="iso"]) .bstrip-dock__toggle::before { transition:none; }}
+/* Fold the strip with the bare chevron on the right (0.3.3-Yuan); keep panel hidden clean in flex flow. */
+ :where(.gm[data-ui="iso"]) .gm__bond-list[hidden] { display:none; }
+ :where(.gm[data-ui="iso"]) .gm__bonds .bonds-toggle { top:0; opacity:.88; }
+ :where(.gm[data-ui="iso"]) .gm__bonds .bonds-toggle .icon { filter:drop-shadow(0 1px 3px rgba(0,0,0,.92)); }
+ :where(.gm[data-ui="iso"]) .gm__bonds.is-collapsed .bonds-toggle { left:50%; top:.04rem; transform:translateX(-50%); }
+ :where(.gm[data-ui="iso"]).is-pen .gm__bonds .bonds-toggle, :where(.gm[data-ui="iso"]).has-sp .gm__bonds .bonds-toggle { pointer-events:none; visibility:hidden; }
 
 /* DAMAGE REPORT on a phone (2026-11-04): the panel was min(3.8rem, …) = 152 px at the 40 px root, so the 26 px total
    left its caption one glyph wide — it ran down the panel as a column and pushed the operator list out of view.

@@ -15,7 +15,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { DATA } from '../match/harness.js';
+import { annihilationData } from '../match/harness.js';
+const DATA = annihilationData();
 import { GameData } from '../../server/match/gamedata.js';
 
 const close = (a, b, eps = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= eps, `${msg} expected ${b}, got ${a}`);

@@ -12,13 +12,12 @@
 // （虎狼丸自己的卫戍「部署时使自身已激活盟约+3」会在 t=0 加 3 层，所以层数从战斗里读，不假设 0。）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const BONDS = JSON.parse(readFileSync(join(ROOT, 'data/bonds.json'), 'utf8'));
+import { zhajingData } from '../match/harness.js';
+const tables = zhajingData();
+import { DataSource } from '../../server/sim/simdata.js';
+const BONDS = tables.bonds;
 const BB = BONDS.seesShip.bb;
 const ZJ = 'mode_single_zhajing';
 /** 一个没有 DEF / RES 的靶子（只为让战斗跑起来，不参与断言）。 */
@@ -29,6 +28,7 @@ const bag = () => enemyRec({ key: BAG, hp: 1e6, def: 0, res: 0, atk: 0, speed: 0
 function field({ modeId = ZJ } = {}) {
   const h = makeBattle({
     modeId,
+    ...(modeId !== ZJ ? { data: new DataSource(tables) } : {}),
     units: [{ chessId: 'chess_zj_60_2_a', row: 10, col: 5 }],
     defs: { enemies: { [BAG]: bag() } },
     enemies: [{ key: BAG, time: 0, pos: [10, 6] }],
@@ -51,7 +51,7 @@ function field({ modeId = ZJ } = {}) {
 // 埃癸斯（chess_zj_60_3_a）的 S1「启动狂宴模式」是这条盟约里唯一的有限时长技能（时长在 data/chess.json 里）。
 // =====================================================================================================================
 const AIGIS = 'chess_zj_60_3_a';
-const AIGIS_DUR = JSON.parse(readFileSync(join(ROOT, 'data/chess.json'), 'utf8'))[AIGIS].skill.duration;
+const AIGIS_DUR = tables.chess[AIGIS].skill.duration;
 /** 从官方文案里读出这条效果的三个数字（「每叠加{N}层 … -{S}s … 最多减到{F}s」）。 */
 function durClause() {
   const text = BONDS.seesShip.zj.desc;
@@ -64,6 +64,7 @@ function castAs({ chessId = AIGIS, layers = 0, evoker = false, extra = [], modeI
   const units = [{ chessId, row: 10, col: 5, ...(evoker ? { items: ['chess_item_sees_evoker_a'] } : {}) }, ...extra];
   const h = makeBattle({
     modeId,
+    ...(modeId !== ZJ ? { data: new DataSource(tables) } : {}),
     units,
     defs: { enemies: { [BAG]: bag() } },
     enemies: [{ key: BAG, time: 0, pos: [10, 6] }],

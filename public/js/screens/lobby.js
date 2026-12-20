@@ -53,9 +53,9 @@ import { SweepReport } from './sweep.js';
 import { VersionSwitch } from '../ui/versionPicker.js';
 import { contentSet } from '../content.js';
 import { DEFAULT_VERSION, lobbyVersion, roomVersion, versionLabel, seasonOf, soloTimedOf } from '../versions.js';
-import { ExtensionHall, extensionModeById, extensionModeCount, defaultExtensionPick, ZHAJING_DIFFICULTY } from './extensionModes.js';
-import { ProtocolScene } from '../ui/protocolScene.js';
-import { SearchPanel, RadarScene, CreateArt, JoinArt } from '../ui/matchFlow.js';
+import { ExtensionHall, extensionModeById, extensionModeCount, defaultExtensionPick, DUEL_DIFFICULTY, ZHAJING_DIFFICULTY } from './extensionModes.js';
+import { ProtocolScene, RadarScene, CreateArt, JoinArt } from '../ui/hubScenes.js';
+import { SearchPanel } from '../ui/matchFlow.js';
 import { useLeave } from '../ui/transitions.js';
 import { net, identity } from '../net.js';
 import { store, useStore, shallowEqual, loadPref, savePref } from '../store.js';
@@ -207,11 +207,11 @@ function FirepowerBrief({ variant, onVariant }) {
 }
 
 /**
- * 拓展玩法（湮灭 / 炸惊）的难度不是 DIFFICULTIES 的一档，client-shared 的 difficultyName 只认官方四档与规程等级，
+ * 拓展玩法（湮灭 / 炸惊 / 决斗）的难度不是 DIFFICULTIES 的一档，client-shared 的 difficultyName 只认官方四档与规程等级，
  * 所以这里补一张名字表；房间、简报、协议页都按 difficulty 的值取名字。
  */
-const PLAY_SET_NAMES = { [ANNIHILATION_DIFFICULTY]: N_('湮灭模拟'), [ZHAJING_DIFFICULTY]: N_('炸惊模拟') };
-const playSetOf = (d) => (d === ANNIHILATION_DIFFICULTY || d === ZHAJING_DIFFICULTY ? d : null);
+const PLAY_SET_NAMES = { [ANNIHILATION_DIFFICULTY]: N_('湮灭模拟'), [ZHAJING_DIFFICULTY]: N_('炸惊模拟'), [DUEL_DIFFICULTY]: N_('决斗模拟') };
+const playSetOf = (d) => (d === ANNIHILATION_DIFFICULTY || d === ZHAJING_DIFFICULTY || d === DUEL_DIFFICULTY ? d : null);
 const difficultyLabel = (d) => (playSetOf(d) ? t(PLAY_SET_NAMES[d]) : difficultyName(d));
 
 /**
@@ -614,10 +614,10 @@ function ProtocolSheet({ card, roomMode, random, variant, difficulty, onDifficul
         <span class="proto-title__mode">${search ? t('搜寻队友') : t(card.name)}<i>${search ? 'FIND ALLIES' : card.en}</i></span>
       </div>
     </header>
-    <div class="proto-body proto__body">
+    <div class="proto-body proto__body" data-ladder=${availableDifficulties(roomMode).length > 6}>
       <${ProtoFit} />
       <section class="proto-stage">
-        <${ProtocolScene} key=${difficulty} difficulty=${difficulty} />
+        <${ProtocolScene} key=${difficulty} difficulty=${difficultyTheme(difficulty)} />
         <div class="proto-brief">
           <span class="proto-brief__code num">${info.code}</span>
           <b class="proto-brief__name">${difficultyLabel(difficulty)}</b>
@@ -939,7 +939,8 @@ export function LobbyScreen() {
   const [extRulesOpen, setExtRulesOpen] = useState(false);
   const [extAnnMods, setExtAnnMods] = useState({});
   const [annSettingsOpen, setAnnSettingsOpen] = useState(false);
-  const annModsShown = (liveRoom && liveRoom.annMods) || extAnnMods;
+  const [annEdits, setAnnEdits] = useState({});
+  const annModsShown = { ...(liveRoom ? liveRoom.annMods : extAnnMods), ...annEdits };
   const annLocked = !!liveRoom && (liveRoom.inMatch === true || (!!liveRoom.hostId && liveRoom.hostId !== identity.playerId));
   const randomMode = simulation === 'firepower';
   const variant = randomMode ? fpVariant : 'blitz';
@@ -1075,6 +1076,10 @@ export function LobbyScreen() {
       version: lobbyVersion(store.get()),
       ...(store.get().testMode === true ? { test: true, federationDirect: true } : {}),
       ...(kind === 'solo' && soloFree && soloTimed === true ? { soloUnlimited: true } : {}),
+    }).then(() => {
+      if (difficulty === DUEL_DIFFICULTY && duelDeck && store.get().room?.difficulty === DUEL_DIFFICULTY) {
+        return net.request('room.setDeck', { fields: duelDeck.fields, deck: duelDeck.deck });
+      }
     }));
   };
   const queueMatch = () => run('queue', () => net.request('match.queue', { mode: roomMode, difficulty, version: lobbyVersion(store.get()), random: randomMode, ...(randomMode ? { variant } : {}), fillBots: false }));
@@ -1131,8 +1136,10 @@ export function LobbyScreen() {
   const [extEnterCount, setExtEnterCount] = useState(0);
   const [extErosion, setExtErosion] = useState(1);
   const [extParty, setExtParty] = useState('solo');
-  // 规程大厅的官方背景：`ui/allianceScene.js` 的 20 s 夜/黄昏场景（`mountAllianceBackdrop`，与入场影片同一套贴图）。
-  // 非规程版本（四个盟约版本）继续用程序化的 `HubBackdrop`，一行都不变。
+  const [duelDeck, setDuelDeck] = useState(null);
+  // 官方大厅背景：`ui/allianceScene.js` 的 20 s 夜/黄昏场景（`mountAllianceBackdrop`，含入场影片与罗德岛全息舰贴图）。
+  // 默认夜巡主题（night）与规程版本默认挂载官方场景；切换为霜原/烬野/静默或自定义底图时再回退 `HubBackdrop`。
+  const useOfficialScene = !!(seasonAttr || !bg?.theme || bg.theme === 'night');
   const allianceRef = useRef(null);
   const prog = useHubProgress();
   const barRef = useRef(null);
@@ -1155,13 +1162,13 @@ export function LobbyScreen() {
   // Left out on the owner's word (same day): 首页 / ⓘ / the 关键目标 medal / the 防卫目标刷新 clock / 报酬说明 /
   // 每日防卫目标 / 关键目标 / 功勋兑换处 (this server has no 卫戍认证 rewards).
   // The classic look is chosen once per mount (a screen is not re-skinned mid-visit): settings.classicUi.
-  // 规程大厅的官方背景挂载（与渲染同一个 root，卸载时 destroy，切版本/离开大厅都干净）
+  // 官方背景挂载（与渲染同一个 root，卸载时 destroy，切版本/背景主题/离开大厅都干净）
   useEffect(() => {
     const host = allianceRef.current;
-    if (!seasonAttr || !host) return undefined;
+    if (!useOfficialScene || !host) return undefined;
     const handle = mountAllianceBackdrop(host, { assumeReady: true });
     return () => handle?.destroy?.();
-  }, [seasonAttr]);
+  }, [useOfficialScene, seasonAttr]);
 
   if (classicUi) return html`<${ClassicLobbyScreen} />`;
   // data-season (the version's season, only a 规程 version carries it) stays on the root under either look: the
@@ -1169,7 +1176,7 @@ export function LobbyScreen() {
   return html`<div class="screen lobby-screen lobby-hub lobby-hub--official" data-hub-theme=${backdropTheme(bg)}
     data-season=${seasonAttr} data-theme=${themeAttr}>
       ${testModeOn ? html`<div class="sp-testmode-banner" data-testid="testmode-banner" role="status" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;padding:6px 14px;border:1px solid #e4bd60;background:rgba(20,16,8,.88);color:#e4bd60;font-size:13px;letter-spacing:.04em;pointer-events:none"><${Icon} name="crown" /> ${t('测试模式 · 仅服主账号')} · ${t('房间均为测试对局，不计入等级与排行；对局内按 ` 打开「测试」面板设置资金（上限 99999）')}</div>` : null}
-    ${seasonAttr ? html`<div class="hub-alliance" ref=${allianceRef} aria-hidden="true"></div>` : html`<${HubBackdrop} bg=${bg} />`}
+    ${useOfficialScene ? html`<div class="hub-alliance" ref=${allianceRef} aria-hidden="true"></div>` : html`<${HubBackdrop} bg=${bg} />`}
     <header ref=${barRef} class=${`topbar hub-topbar oh-topbar${toolsFolded ? ' oh-topbar--folded' : ''}${toolsFolded && toolsOpen ? ' oh-topbar--open' : ''}`}>
       <div class="topbar__left">
         <span class="lobby-connection" role="status" title=${t('网络延迟')}><${Icon} name="signal"/>${online ? Number.isFinite(conn.ping) ? `${Math.round(conn.ping)} ms` : t('已连接') : t('连接中')}</span>
@@ -1231,10 +1238,10 @@ export function LobbyScreen() {
       onEnter=${(id) => { if (id) setExtPick(id); setExtEnterCount((n) => n + 1); setExtEntered(true); }}
       onBack=${() => { setExtEntered(false); setExtPick(null); }}
       erosion=${extErosion} onErosion=${setExtErosion} party=${extParty} onParty=${setExtParty}
-      onPick=${createExtension}
+      duelDeck=${duelDeck} onDeck=${setDuelDeck} onPick=${createExtension}
       onPoolEdit=${(id) => openLoadout('ext', null, 'loadout', id === 'annihilation' ? 'annihilation' : 'zhajing')}
       onRules=${() => setExtRulesOpen(true)}
-      onFeatureSettings=${() => setAnnSettingsOpen(true)}
+      onFeatureSettings=${() => { setAnnEdits({}); setAnnSettingsOpen(true); }}
       online=${online} busy=${busy} />` : null}
     ${sheetOpen ? html`<${ProtocolSheet} card=${modeCard} roomMode=${roomMode} random=${randomMode} variant=${variant} difficulty=${difficulty}
       onDifficulty=${pickDifficulty} onClose=${() => setSheetOpen(false)} matchmaking=${matchmakingCounts}
@@ -1277,10 +1284,11 @@ export function LobbyScreen() {
     ${extRulesOpen ? html`<${ZhajingRulesDialog} onClose=${() => setExtRulesOpen(false)} />` : null}
     ${annSettingsOpen ? html`<${AnnSettingsView} rows=${annModRows(annModsShown)} readOnly=${!online || annLocked}
         hint=${annLocked ? t('由创建者设置') : null}
-        onToggle=${(id, on) => setExtAnnMods((prev) => ({ ...prev, [id]: on }))}
+        onToggle=${(id, on) => setAnnEdits((prev) => ({ ...prev, [id]: on }))}
         onSave=${async () => {
           const inRoom = !!store.get()?.room;
           if (inRoom) { try { await sendAnnMods(net, annModsShown); } catch (err) { toastError(err); return; } }
+          else setExtAnnMods(annModsShown);
           setAnnSettingsOpen(false);
         }}
         onClose=${() => setAnnSettingsOpen(false)} />` : null}

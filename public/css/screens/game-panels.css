@@ -60,6 +60,31 @@
   animation: panel-in var(--t-slow) var(--ease-out);
 }
 @keyframes panel-in { from { opacity: 0; transform: translateX(-.3rem); } }
+/* 决斗模拟（DUEL）房：左槽位让开底栏的保留带（S4d，业主 2026-12-12）。
+   为什么只有决斗房要这一条：`bottom: 1.02rem` 是照官方房定的 —— 官方房左下角是角键、底栏在**右**槽位下方，
+   1.02rem 与底栏互不相干；而决斗房的底栏 `public/css/screens/duelx.css` 的 `.duelx-root` 从最左沿开始、
+   `z-index: 2` 又低于这张卡（9），于是这张卡的下沿直接压住了动作坞：792×360 实测卡下沿 y=326、
+   坞上沿 y≈274，坞里三个 44px 动作项 82% 的高度被盖住（只剩 8px 条带）；1280 下也盖住每项顶部 17.6px（40%）。
+   几何判据（各 44px、0 溢出）全绿，玩家却点不到 —— 所以修的是**槽位**，不是命中区
+   （证据 handoff/ygo-mode/integration/shots/s4c-crop-dock-behind-panel-792.png、s4c-summary.md）。
+   守则：只在 `.gm.is-duel`（screens/game.js 里 `isDuelRoom(pub)` 为真时加的那个类）下把底边收到保留带之上；
+   算式与 `.duelx-root` 的**上沿**严格相等 —— `.2rem − --sa-b`（底栏自己的 bottom）+ `2.44rem + 3px`
+   （底栏高，= HUD_REM.shopBarTop 的 2.64rem + 3px 减去那 .2rem），再留 .06rem，让卡的下边框与底栏的上边框
+   不贴在一起。官方房没有这个类 ⇒ 本文件对官方房的层叠结果逐字不变。
+   右槽位 `.dpanel--right` 明确排除（`:not(...)`）：它在决斗房下面压着的是只读的牌库顶预览、不挡可点元素，
+   而 `.dpanel--right.is-shop` 的 3.78rem 也不该被这条盖掉。
+   标记名故意**不带** "duelx"：`devtools/check-duelx-leak.mjs` 用 `[class*="duelx"]` 统计决斗界面元素、并要求它们
+   全落在 `.duelx-host` 里，把 `is-duelx` 挂在 `.gm` 上会让那条判据误报（`.gm` 不在 host 里）。 */
+.gm.is-duel .dpanel:not(.dpanel--right) {
+  left: max(.32rem, 12px);
+  z-index: 131;
+  width: clamp(230px, 30vw, 400px);
+  border-top: 2px solid #d7c6a4;
+  background: rgb(13 24 29 / 80%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  bottom: calc(.2rem - var(--sa-b, 0px) + 2.44rem + 3px + .06rem);
+}
 /* docked right (the selected unit's underframe is on the left: gameLogic panelSide / panelSlots — keep the insets in
    sync with PANEL_RIGHT_GAP / PANEL_RIGHT_BOTTOM(_SHOP)); above the shop bar while it is open */
 .dpanel--right { left: auto; right: .9rem; bottom: 1.02rem; animation-name: panel-in-r; }
@@ -836,3 +861,8 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 /* #746: optional selected-unit bond timers; labels wrap at narrow widths and large text sizes. */
 .dbond-times__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .08rem .2rem; margin: .1rem 0; font-size: calc(.24 * var(--t)); }
 .dbond-times__row > span { min-width: 0; overflow-wrap: anywhere; }
+.gm.is-duel .dpanel .dpanel__close { min-width: 44px; min-height: 44px; }
+.gm.is-duel .dpanel .dpanel__close .icon { width: 16px; height: 16px; }
+.gm.is-duel .duelx-cardpanel .dpanel__scroll { padding: 0; overflow: hidden; }
+.gm.is-duel .duelx-cardpanel .dpanel__close { top: 0; right: 0; background: transparent; border: 0; color: white; }
+.gm.is-duel .duelx-cardpanel:not(.dpanel--right) { top: max(52px, 1.06rem); }

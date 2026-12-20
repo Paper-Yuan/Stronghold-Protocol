@@ -584,7 +584,8 @@ describe('皮肤: the client never sends more than the wire accepts', () => {
 
 describe('皮肤: the install channel is not in this branch', () => {
   test('no server module downloads a skin, and no route writes data/assets.json', () => {
-    const lobby = readFileSync(path.join(ROOT, 'server/lobby.js'), 'utf8');
+    const lobby = ['lobby', 'lobby/rooms', 'lobby/playsets', 'lobby/messages', 'lobby/seats', 'lobby/votes', 'lobby/reconnect']
+      .map((name) => readFileSync(path.join(ROOT, 'server', name + '.js'), 'utf8')).join('\n');
     assert.ok(!/skinInstall|skin\.install|skins\.changed|installSkinInBackground/.test(lobby),
       'the installer route of feat/skins must not be ported (upstream #652 closed it: an unauthenticated request let any client make the server download files and rewrite the shared manifest)');
     assert.ok(!/install-skins/.test(lobby), 'and it must not reach the CLI installer either');

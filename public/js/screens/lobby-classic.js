@@ -52,7 +52,7 @@ import { RadarScene, CreateArt, JoinArt } from '../ui/allyArt.js';
 import { ProtocolScene } from '../ui/protocolScene.js';
 import { AchievementDialog, useStatsOpen } from './stats.js';
 import { SweepReport } from './sweep.js';
-import { ExtensionHall, extensionModeById, extensionModeCount, defaultExtensionPick, ZHAJING_DIFFICULTY } from './extensionModes.js';
+import { ExtensionHall, extensionModeById, extensionModeCount, defaultExtensionPick, DUEL_DIFFICULTY, ZHAJING_DIFFICULTY } from './extensionModes.js';
 import { Emblem } from './title.js';
 import { SettingsButton } from '../ui/settings.js';
 import { PwaInstallButton, detectFeatures, useMediaQuery, SHORT_SCREEN_QUERY } from '../ui/device.js';
@@ -192,9 +192,11 @@ export function difficultyInfo(roomMode, difficulty, erosion = 1) {
   const fallback = MODE_TEXT[soloMode ? 'single' : 'multi'][difficulty] || { code: '', desc: '', effects: [] };
   // modeIdFor() lower-cases the difficulty: never call it with a value the server did not validate (nor with an infinite
   // room mode, which no config mode is keyed by — an infinite room runs the 终极 mode of its party kind).
-  // 湮灭模拟 / 炸惊模拟 are looked up like an official difficulty (their modes are in data/config.json) even though they
-  // are not in DIFFICULTIES — that list stays the official four-card selector.
-  const known = DIFFICULTIES.includes(difficulty) || difficulty === ANNIHILATION_DIFFICULTY || difficulty === ZHAJING_DIFFICULTY;
+  // 湮灭模拟 / 炸惊模拟 / 决斗模拟 are looked up like an official difficulty (the first two have their modes in
+  // data/config.json; 决斗模拟 has none — its data is the merged pool data/duelx/ — so getMode answers undefined and the
+  // brief falls back to its own text) even though they are not in DIFFICULTIES — that list stays the official
+  // four-card selector.
+  const known = DIFFICULTIES.includes(difficulty) || difficulty === ANNIHILATION_DIFFICULTY || difficulty === ZHAJING_DIFFICULTY || difficulty === DUEL_DIFFICULTY;
   const m = known ? getMode(modeIdFor(soloMode ? 'solo' : 'coop', difficulty)) : null;
   const effects = Array.isArray(m?.effectDescList)
     ? m.effectDescList.map((e) => String(e).replace(/^[·•・･\s]+/, '')).filter(Boolean)
@@ -901,6 +903,7 @@ export function LobbyScreen() {
   const [extPick, setExtPick] = useState(defaultExtensionPick);
   const [extErosion, setExtErosion] = useState(1);
   const [extParty, setExtParty] = useState('solo');
+  const [duelDeck, setDuelDeck] = useState(null);
   // 主题大厅（业主 2026-10-28）：选中声明了 theme 的玩法包后先进它自己的大厅（单人/同盟 + 蚀流 + 开始都在那一屏）。
   // 与上面三个一样是大厅的状态：关闭大厅时复位，重新打开从列表开始。
   const [extEntered, setExtEntered] = useState(false);
@@ -930,14 +933,15 @@ export function LobbyScreen() {
   useEffect(() => () => { alive.current = false; }, []);
 
   const online = conn.status === 'online';
-  // 功能设置：房里读 room.state.annMods（只含 true 的键；非湮灭房连键都没有），房外读大厅的草稿。
+  // 功能设置：房里读 room.state.annMods（包含显式 true 和 false；非湮灭房连键都没有），房外读大厅的草稿。
   // 只读条件照 engine-core：非房主 / 已开局 / 观战都不给改（服务端同码拒绝，提示本地画）。
   const liveRoom = useStore((s) => s.room ?? null, Object.is);
   // 原版 / 超限 视图（业主 2026-10-31）：超限不是玩法包，是官方模式上的难度标记 —— 房里是超限局
   // （solo_infinite / coop_infinite），或者大厅此刻选中的难度就是列表最下面那个「超限」，报告就默认落在超限视图；
   // 其余情况一律 official（与改动前逐字节相同）。切换键在报告里，两种都能看。
   const overlimitCtx = isInfiniteMode(liveRoom?.mode) || difficulty === INFINITE_OPTION;
-  const annModsShown = (liveRoom && liveRoom.annMods) || extAnnMods;
+  const [annEdits, setAnnEdits] = useState({});
+  const annModsShown = { ...(liveRoom ? liveRoom.annMods : extAnnMods), ...annEdits };
   const annLocked = !!liveRoom && (liveRoom.inMatch === true || (!!liveRoom.hostId && liveRoom.hostId !== identity.playerId));
   const codeOk = CODE_RE.test(code);
   // official versions (DESIGN §35.23): the lobby's version, the difficulties it offers and the one shown — the remembered
@@ -1029,6 +1033,10 @@ export function LobbyScreen() {
       ...(Object.keys(extAnnMods).length ? { annMods: annModsWire(extAnnMods) } : null),
       ...(testMode && asTest ? { test: true } : {}), ...(versions ? { version } : {}),
       ...(kind === 'solo' && soloFree && soloTimed === true ? { soloUnlimited: true } : {}),
+    }).then(() => {
+      if (difficulty === DUEL_DIFFICULTY && duelDeck && store.get().room?.difficulty === DUEL_DIFFICULTY) {
+        return net.request('room.setDeck', { fields: duelDeck.fields, deck: duelDeck.deck });
+      }
     }));
   };
   const join = (c = code) => {
@@ -1155,19 +1163,20 @@ export function LobbyScreen() {
       entered=${extEntered} enterKey=${extEnterCount}
       onEnter=${(id) => { if (id) setExtPick(id); setExtEnterCount((n) => n + 1); setExtEntered(true); }}
       onBack=${() => { setExtEntered(false); setExtPick(null); }}
-      erosion=${extErosion} onErosion=${setExtErosion} party=${extParty} onParty=${setExtParty} onPick=${createExtension}
+      erosion=${extErosion} onErosion=${setExtErosion} party=${extParty} onParty=${setExtParty} duelDeck=${duelDeck} onDeck=${setDuelDeck} onPick=${createExtension}
       onPoolEdit=${(id) => openLoadout('ext', null, 'loadout', id === 'annihilation' ? 'annihilation' : 'zhajing')}
       onRules=${() => setExtRulesOpen(true)}
-      onFeatureSettings=${() => setAnnSettingsOpen(true)}
+      onFeatureSettings=${() => { setAnnEdits({}); setAnnSettingsOpen(true); }}
       online=${online} busy=${busy} />` : null}
     ${extRulesOpen ? html`<${ZhajingRulesDialog} onClose=${() => setExtRulesOpen(false)} />` : null}
     ${annSettingsOpen ? html`<${AnnSettingsView} rows=${annModRows(annModsShown)} readOnly=${!online || annLocked}
         hint=${annLocked ? t('由创建者设置') : null}
-        onToggle=${(id, on) => setExtAnnMods((prev) => ({ ...prev, [id]: on }))}
+        onToggle=${(id, on) => setAnnEdits((prev) => ({ ...prev, [id]: on }))}
         onSave=${async () => {
           // 已在房里：这颗键就是房主的 room.setAnnMods（服务端对非房主 / 已开局回码，toast 由 toastError 给）
           const inRoom = !!store.get()?.room;
           if (inRoom) { try { await sendAnnMods(net, annModsShown); } catch (err) { toastError(err); return; } }
+          else setExtAnnMods(annModsShown);
           setAnnSettingsOpen(false);
         }}
         onClose=${() => setAnnSettingsOpen(false)} />` : null}

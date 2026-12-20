@@ -44,7 +44,15 @@ const BONDS = {
 const install = () => data.setContent({ id: 'cs-zj-bond-view', values: { bonds: BONDS } });
 
 describe('炸惊盟约合并视图（客户端 getBond / setZjBonds，参照包 public/js/data.js）', () => {
-  after(() => { setZjBonds(false); data.setContent(null); });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => ({
+    ok: true, status: 200, json: async () => JSON.parse(read(String(url).replace(/^\//, ''))),
+  });
+  after(() => {
+    setZjBonds(false);
+    data.setContent(null);
+    globalThis.fetch = originalFetch;
+  });
 
   test('开关关着：getBond 逐字节等于 data.lookup（官方 / 湮灭 / 非炸惊局不受影响）', () => {
     setZjBonds(false);

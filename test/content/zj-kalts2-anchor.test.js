@@ -18,7 +18,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle } from '../helpers/battleHarness.js';
-import { makeMatch, DATA, give, legalTileFor } from '../match/harness.js';
+import { makeMatch, zhajingData, give, legalTileFor } from '../match/harness.js';
+const DATA = zhajingData();
 
 const ANCHOR = 'token_10068_kalts2_mtship';
 const CHESS = ['chess_zj_12_a', 'chess_zj_12_b'];

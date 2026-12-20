@@ -12,13 +12,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 globalThis.fetch = async (url) => {
-  const name = String(url).split('/').pop();
+  const name = String(url).replace('/data/', '');
   try { const body = readFileSync(path.join(ROOT, 'data', name), 'utf8'); return { ok: true, status: 200, json: async () => JSON.parse(body) }; } catch { return { ok: false, status: 404, json: async () => ({}) }; }
 };
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
 const { data } = await import('../../public/js/data.js');
+await data.showZhajing('room', true);
 await data.load('config');
 const JIB = await import('../../public/js/ui/jibian.js');
 const { EnemyJibianRevealView, flickerPool, JibianCodex, JibianCodexView, jibianPoolOf,
@@ -28,7 +29,7 @@ const { ModeToolsButton, JibianHudButton } = await import('../../public/js/ui/hu
 const { normalizeSp } = await import('../../public/js/ui/gameLogic/draft.js');
 const { C2S } = await import('../../shared/protocol.js');
 
-const CFG = JSON.parse(readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
+const CFG = data.get('config');
 const MODE_ID = 'mode_single_zhajing';
 const POOL = CFG.modes[MODE_ID].jibian.pool;
 const SRC = readFileSync(path.join(ROOT, 'public/js/ui/jibian.js'), 'utf8');

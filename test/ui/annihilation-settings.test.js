@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 globalThis.fetch = async (url) => {
-  const name = String(url).split('/').pop();
+  const name = new URL(url, 'http://localhost').pathname.replace(/^\/data\//, '');
   try { const body = readFileSync(path.join(ROOT, 'data', name), 'utf8'); return { ok: true, status: 200, json: async () => JSON.parse(body) }; } catch { return { ok: false, status: 404, json: async () => ({}) }; }
 };
 const mem = new Map();
@@ -169,7 +169,15 @@ test('发送形状: 全量八个键、长名 commsPriority、房主 room.setAnnM
   assert.match(LOBBY_SRC, /\.\.\.\(Object\.keys\(extAnnMods\)\.length \? \{ annMods: annModsWire\(extAnnMods\) \} : null\),/);
   assert.match(LOBBY_SRC, /if \(inRoom\) \{ try \{ await sendAnnMods\(net, annModsShown\); \} catch \(err\) \{ toastError\(err\); return; \} \}/);
   // 读回：room.state.annMods（非湮灭房没有这个键）
-  assert.match(LOBBY_SRC, /const annModsShown = \(liveRoom && liveRoom\.annMods\) \|\| extAnnMods;/);
+  for (const src of [LOBBY_SRC, read('public/js/screens/lobby-classic.js')]) {
+    assert.ok(src.includes('const annModsShown = { ...(liveRoom ? liveRoom.annMods : extAnnMods), ...annEdits };'));
+    assert.ok(src.includes('else setExtAnnMods(annModsShown)'));
+  }
+  const room = read('public/js/screens/room.js');
+  assert.ok(room.includes('room-ann-settings'));
+  assert.ok(room.includes('readOnly=${!facts.isHost}'));
+  assert.ok(room.includes('facts.isHost && await run'));
+  assert.ok(room.includes('sendAnnMods(net, annDraft)'));
 });
 
 // =====================================================================================================

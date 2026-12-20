@@ -1,3 +1,4 @@
+import { resolveRenderTheme } from './themes/index.js';
 // render/app.js — battlefield view (DESIGN §9). PixiJS 7 (global PIXI) + pixi-spine (PIXI.spine), loaded on demand
 // from /vendor when the page did not include them as classic <script> tags.
 //
@@ -223,14 +224,19 @@ export async function createFieldView(host, options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
   const signal = opts.signal;
   signal?.throwIfAborted();
+  const theme = resolveRenderTheme(opts.versionId);
+  const sceneLoad = theme.loadScene();
+  const scene = sceneLoad && await sceneLoad;
+  signal?.throwIfAborted();
   const P = await withTimeout(ensurePixi(), null, signal);
   signal?.throwIfAborted();
-  const assets = resolveAssets(opts.assets);
-  const data = makeData(opts.data);
+  const assets = (scene?.resolveAssets || resolveAssets)(opts.assets);
+  const data = (scene?.makeData || makeData)(opts.data);
   const settings = { damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, quality: 'high', officialFx: 'auto', ...(opts.settings || {}) };
   // 设置「显示其他玩家的皮肤」 (docs/SKINS.md), on unless the caller said off: kept out of the literal above so the shape
   // the other settings the units read every frame are pinned by stays one line (test/ui/ammo-count.test.js)
   settings.otherSkins = settings.otherSkins !== false;
+  if (scene) return scene.mountScene(host, { opts, signal, P, assets, data, settings });
   // 机型渲染策略（业主 2026-10-26）：荣耀/华为旧内核或 Mali、小米天玑等按机型降分辨率/关 MSAA/限帧，
   // 用户可在设置「机型兼容」里用 smooth / hd 覆盖；只有探测不到 WebGL2 才真的回退 2D。
   //

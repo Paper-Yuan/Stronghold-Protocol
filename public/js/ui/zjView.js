@@ -1,3 +1,6 @@
+import { ANN_MOD_DEFAULT_ON, annModOn } from '../../../shared/annihilation-constants.js';
+import { duelBandAllowed } from '../../../shared/duel-constants.js';
+
 // ui/zjView.js — 拓展玩法的「官方视图」判据（三态：官方 / 炸惊 / 湮灭），只给界面用。
 //
 // 数据层是一份：`data/bonds.json` 里既有官方盟约，也有炸惊的 5 条 `zjOnly` 盟约（岁 / 企鹅物流 / 医师 / S.E.E.S /
@@ -20,20 +23,27 @@ export const isZhajingRoom = (v) => {
   return /zhajing/i.test(s) || s.toUpperCase() === 'ZHAJING';
 };
 
-/** 这个 modeId / difficulty 是不是湮灭（`ANNIHILATION_DIFFICULTY` / `mode_*_annihilation`）。 */
+/// 这个 modeId / difficulty 是不是湮灭（`ANNIHILATION_DIFFICULTY` / `mode_*_annihilation`）。 */
 export const isAnnihilationRoom = (v) => {
   const s = String(v ?? '');
   return /annihilation/i.test(s) || s.toUpperCase() === 'ANNIHILATION';
 };
 
 /**
- * 当前房间属于哪一档（'zhajing' | 'annihilation' | 'official'）。炸惊优先：ZHAJING 房不会同时是湮灭房。
+ * 当前房间属于哪一档（'zhajing' | 'annihilation' | 'duel' | 'official'）。三者互斥：每个玩法集的 difficulty 值都不同。
+ *
+ * 决斗（duel，2026-12-12）的判定**故意不另起一个导出的谓词**：`shared/duelxMode.js` 已经导出一个同名同义的
+ * `isDuelRoom(room)`（吃房间对象，服务端与 game.js 共用），这里再导一个吃 difficulty / modeId 的同名函数，只会在
+ * 「传错一个对象」时静默答 false。所以 duel 只在 extensionRoomOf 里按值认（`DUEL` / `mode_*_duel`，与
+ * shared/duel-constants.js 的 isDuelMode / isDuelDifficulty 同一口径）。
  * @param {string} [modeId] `m.public.modeId` 或难度
- * @returns {'official'|'zhajing'|'annihilation'}
+ * @returns {'official'|'zhajing'|'annihilation'|'duel'}
  */
 export function extensionRoomOf(modeId) {
-  if (isZhajingRoom(modeId)) return 'zhajing';
-  if (isAnnihilationRoom(modeId)) return 'annihilation';
+  const s = String(modeId ?? '');
+  if (isZhajingRoom(s)) return 'zhajing';
+  if (isAnnihilationRoom(s)) return 'annihilation';
+  if (/duel/i.test(s)) return 'duel';
   return 'official';
 }
 
@@ -45,12 +55,18 @@ const onlyOf = (rec) => (rec && rec.zjOnly === true ? 'zhajing' : rec && rec.ann
  * 入参就是 `data.list('bonds')` 或 `gd.list('bonds')` 的返回值；不是数组时返回 `[]`。
  * @param {any} list
  * @param {string} [modeId] 本局的 modeId（`m.public.modeId`）或难度（`m.public.difficulty`）；缺省 = 官方
+ * @param {Record<string, boolean> | null} [annMods] 房内调配页的内容开关
  */
-export function officialBonds(list, modeId) {
+export function officialBonds(list, modeId, annMods = null) {
   const arr = Array.isArray(list) ? list : [];
   const room = extensionRoomOf(modeId);
+  if (room === 'duel') return [];
   if (room === 'official') return arr.filter((b) => onlyOf(b) === null);
-  return arr.filter((b) => { const only = onlyOf(b); return only === null || only === room; });
+  return arr.filter((b) => {
+    const only = onlyOf(b);
+    if (only === 'annihilation' && ANN_MOD_DEFAULT_ON.includes(b.bondId) && !annModOn(annMods, b.bondId)) return false;
+    return only === null || only === room;
+  });
 }
 
 /** 当前这一档的「专属盟约」（给页面分组用：炸惊房里把 5 条单独标出来）。 */
@@ -70,6 +86,7 @@ export function officialBands(list, modeId) {
   const arr = Array.isArray(list) ? list : [];
   const room = extensionRoomOf(modeId);
   return arr.filter((b) => {
+    if (room === 'duel' && !duelBandAllowed(b)) return false;
     const only = onlyOf(b);
     return only === null || only === room;
   });

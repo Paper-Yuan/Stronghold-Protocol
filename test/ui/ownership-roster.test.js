@@ -1,3 +1,4 @@
+import { modeTable } from '../helpers/modeTable.js';
 // 干员持有名册的包过滤（ui/ownershipModel.js ownershipRoster，task-11）：
 //
 //   1. 判据只可能因为调用方**显式**给了集合而生效：`null`（默认，也是今天唯一的生产调用
@@ -95,20 +96,26 @@ describe('两个玩法特色内容不外溢 (炸惊 / 湮灭)', () => {
   test('default data: the 持有 page lists official visible chess only; 炸惊 records are all hidden and live in 干员调配', () => {
     const list = data.list('chess');
     const roster = M.ownershipRoster(list);
-    assert.equal(list.length, 500);
-    assert.equal(list.filter((c) => c.visible === true).length, 224, '500 条里 224 条可见（= 112 名干员的基础 + 精英两形）');
-    assert.equal(list.filter((c) => c.zhajing === true && !c.isGolden).length, 99, '炸惊档名册的 99 条');
-    assert.equal(list.filter((c) => c.zhajing === true && c.visible !== false).length, 0, '炸惊记录默认全部 visible:false');
-    assert.equal(list.filter((c) => c.annihilation === true && !c.isGolden).length, 13, '湮灭 mod 自带的 13 个干员位');
-    assert.equal(list.filter((c) => c.annihilation === true && c.visible !== false).length, 0, '湮灭 mod 干员默认全部 visible:false');
+    const overlay = Object.values(modeTable('zhajing', 'chess'));
+    const ann = Object.values(modeTable('annihilation', 'chess'));
+    assert.equal(list.length, 266);
+    assert.equal(list.some(c => c.annihilation || c.annBonds), false);
+    assert.equal(overlay.length, 474);
+    assert.equal(ann.length, 292);
+    assert.equal(list.some((c) => c.zhajing === true), false);
+    assert.equal(list.filter((c) => c.visible === true).length, 224, '默认表里 224 条可见（= 112 名干员的基础 + 精英两形）');
+    assert.equal(overlay.filter((c) => c.zhajing === true && !c.isGolden).length, 99, '炸惊档名册的 99 条');
+    assert.equal(overlay.filter((c) => c.zhajing === true && c.visible !== false).length, 0, '炸惊记录默认全部 visible:false');
+    assert.equal(ann.filter((c) => c.annihilation === true && !c.isGolden).length, 13, '湮灭 mod 自带的 13 个干员位');
+    assert.equal(ann.filter((c) => c.annihilation === true && c.visible !== false).length, 0, '湮灭 mod 干员默认全部 visible:false');
     assert.ok(roster.every((c) => c.visible === true && c.zhajing !== true && c.annihilation !== true && !c.isDiy && !c.isGolden), '持有页 = 官方可见棋');
     const shown = new Set(ids(roster));
     // 炸惊干员只在自己的名册里（ui/loadoutModel.js zhajingRosterOf —— 干员调配的炸惊档，不认 visible）
-    const zj = zhajingRosterOf(list);
+    const zj = zhajingRosterOf(overlay);
     assert.equal(zj.length, 99);
     assert.ok(zj.some((c) => c.chessId === 'chess_zj_01_a'), '能天使的炸惊记录在名册里');
     assert.equal(zj.filter((c) => shown.has(c.chessId)).length, 0, '炸惊记录一条都不在持有页');
-    // 湮灭：名册 = 官方可见棋（去掉只由已关闭的 mod 带进来的），默认数据下与官方逐项相同 —— 它的判据里 visible 与
+    // 湮灭：名册 = 官方可见棋（关闭两项后仍全部保留），默认数据下与官方逐项相同 —— 它的判据里 visible 与
     // zhajing 的条件与上面 every() 一致（server/match/gamedata.js isOfficialVisibleChess），所以持有页里没有玩法记录。
     const official = list.filter((c) => c && !c.isGolden && !c.isDiy && !c.isHidden && c.grantOnly !== true
       && Number.isInteger(c.tier) && c.visible === true && c.zhajing !== true);
@@ -116,7 +123,7 @@ describe('两个玩法特色内容不外溢 (炸惊 / 湮灭)', () => {
   });
 
   test('the gate is the room content set + visible, not packId: flipped-visible records enter the page, gone again with the set', () => {
-    const raw = data.getRaw('chess');
+    const raw = modeTable('zhajing', 'chess');
     const flipped = {};
     for (const [id, c] of Object.entries(raw)) flipped[id] = c && c.zhajing === true ? { ...c, visible: true } : c;
     data.setContent({ id: 'cs-test-ownership', values: new Map([['chess', flipped]]) });
@@ -133,15 +140,10 @@ describe('两个玩法特色内容不外溢 (炸惊 / 湮灭)', () => {
   });
 
   test('the wiring behind it: play-set rooms pin the base data set; their pool keys on zhajing, the 持有 page on visible', () => {
-    // 炸惊/湮灭房钉版本：业主 2026-12-06 要求三个玩法在规程下可玩（playsets task-15，提交 8051f9815）之前，
-    // 玩法房一律钉 DEFAULT_VERSION（`difficulty === ZHAJING || difficulty === ANNIHILATION ? DEFAULT_VERSION : null`）。
-    // 现在按**数据**判：版本自带该玩法就钉它自己，否则回落 DEFAULT_VERSION（server/lobby.js playSetVersion →
-    // playSetIn，`config.modes` 里有对应玩法的模式对象才算带；默认版恒有）。
-    assert.match(read('server/lobby.js'),
-      /playSetVersion\(version, difficulty\) \{\s*\n\s*if \(difficulty !== ZHAJING_DIFFICULTY && difficulty !== ANNIHILATION_DIFFICULTY\) return null;\s*\n\s*return this\.playSetIn\(version, difficulty\) \? version : DEFAULT_VERSION;/,
-      'a play-set room keeps the version that carries the play set, and falls back to the default version otherwise');
-    // 「默认版恒有」是这条回落成立的前提（否则钉住的会是默认版之外的空数据）
-    assert.match(read('server/lobby.js'), /if \(v === DEFAULT_VERSION\) return true;/);
+    const playsets = read('server/lobby/playsets.js');
+    assert.match(playsets, /return this\.playSetIn\(version, difficulty\) \? version : DEFAULT_VERSION;/);
+    assert.match(playsets, /modeSupportsVersion\(mode\.id, v\)/);
+    assert.match(read('server/lobby/rooms.js'), /const isPlaySetDifficulty = \(d\) => modeOfDifficulty\(d\) !== null;/);
     // 炸惊的池子按 zhajing === true，官方/湮灭按 visible === true —— 持有页也按 visible（含 zhajing !== true 的官方判据）
     assert.match(read('server/match/gamedata.js'), /return zhajing \? c\.zhajing === true : \(c\.visible === true && c\.zhajing !== true\);/);
     assert.match(read('server/match/gamedata.js'), /export const isOfficialVisibleChess = \(c\) => !!c && !c\.isGolden && !c\.isDiy && !c\.isHidden && c\.grantOnly !== true\s*\n\s*&& Number\.isInteger\(c\.tier\) && c\.visible === true && c\.zhajing !== true;/);

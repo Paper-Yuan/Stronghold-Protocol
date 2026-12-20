@@ -45,6 +45,9 @@
 //   hooks, hooksOf(name), invariants(), result(), snapshot() }
 
 import { Battle } from '../../server/sim/Battle.js';
+import { composeRoomData } from '../../server/modes/index.js';
+import { getData } from '../../server/data.js';
+import { isZhajingMode } from '../../shared/zhajing-constants.js';
 import { DataSource, getDefaultSource, spawnsFromTemplate } from '../../server/sim/simdata.js';
 import { TICK, ROWS, COLS } from '../../server/sim/constants.js';
 import { standInRecord, composeUnitRecord, unitForm } from '../../shared/standIn.js';
@@ -179,9 +182,13 @@ export function standInRec(chessId, sel = {}, data = getDefaultSource()) {
   return rec;
 }
 
-function buildData(defs) {
-  if (!defs) return getDefaultSource();
-  return new DataSource({ chess: defs.chess ?? {}, enemies: defs.enemies ?? {}, tokens: defs.tokens ?? {}, stages: defs.stages ?? {}, waves: defs.waves ?? {}, ...(defs.effects ? { effects: defs.effects } : {}) }, getDefaultSource());
+function buildData(defs, modeId) {
+  const base = isZhajingMode(modeId)
+    ? new DataSource(composeRoomData({ difficulty: 'ZHAJING' }, getData()))
+    : modeId?.endsWith('_annihilation') ? new DataSource(composeRoomData({ difficulty: 'ANNIHILATION' }, getData()))
+    : getDefaultSource();
+  if (!defs) return base;
+  return new DataSource({ chess: defs.chess ?? {}, enemies: defs.enemies ?? {}, tokens: defs.tokens ?? {}, stages: defs.stages ?? {}, waves: defs.waves ?? {}, ...(defs.effects ? { effects: defs.effects } : {}) }, base);
 }
 
 /**
@@ -212,7 +219,7 @@ function standInDefs(units) {
 export function makeBattle(opts = {}) {
   const kind = opts.kind ?? 'normal';
   const custom = opts.data ? null : standInDefs(opts.units);
-  const data = opts.data ?? buildData(custom ? { ...opts.defs, chess: { ...(opts.defs?.chess ?? {}), ...custom } } : opts.defs);
+  const data = opts.data ?? buildData(custom ? { ...opts.defs, chess: { ...(opts.defs?.chess ?? {}), ...custom } } : opts.defs, opts.modeId);
   let stage = opts.stage ?? null;
   if (!stage) stage = !opts.stageId || opts.stageId === 'flat' ? flatStage(opts.flat || {}) : data.getStage(opts.stageId);
   if (!stage) throw new Error(`unknown stage ${opts.stageId}`);

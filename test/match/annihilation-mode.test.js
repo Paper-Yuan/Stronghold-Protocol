@@ -1,3 +1,4 @@
+import { composeRoomData } from '../../server/modes/index.js';
 // test/match/annihilation-mode.test.js — 湮灭模拟（拓展模式的首个玩法包）的接线验收。
 //
 // 这套用例存在的理由只有一个：侵蚀（蚀流 1..6）这五环链**断在任何一环都不会报错**，只会静默降级成「蚀流 1」——
@@ -20,7 +21,7 @@ import { TestClient } from '../helpers/wsClient.js';
 import { ANNIHILATION_DIFFICULTY, EROSION_MAX } from '../../shared/annihilation-constants.js';
 
 const QUIET = { info() {}, warn() {}, debug() {}, error() {} };
-const data = getData({ log: QUIET });
+const data = composeRoomData({ difficulty: 'ANNIHILATION' }, getData({ log: QUIET }));
 
 /** A real match of the play set, built the way tools/golden.mjs builds one (no client combat, virtual time). */
 function annihilationMatch(erosion, mode = 'solo') {

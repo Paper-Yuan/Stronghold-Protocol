@@ -17,6 +17,7 @@
 // (关闭, a tap outside or Esc close it) with a status line (the draft's turn and countdown stays in view).
 // Styles: css/screens/briefing.css (.brief-*), css/screens/draft.css (.minfo-dlg).
 
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 import { useRef } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, BondDisc, Tooltip, Modal, useModalFocus } from './components.js';
 import { BondPopup } from './bondStrip.js';
@@ -30,7 +31,7 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * @typedef {{ sets: { drawn: Set<string>, off: Set<string> }, stateOf: (bondId: string) => 'off'|'drawn'|null,
- *   bonds: any[], core: any[], addon: any[], banned: string[], perBond: Map<string, number>,
+ *   duel?: boolean, bonds: any[], core: any[], addon: any[], banned: string[], perBond: Map<string, number>,
  *   diyBanned: Array<{ slotId: string, charId: string, name: string }> }} MatchInfoModel
  */
 
@@ -48,7 +49,8 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
 export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = null, priv = null, diyData = null } = {}) {
   const sets = disabledBondSets(pub, mode?.inactiveBondIds);
   const stateOf = (id) => (sets.off.has(id) ? 'off' : sets.drawn.has(id) ? 'drawn' : null);
-  const list = (Array.isArray(bonds) ? bonds : []).filter((b) => !!b && typeof b === 'object' && typeof b.bondId === 'string')
+  const duel = isDuelRoom(pub);
+  const list = (!duel && Array.isArray(bonds) ? bonds : []).filter((b) => !!b && typeof b === 'object' && typeof b.bondId === 'string')
     .sort((a, b) => (a.bondOrder ?? 0) - (b.bondOrder ?? 0) || (a.identifier ?? 0) - (b.identifier ?? 0));
   const tierOf = (id) => chess(id)?.tier ?? 0;
   const banned = (Array.isArray(pub?.bannedChess) ? pub.bannedChess : []).filter((id) => typeof id === 'string' && !!chess(id))
@@ -62,6 +64,7 @@ export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = nul
   const litFirst = (arr) => (regulation ? [...arr.filter((b) => !stateOf(b.bondId)), ...arr.filter((b) => stateOf(b.bondId))] : arr);
   const greyed = regulation ? list.filter((b) => stateOf(b.bondId)) : list;
   return {
+    ...(duel ? { duel } : {}),
     regulation, choice: pub?.bondChoice ?? null,
     sets, stateOf, bonds: list, core: litFirst(shown.filter((b) => b.isCore)), addon: litFirst(shown.filter((b) => !b.isCore)),
     banned, perBond: bannedPerBond(greyed, banned),
@@ -205,6 +208,7 @@ export function BannedOperators({ model, grouped = false }) {
  * @param {{ model: MatchInfoModel }} props
  */
 export function MatchInfo({ model }) {
+  if (model.duel) return html`<${BannedOperators} model=${model} />`;
   return html`<${MatchBondRow} title=${t('核心盟约')} micro="CORE BONDS" bonds=${model.core} model=${model} />
     <${MatchBondRow} title=${t('附加盟约')} micro="ADD-ON BONDS" bonds=${model.addon} model=${model} />
     <${MatchLegend} model=${model} />

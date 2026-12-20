@@ -15,6 +15,7 @@
 // 本页其余一切仍由 props 决定。
 import { html, Icon } from '../ui/components.js';
 import { openGuide } from '../ui/guide.js';
+import { data, useData } from '../data.js';
 import { useEffect, useState } from '../../vendor/hooks.module.js';
 // S.W.E.E.P.报告：与大厅**同一份**组件（screens/sweep.js），这里只多一个入口，不另建一套报告。
 import { SweepReport } from './sweep.js';
@@ -82,6 +83,11 @@ export function ExtThemeCodexView({ modeId = null, open = false, onOpen = () => 
  * @param {{ modeId: string }} props
  */
 function ExtThemeCodex({ modeId }) {
+  useData('config');
+  useEffect(() => {
+    data.showZhajing('codex', true);
+    return () => data.showZhajing('codex', false);
+  }, []);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open || typeof window === 'undefined') return undefined;

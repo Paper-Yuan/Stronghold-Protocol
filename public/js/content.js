@@ -737,6 +737,8 @@ export function installContentSet({ store = appStore, data = dataStore, net = ap
     else if (cur.status === 'failed' && seat.content !== 'failed') tell(cs, false);
   };
   const sync = (s) => {
+    data.showAnnihilation?.('room', s.room?.difficulty === 'ANNIHILATION');
+    data.showZhajing?.('room', s.room?.difficulty === 'ZHAJING');
     const cs = roomCs(s);
     const cur = contentSet.get();
     if (cs) {
@@ -761,7 +763,7 @@ export function installContentSet({ store = appStore, data = dataStore, net = ap
   const off = store.subscribe((s) => sync(s));
   sync(store.get());
   if (typeof window !== 'undefined') globalThis.__SP_CONTENT__ = contentHooks();
-  return () => { off(); drop(); retryHook = null; };
+  return () => { off(); data.showAnnihilation?.('room', false); data.showZhajing?.('room', false); drop(); retryHook = null; };
 }
 
 /**

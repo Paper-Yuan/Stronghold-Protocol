@@ -7,7 +7,8 @@
 // broken `erosion` chain must degrade to 蚀流 1 silently, never to a different mode's rules).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DATA } from './harness.js';
+import { annihilationData } from './harness.js';
+const DATA = annihilationData();
 import { GameData, erosionExponent } from '../../server/match/gamedata.js';
 import { EROSION_ENDLESS, EROSION_MAX } from '../../shared/annihilation-constants.js';
 

@@ -1306,5 +1306,5 @@ test('coverage: every official equipment (normal + golden) and every Art is exer
   const missing = Object.keys(DATA.items).filter((id) => isOfficialItem(DATA.items[id]) && !COVER.has(id)).sort();
   assert.deepEqual(missing, []);
   assert.equal(Object.keys(DATA.items).filter((id) => isOfficialItem(DATA.items[id])).length, 115);
-  assert.equal(Object.keys(DATA.items).length, 135, '135 = 115 official + 11 zjOnly + 8 annOnly + 1 olOnly（万色悠滞之核）');
+  assert.equal(Object.keys(DATA.items).length, 116, '115 official + 1 olOnly');
 });

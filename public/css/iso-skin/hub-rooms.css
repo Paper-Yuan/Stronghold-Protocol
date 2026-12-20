@@ -1,0 +1,139 @@
+/* Restore the room directory base rules used by the isomerpoi initial skin.
+   Keep its dimensions in hub-official.css and scope these to the lobby.
+   The seasonal lobby replaces mint with red. The initial skin uses mint. */
+.lobby-hub--official .oh-sidebar {
+  --mint-400: #59f4ca;
+  --mint-500: #4ed8af;
+  --mint-a20: rgba(78, 216, 175, .2);
+  --mint-a35: rgba(78, 216, 175, .35);
+}
+.lobby-hub--official .oh-profilebar .hub-online {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-hi);
+  border: 1px solid var(--mint-a35);
+}
+.lobby-hub--official .hub-online .online-pill__dot {
+  width: .08rem;
+  height: .08rem;
+  border-radius: 50%;
+  background: var(--mint-400);
+  box-shadow: 0 0 .08rem var(--mint-400);
+}
+.lobby-hub--official .hub-online .num { color: var(--mint-400); font-weight: 800; }
+.lobby-hub--official .oh-sidebar > .hub-recruit {
+  background: linear-gradient(180deg, rgba(9, 17, 16, .88), rgba(6, 11, 10, .9));
+  border: 1px solid rgba(223, 230, 226, .14);
+  border-top: 2px solid var(--mint-500);
+  box-shadow: 0 .06rem .24rem rgba(0, 0, 0, .45);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.lobby-hub--official .hub-recruit__head {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(223, 230, 226, .08);
+}
+.lobby-hub--official .hub-recruit__pulse {
+  width: .08rem;
+  height: .08rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.lobby-hub--official .hub-recruit__pulse.is-live { background: var(--mint-400); }
+.lobby-hub--official .hub-recruit__title {
+  color: var(--text-hi);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.lobby-hub--official .hub-recruit__n {
+  text-align: center;
+  font-weight: 800;
+  color: #04140f;
+  background: var(--mint-500);
+}
+.lobby-hub--official .oh-sidebar .hub-recruit__all {
+  gap: .02rem;
+  background: none;
+  border: 0;
+  white-space: nowrap;
+}
+.lobby-hub--official .oh-sidebar .hub-recruit__refresh {
+  border: 1px solid rgba(78, 216, 175, .25);
+  background: rgba(78, 216, 175, .04);
+  color: var(--mint-400);
+}
+.lobby-hub--official .hub-recruit__refresh:hover:not(:disabled) {
+  background: rgba(78, 216, 175, .13);
+  border-color: var(--mint-400);
+}
+.lobby-hub--official .hub-recruit button:disabled { opacity: .5; cursor: default; }
+.lobby-hub--official .hub-recruit button:focus-visible { outline: 2px solid var(--mint-400); outline-offset: -2px; }
+.lobby-hub--official .hub-recruit__empty {
+  color: rgba(223, 230, 226, .5);
+  border: 1px dashed rgba(223, 230, 226, .1);
+}
+.lobby-hub--official .hub-recruit__create {
+  display: inline-flex;
+  align-items: center;
+  gap: .02rem;
+  padding: .05rem .14rem;
+  font-weight: 700;
+  color: var(--mint-400);
+  background: transparent;
+  border: 1px solid var(--mint-a35);
+  cursor: pointer;
+}
+.lobby-hub--official .hub-recruit__create:hover { background: rgba(78, 216, 175, .1); }
+.lobby-hub--official .hub-recruit__row {
+  position: relative;
+  align-items: center;
+  flex: none;
+  background: rgba(223, 230, 226, .035);
+  border: 1px solid rgba(223, 230, 226, .06);
+}
+.lobby-hub--official .hub-recruit__row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .08rem;
+  bottom: .08rem;
+  width: 3px;
+  background: var(--d-color);
+}
+.lobby-hub--official .hub-recruit__row:hover { background: rgba(78, 216, 175, .07); border-color: var(--mint-a20); }
+.lobby-hub--official .hub-recruit__info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.lobby-hub--official .hub-recruit__name-row { display: flex; align-items: center; gap: 4px; }
+.lobby-hub--official .hub-recruit__name { font-weight: 700; color: var(--text-hi); }
+.lobby-hub--official .hub-recruit__policy { color: var(--text-lo); }
+.lobby-hub--official .hub-recruit__policy.is-on { color: var(--mint-400); }
+.lobby-hub--official .hub-recruit__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--d-color);
+  overflow: hidden;
+}
+.lobby-hub--official .hub-recruit__fp { color: var(--gold); }
+.lobby-hub--official .hub-recruit__seats { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.lobby-hub--official .hub-recruit__pips { display: flex; }
+.lobby-hub--official .hub-recruit__pips i { flex: 1; background: rgba(223, 230, 226, .16); }
+.lobby-hub--official .hub-recruit__pips i.is-on { background: var(--mint-400); }
+.lobby-hub--official .hub-recruit__need { color: var(--amber); white-space: nowrap; }
+.lobby-hub--official .hub-recruit__need b { margin: 0 .02rem; font-size: .14rem; }
+.lobby-hub--official .hub-recruit__join {
+  flex: none;
+  font-weight: 800;
+  color: #04140f;
+  background: var(--mint-500);
+  border: 0;
+  cursor: pointer;
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 84% 100%, 0 100%);
+}
+.lobby-hub--official .hub-recruit__join:hover:not(:disabled) { background: var(--mint-400); }
+@media (pointer: coarse) {
+  .lobby-hub--official .oh-sidebar .hub-recruit__head,
+  .lobby-hub--official .oh-sidebar .hub-recruit button { min-height: 44px; min-width: 44px; }
+}

@@ -98,13 +98,13 @@ export function BriefingScreen() {
 
       ${/* 规程 solo · 核心盟约二选一 (g.bondGroup): only a match that publishes m.public.bondChoice draws it; the four
             盟约 versions never do, so their briefing is byte-for-byte what it was. */ null}
-      <${BondGroupPicker} pub=${pub} bonds=${officialBonds(gd.list('bonds'), pub?.modeId ?? pub?.difficulty)} me=${me} />
+      ${!info.duel ? html`<${BondGroupPicker} pub=${pub} bonds=${officialBonds(gd.list('bonds'), pub?.modeId ?? pub?.difficulty)} me=${me} />
 
       <section class="brief-sec brief-sec--core" style="--i:2"><${MatchBondRow} title=${t('核心盟约')} micro="CORE BONDS" bonds=${info.core} model=${info} /></section>
       <section class="brief-sec brief-sec--addon" style="--i:3">
         <${MatchBondRow} title=${t('附加盟约')} micro="ADD-ON BONDS" bonds=${info.addon} model=${info} />
         <${MatchLegend} model=${info} />
-      </section>
+      </section>` : null}
       <section class="brief-sec brief-sec--banned" style="--i:4"><${BannedOperators} model=${info} /></section>
       ${zhajing ? html`<section class="brief-sec brief-sec--zj" style="--i:5" data-testid="brief-zhajing">
         <header class="brief-h"><span>${t('玩法包')}</span><span class="micro">${zhajing.code || ''}</span></header>

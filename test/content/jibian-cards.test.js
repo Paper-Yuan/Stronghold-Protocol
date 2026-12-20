@@ -254,8 +254,9 @@ test('SP_ZHAJING_SKIP_SP 与本模块无关：置位前后战斗快照逐字节�
   }
 });
 
-test('四个内容模块都不读 process.env / 不用 Math.random / 不碰时钟', () => {
-  for (const f of ['jibian.js', 'ejibian.js', 'jibianBonds.js', 'mujica.js', 'mujicaBond.js']) {
+test('内容模块都不读 process.env / 不用 Math.random / 不碰时钟', () => {
+  for (const f of ['jibian.js', 'jibian/cards.js', 'jibian/enemy.js', 'jibian/hooks.js', 'jibian/bonds.js', 'jibian/cash.js',
+    'ejibian.js', 'jibianBonds.js', 'mujica.js', 'mujicaBond.js']) {
     const src = readFileSync(new URL(`../../server/sim/content/${f}`, import.meta.url), 'utf8');
     // 注释里提到这些词是允许的（本文件的注释就在说明「参考包的 Math.random 已换掉」），所以先剥注释再查。
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');

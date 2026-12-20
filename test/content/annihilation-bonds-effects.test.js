@@ -1,3 +1,4 @@
+import { composeRoomData } from '../../server/modes/index.js';
 // test/content/annihilation-bonds-effects.test.js — 湮灭模拟（difficulty: 'ANNIHILATION'）两条专属盟约的**完整战斗效果**：
 // 罗德岛 rhodesShip / 卡兹戴尔 kazdelShip（server/sim/content/bonds/addon/annbonds.js）。
 //
@@ -22,7 +23,7 @@ import { bondLayers, gainLayers } from '../../server/sim/content/support/index.j
 import { payBreakHorns } from '../../server/sim/content/bonds/addon/annbonds.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const DATA = getData({ log: { warn() {}, error() {}, info() {} } });
+const DATA = composeRoomData({ difficulty: 'ANNIHILATION' }, getData({ log: { warn() {}, error() {}, info() {} } }));
 const RB = DATA.bonds.rhodesShip.bb;
 const KB = DATA.bonds.kazdelShip.bb;
 /** 两条盟约的成员（data 里就是 chess.json `annBonds` 的边）。魔王 / 华法琳同属两条，去重后场上 7 人。 */
@@ -214,7 +215,11 @@ test('罗德岛 6 名档：sp_interval / sp_per_interval —— 每 2 秒 +1 技
   const bondGains = on.hooks.spGain.filter((c) => c.reason === 'bond');
   assert.equal(off.hooks.spGain.filter((c) => c.reason === 'bond').length, 0, '开关关 → 没有这条技力');
   const want = Math.round(RB.sp_per_interval);
-  assert.ok(bondGains.length >= RHODES.length, `至少每个成员一次（得到 ${bondGains.length} 条）`);
+  // 凯尔希未部署 Mon3tr 时阻回，盟约技力也不能绕过技能限制。
+  const kalts = 'chess_char_9_18_a';
+  assert.ok(on.unit(kalts).s.flags.noSp);
+  const recipients = new Set(bondGains.map(c => c.unit));
+  for (const id of RHODES) assert.equal(recipients.has(on.unit(id)), id !== kalts, id);
   for (const c of bondGains) assert.equal(c.amount, want, `${c.unit?.defId} 每次 +${want} 技力`);
 });
 

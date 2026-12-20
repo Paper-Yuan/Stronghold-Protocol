@@ -350,6 +350,8 @@ export function setZjEntries(entries) {
 export function setLoadoutMode(mode) {
   const s = loadoutStore.get();
   const want = mode === 'zhajing' ? 'zhajing' : mode === 'annihilation' ? 'annihilation' : 'normal';
+  data.showZhajing('loadout', want === 'zhajing');
+  data.showAnnihilation('loadout', want === 'annihilation');
   if (s.mode === want) return;
   // park the tier we are leaving, then load the one we enter (each tier owns its own map + pref)
   const parked = s.mode === 'zhajing' ? { zjEntries: s.entries } : s.mode === 'annihilation' ? { annEntries: s.entries } : { normalEntries: s.entries };
@@ -388,13 +390,21 @@ function scheduleAnnSend() {
 /** Send the 湮灭 档 now: `room.loadout { mode: 'annihilation', entries }`. Never throws (the next edit retries). */
 export async function flushAnnLoadout() {
   if (annTimer) { clearTimeout(annTimer); annTimer = null; }
-  let entries = loadoutStore.get().annSync === 'sending' ? null : (loadoutStore.get().annEntries || {});
-  if (!entries) return false;
+  const room = store.get()?.room;
+  if (room?.difficulty !== 'ANNIHILATION') return false;
+  const chess = await data.annihilationChess();
+  const current = store.get()?.room;
+  if (current?.code !== room.code || current?.difficulty !== 'ANNIHILATION') return false;
+  if (!chess) {
+    loadoutStore.set({ annSync: 'failed' });
+    return false;
+  }
+  if (loadoutStore.get().annSync === 'sending') return false;
   // 名册 = 房间自己的湮灭名册（与 GameData.visibleChess / annihilationRoster 同一口径）：房间关掉一条内容 mod，它带进来的
   // 干员立刻不在名册里 —— 存着的那条选择照旧留在本机（与官方档「房间不认识的那条不发送、也不删除」同一条规则），
   // 只是这一次不发出去，否则服务端 checkLoadout 会整包 BAD_TARGET。
-  const roster = annRosterIds();
-  if (roster) entries = Object.fromEntries(Object.entries(entries).filter(([id]) => roster.has(id)));
+  const roster = new Set(annihilationRosterOf(Object.values(chess), current.annMods).map(c => c.chessId));
+  const entries = Object.fromEntries(Object.entries(loadoutStore.get().annEntries || {}).filter(([id]) => roster.has(id)));
   loadoutStore.set({ annSync: 'sending' });
   try {
     await net.request('room.loadout', { mode: 'annihilation', entries });
@@ -404,15 +414,6 @@ export async function flushAnnLoadout() {
     loadoutStore.set({ annSync: 'failed' });
     return false;
   }
-}
-
-/** The ids of the annihilation room's roster on screen (`annihilationRosterOf`), or null while chess.json is not loaded. */
-function annRosterIds() {
-  if (data.status('chess') !== 'ready') return null;
-  try {
-    const mods = store.get?.()?.room?.annMods ?? null;
-    return new Set(annihilationRosterOf(data.list('chess'), mods).map((c) => c.chessId));
-  } catch { return null; }
 }
 
 /**
@@ -573,6 +574,9 @@ export function openLoadout(from = 'lobby', sel = null, tab = null, mode = 'norm
   void loadDefaultCharMap(); // a v1 导入 (第二期下半's chess ids) maps through it (DESIGN §35.23)
   const st = loadoutStore.get();
   const zhajing = mode === 'zhajing';
+  data.showZhajing('loadout', zhajing);
+  data.showAnnihilation('loadout', mode === 'annihilation');
+  if (zhajing) data.load('zjDefaultLoadout');
   const ann = mode === 'annihilation';
   // park whatever tier is open, then enter the requested one (each tier's map is its own — see setLoadoutMode)
   const parked = st.mode === 'zhajing' ? { zjEntries: st.entries } : st.mode === 'annihilation' ? { annEntries: st.entries } : { normalEntries: st.entries };
@@ -589,6 +593,8 @@ export function openLoadout(from = 'lobby', sel = null, tab = null, mode = 'norm
  * map), so the rest of the app never reads one tier's map as the other's.
  */
 export const closeLoadout = () => {
+  data.showZhajing('loadout', false);
+  data.showAnnihilation('loadout', false);
   const s = loadoutStore.get();
   if (s.mode === 'zhajing') {
     loadoutStore.set({ open: false, mode: 'normal', zjEntries: s.entries, entries: s.normalEntries || {} });
@@ -929,4 +935,3 @@ export function installDiySync({ net, timers, target = loadoutStore, notify, con
 let activePrepLoadout = null;
 export function setPrepLoadout(v) { activePrepLoadout = v; }
 export function getPrepLoadout() { return activePrepLoadout; }
-

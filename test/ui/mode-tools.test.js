@@ -105,10 +105,10 @@ describe('① the bottom-left corner: 表情 → 设置 → 全屏 → 对话（
     // 面板仍然用 has-sprite 贴图；按钮不再有贴图变量 / 长条标签
     assert.doesNotMatch(EMOTES_JS, /btnSprite/);
     assert.doesNotMatch(EMOTES_JS, /--ewheel-btn\b/);
-    // §3.6（2026-12-08）：`compact` 打开时角落键带 `.ewheel__label`（旧版 closure 的 `ui/emotes.js:211` 同款），
-    // 默认仍是 false —— 其它调用方（大厅 / 房间）一颗字都不加
+    // 左下角按钮仅保留图标，不再挂 `.ewheel__label` / `showLabel` / `.gm__tool-label`
     assert.match(EMOTES_JS, /compact = false/);
     assert.match(EMOTES_JS, /\$\{compact \? html`<span class="ewheel__label">/);
+    assert.doesNotMatch(GAME, /<\\?\$\{EmoteWheel\}[^>]*compact=\$\{true\}/);
     // 面板锚点：正方形键的左下角，底边留 .06rem（手机矮屏抬到 .14rem），再叠 --gm-corner-extra（窄屏角落折成两行时抬过上面那行）；
     // 外框回到官方 313×231
     assert.match(EMOTES, /\.ewheel__panel \{\n {2}position: absolute; left: -\.15rem; bottom: calc\(100% \+ var\(--gm-corner-extra, 0px\) \+ \.06rem\); z-index: 5;/);
@@ -119,8 +119,7 @@ describe('① the bottom-left corner: 表情 → 设置 → 全屏 → 对话（
   });
 
   test('the fullscreen key exists on desktop but is hidden on touch phones', () => {
-    // §3.6（2026-12-08）：带文字标签（旧版 `screens/game-perf-*.js:2313` 的 `showLabel`），形参默认 false
-    assert.match(GAME, /<\\?\$\{FullscreenButton\} class="gm__gear gm__fs" showLabel=\$\{true\} \/>/);
+    assert.match(GAME, /<\\?\$\{FullscreenButton\} class="gm__gear gm__fs" \/>/);
     assert.match(DEV, /\.gm__corner \.gm__fs \{ display: none; \}/);
   });
 
@@ -141,10 +140,10 @@ describe('① the bottom-left corner: 表情 → 设置 → 全屏 → 对话（
     const corner = GAME.slice(start, GAME.indexOf('</div>', start));
     assert.ok(corner.indexOf('data-testid="hud-settings"') > 0);
     assert.ok(corner.indexOf('data-testid="hud-chat"') > corner.indexOf('data-testid="hud-settings"'), 'the chat key sits after 设置');
-    assert.ok(corner.indexOf('data-testid="hud-chat"') > corner.indexOf('FullscreenButton'), '§3.6: the chat key sits after the three labelled keys');
+    assert.ok(corner.indexOf('data-testid="hud-chat"') > corner.indexOf('FullscreenButton'), 'the chat key sits after FullscreenButton');
     assert.ok(corner.indexOf('<${EmoteWheel}') < corner.indexOf('data-testid="hud-settings"'), 'the 表情 key comes first');
     assert.ok(corner.indexOf('data-testid="hud-emoji"') < 0, 'the emote wheel is its own component, not a gm__gear here');
-    assert.match(corner, /<\\?\$\{FullscreenButton\} class="gm__gear gm__fs" showLabel=\$\{true\} \/>/, 'and 全屏 sits third, right after 设置');
+    assert.match(corner, /<\\?\$\{FullscreenButton\} class="gm__gear gm__fs" \/>/, 'and 全屏 sits third, right after 设置');
   });
 });
 
@@ -196,11 +195,10 @@ describe('③ the bond strip: fold up, fade the overflow, drag with the mouse', 
     assert.match(rule, /transform: translateX\(-50%\)/);
     assert.match(rule, /top: 1\.36rem/);
     assert.match(rule, /max-width: min\(62vw, 46rem\)/);
-    // 收起：原版 BondDock 的三角键（`.bstrip-dock` + `.bstrip-dock__toggle`），条体始终在 DOM 里；旧 10 槽窗口仍然没有
-    assert.match(GAME, /<div class="gm__bonds">\n {8}<\$\{BondStrip\}/);
-    assert.doesNotMatch(GAME, /bonds-toggle|bondsCollapsed|match-bond-strip/);
-    assert.match(SKIN, /\.gm__bonds \.bstrip-dock__toggle \{/);
-    assert.doesNotMatch(CSS, /\.bonds-toggle/);
+    // 向上收起：条体右侧一颗裸箭头，收起后只剩它（列表仍在 DOM 里、不丢滚位）
+    assert.match(GAME, /class="bonds-toggle" aria-expanded=\$\{!bondsCollapsed\} aria-controls="match-bond-strip"/);
+    assert.match(CSS, /\.gm__bonds \.bonds-toggle \{/);
+    assert.match(CSS, /\.gm__bond-list\[hidden\] \{ display: none; \}/);
     assert.equal(CSS.includes('--bonds-visible'), false, 'no ten-slot window');
   });
 

@@ -9,7 +9,7 @@
 // client now gets with a teammate's units (prep scouting UnitInfo, the battle's UnitInfo).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, give, giveItem, DATA, legalTileFor } from './harness.js';
+import { makeMatch, give, giveItem, annihilationData, DATA, legalTileFor } from './harness.js';
 import { unitBonds, isMember } from '../../server/sim/content/support/index.js';
 import { unitInfo } from '../../server/sim/snapshot.js';
 
@@ -82,7 +82,7 @@ test('every pairing (18 official bond items × normal / golden, both 变形同�
   // 湮灭模拟's four bond items (萨卡兹的断角 / 提卡兹之根 / 罗德岛抑制环 / 罗德岛特制源石弧, 8 records with `annOnly: true`)
   // take part in the same pairing on their OWN bonds — but only inside that mode: no official shop or item pool lists
   // them, and 罗德岛 / 卡兹戴尔 are not official bonds at all.
-  const annGrants = Object.values(DATA.items).filter((r) => r.giveBondId && r.annOnly === true);
+  const annGrants = Object.values(annihilationData().items).filter((r) => r.giveBondId && r.annOnly === true);
   assert.equal(annGrants.length, 8);
   assert.deepEqual([...new Set(annGrants.map((r) => r.giveBondId))].sort(), ['kazdelShip', 'rhodesShip']);
   {

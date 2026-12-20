@@ -42,6 +42,7 @@ import { attackInterval, rangeGridBox, fmtNum, tileKey, chessLoadout, nextThresh
 import { skillIconUrl, skillRecordIconUrl, profIconUrl, subProfIconUrl, itemIconUrl, enemyIconUrl, tokenAvatarUrl, factionIconUrl, uiUrl, moduleTypeIconUrl } from './assetUrls.js';
 import { abilityRows } from './abilityLines.js';
 import { data, getBond } from '../data.js';
+import { duelCardText } from './duelx/effectText.js';
 // 玩法包专属内容的三态判据（官方 / 炸惊 / 湮灭）—— 业主 2026-10-28 P0-1
 import { officialBonds, extensionRoomOf } from './zjView.js';
 import { store } from '../store.js';
@@ -232,12 +233,12 @@ export function MorphGrantLine({ item, off = null, carried = null, mode = 'offic
 }
 
 /** An equipped item of the card: icon, name, effect — and for 变形同构体 / a bond item its pairing (`carried`: the wearer's items). */
-function ItemRow({ itemId, carried = null, off = null, mode = 'official', onUnequip = null, uid = null }) {
-  const it = data.lookup('items', itemId);
+function ItemRow({ itemId, getItem, carried = null, off = null, mode = 'official', onUnequip = null, uid = null }) {
+  const it = getItem(itemId);
   const free = mode === 'plus' && !!it?.canGiveBond;
   return html`<div class="ditem">
     <${UnitThumb} kind="item" id=${itemId} size="sm" />
-    <div class="ditem__text"><b>${it?.name || itemId}</b>${free ? html`<span class="dtag" data-testid="morph-free">${t('不占装备格')}</span>` : null}<${RichText} text=${it?.descRaw || it?.desc || ''} class="ditem__desc" />
+    <div class="ditem__text"><b>${it?.name || itemId}</b>${free ? html`<span class="dtag" data-testid="morph-free">${t('不占装备格')}</span>` : null}<${RichText} text=${it?.descRaw || it?.desc || (it?.spellType === 'EQUIP' ? t('无决斗效果') : '')} class="ditem__desc" />
       ${it?.canGiveBond ? html`<${MorphPairings} off=${off} carried=${carried || []} mode=${mode} />` : it?.giveBondId ? html`<${MorphGrantLine} item=${it} off=${off} carried=${carried} mode=${mode} />` : null}
       ${onUnequip && Number.isInteger(uid) ? html`<${Button} variant="secondary" size="sm" data-testid="unequip" onClick=${() => onUnequip(uid)}>${t('卸下')}<//>` : null}</div>
   </div>`;
@@ -394,7 +395,7 @@ function skillTextNote(sk) {
   return note ? html`<p class="dhint dhint--rule" data-skill-note=${sk.skillId}><${Icon} name="info" />${t(note)}</p>` : null;
 }
 
-export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bonds, offBonds = null, loadout, onBond, live = null, hint = null, unitItems = null, standIn = null, diy = null, cultOpts = null, morphMode = 'official', morphSlotMode = null, zjCombos = null, onUnequip = null, ownerId, skin = null }) {
+export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bonds, offBonds = null, loadout, onBond, live = null, hint = null, unitItems = null, standIn = null, diy = null, cultOpts = null, morphMode = 'official', morphSlotMode = null, zjCombos = null, onUnequip = null, ownerId, skin = null, hideBonds = false, noSell = false, duelItems = null, duelEffects = null }) {
   const m = data.get('assets');
   const hp = hpOf(live, snapHp);
   // 0.2.0 自选编队: `chess` is then the composed 自选 record (the operator, the slot's tier / price); its skill and module are
@@ -424,7 +425,7 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
   // the bonds the unit counts for: its own + a 变形同构体 pairing's (its piece's items; without one: `unitItems` — a
   // teammate's unit's UnitInfo items, a bond popup 同构 row's wearer's)
   const carried = piece ? items : (Array.isArray(unitItems) ? unitItems : []);
-  const getItem = (id) => data.lookup('items', id);
+  const getItem = (id) => duelItems?.[id] ?? data.lookup('items', id);
   // 炸惊 `morphEquipSlot` is a SLOT rule only (rulesOf keeps the official pairing): the detail card therefore takes the
   // slot mode separately from the pairing mode. Official modes: morphSlotMode is null ⇒ same as morphMode.
   const slotMode = morphSlotMode === 'plus' || morphSlotMode === 'official' ? morphSlotMode : morphMode;
@@ -432,6 +433,10 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
   const slotPolicy = morphSlotPolicy(slotMode === 'plus' ? 'plus' : 'official', (it) => !!getItem(typeof it === 'string' ? it : it?.id)?.canGiveBond);
   const grantedIds = bondIds.filter((b) => !(Array.isArray(c.bonds) && c.bonds.includes(b)));
   const sell = c.sellPrice ?? 1;
+  // 炸惊两张「可兑现」道具（板藤 / 高卢银行支票）：它们的卖价不是数据表的 sellPrice（price 0、sellPrice 也没有），
+  // 而是服务端 m.private 的 piece.cash —— 卖掉它就是把计数器里的资金兑现（server/match/player/economy.js 的 sell）。
+  // 官方四档 / 湮灭 / 超限 / 决斗的 piece 视图没有这个键 ⇒ cash 恒 0，下面的按钮与金额与改动前逐字相同。
+  const cash = piece && Number.isFinite(piece.cash) ? Math.max(0, Math.trunc(piece.cash)) : 0;
   const blocks = {};
   blocks.head = html`
     <div key="head" class="dhead">
@@ -457,7 +462,7 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
           <span class="dhead__pos">${body.position === 'MELEE' ? t('近战位') : t('远程位')}</span>
         </div>
         ${hp ? html`<div class="dhp"><i style=${`width:${Math.max(0, Math.min(100, (hp.hp / Math.max(1, hp.max)) * 100))}%`}></i><span class="num">${fmtNum(hp.hp)} / ${fmtNum(hp.max)}</span></div>` : null}
-        <${BondChips} bondIds=${bondIds} bonds=${bonds} off=${offBonds} onBond=${onBond} granted=${grantedIds} />
+        ${!hideBonds ? html`<${BondChips} bondIds=${bondIds} bonds=${bonds} off=${offBonds} onBond=${onBond} granted=${grantedIds} />` : null}
       </div>
     </div>`;
   blocks.garrison = garrisons.length > 1
@@ -488,20 +493,24 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
     <//>` : null;
   // (a 变形同构体 / bond item row shows its pairing against what this operator carries: ItemRow `carried`)
   blocks.equip = piece?.kind === 'chess' ? html`<${Section} key="equip" title=${t('装备')} micro=${`EQUIP ${slotPolicy.slotsUsed(items)}/${slotPolicy.slotCap(2)}`} class="dsec--equip">
-      ${items.length ? items.map((it) => html`<${ItemRow} key=${it.uid} itemId=${it.id} carried=${items} off=${offBonds} mode=${morphMode} uid=${it.uid} onUnequip=${onUnequip} />`) : html`<p class="t-dim dempty">${t('拖拽装备至该干员以配发（最多 2 件）')}</p>`}
+      ${items.length ? items.map((it) => html`<${ItemRow} key=${it.uid} itemId=${it.id} getItem=${getItem} carried=${items} off=${offBonds} mode=${morphMode} uid=${it.uid} onUnequip=${onUnequip} />`) : html`<p class="t-dim dempty">${t('拖拽装备至该干员以配发（最多 2 件）')}</p>`}
     <//>`
     // no own piece (a teammate's unit, a bond popup's 变形同构体 row): what it carries, read-only
     : !piece && carried.length ? html`<${Section} key="equip" title=${t('装备')} micro=${`EQUIP ${slotPolicy.slotsUsed(carried)}/${slotPolicy.slotCap(2)}`} class="dsec--equip">
-      ${carried.map((id, i) => html`<${ItemRow} key=${`${i}:${id}`} itemId=${id} carried=${carried} off=${offBonds} mode=${morphMode} />`)}
+      ${carried.map((id, i) => html`<${ItemRow} key=${`${i}:${id}`} itemId=${id} getItem=${getItem} carried=${carried} off=${offBonds} mode=${morphMode} />`)}
     <//>` : null;
   const talents = chessTalents(fr);
   blocks.talents = talents.length ? html`<${Section} key="talents" title=${t('天赋')} micro="TALENT" class="dsec--talent">
       ${talents.map((t, i) => html`<div key=${i} class="dtalent"><b>${t.name}</b><${RichText} text=${t.descRaw || t.desc} class="dtext" /></div>`)}
     <//>` : null;
-  blocks.actions = piece && editable && piece.kind !== 'item' ? html`<div key="actions" class="dactions">
-      <${Button} variant="amber" icon="close" class="dpanel__sell" onClick=${() => onSell(piece, si || c)}>${t('出售')}<span class="dsell num">+${sell}</span><//>
+  // noSell（决斗模拟）：禁止主动出售（与 ui/facing.js 的 underframeActions({ noSell }) 同一份判据）
+  // （其余道具仍然没有出售键；可兑现的那两张是 item 棋子但 cash > 0，所以放行，金额取 cash 而不是 sell）
+  blocks.actions = piece && editable && !noSell && (piece.kind !== 'item' || cash > 0) ? html`<div key="actions" class="dactions">
+      <${Button} variant="amber" icon="close" class="dpanel__sell" onClick=${() => onSell(piece, si || c)}>${t('出售')}<span class="dsell num">+${cash > 0 ? cash : sell}</span><//>
     </div>` : null;
-  const out = CHESS_SECTIONS.map((k) => blocks[k]).filter(Boolean);
+  let out = CHESS_SECTIONS.map((k) => blocks[k]).filter(Boolean);
+  // M5#13：效果说明前移到 head 之后、stats 之前；官方房 duelEffects 为 null ⇒ 不插
+  if (duelEffects) out.splice(1, 0, html`<${DuelEffectsSection} key="duelx" piece=${piece} effects=${duelEffects} />`);
   // a merge-completing shop / reward card: where the elite goes (shopBar mergeHint), right under the header
   if (hint) out.splice(1, 0, html`<p key="merge" class="dhint dhint--merge"><${Icon} name="info" />${t('可晋升：{hint}', { hint })}</p>`);
   return out;
@@ -514,30 +523,47 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
  * 变形同构体 lists its pairings (its 天赋栏: MorphPairings, `offBonds` marks 本局禁用); a bond item says which bond it gives
  * a 变形同构体 wearer (MorphGrantLine). (An equipped item is shown on its wearer's card: ChessDetail's 装备 rows.)
  */
-export function ItemDetail({ item, piece, editable, onDestroy, offBonds = null, morphMode = 'official', morphSlotMode = null, unequipAllowed = false }) {
+export function ItemDetail({ item, piece, editable, onDestroy, onSell = null, offBonds = null, morphMode = 'official', morphSlotMode = null, unequipAllowed = false, duelEffects = null }) {
   const m = data.get('assets');
+  const duelSpell = item.id?.startsWith('duelx:') && (item.itemType === 'SPELL' || item.itemType === 'TRAP');
   // the free third slot is the SLOT rule (炸惊 morphEquipSlot), not the pairing switch
   const slotMode = morphSlotMode === 'plus' || morphSlotMode === 'official' ? morphSlotMode : morphMode;
+  // 炸惊「可兑现」道具（板藤 / 高卢银行支票）：piece.cash 是卖掉它拿到的资金（服务端 views.js 只在本局 zhajing 且正是这两张
+  // 时发这个键）。0 或没有这个键 ⇒ 照旧只有「销毁道具」；> 0 ⇒ 这张卡唯一的去向是兑现，所以画出售键、不画销毁。
+  const cash = piece && Number.isFinite(piece.cash) ? Math.max(0, Math.trunc(piece.cash)) : 0;
   return html`
     <div class="dhead dhead--item">
       <div class=${cx('dhead__icon', item.isGolden && 'is-golden')}><${Img} src=${itemIconUrl(m, item)} fallback=${html`<${GIcon} name="bolt" />`} /></div>
       <div class="dhead__info">
         <div class="dhead__chips"><${TierChip} tier=${item.tier} golden=${item.isGolden} size="lg" />${item.isGolden ? html`<span class="dtag-elite">${t('进阶')}</span>` : null}
-          <span class="dtag-kind">${item.itemType === 'MAGIC' ? t('奇术') : t('装备')}</span></div>
+          <span class="dtag-kind">${item.spellType === 'EQUIP' ? t('装备魔法') : item.itemType === 'MAGIC' ? t('奇术')
+            : item.itemType === 'SPELL' ? t('魔法')
+              : item.spellType === 'FIELD' ? t('场地魔法') : item.spellType === 'CONTINUOUS' ? t('永续魔法')
+    : item.itemType === 'TRAP' ? t('陷阱')
+                : t('装备')}</span></div>
         <h3 class="dhead__name">${item.name}</h3>
         ${item.flavor ? html`<span class="dhead__flavor">${item.flavor}</span>` : null}
       </div>
     </div>
-    <${Section} title=${t('效果')} micro="EFFECT"><${RichText} as="p" text=${item.descRaw || item.desc} class="dtext" /><//>
+    <${Section} title=${t('效果')} micro="EFFECT"><${RichText} as="p" text=${item.descRaw || item.desc || (duelSpell || item.spellType === 'EQUIP' ? t('无决斗效果') : item.desc)} class="dtext" /><//>
     ${item.canGiveBond ? html`<${Section} title=${t('天赋')} micro="TALENT" class="dsec--morph"><${MorphPairings} off=${offBonds} mode=${morphMode} /><//>` : null}
     ${item.canGiveBond && slotMode === 'plus' ? html`<p class="dhint" data-testid="morph-free"><${Icon} name="info" />${t('不占装备格')}</p>` : null}
     ${!item.canGiveBond && item.giveBondId ? html`<${MorphGrantLine} item=${item} off=${offBonds} mode=${morphMode} />` : null}
     ${item.note ? html`<p class="dhint dhint--rule"><${Icon} name="info" />${item.note}</p>` : null}
-    ${item.itemType === 'MAGIC'
-      ? html`<p class="dhint"><${Icon} name="info" />${t('将其拖拽至战场上的格子使用')}</p>`
-      : html`<p class="dhint"><${Icon} name="info" />${unequipAllowed ? t('拖拽至干员身上进行配发（每名干员最多 2 件）') : t('拖拽至干员身上进行配发（每名干员最多 2 件，配发后无法取下）')}${item.mergeable ? t('；2 件相同装备自动合成进阶装备') : ''}</p>`}
-    ${item.shopExcluded ? html`<p class="dhint dhint--source"><${Icon} name="info" />${t('调度中心不出售 · 获取途径：{source}', { source: item.shopExcludedBy || t('效果获得') })}</p>` : null}
-    ${piece && editable ? html`<div class="dactions"><${Button} variant="danger" onClick=${() => onDestroy(piece, item)}>${t('销毁道具')}<//></div>` : null}`;
+    ${piece?.zone || (duelSpell && !item.effects?.length) ? null : item.itemType === 'SPELL'
+      ? html`<p class="dhint"><${Icon} name="info" />${t('整备阶段消耗资金或达成条件后可发动，用后送入墓地')}</p>`
+      : item.itemType === 'TRAP'
+        ? html`<p class="dhint"><${Icon} name="info" />${t('整备阶段消耗资金后蓄势，本回合战斗中触发，用后送入墓地')}</p>`
+        : item.itemType === 'MAGIC'
+          ? html`<p class="dhint"><${Icon} name="info" />${t('将其拖拽至战场上的格子使用')}</p>`
+          : html`<p class="dhint"><${Icon} name="info" />${unequipAllowed ? t('拖拽至干员身上进行配发（每名干员最多 2 件）') : t('拖拽至干员身上进行配发（每名干员最多 2 件，配发后无法取下）')}${item.mergeable ? t('；2 件相同装备自动合成进阶装备') : ''}</p>`}
+    ${!duelSpell && item.shopExcluded && item.spellType !== 'EQUIP' ? html`<p class="dhint dhint--source"><${Icon} name="info" />${t('调度中心不出售 · 获取途径：{source}', { source: item.shopExcludedBy || t('效果获得') })}</p>` : null}
+    ${piece && editable ? (cash > 0 && typeof onSell === 'function'
+      // 兑现走 g.sell（screens/game.js sellPiece 的 cash 分支，服务端 economy.js 的 sell 记住这份计数器并清零），
+      // 而不是 g.destroy —— 销毁只会白扔这张卡。文案复用既有的「出售」，金额就是计数器里的整数。
+      ? html`<div class="dactions"><${Button} variant="amber" icon="close" class="dpanel__sell" data-testid="item-cash" onClick=${() => onSell(piece, item)}>${t('出售')}<span class="dsell num">+${cash}</span><//></div>`
+      : html`<div class="dactions"><${Button} variant="danger" onClick=${() => onDestroy(piece, item)}>${t('销毁道具')}<//></div>`) : null}
+    <${DuelEffectsSection} piece=${piece} effects=${duelEffects} />`;
 }
 
 function EnemyDetail({ enemy, snapHp, count, live = null }) {
@@ -751,14 +777,15 @@ function DeviceDetail({ device, snapHp = null, live = null }) {
  * Resolve what a detail target shows.
  * @param {{ kind:'piece'|'chess'|'item'|'enemy'|'unit'|'token'|'terrain'|'device', id?:string, uid?:number, unit?:any, count?:number }} target
  * @param {Map<number, any>} pieces indexPieces(priv)
- * @param {{ priv?: any, backups?: any }} [opts] 0.2.0 补位: the player's own pieces and cards of a chess in
- *   m.private.standIns — a unit carrying `standInFor`, and a teammate's bond popup row that says it (`target.standInFor`)
- *   — resolve with `standIn` (the composed stand-in record the card shows: portrait, name, body, with the chess's
- *   bonds and 特质); 0.2.0 自选编队: the player's own pieces and cards of a DIY slot it filled (m.private.diy) — and a
- *   unit carrying `diy`, and a teammate's bond popup 自选 row that hands its unit's pick on (`target.diy`, 0.2.1) —
- *   resolve to the composed 自选 record (`chess`, the operator) with `diy` = the pick
+ * @param {{ priv?: any, backups?: any, pool?: { chess?: any, items?: any } | null }} [opts] 0.2.0 补位: the player's
+ *   own pieces and cards of a chess in m.private.standIns — a unit carrying `standInFor`, and a teammate's bond popup
+ *   row that says it (`target.standInFor`) — resolve with `standIn` (the composed stand-in record the card shows:
+ *   portrait, name, body, with the chess's bonds and 特质); 0.2.0 自选编队: the player's own pieces and cards of a DIY
+ *   slot it filled (m.private.diy) — and a unit carrying `diy`, and a teammate's bond popup 自选 row that hands its
+ *   unit's pick on (`target.diy`, 0.2.1) — resolve to the composed 自选 record (`chess`, the operator) with `diy` = the
+ *   pick. `pool` = the duel mode's merged pool (data/duelx/), see the lookups below.
  */
-export function resolveDetail(target, pieces, { priv = null, backups = data.get('backups') } = {}) {
+export function resolveDetail(target, pieces, { priv = null, backups = data.get('backups'), pool = null } = {}) {
   if (!target) return null;
   // a special terrain tile (issue #184): the screen resolved the stage's own numbers already (gameLogic.terrainInfo)
   if (target.kind === 'terrain') return target.terrain && typeof target.terrain === 'object' ? { type: 'terrain', terrain: target.terrain } : null;
@@ -769,6 +796,22 @@ export function resolveDetail(target, pieces, { priv = null, backups = data.get(
     return device ? { type: 'device', device, ...(Number.isInteger(device.unitId) ? { unitId: device.unitId } : {}) } : null;
   }
   const ownSi = (c) => ownStandIn(c, priv, backups);
+  // 决斗模拟（DUEL）的合并池（S4）：池内记录的 id 带期号前缀（`p3:char_1027_greyy2`），而浏览器里的 data/ 只有默认
+  // 那一期 —— `data.lookup('chess', id)` 查不到，于是那张卡在决斗房**根本打不开**（S3 遗留 ①）。池子由
+  // ui/duelx/deckCards.js 在底栏挂载时拉过一次，调用方（screens/game.js）在 `isDuelRoom` 为真时把它传进来：命中池就
+  // 优先用池记录，查不到仍回落到官方表（池子只有 chess / items 两份文件，所以只接管这两类）。
+  // 官方房 pool 恒为 null ⇒ 两个 lookup 逐字等于改动前，一个分支都不进。
+  const lookupChess = (id) => (pool && pool.chess && pool.chess[id]) || data.lookup('chess', id);
+  const lookupItem = (id) => (pool && pool.items && pool.items[id]) || data.lookup('items', id);
+  if (target.zone && priv?.duel) {
+    if (!zoneCurrent(priv, target)) return null;
+    if (target.kind === 'item') {
+      const item = lookupItem(target.id);
+      return item ? { type: 'item', item, piece: target } : null;
+    }
+    const chess = lookupChess(target.id);
+    return chess ? { type: 'chess', chess, piece: target, ownerId: priv.playerId } : null;
+  }
   const dd = { chess: data.get('chess'), backups };
   /** the own card of chess `c`: its 自选 record and pick when the player filled that DIY slot */
   const ownDiy = (c) => {
@@ -781,16 +824,16 @@ export function resolveDetail(target, pieces, { priv = null, backups = data.get(
     const e = pieces?.get(target.uid);
     if (!e) return null;
     const p = e.piece;
-    if (p.kind === 'item') { const it = data.lookup('items', p.id); return it ? { type: 'item', item: it, piece: p } : null; }
+    if (p.kind === 'item') { const it = lookupItem(p.id); return it ? { type: 'item', item: it, piece: p } : null; }
     if (p.kind === 'token') { const t = data.lookup('tokens', p.id) || diyToken(p.id); return t ? { type: 'token', token: t, piece: p, ownerId: tokenOwnerId(p, pieces) } : null; }
-    const c = data.lookup('chess', p.id);
+    const c = lookupChess(p.id);
     const d = ownDiy(c);
     if (d) return { type: 'chess', ...appearance, chess: d.chess, piece: p, standIn: null, diy: d.diy };
     return c ? { type: 'chess', ...appearance, chess: c, piece: p, standIn: ownSi(c) } : null;
   }
   if (target.kind === 'chess') {
     // a bond popup's 变形同构体 row hands the wearer's item ids on (bondStrip onMember): the card shows the pair and the chip
-    const c = data.lookup('chess', target.id);
+    const c = lookupChess(target.id);
     const items = Array.isArray(target.items) ? target.items.filter((x) => typeof x === 'string') : [];
     // (a bond popup's member card of a teammate's strip — `owner` another player — and the mode's banned list (`foreign`)
     // do not read the viewer's 补位 list: a teammate's row shows the stand-in only when its unit says it is one —
@@ -808,7 +851,7 @@ export function resolveDetail(target, pieces, { priv = null, backups = data.get(
     const si = !c ? null : foreign ? (typeof target.standInFor === 'string' && target.standInFor ? standInOf(c, backups) : null) : ownSi(c);
     return c ? { type: 'chess', ...appearance, chess: c, hint: target.hint || null, standIn: si, ...(items.length ? { unitItems: items } : {}), ...(cv ? { cultOpts: cv } : {}), ...tap } : null;
   }
-  if (target.kind === 'item') { const it = data.lookup('items', target.id); return it ? { type: 'item', item: it } : null; }
+  if (target.kind === 'item') { const it = lookupItem(target.id); return it ? { type: 'item', item: it } : null; }
   if (target.kind === 'enemy') { const en = data.lookup('enemies', target.id); return en ? { type: 'enemy', enemy: en, count: target.count } : null; }
   if (target.kind === 'token') { const t = data.lookup('tokens', target.id) || diyToken(target.id); return t ? { type: 'token', token: t } : null; }
   if (target.kind === 'unit') {
@@ -816,8 +859,8 @@ export function resolveDetail(target, pieces, { priv = null, backups = data.get(
     const own = Number.isInteger(u.uid) ? pieces?.get(u.uid) : null;
     if (u.side === 'enemy') { const en = data.lookup('enemies', u.defId); return en ? { type: 'enemy', enemy: en, unitId: u.id } : null; }
     // a hand item on a scouted prep board (m.field units, kind 'item'): the item's own card
-    if (u.kind === 'item') { const it = data.lookup('items', u.defId); return it ? { type: 'item', item: it } : null; }
-    const c = data.lookup('chess', u.defId);
+    if (u.kind === 'item') { const it = lookupItem(u.defId); return it ? { type: 'item', item: it } : null; }
+    const c = lookupChess(u.defId);
     // a unit says itself whether it is a stand-in (UnitInfo standInFor: the sim's, prep scouting's); an own piece's unit
     // follows m.private.standIns like the piece
     let si = null;
@@ -869,7 +912,73 @@ export function selectVoiceKey(detail) {
  *   (the owner's request of 2026-10-08 「添加一下干员点击上去的语气一样的语音」 lifted 2026-10-03's 「整备阶段不需要干员语音」
  *   for this line only; [ASSUMED] the official prep tap says 选中干员 like the battle's FOCUS_CHAR)
  */
-export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestroy, bonds = [], offBonds = null, loadout = null, ops = null, onBond = null, side = 'left', shopOpen = false, live = null, bondTimers = null, voice = false, morphMode = 'official', morphSlotMode = null, zjCombos = null, onUnequip = null, unequipAllowed = false }) {
+
+import { cardArt } from './duelx/deckCards.js';
+import { CORE_FIELD_TABLE, FIELD_TABLE } from './duelx/deckModel.js';
+import { fieldName } from './duelx/effectText.js';
+import { sameSource, zoneCurrent } from './duelx/zoneSource.js';
+
+// 左侧只读说明与不可用原因，效果选择由当前卡的动作坞负责。
+function DuelEffectsSection({ piece, effects }) {
+  if (!Array.isArray(effects) || !effects.length || !piece) return null;
+  const mine = effects.filter((e) => sameSource(e, piece));
+  if (!mine.length) return null;
+  return html`<div class="duelx-fxlist" aria-label=${t('可发动效果')}>
+    ${mine.map((ef, index) => {
+      const why = ef.usable !== true ? (ef.why || t('当前无法发动')) : null;
+      const fx = duelCardText(ef);
+      return html`<div class="duelx-fxrow" data-usable=${ef.usable === true ? '1' : '0'}>
+        <div class="duelx-fxrow__phase"><b>${String.fromCodePoint(0x2460 + index)}</b>${fx.header}</div>
+        ${fx.requirement && html`<div class="duelx-fxrow__cost">${fx.requirement}</div>`}
+        <div class="duelx-fxrow__name">${fx.body}</div>
+        ${fx.options.length > 0 && html`<ul>${fx.options.map((line) => html`<li>${line}</li>`)}</ul>`}
+        ${why && html`<span class="duelx-fxrow__why">${why}</span>`}
+      </div>`;
+    })}
+  </div>`;
+}
+
+// DUEL shares one card reader across all sources. Never fall back to official combat attributes.
+function DuelCardReader({ detail, effects, items, onUnequip }) {
+  const { chess, item, piece } = detail;
+  const card = chess || item;
+  const kind = chess ? 'chess' : 'item';
+  const type = chess ? t('干员') : item.spellType === 'EQUIP' ? t('装备魔法')
+    : item.itemType === 'TRAP' ? t('陷阱') : t('魔法');
+  const zone = piece?.zone === 'grave' ? t('墓地') : piece?.zone === 'exile' ? t('除外区')
+    : piece && Number.isInteger(piece.row) ? t('场上') : Number.isInteger(piece?.uid) && !detail.unit ? t('手牌') : null;
+  const carried = piece?.items ?? detail.unitItems ?? [];
+  const mine = piece && effects?.some((ef) => sameSource(ef, piece));
+  const rawBonds = Array.isArray(card.bonds) ? card.bonds : (card.field ? [card.field] : []);
+  const cardFields = rawBonds.filter((f) => FIELD_TABLE.includes(f));
+  const coreFields = cardFields.filter((f) => CORE_FIELD_TABLE.includes(f));
+  return html`<div class="duelx-reader" data-type=${chess ? kind : item.itemType}>
+    <strong class="duelx-reader__title">${card.name}</strong>
+    <div class="duelx-reader__identity">
+      <div class="duelx-reader__art">
+        <${Img} src=${cardArt(card, kind).src} fallback=${html`<b>${card.name?.[0]}</b>`} />
+      </div>
+      <div class="duelx-reader__meta">
+        ${chess?.tier > 0 && html`<b>${t('阶')} ${chess.tier}<span aria-hidden="true">${'★'.repeat(Math.min(6, chess.tier))}</span></b>`}
+        ${zone && html`<small>${zone}</small>`}
+        ${coreFields.length > 0 && html`<small>${t('大盟约')}：${coreFields.map(fieldName).join(' / ')}</small>`}
+        <small>${t('盟约')}：${cardFields.length ? cardFields.map(fieldName).join(' / ') : t('泛用')}</small>
+      </div>
+    </div>
+    <div class="duelx-reader__type">【${type}${mine || card.equipmentKey || card.effects?.length ? '／' + t('效果') : ''}】</div>
+    <div class="duelx-reader__rules" key=${piece?.uid ?? card.id}>
+      ${card.duelText ? html`<span>${card.duelText}</span>` : mine ? html`<${DuelEffectsSection} piece=${piece} effects=${effects} />`
+        : html`<span>${item?.desc || t('无决斗效果')}</span>`}
+      ${carried.map((it) => html`<div class="duelx-reader__equip">
+        <small>${t('装备魔法')}</small><b>${items?.[it.id ?? it]?.name || t('装备')}</b>
+        ${items?.[it.id ?? it]?.equipmentKey && html`<span>${items[it.id ?? it].desc}</span>`}
+        ${onUnequip && Number.isInteger(it.uid) ? html`<${Button} variant="secondary" size="sm" data-testid="unequip" onClick=${() => onUnequip(it.uid)}>${t('卸下')}<//>` : null}
+      </div>`)}
+    </div>
+  </div>`;
+}
+
+export function DetailPanel({ detail, duel = false, editable, snapHp, onClose, onSell, onDestroy, bonds = [], offBonds = null, loadout = null, ops = null, onBond = null, side = 'left', shopOpen = false, live = null, bondTimers = null, voice = false, morphMode = 'official', morphSlotMode = null, zjCombos = null, onUnequip = null, unequipAllowed = false, hideBonds = false, noSell = false, duelItems = null, duelEffects = null }) {
   const getter = typeof live === 'function' ? live : null;
   useTicker(detail && (getter || bondTimers) ? 250 : 0);
   // 选中干员 voice (audio.voice 'select'): once per opened operator — the panel stays mounted while the target changes,
@@ -885,6 +994,9 @@ export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestr
   let liveNow = null;
   try { liveNow = getter ? getter() : live && typeof live === 'object' ? live : null; } catch { liveNow = null; }
   const sellIt = async (piece, chess) => {
+    // noSell（决斗模拟禁止出售）时那枚按钮根本不画；这里再挡一次是因为这张卡曾是「第二个出售入口」
+    // 的活口子 —— `onSell` 漏传时原先会在下面抛 TypeError（点了本该什么都不做，而不是崩）。
+    if (noSell || typeof onSell !== 'function') return;
     const golden = piece.golden || chess?.isGolden;
     if (golden) {
       const ok = await confirmDialog({ title: t('出售精锐干员'), text: t('确定要出售精锐干员「{name}」吗？出售后获得 {price} 资金。', { name: chess?.name || '', price: chess?.sellPrice ?? 1 }), okText: t('出售'), danger: true });
@@ -896,15 +1008,17 @@ export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestr
     const ok = await confirmDialog({ title: t('销毁道具'), text: t('道具无法出售。确定要销毁「{name}」吗？', { name: item?.name || '' }), okText: t('销毁'), danger: true });
     if (ok) onDestroy(piece);
   };
-  return html`<aside class=${cx('dpanel', 'brackets', `dpanel--${detail.type}`, side === 'right' && 'dpanel--right', side === 'right' && shopOpen && 'is-shop')} role="dialog" aria-label=${t('详情')}
+  const reader = duel && (detail.type === 'chess' || detail.type === 'item');
+  return html`<aside class=${cx('dpanel', reader && 'duelx-cardpanel', 'brackets', `dpanel--${detail.type}`, side === 'right' && 'dpanel--right', side === 'right' && shopOpen && 'is-shop')} role="dialog" aria-label=${t('详情')}
       data-side=${side === 'right' ? 'right' : 'left'}>
     <button type="button" class="dpanel__close" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
     <div class="dpanel__scroll">
       ${bondTimers ? html`<${BondTimers} rows=${bondTimers()} />` : null}
-      ${detail.type === 'chess' ? html`<${ChessDetail} chess=${detail.chess} ownerId=${detail.ownerId} skin=${detail.skin} piece=${detail.piece} snapHp=${snapHp} editable=${editable} onSell=${sellIt}
+      ${reader ? html`<${DuelCardReader} detail=${detail} effects=${duelEffects} items=${duelItems} onUnequip=${onUnequip} />`
+        : detail.type === 'chess' ? html`<${ChessDetail} chess=${detail.chess} ownerId=${detail.ownerId} skin=${detail.skin} piece=${detail.piece} snapHp=${snapHp} editable=${editable} onSell=${sellIt} hideBonds=${hideBonds} noSell=${noSell} duelItems=${duelItems} duelEffects=${duelEffects}
         bonds=${bonds} offBonds=${offBonds} loadout=${loadout} onBond=${onBond} live=${liveNow} hint=${detail.hint || null} unitItems=${detail.unitItems || null}
         standIn=${detail.standIn || null} diy=${detail.diy || null} cultOpts=${detail.cultOpts || { ops }} morphMode=${morphMode} morphSlotMode=${morphSlotMode} zjCombos=${zjCombos} onUnequip=${onUnequip} />` : null}
-      ${detail.type === 'item' ? html`<${ItemDetail} item=${detail.item} piece=${detail.piece} editable=${editable} onDestroy=${destroyIt} offBonds=${offBonds} morphMode=${morphMode} morphSlotMode=${morphSlotMode} unequipAllowed=${unequipAllowed} />` : null}
+      ${!reader && detail.type === 'item' ? html`<${ItemDetail} item=${detail.item} piece=${detail.piece} editable=${editable} onDestroy=${destroyIt} onSell=${sellIt} offBonds=${offBonds} morphMode=${morphMode} morphSlotMode=${morphSlotMode} unequipAllowed=${unequipAllowed} duelEffects=${duelEffects} />` : null}
       ${detail.type === 'enemy' ? html`<${EnemyDetail} enemy=${detail.enemy} snapHp=${snapHp} count=${detail.count} live=${liveNow} />` : null}
       ${detail.type === 'token' ? html`<${TokenDetail} token=${detail.token} piece=${detail.piece} ownerId=${detail.ownerId ?? null} snapHp=${snapHp} live=${liveNow} />` : null}
       ${detail.type === 'terrain' ? html`<${TerrainDetail} terrain=${detail.terrain} />` : null}
@@ -912,4 +1026,3 @@ export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestr
     </div>
   </aside>`;
 }
-

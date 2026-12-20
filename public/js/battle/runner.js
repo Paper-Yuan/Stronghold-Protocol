@@ -86,6 +86,8 @@
 import { net as appNet } from '../net.js';
 import { store as appStore } from '../store.js';
 import { contentFor as appContentFor, simContent as appSimContent, contentSet as appContentSet } from '../content.js';
+import { isZhajingMode } from '../../../shared/zhajing-constants.js';
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 import { fxForm } from '../../../shared/protocol.js';
 import { spectateEffects } from './observe.js';
 import { recordError, setBattleSource } from '../diag.js';
@@ -176,7 +178,7 @@ export function createBattleRunner(deps) {
   const clearIv = deps.clearInterval || ((h) => globalThis.clearInterval(h));
   const doc = deps.doc !== undefined ? deps.doc : (typeof document !== 'undefined' ? document : null);
   // `content` (DESIGN §32.6): `{ cs, data }` of a room's content set → the sim on it; null → the original content
-  const loadSim = deps.loadSim || ((content) => (content ? loadBrowserSim({ data: content.data, cs: content.cs, bounds: content.bounds ?? null, scripts:content.scripts || [], hashInput:content.hashInput, nativeVerified:content.nativeVerified }) : loadBrowserSim({ reuse: deps.reuseSimData || ((n) => gameData.getRaw(n)), reuseOwner: deps.reuseSimOwner || (() => gameData.contentId()) })));
+  const loadSim = deps.loadSim || ((content, duel = false, zhajing = false, annihilation = false) => (content ? loadBrowserSim({ data: content.data, cs: content.cs, bounds: content.bounds ?? null, scripts:content.scripts || [], hashInput:content.hashInput, nativeVerified:content.nativeVerified }) : loadBrowserSim({ duel, zhajing, annihilation, reuse: deps.reuseSimData || ((n) => gameData.getRaw(n)), reuseOwner: deps.reuseSimOwner || (() => gameData.contentId()) })));
   const logger = deps.logger || SIM_LOGGER;
   // the content sets (DESIGN §32.6): the room's set the page holds (content.js) and the server's original one
   const contentFor = deps.contentFor || appContentFor;
@@ -262,6 +264,11 @@ export function createBattleRunner(deps) {
   let simP = null;
   /** the content set simP was loaded for (null: the original content) */
   let simCs = null;
+  let simDuel = false;
+  let simZhajing = false;
+  let simAnn = false;
+  const usesAnn = mode => mode?.difficulty === 'ANNIHILATION' || /^mode_(single|multi)_annihilation$/.test(mode?.modeId);
+  const usesZhajing = (mode) => mode?.difficulty === 'ZHAJING' || isZhajingMode(mode?.modeId);
   let startSeq = 0;            // counts the b.starts: the latest one is the view asked for
   let loading = null;          // the pending entry of the latest b.start (shown when prepared)
   let rafH = null;
@@ -301,18 +308,24 @@ export function createBattleRunner(deps) {
    * The simulation for a spec's content `cs` (see the header): the original content's (loaded from /data/) or a room's
    * content set (its checked data, content.js contentFor); one at a time — another content loads it again.
    */
-  function ensureSim(cs = null) {
+  function ensureSim(cs = null, mode = store?.get?.()?.match?.public) {
     const vanilla = vanillaCs();
     const want = typeof cs === 'string' && vanilla != null && cs !== vanilla ? cs : null;
     if (parked && parked.cs !== want) releaseParked();
-    if (simP && simCs === want) return simP;
+    const duel = !want && isDuelRoom(mode);
+    const zhajing = !want && (usesZhajing(mode) || usesZhajing(store?.get?.()?.match?.public));
+    const annihilation = !want && (usesAnn(mode) || usesAnn(store?.get?.()?.match?.public));
+    if (simP && simAnn === annihilation && simCs === want && simDuel === duel && simZhajing === zhajing) return simP;
+    simAnn = annihilation;
+    simZhajing = zhajing;
+    simDuel = duel;
     simCs = want;
     const p = (want ? contentFor(want).then((content) => {
       if (!content || content.cs !== want) throw new Error(`the content set ${want.slice(0, 8)} is not loaded on this page`);
       // a gameplay plugin set runs in the plugin Worker; an official version's set (DESIGN §35.23: data only, no script)
       // runs on this page like the original content — 作战统计 included
       return deps.loadSim || content.version ? loadSim(content) : { content, cs: want, remote: true };
-    }) : loadSim(null)).catch((err) => { if (simP === p) { simP = null; simCs = null; } throw err; });
+    }) : loadSim(null, duel, zhajing, annihilation)).catch((err) => { if (simP === p) { simP = null; simCs = null; } throw err; });
     simP = p;
     return p;
   }
@@ -857,7 +870,7 @@ export function createBattleRunner(deps) {
     const wanted = () => pending.get(e.battleId) === e && (e.seq === startSeq || e.authoritative || !!e.endReason);
     try {
       let sim;
-      try { sim = await ensureSim(e.spec.cs); } catch (err) {
+      try { sim = await ensureSim(e.spec.cs, e.spec); } catch (err) {
         console.warn('[runner] simulation unavailable', err);
         recordError('runner', err, 'simulation unavailable');
         return;
@@ -1049,7 +1062,7 @@ export function createBattleRunner(deps) {
       // warm the simulation up as soon as a match runs (the first b.start then starts at once) — on the room's content set
       // when it plays one (DESIGN §32.6), or its official version's (§35.23)
       const roomCs = s && s.room && s.room.content && (s.room.content.vanilla === false || typeof s.room.version === 'string') ? s.room.content.cs : null;
-      if (phase && phase !== 'LOBBY' && (!simP || simCs !== (roomCs || null))) ensureSim(roomCs).catch(() => {});
+      if (phase && phase !== 'LOBBY' && (!simP || simCs !== (roomCs || null) || simDuel !== isDuelRoom(pub) || simZhajing !== usesZhajing(pub) || simAnn !== usesAnn(pub))) ensureSim(roomCs, pub).catch(() => {});
     }));
   }
   if (doc && typeof doc.addEventListener === 'function') {

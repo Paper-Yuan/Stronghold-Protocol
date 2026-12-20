@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>局内皮肤验收台 · In-match skin board</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --ink: #e6ece7; --dim: #93a09a; --line: #2b3a34; --accent: #c1483a; --jade: #388980; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px 20px 40px; background: #080d0b; color: var(--ink);
+    font: 13px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; margin-bottom: 14px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .06em; }
+  .meta { color: var(--dim); font-size: 12px; }
+  .meta b { color: var(--accent); font-weight: 600; }
+  .tools { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  button, select { font: inherit; color: var(--ink); background: #101a17; border: 1px solid var(--line);
+    padding: 5px 10px; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); }
+  button.on { border-color: var(--jade); color: #9fe3cf; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; align-items: start; }
+  figure { margin: 0; }
+  figcaption { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;
+    color: var(--dim); font-size: 12px; letter-spacing: .04em; }
+  figcaption b { color: var(--ink); font-weight: 600; }
+  figcaption a { color: var(--jade); text-decoration: none; font-size: 11px; }
+  .frame { position: relative; width: calc(var(--w) * var(--s)); height: calc(var(--h) * var(--s));
+    overflow: hidden; background: #050807; border: 1px solid var(--line); }
+  .frame iframe { width: var(--w); height: var(--h); border: 0; transform: scale(var(--s)); transform-origin: 0 0;
+    display: block; }
+  .frame[data-tall] { outline: 1px dashed rgba(56, 137, 128, .25); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>局内皮肤验收台 · In-match skin board</h1>
+  <span class="meta">真实 <code>dev/game-mock</code> 页面，尺寸即真机视口；当前皮肤 <b id="skinname">crimson-troupe</b>。</span>
+  <div class="tools">
+    <select id="phase" aria-label="阶段">
+      <option value="PREP">PREP 备战</option>
+      <option value="COMBAT">COMBAT 作战</option>
+      <option value="SETTLE">SETTLE 结算</option>
+      <option value="BAND_DRAFT">BAND_DRAFT 盟约</option>
+    </select>
+    <select id="variant" aria-label="变体">
+      <option value="shop">shop 商店</option>
+      <option value="frozen">frozen 冻结</option>
+      <option value="collapsed">collapsed 收起</option>
+      <option value="detail">detail 详情</option>
+      <option value="reward">reward 晋升奖励</option>
+      <option value="paused">paused 暂停</option>
+      <option value="settings">settings 设置</option>
+    </select>
+    <button id="skin" type="button">皮肤：crimson-troupe</button>
+    <button id="reload" type="button">刷新全部</button>
+  </div>
+</header>
+<main id="grid"></main>
+<script src="./skin-preview.js"></script>
+</body>
+</html>

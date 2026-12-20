@@ -10,6 +10,7 @@ import { audio } from '../audio.js';
 const SUCCESS_SFX = {
   'g.buy': 'buy', 'g.sell': 'sell', 'g.refresh': 'refresh', 'g.freeze': 'freeze', 'g.levelUp': 'levelup',
   'g.move': 'drop', 'g.equip': 'equip', 'g.art': 'artPlace', 'g.reward': 'pick', 'g.choice': 'pick',
+  'g.extraDraw': 'buy', 'g.activate': 'confirm',
   'g.band': 'confirm', 'g.bandSkip': 'back', 'g.infoReady': 'ready', 'g.emote': 'emote', 'g.destroy': 'back', 'g.unequip': 'back',
 };
 
@@ -79,6 +80,9 @@ export const actions = {
     return act('g.refresh').finally(() => { refreshPending = false; emitRefreshBusy(); });
   },
   freeze: () => act('g.freeze'),
+  // 决斗模拟 M5：牌库顶的额外抽（5 资 / 回合 1 次）与卡效果发动
+  extraDraw: () => act('g.extraDraw'),
+  activateDuel: (msg) => act('g.activate', msg),
   levelUp: () => act('g.levelUp'),
   sell: (uid) => act('g.sell', { uid }),
   // `dir` (UP|RIGHT|DOWN|LEFT): the direction chosen with the deploy wheel (research 09 §6.1 — g.move / g.art carry it;

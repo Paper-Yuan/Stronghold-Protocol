@@ -1,3 +1,4 @@
+import { modeTable } from '../helpers/modeTable.js';
 // test/ui/loadout.test.js — 干员调配 client logic (DESIGN §16): the loadout model (storage parsing, options, choices,
 // sanitising a stale browser loadout so the server never refuses it, roster filters, display helpers), the server
 // sync (room.loadout after welcome / edits, debounce, lock / rate handling, never on missing data) and the overlay's
@@ -535,7 +536,9 @@ test('entry badge (review fix): counts like the screen once chess.json is loaded
 // 传入的 `tierBonds` 是**这一档能看见的盟约**（官方档没有 annOnly / zjOnly），所以官方档的行为逐字节不变。
 test('bond membership listed on the bond itself (罗德岛 / 卡兹戴尔) reaches the ann roster and its bond filter', async () => {
   const { bondIdsOf, annihilationRosterOf } = await import('../../public/js/ui/loadoutModel.js');
-  const list = Object.values(BONDS);
+  const annTable = (name) => modeTable('annihilation', name);
+  const annChess = annTable('chess');
+  const list = Object.values(annTable('bonds'));
   const official = list.filter((b) => b.zjOnly !== true && b.annOnly !== true);
   const annOnly = list.filter((b) => b.annOnly === true);
   assert.ok(annOnly.length >= 2, 'the build has the two 湮灭 盟约 mods');
@@ -551,8 +554,14 @@ test('bond membership listed on the bond itself (罗德岛 / 卡兹戴尔) reach
   assert.equal(withTier.includes(one.bondId), true);
   assert.equal(new Set(withTier).size, withTier.length, 'no duplicate ids');
   // 按盟约筛选：湮灭档名册（官方 112 + mod 自带 13 个干员位）里正好剩下成员
-  const annRoster = annihilationRosterOf(Object.values(CHESS));
+  const annRoster = annihilationRosterOf(Object.values(annChess));
   assert.equal(annRoster.length, 125, '湮灭档名册 = 官方名册 + mod 自带的 13 个干员位');
+  const off = { rhodesShip: false, kazdelShip: false };
+  const allOff = annihilationRosterOf(Object.values(annChess), off);
+  assert.equal(allOff.length, 112);
+  assert.deepEqual(allOff.map((c) => c.chessId).sort(), rosterOf(Object.values(CHESS)).map((c) => c.chessId).sort());
+  const { officialBonds: visibleBonds } = await import('../../public/js/ui/zjView.js');
+  assert.equal(visibleBonds(list, 'annihilation', off).some((b) => b.annOnly), false);
   const annHits = filterRoster(annRoster, { bond: one.bondId }, {}, get, getBond, null, null, list).map((c) => c.chessId).sort();
   assert.deepEqual(annHits, [...one.members].sort());
   // 官方档（官方名册 + 官方盟约视图，annOnly 不在这一档）→ 这条盟约筛不出任何人

@@ -106,10 +106,10 @@ test('13 条「盟约惊变」成员表与战斗侧实际用到的卡 id 一致'
   assert.ok(byId.get('great_seal').members.includes('jibian_sanyuewuri'));
 });
 
-// 参考包用 data/jibianBonds.json（人类可读镜像）做 deepEqual 校验：这是引擎表与数据镜像之间**唯一**的纽带，
+// 参考包用 data/modes/zhajing/jibianBonds.json（人类可读镜像）做 deepEqual 校验：这是引擎表与数据镜像之间**唯一**的纽带，
 // 镜像由数据层生成，漂了就是两条真源。18 条逐字段比较，不是抽样。
-test('data/jibianBonds.json 镜像与运行时惊变羁绊表逐条 deepEqual（18 条）', () => {
-  const mirror = JSON.parse(readFileSync(new URL('../../data/jibianBonds.json', import.meta.url), 'utf8'));
+test('data/modes/zhajing/jibianBonds.json 镜像与运行时惊变羁绊表逐条 deepEqual（18 条）', () => {
+  const mirror = JSON.parse(readFileSync(new URL('../../data/modes/zhajing/jibianBonds.json', import.meta.url), 'utf8'));
   assert.equal(mirror.bonds.length, 18, '镜像 18 条');
   assert.deepEqual(mirror.bonds, jibianBonds());
   // 逐条再点一遍，失败时能一眼看出是哪条漂了

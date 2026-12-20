@@ -1,3 +1,4 @@
+import { modeTable } from '../helpers/modeTable.js';
 // test/ui/zj-bonds-view.test.js — 玩法包专属内容不得外溢到界面（业主 2026-10-28 P0-1 真机验收）。
 //
 // 两个方向的泄漏都要挡住：
@@ -76,17 +77,19 @@ describe('玩法包专属内容的官方视图（三态）', () => {
   });
 
   test('真数据：官方 23 条 / 炸惊 28 条 / 湮灭 25 条；官方策略 40 条 / 炸惊 42 条', () => {
+    const zj = Object.values(modeTable('zhajing', 'bonds'));
+    const ann = Object.values(modeTable('annihilation', 'bonds'));
     const bonds = json('data/bonds.json');
     const bondList = Array.isArray(bonds) ? bonds : Object.values(bonds);
     assert.equal(officialBonds(bondList, null).length, 23, '官方盟约 23 条（test/data.test.js 同一口径）');
-    assert.equal(officialBonds(bondList, 'ZHAJING').length, 28, '炸惊 = 23 + 5 条 zjOnly');
-    assert.equal(officialBonds(bondList, 'ANNIHILATION').length, 25, '湮灭 = 23 + 2 条 annOnly');
-    assert.ok(officialBonds(bondList, 'ZHAJING').every((b) => b.annOnly !== true), '炸惊房里不得有 annOnly');
-    assert.ok(officialBonds(bondList, 'ANNIHILATION').every((b) => b.zjOnly !== true), '湮灭房里不得有 zjOnly');
+    assert.equal(officialBonds(zj, 'ZHAJING').length, 28, '炸惊 = 23 + 5 条 zjOnly');
+    assert.equal(officialBonds(ann, 'ANNIHILATION').length, 25, '湮灭 = 23 + 2 条 annOnly');
+    assert.ok(officialBonds(zj, 'ZHAJING').every((b) => b.annOnly !== true), '炸惊房里不得有 annOnly');
+    assert.ok(officialBonds(ann, 'ANNIHILATION').every((b) => b.zjOnly !== true), '湮灭房里不得有 zjOnly');
     const bands = json('data/bands.json');
     const bandList = Array.isArray(bands) ? bands : Object.values(bands);
     assert.equal(officialBands(bandList, null).length, 40, '官方策略 40 条');
-    assert.equal(officialBands(bandList, 'ZHAJING').length, 42, '炸惊 = 40 + 2 条 zjOnly');
+    assert.equal(officialBands(Object.values(modeTable('zhajing', 'bands')), 'ZHAJING').length, 42, '炸惊 = 40 + 2 条 zjOnly');
     assert.ok(officialBands(bandList, 'ANNIHILATION').every((b) => b.zjOnly !== true));
   });
 
