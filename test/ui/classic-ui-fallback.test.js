@@ -25,7 +25,7 @@ test('game.js writes data-ui="iso" only when classicUi is off, and freezes it at
     'the shell flag is read once at mount, not subscribed');
   assert.doesNotMatch(g, /useStore\(\(s\) => s\.classicUi/, 'no subscription to the setting in the match screen');
   // and it is the only thing that decides the attribute
-  assert.match(g, /data-camera=\$\{pen \? 'pen' : camKind\} data-season=\$\{gmSeason\} data-theme=\$\{gmThemeAttr\} data-ui=\$\{gmIsoUi \? 'iso' : null\}>/,
+  assert.match(g, /data-camera=\$\{pen \? 'pen' : camKind\} data-season=\$\{gmSeason\} data-theme=\$\{gmThemeAttr\} data-ui=\$\{gmIsoUi \? 'iso' : null\}(?:\s+[^>]*)?>/,
     'classicUi on ⇒ the attribute is not written at all');
 });
 

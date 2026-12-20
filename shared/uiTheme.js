@@ -266,6 +266,62 @@ export function officialThemeById(id) {
   return OFFICIAL_THEMES.find((row) => row.id === id) || null;
 }
 
+/**
+ * Built-in shell UI profiles (separate from spTheme 1 asset packs / OFFICIAL_THEMES).
+ * Declares the explicit stylesheet layer order for the default iso shell and the classic fallback,
+ * so index.html and tests share a single source of truth instead of relying on ad-hoc link order.
+ */
+export const DEFAULT_THEME_PROFILE_ID = 'iso';
+
+export const THEME_PROFILES = Object.freeze({
+  classic: Object.freeze({
+    id: 'classic',
+    name: N_('经典界面'),
+    dataUi: null,
+    cssBase: null,
+    css: Object.freeze([]),
+    deferredCss: Object.freeze([]),
+  }),
+  iso: Object.freeze({
+    id: 'iso',
+    name: N_('官方壳（iso）'),
+    dataUi: 'iso',
+    cssBase: '/css/iso-skin/',
+    // Exact cascade order required by zero-specificity :where(.gm[data-ui="iso"]) anchoring.
+    // official-pages.css MUST remain last so it overrides base sheets such as game.css.
+    css: Object.freeze([
+      'ark-fonts.css',
+      'hub-official.css',
+      'hub-rooms.css',
+      'game.css',
+      'match-popups.css',
+      'goal-banner.css',
+      'boss-plates.css',
+      'official-pages.css',
+    ]),
+    // Staged under public/css/iso-skin/ for upcoming screens; not yet linked in index.html.
+    deferredCss: Object.freeze([
+      'draft.css',
+      'settle.css',
+    ]),
+  }),
+});
+
+/** Look up a built-in shell UI profile by id. @param {string | null | undefined} id */
+export function themeProfileById(id) {
+  if (typeof id !== 'string') return null;
+  return Object.hasOwn(THEME_PROFILES, id) ? THEME_PROFILES[id] : null;
+}
+
+/**
+ * Active shell UI profile for the given settings snapshot.
+ * Matches classicUi fallback semantics: only explicit `classicUi === true` switches to classic.
+ * @param {{ classicUi?: unknown } | null | undefined} settings
+ */
+export function activeThemeProfile(settings) {
+  return settings?.classicUi === true ? THEME_PROFILES.classic : THEME_PROFILES.iso;
+}
+
 const COMBAT_PHASES = new Set(['COMBAT', 'UNITE', 'FINAL_ASSAULT', 'HIDDEN_CORE']);
 const GAME_START_FROM = new Set(['INFO_CHECK', 'BAND_DRAFT', 'CUSTOM_CHECK', 'BATTLE_CHECK']);
 

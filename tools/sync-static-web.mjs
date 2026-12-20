@@ -20,6 +20,13 @@ function copyRecursive(src, dest, filterFn = null) {
   }
 }
 
+export function patchSimData(raw) {
+  return raw.replace(
+    /if\s*\(\s*IS_NODE\s*\)\s*\{[\s\S]*?\n\}/,
+    '/* browser: nodeLoader omitted (setSimData injects data) */'
+  );
+}
+
 export function syncStaticWeb() {
   console.log('[sync-static-web] Syncing standalone web assets into public/...');
 
@@ -28,6 +35,25 @@ export function syncStaticWeb() {
 
   // 2. data/ -> public/data/
   copyRecursive(path.join(ROOT, 'data'), path.join(PUBLIC_DIR, 'data'));
+  // A version rebuild can retire an optional generated table. Remove only those
+  // known mirrors, never arbitrary extra files in a standalone deployment.
+  const versions = path.join(ROOT, 'data', 'versions');
+  for (const version of fs.readdirSync(versions, { withFileTypes: true })) {
+    if (!version.isDirectory()) continue;
+    for (const name of ['relics.json', 'jibianBonds.json', 'zjDefaultLoadout.json']) {
+      if (!fs.existsSync(path.join(versions, version.name, name))) {
+        fs.rmSync(path.join(PUBLIC_DIR, 'data', 'versions', version.name, name), { force: true });
+      }
+    }
+  }
+
+  for (const name of ['jibianBonds.json', 'zjDefaultLoadout.json', 'relics.json']) {
+    const mode = name === 'relics.json' ? 'annihilation' : 'zhajing';
+    if (fs.existsSync(path.join(ROOT, 'data', 'modes', mode, name)) &&
+        !fs.existsSync(path.join(ROOT, 'data', name))) {
+      fs.rmSync(path.join(PUBLIC_DIR, 'data', name), { force: true });
+    }
+  }
 
   // 3. server/sim/ -> public/sim/ (.js only, exclude nodedata.js)
   const simSrc = path.join(ROOT, 'server', 'sim');
@@ -44,11 +70,7 @@ export function syncStaticWeb() {
   const simDataFile = path.join(simDst, 'simdata.js');
   if (fs.existsSync(simDataFile)) {
     const raw = fs.readFileSync(simDataFile, 'utf8');
-    const patched = raw.replace(
-      /if\s*\(\s*IS_NODE\s*\)\s*\{[\s\S]*?\n\}/,
-      '/* browser: nodeLoader omitted (setSimData injects data) */'
-    );
-    fs.writeFileSync(simDataFile, patched, 'utf8');
+    fs.writeFileSync(simDataFile, patchSimData(raw), 'utf8');
   }
 
   // 4. Generate public/data.js

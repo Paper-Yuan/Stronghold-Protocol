@@ -58,11 +58,13 @@
   <link rel="stylesheet" href="/css/room-voice.css" />
   <link rel="stylesheet" href="/css/screens/bossPhaseWarn.css" />
   <!-- isomerpoi `initial` skin (task-21, the owner's ruling 2026-12-06): every version wears iso's shell by default.
+       Single source of truth: shared/uiTheme.js THEME_PROFILES.iso (verified by test/ui/theme-profiles.test.js).
        AFTER the base sheets so it wins where both style the same element. It cannot reach the 经典界面 (settings.classicUi):
        its non-iso selectors are prefixed :where(.lobby-hub--official, .brief--split), which the classic DOM never has,
        and its .oh-* classes exist only in the iso shell. -->
   <link rel="stylesheet" href="/css/iso-skin/ark-fonts.css" />
   <link rel="stylesheet" href="/css/iso-skin/hub-official.css" />
+  <link rel="stylesheet" href="/css/iso-skin/hub-rooms.css" />
   <!-- B 阶段（task-22，对局屏）的 iso 皮肤层。全部锚在零特异性的 `:where(.gm[data-ui="iso"])` 上 ——
        `game.js` 只在 `!classicUi` 时给 `.gm` 根写 `data-ui="iso"`（挂载时取一次、局内冻结），所以「经典界面」
        打开时这些**一条都不生效**，我方 `screens/*.css` 原样（已实测：capsule / roundbox / readybtn / scard::before
@@ -85,6 +87,11 @@
   <!-- Opt-in 规程 skin: every rule needs [data-season="act3autochess"][data-theme="ac_s_closur"], which only a 规程
        root carries when settings → 规程主题 chooses closure. A 盟约 match matches none of it. -->
   <link rel="stylesheet" href="/css/screens/regulation-theme.css" />
+  <!-- 决斗模拟（DUEL）的独立底栏界面：插件式，只有该模式才挂载（public/js/ui/duelx/*）。
+       本文件选择器全部限定在 `.duelx-root` 下，官方房一个元素都不命中。
+       必须排在 devices.css 之前 —— devices.css 是最后一个样式表（test/client-static.test.js:1237）。 -->
+  <link rel="stylesheet" href="/css/screens/duelx.css" />
+  <link rel="stylesheet" href="/css/screens/duel-deck.css" />
   <link rel="stylesheet" href="/css/devices.css" />
 
   <script type="importmap">
