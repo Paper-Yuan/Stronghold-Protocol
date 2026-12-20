@@ -39,9 +39,11 @@ import { EXTENSIONS, installExtensions } from './extensions.js';
 import { compileDsl } from './dsl/compile.js';
 import { validateSkillSpec, matchesSchema, MODS_SCHEMA } from '../../../shared/plugins/skillSpec.js';
 import { withUnitLoadouts } from '../simdata.js';
+import { isDuelMode } from '../../../shared/duel-constants.js';
 import { isPotential } from '../../../shared/potential.js';
 import { RECORD_MAPS } from '../../../shared/plugins/dataUtils.js';
-import { isVersionData } from './support/index.js';
+import { ANN_KITS } from './kits/annihilation.js';
+import { isAnnihilationBattle, isVersionData } from './support/index.js';
 
 // Content files are loaded with guarded dynamic imports: a module that fails to load (syntax error, throwing
 // top-level code, missing file) is logged and replaced by an empty module instead of breaking the server.
@@ -68,7 +70,7 @@ const KIT_REGISTRY = await safeImport('./kits/index.js');
 // `flags.overlimit` 且 `battleInput.relicsOverlimit` 非空时才挂监听器，普通 / 湮灭 / 炸惊一帧不变。
 // `overlimitNegative` 是同一模式的「负面词条」（server/sim/content/overlimitNegative.js，业主 2026-10-31 第二批）：
 // 另一张表、另一个键（`battleInput.relicsOverlimitNegative`），同样只在 `flags.overlimit` 且选了负面词条时才挂监听器。
-const DOMAIN_NAMES = ['tokens', 'devices', 'enemies', 'bosses', 'bonds', 'garrisons', 'items', 'bands', 'choices', 'hazard', 'relics', 'overlimitRelics', 'overlimitNegative', 'jibian', 'ejibian', 'jibianBonds', 'forge', 'bonds/addon/annbonds'];
+const DOMAIN_NAMES = ['tokens', 'devices', 'enemies', 'bosses', 'bonds', 'garrisons', 'items', 'bands', 'choices', 'hazard', 'relics', 'overlimitRelics', 'overlimitNegative', 'jibian', 'ejibian', 'jibianBonds', 'forge', 'bonds/addon/annbonds', 'duelx'];
 const DOMAINS = await Promise.all(DOMAIN_NAMES.map((n) => safeImport(`./${n}.js`)));
 const tokens = DOMAINS[0];
 
@@ -283,7 +285,12 @@ export function kitOf(def, reg = KITS, opts = null) {
       return bindDefaultSkill(f(bb, chess, d), chess, d);
     };
   }
-  return registeredKit(def, KITS, opts);
+  const own = registeredKit(def, KITS, opts);
+  // 湮灭棋保留自己的技能、天赋与模组数值。只借用同一 charId 的行为。
+  if (own || !opts?.annihilation || raw.annihilation !== true || !/^chess_char_9_/.test(def.baseId ?? def.id)) return own;
+  if (Object.hasOwn(ANN_KITS, def.charId)) return ANN_KITS[def.charId];
+  const key = kitKeyForChar(def.charId, def.tier);
+  return key == null ? undefined : KITS[key];
 }
 
 /** The generic kit of an operator def; a stand-in's / 自选 piece's also carries the talents generic.js can apply exactly. */
@@ -312,7 +319,7 @@ export function setupUnitKit(battle, unit, mode = 'full') {
   const injected = battle.opts && battle.opts.kits;
   // 炸惊模拟: the pack's kit tiers for `chess_zj_*` records apply inside that mode only (`battle.zj` is the mode's
   // bond view, null everywhere else) — see kitOf / officialKitKey.
-  const kitOpts = battle.zj ? { zhajing: true } : null;
+  const kitOpts = battle.zj ? { zhajing: true } : isAnnihilationBattle(battle) ? { annihilation: true } : null;
   if (mode === 'full' || injected) {
     const f = kitOf(def, injected) ?? (mode === 'full' ? kitOf(def, KITS, kitOpts) : undefined);
     if (typeof f === 'function') {
@@ -482,7 +489,9 @@ export function installContent(battle, { mode = 'full', extra = null } = {}) {
   }
   if (mode === 'full') {
     installExtensions(battle);
+    const duel = isDuelMode(battle.modeId);
     for (const [name, mod] of MODULES) {
+      if (duel && (name === 'bonds' || name === 'bonds/addon/annbonds' || name === 'jibianBonds')) continue;
       if (typeof mod.install !== 'function') continue;
       try { mod.install(battle); } catch (e) { battle._handlerError(`content:${name}`, null, e); }
     }

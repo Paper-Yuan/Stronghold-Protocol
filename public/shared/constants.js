@@ -1,5 +1,6 @@
 // Shared enums & constants (server + browser). Pure ESM, no Node APIs.
 
+import { MODE_NAMES, MODE_COLORS } from './modes/manifest.js';
 import { N_, t } from './i18n.js';
 
 export const PROTOCOL_VERSION = 1;
@@ -112,17 +113,24 @@ export const NAME_MAX_LEN = 12;
 export const DEPLOY_CAP_MAX = 12;
 
 export const DIFFICULTIES = ['FUNNY', 'NORMAL', 'HARD', 'ABYSS'];
-// 湮灭模拟's / 炸惊模拟's own difficulties are deliberately NOT in DIFFICULTIES: that list draws the official four-card
-// selector, and a fifth entry would appear in every 选择模拟协议. Their names and colours still live here so anything that
-// shows a difficulty by value (room pill, brief, settlement) finds them; a validator should use
-// shared/annihilation-constants.js ANNIHILATION_DIFFICULTY / shared/zhajing-constants.js ZHAJING_DIFFICULTY instead.
+// 湮灭模拟's / 炸惊模拟's / 决斗模拟's own difficulties are deliberately NOT in DIFFICULTIES: that list draws the official
+// four-card selector, and a fifth entry would appear in every 选择模拟协议. Their names and colours still live here so
+// anything that shows a difficulty by value (room pill, brief, settlement) finds them; a validator should use
+// shared/annihilation-constants.js ANNIHILATION_DIFFICULTY / shared/zhajing-constants.js ZHAJING_DIFFICULTY /
+// shared/duel-constants.js DUEL_DIFFICULTY instead.
 // 炸惊模拟 (ZHAJING, 2026-10-28): colour #17d9a0 is the play set's own (its mode records' `color`).
-export const DIFFICULTY_NAMES = { FUNNY: N_('标准模拟'), NORMAL: N_('险境模拟'), HARD: N_('绝境模拟'), ABYSS: N_('终极模拟'), ANNIHILATION: N_('湮灭模拟'), ZHAJING: N_('炸惊模拟') };
-export const DIFFICULTY_COLORS = { FUNNY: '#f6a329', NORMAL: '#e85a1a', HARD: '#e73118', ABYSS: '#ff0024', ANNIHILATION: '#5b0a14', ZHAJING: '#17d9a0' };
+// 决斗模拟 (DUEL, 2026-12-12): colour #7a5cff is the play set's own (its lobby entry's colour, AC-10) — it has no mode
+// record in data/config.json (the merged pool is data/duelx/), so this table is where its name comes from.
+export const DIFFICULTY_NAMES = { FUNNY: N_('标准模拟'), NORMAL: N_('险境模拟'), HARD: N_('绝境模拟'), ABYSS: N_('终极模拟'), ...MODE_NAMES };
+export const DIFFICULTY_COLORS = { FUNNY: '#f6a329', NORMAL: '#e85a1a', HARD: '#e73118', ABYSS: '#ff0024', ...MODE_COLORS };
 export const PROTOCOL_LEVELS = Object.freeze(Array.from({ length: 20 }, (_, i) => String(i + 1)));
 export const difficultyOptions = (roomMode) => roomMode === 'solo' ? [...DIFFICULTIES, ...PROTOCOL_LEVELS] : DIFFICULTIES;
 export const isDifficulty = (d) => DIFFICULTIES.includes(d) || PROTOCOL_LEVELS.includes(d);
-export const difficultyTheme = (d) => DIFFICULTIES.includes(d) ? d : Number(d) >= 15 ? 'ABYSS' : Number(d) >= 9 ? 'HARD' : Number(d) >= 5 ? 'NORMAL' : 'FUNNY';
+// A difficulty the build has a NAME for keeps its own theme: 拓展玩法's ANNIHILATION / ZHAJING / DUEL are not in
+// DIFFICULTIES (they must not become a fourth/fifth selector card), but they do have DIFFICULTY_COLORS entries — before
+// 2026-12-18 they fell through the numeric ladder to FUNNY, so a 炸惊 room was painted 标准模拟's orange. Laddered
+// 规程 levels (numbers, no name) still pick ABYSS / HARD / NORMAL by value.
+export const difficultyTheme = (d) => (DIFFICULTIES.includes(d) || Object.hasOwn(DIFFICULTY_NAMES, d)) ? d : Number(d) >= 15 ? 'ABYSS' : Number(d) >= 9 ? 'HARD' : Number(d) >= 5 ? 'NORMAL' : 'FUNNY';
 export function difficultyName(d) {
   if (PROTOCOL_LEVELS.includes(d)) return `${t('规程等级')}${d}`;
   return DIFFICULTY_NAMES[d] ? t(DIFFICULTY_NAMES[d]) : '';

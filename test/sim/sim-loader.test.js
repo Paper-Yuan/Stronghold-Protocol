@@ -137,3 +137,18 @@ test('a reuse hook without an ownership check is ignored', async () => {
   assert.deepEqual([...fetched].sort(), [...SIM_DATA_FILES].sort());
   assert.notEqual(sim.raw.chess, have.chess);
 });
+
+test('a Zhajing battle loads its room tables even with a warm official cache', async () => {
+  const have = pageFiles();
+  const urls = [];
+  const fetchFn = async url => {
+    urls.push(url);
+    return { ok: true, json: async () => read(url.slice('/data/'.length, -5)) };
+  };
+  const { raw } = await loadBrowserSim({ base, fetchFn, zhajing: true, reuse: n => have[n], reuseOwner: () => null });
+  assert.equal(urls.filter(u => u.startsWith('/data/modes/zhajing/')).length, 6);
+  assert.ok(raw.chess.chess_zj_60_5_a);
+  assert.equal(have.chess.chess_zj_60_5_a, undefined);
+  const official = await loadBrowserSim({ base, fetchFn, reuse: n => have[n], reuseOwner: () => null });
+  assert.equal(official.raw.chess, have.chess);
+});

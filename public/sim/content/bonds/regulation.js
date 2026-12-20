@@ -181,7 +181,7 @@ const GIANT_SIT = 'kjerag:giant:sit';
  * 神迹之声 is not run: spData is INCREASE_WITH_TIME initSp 10 / maxSp 18 / increment 1 (enemy_database,
  * omitted from the built record) and Attract.range_radius 1.5, but the attract buff's lifetime is only on the prefab.
  */
-function giantKit(raw) {
+export function giantKit(raw) {
   const tb = talentBb(raw);
   const st = raw.stats || {};
   const radius = num(st.rangeRadius, 2.4);

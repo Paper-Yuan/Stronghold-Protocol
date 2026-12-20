@@ -4,6 +4,7 @@
 // Installed on PlayerState.prototype by server/match/PlayerState.js (a method container: never instantiated; `this` is
 // the player state).
 
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 import { ERR, GEO } from '../../../shared/constants.js';
 import { chessIsDiy, itemForbidsDiy } from '../../../shared/itemRules.js';
 import { morphSlotPolicy, ruleOption } from '../../../shared/plugins/rules.js';
@@ -132,6 +133,7 @@ export class PlayerItems {
       this.releaseItemStock(old);
     }
     target.items.push(item);
+    if (isDuelRoom(this.m)) this.gearEvent('attach', item, target);
   }
 
   /**
@@ -188,6 +190,7 @@ export class PlayerItems {
    */
   destroy(uid) {
     const g = this._gate(); if (g) return g;
+    if (isDuelRoom(this.m)) return fail(ERR.BAD_TARGET, '决斗模拟禁止主动销毁卡牌');
     const loc = this.find(uid);
     if (!loc || loc.piece.kind !== 'item') return fail(ERR.BAD_TARGET, 'only items can be destroyed');
     if (loc.area === 'equipped') return fail(ERR.BAD_TARGET, 'equipped items are locked');

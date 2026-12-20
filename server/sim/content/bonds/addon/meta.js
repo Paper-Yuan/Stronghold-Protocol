@@ -63,13 +63,18 @@ function buff(ctx, bondId, key) {
   return {};
 }
 
-/** Pay "every `layer` layers +`count` funds" up to the current layers (only while active). */
-function settleCoins(ctx, bondId, counterKey, label) {
+/**
+ * Pay "every `layer` layers +`count` funds" up to the current layers (only while active).
+ * `dues(ctx, step)` overrides how many milestones are owed (远见's 炸惊 counter, visiHitCount); null / absent ⇒ layers.
+ */
+function settleCoins(ctx, bondId, counterKey, label, dues = null) {
   if (!ctx.bondActive(bondId)) return 0;
   const p = buff(ctx, bondId, 'bond_layer_gain_coin');
   const step = n(p.layer), count = n(p.count);
   if (!(step > 0) || !(count > 0)) return 0;
-  const due = Math.floor(ctx.layers(bondId) / step);
+  // `dues` 返回 null = 「这条盟约没有更细的口径」⇒ 仍按 `layer` 算（官方记录就是这样）
+  const raw = dues ? dues(ctx, step) : null;
+  const due = raw == null ? Math.floor(ctx.layers(bondId) / step) : raw;
   const paid = ctx.counter(counterKey);
   if (due <= paid) return 0;
   ctx.setCounter(counterKey, due);
@@ -82,6 +87,24 @@ function settleCoins(ctx, bondId, counterKey, label) {
     ctx.toast(msg('【{label}】层数达成，获得{gain}资金', { label: dn(label), gain }), 'info');
   }
   return gain;
+}
+
+/**
+ * 炸惊（`data/bonds.json` → `visiShip.zj.bb.visi_hits` / `visi_hits_per`）的「已触发 {0:0} 次」口径：
+ * `floor((visi_hits + visi_hits_per × 层数) / divisor)`，`divisor` 取 `effectDescParams` 里数这两个键的那一条
+ * （数据 10）。弹窗侧 `public/js/ui/richText.js` 的 `formatBondEffect` 印的就是这个式子 —— 服务端兑付必须与它同一
+ * 口径，否则「已触发 N 次」会和真正到账的次数分叉（`bondaddon:visi:paid` 计数器是唯一的 payable 记录）。
+ * 官方记录没有这两个键（`per = 0`）⇒ 返回 null，`settleCoins` 仍按 `bond_layer_gain_coin` 的 `layer` 算（原行为）。
+ */
+function visiHitCount(ctx, step) {
+  const rec = ctx.data && ctx.data.bonds ? ctx.data.bonds.visiShip : null;
+  const bb = (rec && rec.bb) || {};
+  const per = n(bb.visi_hits_per);
+  if (!(per > 0)) return null;
+  const list = rec && Array.isArray(rec.effectDescParams) ? rec.effectDescParams : [];
+  const row = list.find((x) => x && (x.perStack === 'visi_hits_per' || x.base === 'visi_hits'));
+  const div = row && n(row.divisor) > 0 ? n(row.divisor) : step;
+  return Math.floor((n(bb.visi_hits) + per * ctx.layers('visiShip')) / div);
 }
 
 /** True between this round's onPrepEnd and the end of its PREP phase (leftover funds are about to be wiped). */
@@ -127,7 +150,7 @@ function visiDiscount(ctx) {
 }
 
 function visiSettle(ctx) {
-  settleCoins(ctx, 'visiShip', C_VISI_PAID, '远见');
+  settleCoins(ctx, 'visiShip', C_VISI_PAID, '远见', visiHitCount);
   latchVisiDiscount(ctx);
 }
 const miraSettle = (ctx) => { settleCoins(ctx, 'miraShip', C_MIRA_PAID, '奇迹'); };

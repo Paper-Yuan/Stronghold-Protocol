@@ -22,8 +22,9 @@
 //   ejibian_yijieshenjiang    异戒神将      每次受到攻击伤害减免 +0.025%，上限 90%
 //   ejibian_jiangshiweicheng  丧尸围城      出怪量 ×2（Match 侧）
 //   + 隐秘惊变 9 张（boss 专属，HIDDEN_CARDS）
-// Match 侧（match/waves.js 的 templateSpawns 与 content/bands/meta.js 的 duckGlobal 消费）：MATCH_CARDS /
-// matchJibianPlan / jibianDuckParams / heavenTimeLimit / applyHiddenMatchCards。
+// Match 侧（match/waves.js 的 applyJibianPlan / applyRuzhiSlime / applyYajue 与 content/bands/meta.js 的
+// duckGlobal 消费）：MATCH_CARDS / matchJibianPlan / jibianDuckParams（+ duckParamsOf / duckEnemyKeys）/
+// ruzhiSpawnCounts / ruzhiSlimeMods / applyRuzhiSlime / heavenTimeLimit / applyHiddenMatchCards。
 //
 // 数值口径：基础数值 = unit.base.X，乘区走 mods（atkMul / defMul / hpMul / moveMul / dmgDealtMul 是乘算，
 // aspd / dodgePhys / dodgeArts 是加算）。所有加成都是 persist 的被动 buff。
@@ -31,7 +32,7 @@
 // ADAPTATIONS to 0.3.3: `applyElement(battle, source, target, dmg)`（参考包的 sim/damage.js）已并入公开结算入口
 // `battle.dealElementDamage({ source, target, amount, element })`；`Math.random()` 的兜底分支删除（server/sim 禁止）。
 
-import { passiveBuff } from './support/index.js';
+import { passiveBuff, buffParams } from './support/index.js';
 import { createRng, deriveSeed } from '../rng.js';
 // 次数怪（TIMES / 频次）判定：口径见 enemies/helpers.js 的 isHitCount（'ab:hitCount' buff）。
 import { isHitCount } from './enemies.js';
@@ -88,6 +89,21 @@ function pinBase(e, { atk, def, maxHp, res, aspd, bat }) {
   void e.s;
   e.hp = e.s.maxHp;
 }
+
+// ===============================================================================================================
+// 隐秘惊变（boss 专属，HIDDEN_CARDS）：9 张写在 install 里，第 10 张是潘多拉·敌（PANDORA_ID / 见文件末）。
+// ===============================================================================================================
+const HIDDEN_CARDS = Object.freeze({
+  snap: 'ejibian_hidden_snap',            // 打个响指：所有盟约层数 -50%（Match 侧）
+  absolute: 'ejibian_hidden_absolute',    // 绝对数值：boss 生命 +1000%、攻击 +100%
+  song: 'ejibian_hidden_song',            // 甜美歌喉：每 15 s 全场干员吃 boss 30% 攻击的神经损伤
+  sacrifice: 'ejibian_hidden_sacrifice',  // 献祭：玩家每 100 层盟约 → boss 生命 +1%
+  purge: 'ejibian_hidden_purge',          // 诛伏赐死：所有玩家某个（同一个）盟约层数变 0（Match 侧）
+  cannon: 'ejibian_hidden_cannon',        // 钢铁大炮：boss 防 +300%、攻 +200%、法抗 70
+  dps: 'ejibian_hidden_dps',              // dps 检测器：每 50 s boss 回复 10% 最大生命
+  puppet: 'ejibian_hidden_puppet',        // 傀儡把戏：血量降到 1% 时满血复活并强化（一次）
+  random: 'ejibian_hidden_random',        // 脚填数值：boss 基础数值随机 50%–999%
+});
 
 export function install(battle) {
   // 幂等护栏（与 forge.js / jibian.js 同一个形状）：`DOMAIN_NAMES` 注册一次；若再被 `extraContent` 传入，
@@ -152,17 +168,6 @@ export function install(battle) {
   // =============================================================================================================
   // 隐秘惊变（boss 专属）—— 只在「隐秘核心」前抽到，全部围绕 boss。
   // =============================================================================================================
-  const HIDDEN_CARDS = Object.freeze({
-    snap: 'ejibian_hidden_snap',            // 打个响指：所有盟约层数 -50%（Match 侧）
-    absolute: 'ejibian_hidden_absolute',    // 绝对数值：boss 生命 +1000%、攻击 +100%
-    song: 'ejibian_hidden_song',            // 甜美歌喉：每 15 s 全场干员吃 boss 30% 攻击的神经损伤
-    sacrifice: 'ejibian_hidden_sacrifice',  // 献祭：玩家每 100 层盟约 → boss 生命 +1%
-    purge: 'ejibian_hidden_purge',          // 诛伏赐死：所有玩家某个（同一个）盟约层数变 0（Match 侧）
-    cannon: 'ejibian_hidden_cannon',        // 钢铁大炮：boss 防 +300%、攻 +200%、法抗 70
-    dps: 'ejibian_hidden_dps',              // dps 检测器：每 50 s boss 回复 10% 最大生命
-    puppet: 'ejibian_hidden_puppet',        // 傀儡把戏：血量降到 1% 时满血复活并强化（一次）
-    random: 'ejibian_hidden_random',        // 脚填数值：boss 基础数值随机 50%–999%
-  });
 
   /** 全场盟约层数之和（献祭用）。 */
   const totalLayers = () => {
@@ -422,6 +427,11 @@ export const SLIME_KEY = 'enemy_1007_slime';
 export const RUZHI_CHANCE = 0.15;
 /** 入职测试把这一轮可替换的小怪折算成恰好 100 只（最大余数法，每组至少 1）。 */
 export const RUZHI_SLIME_TOTAL = 100;
+/**
+ * 折算后单组的只数上限。牌面写死「100 只」，而前期回合常常只有一个可替换的地面组 —— 上限若用模板的 50，
+ * 那种回合最多只出 50 只，与牌面不符，所以这里放到整轮的总数（100）。
+ */
+export const RUZHI_SLIME_GROUP_MAX = RUZHI_SLIME_TOTAL;
 /** 出怪量乘区（牌面「增加 40%」/「减少 40%」）。 */
 export const LIANGBIAN_COUNT_MUL = 1.4;
 export const ZHIBIAN_COUNT_MUL = 0.6;
@@ -435,6 +445,176 @@ export const YAJUE_ROUNDS = Object.freeze([7, 8]);
  */
 export const HEAVEN_CUT_GAME_S = 80;
 export const HEAVEN_MIN_LIMIT_GAME_S = 20;
+
+// ---------------------------------------------------------------------------------------------------------------
+// 入职测试「100 只加强版源石虫」的折算（牌面「接下来的每回合都有 15% 的概率使所有小怪变成 100 只加强版源石虫」，
+// 隐藏说明「源石虫的数值按变之前的怪来」）。算法写在本文件（纯函数，可直接测），改写发生在 match/waves.js 的
+// applyJibianPlan → applyRuzhiSlime（出怪表只在波浪侧）。
+// ---------------------------------------------------------------------------------------------------------------
+
+/** spawn 的 key（模板造出来的 spec 用 enemyKey；测试 / 插件可能写 key）。 */
+function spawnKeyOf(s) {
+  if (!s || typeof s !== 'object') return null;
+  if (typeof s.enemyKey === 'string') return s.enemyKey;
+  if (typeof s.key === 'string') return s.key;
+  return null;
+}
+
+/** 写回 spawn 的 key（两个字段都在的 spec 两个都写，避免下游读到旧值）。 */
+function setSpawnKey(s, key) {
+  let wrote = false;
+  if (typeof s.enemyKey === 'string') { s.enemyKey = key; wrote = true; }
+  if (typeof s.key === 'string') { s.key = key; wrote = true; }
+  if (!wrote) s.enemyKey = key;
+}
+
+/**
+ * 能不能被「入职测试」换成源石虫：领袖 / 部位 / 不计数单位（器物一类）/ 飞行单位都不换。
+ * 飞行单位换不了 —— 源石虫是地面单位，换完与 FLY 路线对不上（和占位符「类别不符就不出」同一个道理）。
+ */
+function ruzhiEligible(s) {
+  if (!s || !spawnKeyOf(s)) return false;
+  if (s.tag === 'boss' || s.tag === 'part' || s.tag === 'duck') return false;
+  if (s.countInTotal === false) return false;
+  if (s.preview && s.preview.fly === true) return false;
+  return true;
+}
+
+/** spawn 的检疫型（联防按它分流泄漏怪）：只认地面 N / E。 */
+const spawnSlot = (elite) => (elite ? 'E' : 'N');
+
+/** 记录的 rank（大写；查不到记录按 NORMAL）。 */
+const rankOf = (gd, key) => {
+  const e = gd && typeof gd.enemy === 'function' ? gd.enemy(key) : null;
+  return String((e && e.rank) || 'NORMAL').toUpperCase();
+};
+
+/**
+ * 本轮「入职测试」的只数分配（纯函数）：`spawns` 下标 → 折算后的只数。
+ *
+ * 口径：牌面是「所有小怪变成 100 只」⇒ **整轮合计 100 只**。飞行单位换不了源石虫，但它们本来就是这一轮的小怪，
+ * 所以先扣掉它们的原始只数（`100 − 飞行只数`），剩下的按各组**原始**只数比例用最大余数法摊给可替换的组，
+ * 每组至少 1、至多 `groupMax`（默认 100：前期回合可能只有一组，也要能凑满牌面的数）。
+ * 不用 rng —— 同一份出怪表永远折出同一组数（两个半场 / 预览与实际战斗一致）。
+ * 合计：正常 = `want`；唯一例外是「可替换组数 > want」（例如 5 个组各 1 只 + 96 只飞行）—— 每组保底 1 只退不回去，
+ * 这时合计 = 组数（真实模板里组数 ≤ 5、飞行占不到这个比例，实际不可达；括号里如实写，别信「恒等于」）。
+ * @param {any[]} spawns @param {{ total?: number, groupMax?: number }} [opts]
+ * @returns {Map<number, number>|null} null = 没有可替换的组（或总数已被飞行单位占满）
+ */
+export function ruzhiSpawnCounts(spawns, { total = RUZHI_SLIME_TOTAL, groupMax = RUZHI_SLIME_GROUP_MAX } = {}) {
+  if (!Array.isArray(spawns) || !spawns.length) return null;
+  const elig = [];
+  let flyN = 0;
+  for (let i = 0; i < spawns.length; i++) {
+    const s = spawns[i];
+    if (!s || !spawnKeyOf(s)) continue;
+    const n = Math.max(1, Math.floor(Number(s.count) || 1));
+    if (ruzhiEligible(s)) { elig.push({ i, n }); continue; }
+    // 不替换但占预算的只有飞行小怪（领袖 / 部位 / 器物不是「这一轮的小怪」，不占 100 的预算）
+    if (s.tag !== 'boss' && s.tag !== 'part' && s.countInTotal !== false && s.preview && s.preview.fly === true) flyN += n;
+  }
+  const want = Math.max(0, Math.floor(Number(total) || 0) - flyN);
+  const cap = Math.max(1, Math.floor(Number(groupMax) || 1));
+  if (!elig.length || !(want > 0)) return null;
+  const groundN = elig.reduce((a, e) => a + e.n, 0);
+  if (!(groundN > 0)) return null;
+  const raw = elig.map((e) => (e.n * want) / groundN);
+  const got = raw.map((v) => Math.max(1, Math.min(cap, Math.floor(v))));
+  let rest = want - got.reduce((a, b) => a + b, 0);
+  // 余数先按小数部分从大到小补（不越过单组上限）
+  const order = raw.map((v, k) => ({ k, frac: v - Math.floor(v) })).sort((a, b) => b.frac - a.frac || a.k - b.k);
+  for (const o of order) { if (rest <= 0) break; if (got[o.k] >= cap) continue; got[o.k] += 1; rest -= 1; }
+  // 「每组至少 1」可能把余量吃掉：再补到还有余量的组上；仍然超了就从上限组退。
+  // 合计 = want；**除非**「组数 > want」（每组保底 1 退不回去 ⇒ 合计 = 组数，见上面 doc 的例外说明）。
+  let guard = 0;
+  while (rest > 0 && guard++ < 1000) { // loop-cap: 差额 ≤ want ≤ 100
+    let best = -1;
+    for (let k = 0; k < got.length; k++) if (got[k] < cap && (best < 0 || got[k] > got[best])) best = k;
+    if (best < 0) break;
+    got[best] += 1; rest -= 1;
+  }
+  guard = 0;
+  while (rest < 0 && guard++ < 1000) { // loop-cap: 差额 ≤ want ≤ 100
+    let best = -1;
+    for (let k = 0; k < got.length; k++) if (got[k] > 1 && (best < 0 || got[k] > got[best])) best = k;
+    if (best < 0) break;
+    got[best] -= 1; rest += 1;
+  }
+  const out = new Map();
+  elig.forEach((e, k) => out.set(e.i, got[k]));
+  return out;
+}
+
+/** enemies.json 的原始记录把数值挂在 `stats` 下（gamedata `enemy()` = raw.enemies[key]）。 */
+const statsOf = (e) => (e && e.stats && typeof e.stats === 'object' ? e.stats : e);
+function statNum(st, keys) {
+  for (const k of keys) { const v = Number(st && st[k]); if (Number.isFinite(v)) return v; }
+  return NaN;
+}
+
+/**
+ * 「源石虫的数值按变之前的怪来」在本仓的落地：把原怪的基础数值折成 spawn 的 mods 乘区（在 `roundMods(scale)` 之前
+ * 乘进去，最终 = 原怪数值 × 本轮成长）。
+ * [ASSUMED: 只继承能继承的那几项] sim/battle/spawns.js 只认 mods（hpMul / atkMul / defMul / resMul / speedMul /
+ * aspdAdd），没有「逐 spawn 覆盖 def」的通道 ⇒ 攻速（bat）、阻挡数、攻击距离、质量、lpr、dmgType 仍是源石虫自己的；
+ * 原怪的 def / res 为 0 时（多数小怪就是 0）比例无意义，也保持源石虫的值。参考包的 `spec.stats` 通道要在
+ * `sim/battle/spawns.js` 的 `_queueSpawn` + `spawnEnemy` 上补，属于本卡之外的另一处改动（见审计文档）。
+ * @param {any} gd @param {string} fromKey 变之前的怪 @param {object|null} base 原 mods
+ * @returns {object|null} null = 数据里查不到（不改）
+ */
+export function ruzhiSlimeMods(gd, fromKey, base = null) {
+  if (!gd || typeof gd.enemy !== 'function' || typeof fromKey !== 'string') return null;
+  const from = gd.enemy(fromKey);
+  const to = gd.enemy(SLIME_KEY);
+  if (!from || !to) return null;
+  const fs = statsOf(from), ts = statsOf(to);
+  const mods = { ...(base && typeof base === 'object' ? base : {}) };
+  const mul = (a, b) => (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0 ? a / b : null);
+  const push = (k, r) => { if (r && Math.abs(r - 1) > 1e-9) mods[k] = (Number(mods[k]) || 1) * r; };
+  push('hpMul', mul(statNum(fs, ['maxHp', 'hp']), statNum(ts, ['maxHp', 'hp'])));
+  push('atkMul', mul(statNum(fs, ['atk']), statNum(ts, ['atk'])));
+  push('speedMul', mul(statNum(fs, ['moveSpeed', 'spd']), statNum(ts, ['moveSpeed', 'spd'])));
+  const dAspd = statNum(fs, ['aspd', 'attackSpeed']) - statNum(ts, ['aspd', 'attackSpeed']);
+  if (Number.isFinite(dAspd) && Math.abs(dAspd) > 1e-9) mods.aspdAdd = (Number(mods.aspdAdd) || 0) + dAspd;
+  return mods;
+}
+
+/**
+ * 把这一轮可替换的小怪换成源石虫（就地改写 `spawns`；`match/waves.js:applyJibianPlan` 在数量乘区**之前**调用）：
+ *   ① key → `SLIME_KEY`；② 只数 = `ruzhiSpawnCounts` 的折算（整轮合计 100），间隔按**折后**只数重算并把末只压回
+ *   这一组原本的出完时刻（业主：「所有的怪出完的时间都要跟原本保持一致」）；③ 数值按 `ruzhiSlimeMods` 继承原怪；
+ *   ④ 打 `slimeFixed`：已折好的组不再吃量变→质变 / 质变→量变的乘区（否则 100 会被乘成 140 / 60）。
+ * @returns {number} 被替换的组数
+ */
+export function applyRuzhiSlime(gd, spawns) {
+  if (!Array.isArray(spawns) || !spawns.length) return 0;
+  // 数据里没有源石虫记录：整条不改（与「key 不存在就不出」同一个保守口径）
+  if (gd && typeof gd.enemy === 'function' && !gd.enemy(SLIME_KEY)) return 0;
+  const counts = ruzhiSpawnCounts(spawns);
+  let n = 0;
+  for (let i = 0; i < spawns.length; i++) {
+    const s = spawns[i];
+    if (!ruzhiEligible(s)) continue;
+    const mods = ruzhiSlimeMods(gd, spawnKeyOf(s), s.mods);
+    const want = counts ? counts.get(i) : null;
+    if (Number.isInteger(want) && want > 0) {
+      const time = Math.max(0, Number(s.time) || 0);
+      const count0 = Math.max(1, Math.floor(Number(s.count) || 1));
+      // 这一组原本的「末只时刻」：折完之后末只要压回它之内，出完时间才与变之前一致
+      const end = time + Math.max(0, count0 - 1) * Math.max(0, Number(s.interval) || 0);
+      s.count = want;
+      s.interval = want > 1 ? Math.max(0, end - time) / (want - 1) : 0;
+    }
+    setSpawnKey(s, SLIME_KEY);
+    if (mods) s.mods = { ...mods, slot: spawnSlot(rankOf(gd, SLIME_KEY) !== 'NORMAL') };
+    s.slimeFixed = true;
+    if (s.preview && typeof s.preview === 'object') {
+      s.preview = { ...s.preview, fly: false, boss: false, elite: rankOf(gd, SLIME_KEY) !== 'NORMAL' };
+    }
+    n++;
+  }
+  return n;
+}
 
 /** 卡 id 集合（Set / 数组 / 单张卡的字符串都收）。 */
 function cardSet(cards) {
@@ -484,11 +664,55 @@ export function matchJibianPlan(rng, round, cards) {
   return { countMul, sameTime, slime };
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// 鸭爵「神秘顾客」：盟约 band_ducklord 的 bb（`round_start_all_player_change_enemy_2`）。卡「谁选的鸭爵？？」不读
+// 玩家有没有拿这个盟约 —— 牌面只说「第 7、8 回合时，所有小怪会 100% 触发鸭爵的效果」（"谁选的鸭爵？？"本身就是
+// 没人选也要出鸭爵的梗），所以参数取自官方 bb、由本文件算，改写落在 match/waves.js:applyYajue。
+// ---------------------------------------------------------------------------------------------------------------
+
+/** 鸭爵盟约的 bandId（data/bands.json 的记录，也是 content/bands/meta.js DUCK_BAND）。 */
+export const DUCK_BAND_ID = 'band_ducklord';
+/** 鸭爵盟约里「部分敌人替换」那条 bb 的 key（content/bands/meta.js duckParams 读同一个）。 */
+export const DUCK_PARAM_KEY = 'round_start_all_player_change_enemy_2';
+/** 「击倒这些敌人者获得1资金奖励」——与 content/bands/meta.js DUCK_COINS 同值（那是战斗侧，这边是出怪表）。 */
+export const DUCK_BOUNTY_COINS = 1;
+
+/**
+ * 鸭爵盟约的官方 bb 参数（`{ ...bb, ...bbStr }`，含 `min` / `max` / `minweight` / `maxweight` / `enemylist`）。
+ * content/bands/meta.js 的 `duckParams()` 走 `gameData()` 单例，这边要能拿任意 gd（预览 / 测试）所以重读一次
+ * 同一份记录；查不到时返回 null（后续整条不动）。
+ * @param {any} gd
+ * @returns {object|null}
+ */
+export function duckParamsOf(gd) {
+  if (!gd || typeof gd.band !== 'function') return null;
+  const rec = gd.band(DUCK_BAND_ID);
+  return rec ? buffParams(rec, DUCK_PARAM_KEY) : null;
+}
+
+/**
+ * 鸭爵那四只（enemylist：鸭爵 / 高普尼克 / 流泪小子 / 圆仔），只留数据里真有的 key。
+ * @param {any} gd @returns {string[]}
+ */
+export function duckEnemyKeys(gd) {
+  const p = duckParamsOf(gd);
+  if (!p || typeof p.enemylist !== 'string') return [];
+  const out = [];
+  for (const k of p.enemylist.split(',')) {
+    const id = k.trim();
+    if (!id || out.includes(id)) continue;
+    if (gd && typeof gd.enemy === 'function' && !gd.enemy(id)) continue;
+    out.push(id);
+  }
+  return out;
+}
+
 /**
  * 鸭爵「神秘顾客」的参数调整：第 7/8 回合且场上有这张惊变时，替换「概率」拉满 —— 权重窗口放到整轮
- * （minweight 0 → maxweight 1），并且替换全部候选（`replaceAll`，由 duckReplace 读取）。
+ * （minweight 0 → maxweight 1），并且替换全部候选（`replaceAll`，由 match/waves.js:applyYajue 读取）。
  * [ASSUMED] 牌面只说「概率提升至 100%」：官方 bb 里称得上「概率」的只有 minweight/maxweight 这一段。
- * @param {object} p 官方 bb 参数（content/bands/meta.js duckParams()）
+ * 运行时消费点：match/waves.js:applyYajue（buildNormalWave / buildBossWave 里调用）。
+ * @param {object} p 官方 bb 参数（本文件 duckParamsOf / content/bands/meta.js duckParams()）
  * @param {{ round: number, cards: Set<string>|string[]|null }} opts
  */
 export function jibianDuckParams(p, { round, cards } = {}) {
@@ -504,6 +728,12 @@ export function jibianDuckParams(p, { round, cards } = {}) {
 const PANDORA_ID = 'ejibian_hidden_pandora';
 const PANDORA_COUNT = 3;
 const PANDORA_HIDDEN_CHANCE = 0.0799;
+
+/**
+ * 隐秘惊变的全 10 张 id —— data 的 `modes.*.enemyJibian.hidden.pool` 就是这 10 个（9 张 HIDDEN_CARDS + 潘多拉·敌）。
+ * 导出给测试对表用（`test/content/zj-fix-enemy.test.js`），改动这张表必须同步数据与读取点。
+ */
+export const HIDDEN_CARD_IDS = Object.freeze([...Object.values(HIDDEN_CARDS), PANDORA_ID]);
 
 /**
  * 隐秘惊变的 **Match 侧**结算（抽到即发生，作用于玩家的盟约层数）：

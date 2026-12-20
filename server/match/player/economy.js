@@ -10,6 +10,8 @@ import { freeSlot } from '../board.js';
 import { computeBonds } from '../bondsMeta.js';
 import { OK, fail } from './common.js';
 import { syncCommand } from '../bandCommands.js';
+import { isDuelRoom } from '../../../shared/duelxMode.js';
+import { JIBIAN_CASH_ITEMS, JIBIAN_COUNTER_KEYS, jizhongyidianTarget } from '../../sim/content/jibian.js';
 
 export class PlayerEconomy {
   addFunds(n, { reason = '' } = {}) {
@@ -45,6 +47,21 @@ export class PlayerEconomy {
    * 炸惊模拟 规则1: 9999) — a gain at the cap adds 0 and dispatches nothing.
    */
   addLayers(bondId, n, { requireActive = false, reason = '' } = {}) {
+    // 炸惊模拟 惊变「集中一点」(jibian_jizhongyidian)：窗口期内，**所有**叠层都改投到「已激活盟约中层数最高的那个」。
+    // 卡面：「接下来的三个回合，你所有的叠层效果都只会给到你已激活盟约中层数最高的盟约。」
+    // 改投后目标按已激活处理（选中它本来就是因为它已激活），窗口/目标的判定在 sim 侧的
+    // `jizhongyidianTarget` 里（那份是纯函数，测试直接调）。
+    // [ASSUMED] 只覆盖**整备期**的叠层：战斗内的加层（reason 'garrison'）走 server/sim/battle/economy.js 与结算
+    //   （match/match/settle.js → common.js），两处都不在本切片的所有权里，留给后续切片。
+    const redirect = jizhongyidianTarget({
+      round: this.m && this.m.round,
+      until: this.counters && this.counters[JIBIAN_COUNTER_KEYS.jizhongyidian],
+      bondId,
+      ids: Object.keys(this.bonds || {}),
+      isActive: (id) => !!(this.bonds && this.bonds[id] && this.bonds[id].active),
+      layersOf: (id) => (this.layers ? this.layers[id] : 0),
+    });
+    if (redirect) { bondId = redirect; requireActive = true; }
     if (!this.gd.bond(bondId) || (this.gd.regulationLayers && this.gd.bond(bondId).noStack) || !Number.isFinite(n) || n <= 0) return 0;
     if (requireActive && !(this.bonds[bondId] && this.bonds[bondId].active)) return 0;
     const before = this.layers[bondId] || 0;
@@ -164,6 +181,15 @@ export class PlayerEconomy {
    * here (`markSpecialRefresh` runs only from that band's own manual-refresh hook).
    */
   rollShop({ keepFrozen = false, skipBondRefresh = false } = {}) {
+    // 决斗模拟：卡组/抽牌取代了商店（业主 2026-12-12 裁决；PLAN §7「跳过 rollShop」）—— 不 roll 任何一格、不消费
+    // `rngShop`，私有帧里 `shop.slots` 恒为空数组（牌库顶改由 `priv.duel.top` 下发，见 player/views.js）。
+    // 官方房照旧往下走，一个字节都不变。
+    if (isDuelRoom(this.m)) {
+      this.shop.slots = [];
+      this.shop.layout = { chess: 0, item: 0 };
+      this.dirty();
+      return;
+    }
     if (this._consumeTestShop()) return;
     const { chess: nChess, item: nItem } = this.gd.shopSlots(this.shop.level);
     const old = this.shop.slots;
@@ -306,6 +332,9 @@ export class PlayerEconomy {
    */
   buy(slotIdx) {
     const g = this._gate(); if (g) return g;
+    // 决斗模拟 (M1-PLAN §3/§7): 获取改为卡组抽牌，商店不再存在 — the same sentence the S4 client dock already reads
+    // (`isDuelRoom` short-circuits its four actions). Gated first, so an official room's buy is untouched.
+    if (isDuelRoom(this.m)) return fail(ERR.BAD_TARGET, '决斗模拟没有商店');
     if (!Number.isInteger(slotIdx) || slotIdx < 0 || slotIdx >= this.shop.slots.length) return fail(ERR.BAD_TARGET);
     const slot = this.shop.slots[slotIdx];
     if (!slot) return fail(ERR.BAD_TARGET);
@@ -344,6 +373,9 @@ export class PlayerEconomy {
 
   refresh() {
     const g = this._gate(); if (g) return g;
+    // 决斗模拟 (GDD §2.5 / PLAN §7): 同一条 `g.refresh` 意图在决斗房改为**洗切牌库**（1 资金 / 每回合 1 次），不重抽任何
+    // 商店格。官方房仍是下面的原路径，一个字节都不变。
+    if (isDuelRoom(this.m)) return this.shuffleDeck();
     const free = this.shop.freeRefreshes > 0;
     const price = free ? 0 : this.gd.refreshPrice;
     if (!free && this.funds < price) return fail(ERR.NO_FUNDS);
@@ -363,6 +395,8 @@ export class PlayerEconomy {
 
   freeze() {
     const g = this._gate(); if (g) return g;
+    // 决斗模拟: 没有商店、没有冻结（GDD §2.5「没有冻结、没有钉牌」）—— refuse like a buy, gated first.
+    if (isDuelRoom(this.m)) return fail(ERR.BAD_TARGET, '决斗模拟没有商店');
     this.shop.frozen = !this.shop.frozen;
     for (const s of this.shop.slots) if (s && !s.sold) s.frozen = this.shop.frozen;
     this.dirty();
@@ -372,6 +406,8 @@ export class PlayerEconomy {
   levelUp() {
     if (this.m.test === true && this._testShopNext) return fail(ERR.WRONG_PHASE);
     const g = this._gate(); if (g) return g;
+    // 决斗模拟: 卡组深度等级已取消（裁决 J1），升级位改为付费额外抽 `g.extraDraw`（GDD §2.2）—— 这一意图在决斗房拒。
+    if (isDuelRoom(this.m)) return fail(ERR.BAD_TARGET, '决斗模拟没有卡组深度等级');
     if (this.shop.level >= this.gd.maxShopLevel) return fail(ERR.MAX_LEVEL);
     const price = Math.max(0, this.shop.upgradePrice);
     if (this.funds < price) return fail(ERR.NO_FUNDS);
@@ -394,9 +430,32 @@ export class PlayerEconomy {
 
   sell(uid) {
     const g = this._gate(); if (g) return g;
+    if (isDuelRoom(this.m)) return fail(ERR.BAD_TARGET, '决斗模拟禁止主动送墓');
     const loc = this.find(uid);
     if (!loc) return fail(ERR.BAD_TARGET);
-    if (loc.piece.kind !== 'chess') return fail(ERR.BAD_TARGET, loc.piece.kind === 'item' ? 'items cannot be sold' : 'tokens cannot be sold');
+    if (loc.piece.kind !== 'chess') {
+      // 炸惊模拟的两张「可兑现」道具（板藤 / 高卢银行支票）：卖掉它 = 把计数器里的资金兑现。
+      // 只有炸惊房、只有这两张、只有没装备上（在手上或临时整备区）时才放行；其余道具与召唤物照旧不可出售。
+      const cashKey = loc.piece.kind === 'item' && this.gd.zhajing ? JIBIAN_CASH_ITEMS[loc.piece.id] : null;
+      if (!cashKey) return fail(ERR.BAD_TARGET, loc.piece.kind === 'item' ? 'items cannot be sold' : 'tokens cannot be sold');
+      if (loc.area !== 'hand' && loc.area !== 'temp') return fail(ERR.BAD_TARGET, 'unequip it before cashing it in');
+      const piece = loc.piece;
+      const payout = Math.max(0, Math.trunc(Number(this.counters[cashKey]) || 0));
+      if (loc.area === 'hand') this.hand[loc.idx] = null;
+      else this.temp[loc.idx] = null;
+      this.releaseItemStock(piece);
+      this.counters[cashKey] = 0;
+      const ev = { piece, gain: payout };
+      this.m.dispatch(this, 'onSold', ev);
+      const gain = Math.max(0, Math.trunc(Number(ev.gain) || 0));
+      if (gain > 0) this.addFunds(gain, { reason: 'sell' });
+      this.stats.sells++;
+      this.round.sells++;
+      this.checkItemMerges();
+      this.recompute();
+      this.dirty();
+      return OK;
+    }
     const piece = loc.piece;
     // Returned equipment can always wait in the overflow queue, even when all fifteen visible slots are occupied.
     this._detach(loc);
@@ -407,7 +466,7 @@ export class PlayerEconomy {
     const ev = { piece, gain: this.sellPriceOf(piece) };
     this.m.dispatch(this, 'onSold', ev);
     const gain = Number.isFinite(ev.gain) ? Math.max(0, Math.trunc(ev.gain)) : 1;
-    this.addFunds(gain, { reason: 'sell' });
+    if (gain > 0) this.addFunds(gain, { reason: 'sell' });
     this.stats.sells++;
     this.round.sells++;
     this.checkItemMerges();

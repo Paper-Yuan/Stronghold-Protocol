@@ -70,6 +70,14 @@
 //
 // Hooks registered only when a bond needs them. Priorities: `hit` −20 (坚守 redirect, after other modifiers had their
 // say), `death` 10 (不屈, the bond slot of the revive/redeploy convention); everything else 0.
+//
+// 炸惊（`data/bonds.json` 的 `zj` 覆盖块，shared/zjBonds.js 只在炸惊视图里把它合并进 `env_gbuff_new`）在这个文件里有
+// 三段，全部按「键存在才生效」写：官方 / 湮灭 / 超限读不到这些键（`num()` = 0）⇒ 不注册 buff、不挂额外判断，逐位不变。
+//   迅捷 `zj_sp_per_layer`                回复概率封顶（数据 229 层）之后，每多 1 层「特质回复的技力」+0.1
+//   坚守 `zj_hp_to_atk_ratio/_char_cnt`   5 名档成员 `atkFinal += 化生命值×0.2`（最终加算）
+//        `zj_block_every/_add`            每 30 层成员阻挡数 +1
+//   突袭 `zj_aspd_every`                  攻速里程碑改为「每 50 层再叠 50」，只给成员（替换官方那条一次性档）
+//        `zj_raid_char_cnt/_sp_refund*`    3 名档：一次突袭再部署落地后返还 10 + 0.1×层数 点技力
 
 import { canTargetEnemy, enemyStealthed, extendedGrid } from '../../../targeting.js';
 import { normDir, rotateOffset, localOrder, localBefore } from '../../../dir.js';
@@ -92,6 +100,12 @@ export const KEY = Object.freeze({
   raid: 'bond:raidShip', raidAspd: 'bond:raidShip:aspd', empty: 'bond:emptyShip', emptyDmg: 'bond:emptyShip:dmg',
   solo: 'bond:soloShip', sunt: 'bond:suntShip', arcane: 'bond:arcaneShip',
 });
+/** 炸惊（zj 块）专有数值的 buff key —— 官方局永远不注册它们（数值全 0 就分支不进）。 */
+const ZJ_KEY = Object.freeze({
+  steadAtk: 'bond:steadShip:zj:hp-atk',
+  steadBlock: 'bond:steadShip:zj:block',
+  raidAspd: 'bond:raidShip:zj:aspd',
+});
 /** Bonds whose battle values depend on layers (recomputed on in-battle gains). */
 const LAYERED = new Set([ID.preci, ID.swift, ID.skillful, ID.arcane, ID.stead, ID.deput, ID.raid, ID.indom]);
 const STEAD_CD = 'bond:steadShip:cd';
@@ -110,6 +124,23 @@ export function bondBb(bondId) {
 /** 迅捷 / 不屈 proc chance p = min(1, base_prob + prob_per_stack·L). */
 export const procChance = (bb, L) => Math.max(0, Math.min(1, num(bb.base_prob) + num(bb.prob_per_stack) * L));
 const prob = procChance;
+
+/**
+ * Has player `st` reached the tier that needs `need` members? The `reached` rule of core.js for a single bond — kept
+ * local so this module needs no import from it: count ≥ need, or the bond record's `thresholds` puts `need` at a tier
+ * the player already has. A missing / zero `need` counts as reached (the caller already holds a positive zj key).
+ * Used by the 炸惊 branches below, whose gates are **member counts of their own** (`zj_*_char_cnt`), not the season's
+ * tier thresholds: 坚守 5 / 突袭 3 differ from 坚守's power_bond_char_cnt (3) and 突袭's two thresholds.
+ */
+function tierAt(battle, st, id, need) {
+  const n = num(need, 0);
+  if (!(n > 0)) return true;
+  const bs = battle.getPlayer(st.pid)?.bonds?.[id];
+  if (num(bs?.count, 0) >= n) return true;
+  const th = bondRecord(id)?.thresholds;
+  const idx = Array.isArray(th) ? th.indexOf(n) : -1;
+  return idx >= 0 && (st.tiers[id] ?? 0) >= idx + 1;
+}
 
 // =====================================================================================================================
 // per-player state
@@ -145,8 +176,26 @@ function applyPassives(battle, st) {
   }
   if (t[ID.stead]) {
     const bb = st.bb[ID.stead];
-    const mods = directMods({ hp: num(bb.base_max_hp) + num(bb.max_hp_per_stack) * L(battle, st, ID.stead) });
+    const lv = L(battle, st, ID.stead);
+    const mods = directMods({ hp: num(bb.base_max_hp) + num(bb.max_hp_per_stack) * lv });
     for (const u of st.ops) passiveBuff(battle, u, KEY.stead, mods);
+    // 炸惊（`data/bonds.json` → `steadShip.zj.bb`，只在炸惊视图里存在；官方 / 湮灭 / 超限 `num()` 全 0 ⇒ 两段都不发 buff）：
+    //   · `zj_hp_to_atk_ratio` / `zj_hp_to_atk_char_cnt`：<在场 N 名【坚守】干员>成员额外获得「等同于生命值 ratio 的攻击力」
+    //     —— 文案「（最终加算）」⇒ `atkFinal`（units.js `_recalc`：`(atk+atkFlat)×(1+atkPct) + atkFinal`），所以它不吃
+    //     攻击力百分比。生命值取 `u.s.maxHp`（含上面刚发的 HP 加成的当前值），层数变时由 LAYERED 的刷新重算。
+    //   · `zj_block_every` / `zj_block_add`：<每叠加 every 层>【坚守】干员阻挡数 +add（`blockCnt` 加算键）。
+    const hpAtk = num(bb.zj_hp_to_atk_ratio, 0);
+    if (hpAtk > 0 && tierAt(battle, st, ID.stead, num(bb.zj_hp_to_atk_char_cnt, 0))) {
+      for (const u of st.members[ID.stead]) passiveBuff(battle, u, ZJ_KEY.steadAtk, { atkFinal: hpAtk * num(u.s?.maxHp, 0) });
+    }
+    const every = num(bb.zj_block_every, 0), add = num(bb.zj_block_add, 0);
+    if (every > 0 && add !== 0) {
+      const n = Math.max(0, Math.floor(lv / every)) * add;
+      for (const u of st.members[ID.stead]) {
+        if (n > 0) passiveBuff(battle, u, ZJ_KEY.steadBlock, { blockCnt: n });
+        else battle.removeBuff(u, ZJ_KEY.steadBlock);
+      }
+    }
   }
   if (t[ID.deput]) {
     const bb = st.bb[ID.deput];
@@ -157,12 +206,29 @@ function applyPassives(battle, st) {
     const bb = st.bb[ID.raid];
     const lv = L(battle, st, ID.raid);
     const milestone = num(bb.power_bond_stack_cnt, Infinity);
-    if (lv >= milestone) {
+    // 炸惊（`raidShip.zj.bb` 的 `zj_aspd_every`）：「<每达到 power_bond_stack_cnt 层>所有【突袭】干员攻击速度永久+50」
+    // —— 官方是「达到一次」, 炸惊改成**每档再叠一次**且只作用于【突袭】成员。`zj_aspd_every` = 每几个
+    // power_bond_stack_cnt 档计一次（数据里是 1 ⇒ 每 50 层一档）。官方记录没有这个键 ⇒ `every = 0`，下面那段不注册，
+    // 上面这条「达到一次」照旧。
+    // 两者互斥（炸惊下**替换**掉官方那条），所以这里先读 zj 键，命中时跳过官方的一次性里程碑：
+    // 不跳会让 100 层拿到 +50（官方）+100（zj）= +150，而文案是「每 50 层 +50」= +100。
+    // [ASSUMED] `zj_aspd_every` = 每几个 `power_bond_stack_cnt` 档计一次（数据 1 ⇒ 每 50 层一档）。
+    const aspdEvery = num(bb.zj_aspd_every, 0);
+    if (aspdEvery <= 0 && lv >= milestone) {
       const mods = { aspd: num(bb.power_attack_speed) };
       if (bb.power_cost_scale != null) mods.costMul = num(bb.power_cost_scale, 1);
       if (bb.power_respawn_time != null) mods.redeployMul = num(bb.power_respawn_time, 1);
       for (const u of st.ops) passiveBuff(battle, u, KEY.raidAspd, mods);
       if (!st.raidMilestone) { st.raidMilestone = true; for (const u of st.members[ID.raid]) if (onField(u)) { fxOn(battle, 'bondMilestone', u, KEY.raid, 'aspd'); break; } }
+    }
+    // 与上面官方那条用两个 key：`bond:raidShip:aspd` 仍只给「全场干员」（官方口径），这里只给成员。
+    if (aspdEvery > 0) {
+      const step = Math.max(1, Math.floor(milestone * aspdEvery));
+      const n = Math.floor(lv / step);
+      for (const u of st.members[ID.raid]) {
+        if (n > 0) passiveBuff(battle, u, ZJ_KEY.raidAspd, { aspd: num(bb.power_attack_speed) * n });
+        else battle.removeBuff(u, ZJ_KEY.raidAspd);
+      }
     }
     st.raidMods = raidMods(bb, lv, battle.flags && battle.flags.overlimit ? 2 : 1);
     for (const u of st.members[ID.raid]) {
@@ -469,6 +535,15 @@ function raidPoll(battle, st) {
       u.mem.raidReviveSeq = 0;
       if (!res) continue;
       u.mem[KEY.raid] = battle.time; // with deployedAt: the idle time starts again from the landing
+      // 炸惊（`raidShip.zj.bb`）：<在场 zj_raid_char_cnt 名【突袭】干员>「部署后回复 zj_sp_refund + zj_sp_refund_per_stack×层数 点技力」。
+      // 只在这次再部署（`res` 非空）之后发；官方 / 湮灭 / 超限没有这几个键 ⇒ refund = 0，一行不改。
+      // [ASSUMED] 「部署后回复」按【突袭】自己的再部署结算（普通部署不算）——文案挂在【突袭】那段的「部署后」，
+      // 而它的「部署」在官方文本里只出现在「立即再部署」这条路径上；成员首次战斗部署也不给。
+      const refund = num(bb.zj_sp_refund, 0) + num(bb.zj_sp_refund_per_stack, 0) * L(battle, st, ID.raid);
+      if (refund > 0 && tierAt(battle, st, ID.raid, num(bb.zj_raid_char_cnt, 0)) && u.skill && u.alive) {
+        const got = u.skill.gainSp(refund, 'bond');
+        if (got > 0) fxOn(battle, 'sp', u, 'bond:raidShip', 'refund', { n: got });
+      }
       if (res === 'raid') {
         battle.addBuff(u, { key: KEY.raid, mods: st.raidMods });
         fxOn(battle, 'blink', u, KEY.raid, 'relocate', { target: list[i].id });
@@ -568,7 +643,16 @@ export function install(battle) {
       const lv = L(battle, st, ID.swift);
       const p = prob(bb, lv);
       let gained = 0;
-      if (st.members[ID.swift].has(u) && battle.rng() < p) gained += u.skill.gainSp(num(bb.normal_sp), 'bond');
+      // 炸惊（`swiftShip.zj.bb.zj_sp_per_layer`）：「回复概率达到100%后，每额外叠加1层，通过特质回复的技力+0.1」。
+      // 概率封顶的层数**从数据现算**：p(L) = base_prob + prob_per_stack·L ≥ 1 ⇒ L ≥ ceil((1 − base)/per) ——
+      // 数据 0.2 / 0.0035 ⇒ 229 层（与 `swiftShip.zj.spec` 的「L≥229」逐位相同）。只加给「特质回复的技力」那一行
+      // （成员自己的 normal_sp）；40 层档的 power_sp 是另一条（「等概率额外回复」），不加。
+      // [ASSUMED] 文案的「通过特质回复的技力+0.1」只算成员自己那条 `normal_sp`，不含 40 层档的 `power_sp`。
+      // 官方记录没有 `zj_sp_per_layer` ⇒ perLayer = 0 ⇒ extra = 0，与本轮改动前逐位相同。
+      const perLayer = num(bb.zj_sp_per_layer, 0);
+      const fullAt = perLayer > 0 ? Math.ceil((1 - num(bb.base_prob)) / Math.max(1e-9, num(bb.prob_per_stack))) : Infinity;
+      const extra = perLayer > 0 ? perLayer * Math.max(0, lv - fullAt) : 0;
+      if (st.members[ID.swift].has(u) && battle.rng() < p) gained += u.skill.gainSp(num(bb.normal_sp) + extra, 'bond');
       if (lv >= num(bb.power_bond_stack_cnt, Infinity) && battle.rng() < p) gained += u.skill.gainSp(num(bb.power_sp), 'bond');
       if (gained > 0) fxOn(battle, 'sp', u, 'bond:swiftShip', 'proc', { n: gained });
     });

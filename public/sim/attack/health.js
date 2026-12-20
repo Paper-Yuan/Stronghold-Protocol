@@ -1,5 +1,6 @@
 // Final HP application and HP loss (流失). Shared by damage and the explicit HP-loss entry.
 import { BOSS_HIT_LIMIT } from '../../../shared/constants.js';
+import { isDuelMode } from '../../../shared/duel-constants.js';
 import { mitigate } from './calculation.js';
 
 /**
@@ -68,13 +69,34 @@ export function applyHpDecrease(battle, ctx, amount, mark) {
     if (dealt > 0) battle.noteLeaderDamage(credit, dealt);
   } else {
     const before = target.hp;
-    target.hp -= hpAmount;
-    if (target.hp <= 0) {
-      target.hp = 0;
+    if (kind === 'damage' && hpAmount > 0 && isDuelMode(battle.modeId) && battle.duelDeferred?.has(target.ownerId)) {
+      hpAmount = battle.duelDeferred.get(target.ownerId)(target, source, hpAmount);
+    }
+    if (kind === 'damage' && before > 0 && hpAmount >= before && isDuelMode(battle.modeId)
+      && battle.duelLethal?.has(target.ownerId) && (target.kind === 'op' || target.kind === 'token') && target.side === 'ally') {
+      // Native fatal handlers require a zero-HP projection. Do not publish damage or spend a trap yet.
+      const fctx = { unit: target, source: hs, credit, dmg, amount, prevented: false };
       if (battle._hooks.fatal) {
-        const fctx = { unit: target, source: hs, credit, dmg, amount, prevented: false };
+        target.hp = 0;
         battle.emit('fatal', fctx);
-        if (fctx.prevented && target.alive) { if (target.hp < 1) target.hp = Math.min(1, target.s.maxHp); }
+        if (!fctx.prevented && target.alive) target.hp = before;
+      }
+      if (fctx.prevented && target.alive) {
+        if (target.hp < 1) target.hp = Math.min(1, target.s.maxHp);
+      } else if (target.alive) {
+        const scale = battle.duelLethal.get(target.ownerId)?.(target) ?? 1;
+        amount *= scale;
+        if (scale !== 0) target.hp = Math.max(0, before - hpAmount * scale);
+      }
+    } else {
+      target.hp -= hpAmount;
+      if (target.hp <= 0) {
+        target.hp = 0;
+        if (battle._hooks.fatal) {
+          const fctx = { unit: target, source: hs, credit, dmg, amount, prevented: false };
+          battle.emit('fatal', fctx);
+          if (fctx.prevented && target.alive) { if (target.hp < 1) target.hp = Math.min(1, target.s.maxHp); }
+        }
       }
     }
     dealt = Math.max(0, before - Math.max(0, target.hp));

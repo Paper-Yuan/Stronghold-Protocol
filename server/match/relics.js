@@ -1124,6 +1124,9 @@ export function scaleWaveCounts(m, wave) {
   if (mul <= 1) return wave;
   for (const s of wave.spawns) {
     if (!s || s.tag === 'boss' || s.tag === 'part') continue;
+    // 2026-12-18：入职测试已把这一组折成「合计 100 只」的一部分（slimeFixed），湮灭的 relics 乘区不再放大它 ——
+    // 现在靠 mode 互斥（enemyJibian 只在炸惊）不可达，这行是代码级护栏，不让 100 变成 140。
+    if (s.slimeFixed === true) continue;
     const n = Number(s.count) || 0;
     if (n < 1) continue;
     const next = Math.max(n, Math.ceil(n * mul));
@@ -1134,6 +1137,7 @@ export function scaleWaveCounts(m, wave) {
   }
   for (const a of wave.actions || []) {
     if (!a || a.tag === 'boss' || a.tag === 'part' || !Number.isFinite(a.count) || a.count < 1) continue;
+    if (a.slimeFixed === true) continue;
     const next = Math.max(a.count, Math.ceil(a.count * mul));
     if (next > a.count) { a.count = next; a.tplCount = a.tplCount || next; }
   }

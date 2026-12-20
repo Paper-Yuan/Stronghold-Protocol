@@ -13,6 +13,10 @@ import { relicDraft, relicPrivateView } from '../relics.js';
 import { bandProgressView } from '../bandProgress.js';
 import { commandBondOverrides, commandView, commandDraftView, bandSkillView } from '../bandCommands.js';
 import { commandDisplayEffects } from '../../../shared/commandDisplay.js';
+import { isDuelRoom } from '../../../shared/duelxMode.js';
+import { DUEL_RULES } from '../../../shared/duel-rules.js';
+import { DECK_TOP_PREVIEW } from '../../duelx/deck.js';
+import { JIBIAN_CASH_ITEMS } from '../../sim/content/jibian.js';
 
 export class PlayerViews {
   /**
@@ -32,11 +36,17 @@ export class PlayerViews {
 
   pieceView(p, rc = null) {
     const rec = p.kind === 'item' ? this.gd.item(p.id) : p.kind === 'token' ? this.gd.token(p.id) : this.gd.chess(p.id);
+    // 炸惊模拟的两张「可兑现」道具（板藤 / 高卢银行支票，sim/content/jibian.js JIBIAN_CASH_ITEMS）：它们的 items.json
+    // price 是 0，真正的卖价是玩家计数器里的金额，由 economy.js 的 sell 兑现。客户端要显示「+N」就得拿到这个数字，
+    // 而官方视图不能因此长出一个键 —— 所以只有本局 `gd.zhajing` 且正是这两张之一时才算 cashKey（其它局 / 其它道具：
+    // null，见下面的展开）。
+    const cashKey = p.kind === 'item' && this.gd && this.gd.zhajing ? JIBIAN_CASH_ITEMS[p.id] : null;
     // 皮肤 (docs/SKINS.md): skinFor resolves the effective body, including stand-ins and 自选 picks, on every surface;
     // a summon wears its owner's outfit (tokenSkin).
     const skinId = p.kind === 'chess' ? this.skinFor(rec) : p.kind === 'token' ? this.tokenSkin(p) : null;
     const v = {
       uid: p.uid,
+      ...(p.duelFreeDeploy && isDuelRoom(this.m) ? { duelFreeDeploy: true } : {}),
       kind: p.kind,
       id: p.id,
       golden: !!(rec && rec.isGolden),
@@ -53,6 +63,9 @@ export class PlayerViews {
       // Only an effect-resolved price. The table price stays on the chess record, so a default view omits this.
       ...(p.meta && typeof p.meta.sellPrice === 'number' && Number.isFinite(p.meta.sellPrice)
         ? { sellPrice: Math.max(0, Math.trunc(p.meta.sellPrice)) } : {}),
+      // 兑现金额：卖掉这张道具时玩家拿到多少资金（economy.js sell 读同一份计数器，兑现后清零）。整数、不小于 0；
+      // 0 也发（卡面据此不画出售键），但**只有** cashKey 命中时才发 —— 官方四档 / 湮灭 / 超限 / 决斗的私有视图逐字节不变。
+      ...(cashKey ? { cash: Math.max(0, Math.trunc(Number(this.counters[cashKey]) || 0)) } : {}),
     };
     if (rc) { v.row = rc[0]; v.col = rc[1]; v.dir = pieceDir(p); }
     return v;
@@ -229,6 +242,53 @@ export class PlayerViews {
       // 炸惊模拟 · 锻造器: the grant counters (`count`/`killsPaid`/`elites`/`per`), the accumulated `forged` table and the
       // current `rolled` cards. Only a ZHAJING private view grows the key — everywhere else `this.forge` is null.
       ...(this.gd.zhajing && this.forge ? { forge: this.forgeView() } : {}),
+      // 决斗模拟 M1a · 牌库（GDD handoff/ygo-mode/gdd/deck-summon.md §2.5 / M1-PLAN §2「结构表达」）: the 牌库顶 preview
+      // (ids only, index 0 = 牌库顶, at most 5), `size` = 剩余张数 (M1b draws shrink it), `total` = 构筑张数 — the two are
+      // separate keys on purpose: one number cannot mean both once a draw exists. Private — each ally sees only its own
+      // deck (§4.3 contract 4 / PLAN §16.5). Gated on the room, so an official private view never grows this key.
+      // `grave` (M1b, §4.3 contract 4: 墓地是私有的): the appended rows plus `counts`, which is DERIVED from the rows
+      // by graveCounts() at view time — the stored state holds no second copy of the count (§4.3).
+      // M1c 追加三组只读数字：`exile`（苏生体离场去处，§4.4）、`summon`（通常召唤已用/上限，§3.2）、`quota`（额外抽与
+      // 洗切的已用/上限，§2.2/§2.5）。它们都由状态派生，不新增真相；官方房仍然一个键都不多。
+      ...(isDuelRoom(this.m)
+        ? {
+          duel: {
+            ...this.duelLedgerView(),
+            top: this.deckTop(DECK_TOP_PREVIEW),
+            size: this.deckSize(),
+            total: this.deckTotalSize(),
+            grave: this.graveView(),
+            exile: this.exileView(),
+            summon: {
+              used: Number.isInteger(this.round && this.round.summons) ? this.round.summons : 0,
+              // M2-Archetypes: 本回合额度含 extraSummon 的额外次数，与 placement 的判定同源
+              limit: this.effectiveSummonLimit(this.m.round),
+            },
+            quota: {
+              extraDraws: Number.isInteger(this.round && this.round.extraDraws) ? this.round.extraDraws : 0,
+              extraDrawLimit: DUEL_RULES.extraDrawPerRound,
+              shuffles: Number.isInteger(this.round && this.round.shuffles) ? this.round.shuffles : 0,
+              shuffleLimit: DUEL_RULES.shufflePerRound,
+            },
+            // M1d-B: 这张玩家当前能发动的 onActivate 元组（手牌 + 场上），`usable`/`why` 与服务端同一套只读判定
+            effects: this.duelEffectsView(),
+            ...this.supportView(),
+            ...(this.duelField || this.duelContinuous.length ? {
+              supports: [this.duelField, ...this.duelContinuous].filter(Boolean).map((p) => ({
+                uid: p.uid, id: p.id, kind: p.kind, field: p === this.duelField, ...(p.duelBanner ? { banner: true } : {}), yan: p.personalCounters?.yan ?? 0,
+              })),
+            } : {}),
+            ...(this.duelTraps.length ? { traps: this.duelTraps.map(({ piece, revealed }) => ({
+              uid: piece.uid, id: piece.id, kind: piece.kind, revealed,
+            })) } : {}),
+            // M2-Core: 整备指示物（炎层 / 子弹 / 本回合炼金槽）与跨回合冻结（手牌 uid + 牌库顶 id）
+            counters: this.duelCountersView(),
+            frozen: this.duelFrozenView(),
+            // M5#13: 本回合被动触发的流水（客户端播报「X 触发：…」）
+            log: Array.isArray(this.round && this.round.duelLog) ? this.round.duelLog.map((x) => ({ ...x })) : [],
+          },
+        }
+        : {}),
       stats: {
         dmgDealt: Math.round(this.stats.dmgDealt), kills: this.stats.kills, leaks: this.stats.leaks, gold: this.stats.gold,
         refreshes: this.stats.refreshes, merges: this.stats.merges,

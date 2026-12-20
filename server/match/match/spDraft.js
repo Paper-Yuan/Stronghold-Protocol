@@ -10,6 +10,7 @@ import { RELIC_CARD_FAMILY } from '../relicsOverlimit.js';
 import { onPickCard } from '../botEmotes.js';
 import { weightedPick } from '../waves.js';
 import { OK, fail, DELAYS } from './common.js';
+import { jibianOnlyHighRarity } from '../../sim/content/jibian.js';
 
 /** Cards of the personal choice (PRTS 卫戍协议：盟约 下半 §法术 教鞭: "于3个战术特训的悬赏任务中选择一项"). */
 const PERSONAL_OFFER_SIZE = 3;
@@ -51,7 +52,9 @@ export class MatchSpDraft {
     const untimed = this.soloUntimed;
     this.sp = {
       ...draft, order, idx: 0, picks: {}, taken: {}, untimed, turnDeadline: 0,
-      ...(jibian ? { jibian: { ...jibian, claimed: new Set() }, dealtFor: null, handTaken: new Set(), rerolledBy: {} } : null),
+      // `highRarity` = 「投资未来」在本阶段的生效记录（按玩家）：预约在**生成牌时**消费，之后同一阶段的「重抽」
+      // 也要跟着只出高品质，所以消费后把玩家记在这里，直到本阶段结束（`this.sp` 换一份就自动没了）。
+      ...(jibian ? { jibian: { ...jibian, claimed: new Set() }, dealtFor: null, handTaken: new Set(), rerolledBy: {}, highRarity: new Set() } : null),
     };
     this.setDeadline(0);
     this.startSpTurn();
@@ -79,7 +82,14 @@ export class MatchSpDraft {
     const exclude = this._jibianOwned(ps);
     for (const id of jb.claimed || []) exclude.add(id);
     const n = Math.max(1, Math.trunc(Number(jb.cards) || 3));
-    const cards = jibianDraftCards(this.gd, this.rngDraft, n, exclude, { noCoreBond: this._jibianNoCore(ps) }) || [];
+    // 惊变「投资未来」：「下一轮惊变阶段时，你的可选惊变只会生成史诗和传说品质」。预约在这里**消费并清零**
+    // （参考包 spDraft 的注释「生成时消费并清零」），并把玩家记进 `highRarity` 让本阶段的重抽也守同一条规则。
+    const highRarity = jibianOnlyHighRarity(ps, { consume: true }) || (jb.highRarity ? jb.highRarity.has(ps.playerId) : false);
+    if (highRarity && jb.highRarity) jb.highRarity.add(ps.playerId);
+    const cards = jibianDraftCards(this.gd, this.rngDraft, n, exclude, {
+      noCoreBond: this._jibianNoCore(ps),
+      onlyHighRarity: highRarity,
+    }) || [];
     // `rerolled: false` on every card of a FRESH hand (owner 2026-10-19, 每张卡各能刷新一次): the flag is the record that
     // this slot's card is already the product of a redraw, so the guard never has to compare slots across hands.
     s.cards = cards.map((c, i) => ({ ...c, idx: i, family: 'jibian', rerolled: false }));
@@ -161,7 +171,10 @@ export class MatchSpDraft {
     if (card.rerolled === true || used.has(card.id)) return fail(ERR.ALREADY);
     const exclude = this._jibianOwned(ps);
     for (const c of s.cards) if (c && c.id) exclude.add(c.id);
-    const next = jibianDraftCards(this.gd, this.rngDraft, 1, exclude, { noCoreBond: this._jibianNoCore(ps) });
+    const next = jibianDraftCards(this.gd, this.rngDraft, 1, exclude, {
+      noCoreBond: this._jibianNoCore(ps),
+      onlyHighRarity: !!(s.jibian.highRarity && s.jibian.highRarity.has(ps.playerId)),
+    });
     if (!next || !next.length) return fail(ERR.BAD_TARGET);
     s.cards[idx] = { ...next[0], idx, family: 'jibian', rerolled: true };
     used.add(card.id);
@@ -281,10 +294,44 @@ export class MatchSpDraft {
     if (s.jibian && card.id) s.jibian.claimed.add(card.id);
     // 超限模拟「词条」不走这里：它自己一手牌（ps.relicDraft），pickCard 直接进了 MatchRelicDraft.pickRelic。
     try { applyCard(this, ps, card); } catch (e) { this.reportError(`applyCard ${card.id}`, e); }
+    // 惊变「快手」（隐秘）：「选择此惊变后，获得另外两张可选惊变。」= 同一手牌里还没被拿走的另外两张**一并拿下**
+    // （卡面灰字「手快全拿了」，参考包 2026-10-25 业主口径：同批另外两张也一起 applyCard）。每人一手，所以只影响
+    // 这一手；槽位记进 `handTaken`、卡 id 记进 `claimed`，别人不会再被发到同一张。
+    if (card.id === 'jibian_kuaishou') {
+      for (const extra of this._kuaishouCompanions(idx)) {
+        try { applyCard(this, ps, extra); } catch (e) { this.reportError(`kuaishou ${extra.id}`, e); }
+      }
+    }
     this.markPrivate(ps);
     this.markPublic();
     onPickCard(this, ps, card);
     this.startSpTurn();
+  }
+
+  /**
+   * 惊变「快手」：本手牌里除 `idx` 之外、还没被拿走的那些卡（通常是另外两张）。纯读 `this.sp` + 记账
+   * （`handTaken` / `jibian.claimed`），**不** applyCard —— 那一步由 `_applyCard` 对返回的每一张做，
+   * 这样这一段的判定可以单独测（见 test/content/zj-fix-cards-a.test.js）。
+   * @param {number} idx 刚被选走的槽位
+   * @returns {any[]} 要顺带发下的卡片
+   */
+  _kuaishouCompanions(idx) {
+    const s = this.sp;
+    if (!s || !Array.isArray(s.cards)) return [];
+    const out = [];
+    for (let i = 0; i < s.cards.length; i++) {
+      if (i === idx) continue;
+      const card = s.cards[i];
+      if (!card) continue;
+      // 这一手里已经被拿走的槽位不再发（正常情况另外两张都还开着）。惊变的是**每人一手**，所以只看 `handTaken`；
+      // `s.taken` 是全场槽位记录，会把上一手用过的槽位号误判成"已取"（spCardAvailable 同一条口径）。
+      const closed = s.handTaken ? s.handTaken.has(i) : !!(s.taken && s.taken[i] != null);
+      if (closed) continue;
+      if (s.handTaken) s.handTaken.add(i);
+      if (s.jibian && card.id) s.jibian.claimed.add(card.id);
+      out.push(card);
+    }
+    return out;
   }
 
   finishSpDraft() {

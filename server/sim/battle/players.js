@@ -219,6 +219,7 @@ export class BattlePlayers {
   _makeAlly(ps, def, kind, r, c, extra = {}) {
     const st = def.stats;
     const u = new Unit({
+      overlimit: this.flags?.overlimit,
       id: ++this._idSeq, side: 'ally', kind, def, defId: def.id, name: def.name, ownerId: ps ? ps.playerId : null,
       uid: extra.uid ?? null, ownerUnit: extra.ownerUnit ?? null, skin: extra.skin ?? null, x: c, y: r, tileR: r, tileC: c,
       dir: extra.dir != null ? normDir(extra.dir) : extra.facing != null ? normDir(extra.facing) : ps ? ps.dir : 'RIGHT',

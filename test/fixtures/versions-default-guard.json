@@ -98,9 +98,7 @@
         "coop"
       ],
       "playSets": [
-        "overlimit",
-        "zhajing",
-        "annihilation"
+        "overlimit"
       ],
       "default": true
     }

@@ -7,6 +7,7 @@
 // the player state).
 
 import { hasTraitFor } from '../operatorTraits.js';
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 import { pieceDir, parseDir, mergeTile } from '../board.js';
 import { MAX_OFFER_SLOTS } from './common.js';
 import { onMerge } from '../botEmotes.js';
@@ -47,8 +48,13 @@ export class PlayerAcquire {
     return n;
   }
 
-  /** Would acquiring one more normal copy of `chessId` complete a merge? */
+  /**
+   * Would acquiring one more normal copy of `chessId` complete a merge? Never in a duel room (业主 2026-12-12 裁决:
+   * 决斗房禁用自动融合 — the deck carries 3/2/1 copies of a card and a merge would eat the draw; 精锐 only comes from a
+   * card effect, M1d's `op`). Official rooms keep the 三合一 rule untouched.
+   */
   completesChessMerge(chessId) {
+    if (isDuelRoom(this.m)) return false;
     const rec = this.gd.chess(chessId);
     if (!rec || rec.isGolden) return false;
     const need = this.gd.mergeCount(chessId);
@@ -60,6 +66,8 @@ export class PlayerAcquire {
    * Acquire a chess (buy, reward, effect grant). Takes pool copies (normal 1, elite goldenCopies) when available,
    * merges immediately when it completes a set, otherwise stows it (hand, overflow temp). Fires onGain (for the
    * elite when a merge happened, research 01 §7 "1+1+2"). Returns the owned piece (the elite after a merge) or null.
+   * 决斗房 never reaches the merge branch (`completesChessMerge` answers false there): the 3rd same-name copy is stowed
+   * like any other draw, so 3 copies stay 3 cards and 精锐 only comes from a card effect (业主 2026-12-12 裁决).
    * @param {string} chessId
    * @param {{ source?: string, toTemp?: boolean, fromPool?: boolean, silent?: boolean }} [opts]
    */
@@ -156,6 +164,10 @@ export class PlayerAcquire {
 
   /** Promote a normal chess piece to its elite in place (升华, 博士投影). Takes extra pool copies when available. */
   promote(piece) {
+    // 决斗房禁用非效果升星（M1-PLAN §3 M1b-fix；业主 2026-12-12 裁决）：精锐只能由 M1d 的卡效果产生。这同时阻断
+    // gamedata.goldenIdOf 的自回退幻影 —— 决斗池 0 精英，`pN:charId` 无 goldenId 时回退成卡自己，promote 会多扣份数
+    // 造出 poolCopies=3 而 id 不变的假精锐。官方房不进这个分支，升星路径逐字节不变。
+    if (isDuelRoom(this.m)) return false;
     if (!piece || piece.kind !== 'chess' || this.gd.isGolden(piece.id)) return false;
     const goldenId = this.gd.goldenIdOf(piece.id);
     if (!goldenId) return false;
@@ -290,6 +302,8 @@ export class PlayerAcquire {
   }
 
   completesItemMerge(id) {
+    // 决斗房禁用自动融合（业主 2026-12-12 裁决）: two identical 装备 stay two cards, exactly like two normal operators.
+    if (isDuelRoom(this.m)) return false;
     if (!this._itemMergeable(id)) return false;
     const rec = this.gd.item(id);
     const n = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : this.gd.itemMergeCount;
@@ -309,6 +323,8 @@ export class PlayerAcquire {
    * `displayed` (a shop slot or a reward offer already on screen, #624): skip the stock refusal and, once the piece
    * is actually kept, record the copies that did not fit (`need` minus `left` before the gain). A failed stow or
    * merge records nothing. Fixed gift families stay unlimited without a debt entry. Every other grant still refuses.
+   * 决斗房 (业主 2026-12-12 裁决, same rule as a chess): an identical normal copy, and a fusable partner, stay apart —
+   * the draw is the card, so 2 identical 装备 are 2 cards. `completesItemMerge` answers false and fusion is skipped.
    */
   acquireItem(itemId, { source = 'grant', toTemp = false, silent = false, deferMerge = false, requirePool = true, displayed = false } = {}) {
     const rec = this.gd.item(itemId);
@@ -326,16 +342,18 @@ export class PlayerAcquire {
     let piece = this.newPiece('item', itemId);
     // A prep-end grant may sit beside an identical copy until the next prep. The invariant counts only copies
     // without this mark, so the fight that is about to start is not reported as a missed merge.
+    // 决斗房没有自动融合，也就没有待融合件（pendingFusion 只在 checkItemMerges 被消费，那边整段短路）。
+    const duel = isDuelRoom(this.m);
     if (deferMerge) {
       piece.deferMerge = true;
       // The mark is what checkItemMerges refuses to fuse until the next prep releases it. Same-name upgrades do not
       // read it; they simply are not scanned again before the fight, except a scroll's equipDirect, which must still
       // leave a deferred partner equipped.
-      if (rec.canFuse === true) piece.pendingFusion = true;
+      if (!duel && rec.canFuse === true) piece.pendingFusion = true;
     }
     // Fusion consumes the incoming component without stowing it: only the final result may need overflow notices.
-    const fusion = deferMerge ? null : this._itemFusionPartner(itemId);
-    if (!fusion && !deferMerge && this.completesItemMerge(itemId)) {
+    const fusion = deferMerge || duel ? null : this._itemFusionPartner(itemId);
+    if (!fusion && !deferMerge && !duel && this.completesItemMerge(itemId)) {
       piece = this._mergeItem(itemId, piece);
       if (!piece) return null;
     } else if (!fusion) {
@@ -471,6 +489,10 @@ export class PlayerAcquire {
    */
   checkItemMerges({ releaseDeferred = false } = {}) {
     if (releaseDeferred) this._clearDeferredItemMarks();
+    // 决斗房禁用自动融合（业主 2026-12-12 裁决）: no same-name upgrade and no fusion — 2 identical 装备 stay 2 cards.
+    // The marks are still released above, so a deferred grant is not left carrying stale state. Official rooms keep
+    // every rule below byte for byte.
+    if (isDuelRoom(this.m)) return;
     // Bound the work by the actual inventory, including hidden overflow and equipped items.
     // A fixed twenty-merge limit left large batches of deferred prep-end rewards unmerged.
     const limit = this.hand.length + this.temp.length + this.allChess().reduce((n, p) => n + (p.items || []).length, 0);

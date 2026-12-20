@@ -292,7 +292,7 @@ function installKazdel(battle, pid, ops) {
 // grantItem 却发不出去。2026-10-29 由 tools/extract-annihilation-mods.mjs 从 kazdel-ship 包抽进
 // docs/research/20-annihilation-mods.json 的 `items`，再由 tools/build-data.mjs 生成进 data/items.json
 // （`annOnly` + `shopExcluded`，官方四档的商店看不见它），本函数因此会真的发出这件装备。
-const HORN_HOOKS = Object.freeze(['onLayers', 'onActiveBonds', 'onRoundStart', 'onPrepStart', 'onPrepEnd', 'onBuy', 'onGain', 'onSold', 'onMerge']);
+const REWARD_HOOKS = Object.freeze(['onLayers', 'onActiveBonds', 'onRoundStart', 'onPrepStart', 'onPrepEnd', 'onBuy', 'onGain', 'onSold', 'onMerge']);
 
 /**
  * 付清卡兹戴尔欠下的「萨卡兹的断角」：层数每过 `layer` 层付一次、每次 `count` 件。
@@ -308,38 +308,49 @@ export function payBreakHorns(ctx) {
   const p = buffParams(rec, 'bond_layer_added_reward_equip') ?? null;
   const step = Math.floor(num(p && p.layer, 0));
   if (!p || !(step > 0)) return 0;
-  if (typeof ctx.counter !== 'function' || typeof ctx.setCounter !== 'function' || typeof ctx.grantItem !== 'function') return 0;
-  const due = Math.floor(num(typeof ctx.layers === 'function' ? ctx.layers(ID.kazdel) : 0, 0) / step);
   const count = Math.max(0, Math.floor(num(p.count, 1)));
   const itemId = typeof p.reward_item === 'string' && p.reward_item ? p.reward_item : HORN_ITEM;
+  return payMilestones(ctx, ID.kazdel, HORN_COUNTER, step, [itemId], count);
+}
+
+// 业主 2026-12-19：额外奖励独立计数，金形由原有合成流程处理。
+const ROOT = ['chess_item_c_02_e_a'];
+const RHODES_CYCLE = ['chess_item_c_03_e_a', 'chess_item_c_04_e_a'];
+
+function payMilestones(ctx, id, counter, step, cycle, count = 1) {
+  if (typeof ctx.counter !== 'function' || typeof ctx.setCounter !== 'function' || typeof ctx.grantItem !== 'function') return 0;
+  const due = Math.floor(num(typeof ctx.layers === 'function' ? ctx.layers(id) : 0, 0) / step);
   let granted = 0;
   // 每付一次就重读计数器：grantItem 会派发 onGain，可能重入本函数（照 payHammers 的 100 次护栏）
   for (let guard = 0; guard < 100; guard++) {
-    const paid = ctx.counter(HORN_COUNTER);
+    const paid = ctx.counter(counter);
     if (paid >= due) break;
-    ctx.setCounter(HORN_COUNTER, paid + 1);
+    ctx.setCounter(counter, paid + 1);
     for (let i = 0; i < count; i++) {
-      if (ctx.grantItem(itemId, { source: 'bond:kazdelShip' })) granted++;
+      if (ctx.grantItem(cycle[paid % cycle.length], { source: 'bond:' + id })) granted++;
     }
   }
   return granted;
 }
 
-/**
- * 整备侧注册：`layer` / `count` 的断角发放。只在 registry 提供 bond() 时挂（测试可以只测 payBreakHorns）。
- * 记录本身是 `annOnly`（非湮灭模式下 gd 会删掉它），加上 `bondActive` 的门，官方四档与炸惊拿不到任何东西。
- */
 export function registerMeta(registry) {
   if (!registry || typeof registry.bond !== 'function') return;
-  const prev = typeof registry.get === 'function' ? registry.get('bond:kazdelShip') : null;
-  const handler = { ...(prev || {}) };
-  for (const hook of HORN_HOOKS) {
-    const before = prev && typeof prev[hook] === 'function' ? prev[hook] : null;
-    handler[hook] = function breakHorns(ctx, ev) {
-      if (before) before.call(this, ctx, ev);
-      if (hook === 'onLayers' && !(ev && ev.bondId === ID.kazdel)) return;
-      payBreakHorns(ctx);
-    };
+  for (const id of [ID.kazdel, ID.rhodes]) {
+    const prev = typeof registry.get === 'function' ? registry.get('bond:' + id) : null;
+    const handler = { ...prev };
+    for (const hook of REWARD_HOOKS) {
+      handler[hook] = function rewardEquip(ctx, ev) {
+        prev?.[hook]?.call(this, ctx, ev);
+        if (hook === 'onLayers' && ev?.bondId !== id) return;
+        if (!ctx.bondActive(id)) return;
+        if (id === ID.kazdel) {
+          payBreakHorns(ctx);
+          payMilestones(ctx, id, 'bond:kazdelShip:roots', 200, ROOT);
+        } else {
+          payMilestones(ctx, id, 'bond:rhodesShip:equipment', 100, RHODES_CYCLE);
+        }
+      };
+    }
+    registry.bond(id, handler);
   }
-  registry.bond(ID.kazdel, handler);
 }

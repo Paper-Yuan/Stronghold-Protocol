@@ -15,6 +15,10 @@ import { relicModsFor, relicRoundStart } from '../relics.js';
 import { negativeBattleList, overlimitBattleList, overlimitCarriedFunds, overlimitKeepsFunds } from '../relicsOverlimit.js';
 import { msg } from '../../../shared/i18n.js';
 import { OVERLIMIT_FUNDS_BONUS } from '../../../shared/infiniteMode.js';
+import { duelStrength } from '../../duelx/strength.js';
+import { isDuelRoom } from '../../../shared/duelxMode.js';
+// 炸惊模拟 惊变「集中一点」: the window's counter key (one source, sim/content/jibian.js) — battleInput hands it to the sim.
+import { JIBIAN_COUNTER_KEYS } from '../../sim/content/jibian.js';
 
 export class PlayerRound {
   startRound(r) {
@@ -34,10 +38,26 @@ export class PlayerRound {
     // cards (`m.enemyJibianCards`, empty in every mode without 敌方惊变), so no other mode ever zeroes funds.
     const ejCards = this.gd.zhajing && Array.isArray(this.m && this.m.enemyJibianCards) ? this.m.enemyJibianCards : null;
     if (ejCards && ejCards.includes('ejibian_jingtianmodaotuan') && this.funds > 0) this.funds = 0;
+    // 炸惊模拟 规则10 利息（业主 2026-12-18 批准修复）: the funds carried out of the last prep pay
+    // min(max, floor(funds / capital) × interest) on top of this round's income. `ev.interest` / `ev.interestFunds`
+    // ride along so onIncome hooks (and the client's funds card) can name the interest instead of guessing it out of
+    // the income. Every other mode has no `interest` in its economy block → 0, byte-identical to before.
+    // 惊天魔盗团 above zeroes the carried funds first, so it really does "pay the base income only".
+    const interestRule = this.gd.interest;
+    const interestFunds = Math.max(0, Math.trunc(Number(this.funds) || 0));
+    if (interestRule && interestFunds > 0) {
+      const interest = Math.min(interestRule.max, Math.floor(interestFunds / interestRule.capital) * interestRule.interest);
+      if (interest > 0) { ev.income += interest; ev.interest = interest; ev.interestFunds = interestFunds; }
+    }
     this.pendingFunds = 0;
     this.m.dispatch(this, 'onIncome', ev);
     const nonNeg = (v) => (Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0);
     this.addFunds(nonNeg(ev.income) + nonNeg(ev.pending), { reason: 'income' });
+    // 决斗模拟 M1b · 抽牌 (GDD §2.3 / M1-PLAN §3): the draw lands in `PHASE.ROUND_START`, AFTER the income has been
+    // paid and before the player can act — R1 draws the opening 4, every later round 1 (`shared/duel-rules.js`), and an
+    // overflow card waits in the 临时整备区 until the prep deadline sends it to the grave (player/duel.js drawDeck).
+    // Gated on the room, so an official match's startRound is byte-for-byte the path it always took.
+    if (isDuelRoom(this.m)) this.startDuelRound(r);
     // 旧版超限词条（富足 / 贫乏 / 集群）的每回合结算已随「词条抉择」一起删除（业主 2026-11-02）；
     // 现在的词条是饰品 / 负面词条，整备期效果由 server/match/relicsOverlimit.js 与 sim/content/overlimitRelics.js 负责。
     // temp is NOT wiped here: the last prep's deadline resolved what the player could act on (endPrep); what overflowed
@@ -156,6 +176,7 @@ export class PlayerRound {
    * next prep, which `prepsEnded` now names.
    */
   endPrep() {
+    if (isDuelRoom(this.m)) this.finishSupports();
     this.resolveTemp();
     this.lapseOffers();
     this.prepsEnded++;
@@ -164,7 +185,9 @@ export class PlayerRound {
     // 超限词条 LC-EX1「凤·皇」（业主 2026-10-31）：经费跨回合保留，且保留量 = 上回合留下的 150%。只在超限局、
     // 且**这名玩家自己**选了这条时走这条分支（2026-11-02：效果各自独立，队友选了他自己不清零这件事不再成立）；
     // 其它模式 / 没选它时逐字节等于改动前（清零，`leftoverKeptBands` 的坎诺特外的`keepsFunds` 指令仍保留）。
-    if (!keepsFunds(this)) {
+    // 炸惊模拟 规则10（业主 2026-12-18 批准修复）：`gd.leftoverFundsKept`（mode.economy.leftoverFundsLost === false）
+    // 的房间里资金本来就不清零 —— 那是这个模式收入曲线与利息规则的前提；官方四档 / 湮灭 / 超限 / 决斗没有这个键。
+    if (!keepsFunds(this) && !this.gd.leftoverFundsKept) {
       if (overlimitKeepsFunds(this)) this.funds = overlimitCarriedFunds(this.funds);
       else this.funds = 0;
     }
@@ -315,9 +338,42 @@ export class PlayerRound {
         const skinId = this.skinFor(this.gd.chess(piece.id), pick ? pick.charId : null);
         if (skinId) u.skin = skinId;
         if (carry && carry.has(piece.uid)) u.carryState = carry.get(piece.uid);
+        // 决斗模拟 M2a · 苏生 @50% HP (GDD §4.4): a revived body enters the battle at `reviveHpRatio` of its max HP.
+        // sim/battle/deploy.js already restores `u.hp = maxHp * hpPct` from `carryState`, so this reuses the engine's own
+        // path instead of a second HP rule. An official room has no `fromRevive` — its units are untouched.
+        if (isDuelRoom(this.m) && piece.fromRevive === true) {
+          const hpPct = Number.isFinite(piece.reviveHpRatio) && piece.reviveHpRatio > 0 ? piece.reviveHpRatio : 0.5;
+          u.carryState = u.carryState
+            ? { ...u.carryState, hpPct: Math.min(Number.isFinite(u.carryState.hpPct) ? u.carryState.hpPct : 1, hpPct) }
+            : { hpPct };
+        }
+        // 决斗模拟 M2b · 干员战斗效果: the `combat`-phase tuples ride the unit into the sim (sim/content/duelx.js reads them).
+        // Only a duel room with a non-empty list grows the key, so an official battle input stays byte-identical.
+        if (isDuelRoom(this.m)) {
+          u.duelTraits = { bonds: [...(rec?.bonds ?? [])], tier: this.gd.tierOf(piece.id), hasMaterials: !!piece.materials?.length };
+          if (this.duelTraps.length || this.duelField || this.duelContinuous.length) Object.assign(u.duelTraits, {
+            equipment: piece.items?.length ?? 0, crew: !!piece.duelCrew, materials: piece.materials?.length ?? 0, firstMaterial: piece.materials?.[0]?.id,
+            equipped: !!piece.items?.length, revived: !!piece.fromRevive,
+            returned: this.round.returnedUids.has(piece.uid), special: this.round.specialUids.has(piece.uid),
+          });
+          u.duelSnapshot = this.duelSnapshot(piece);
+          if ((this.round.support.frontShield || this.round.support.frontHeal) && piece === this._hosts().sort((a, b) =>
+            Number(this.find(b.uid).key.split(',')[1]) - Number(this.find(a.uid).key.split(',')[1]))[0]) {
+            if (this.round.support.frontHeal) (u.duelSnapshot.operators ??= []).push('frontHeal');
+            if (this.round.support.frontShield) u.duelSnapshot.shields.push({ key: 'front', ratio: 0.17 });
+          }
+          const buffs = u.duelSnapshot.buffs;
+          for (const [key, value] of Object.entries(duelStrength(u.duelTraits.tier, this.m.round, rec?.profession))) {
+            if (value) buffs[key] = (buffs[key] ?? 0) + value;
+          }
+        }
+        if (isDuelRoom(this.m) && rec && Array.isArray(rec.effects)) {
+          const combat = rec.effects.filter((e) => e && e.phase === 'combat');
+          if (combat.length) u.duelEffects = combat.map((e) => ({ ...e }));
+        }
         units.push(u);
       } else if (piece.kind === 'token') {
-        const u = { uid: piece.uid, kind: 'token', tokenId: piece.id, row: r, col: c, dir: pieceDir(piece), ownerUid: piece.ownerUid };
+        const u = { ...(isDuelRoom(this.m) && piece.duelHp ? { duelHp: true } : {}), uid: piece.uid, kind: 'token', tokenId: piece.id, row: r, col: c, dir: pieceDir(piece), ownerUid: piece.ownerUid };
         if (carry && carry.has(piece.uid)) u.carryState = carry.get(piece.uid); // 联防: { sp } (unite.js)
         units.push(u);
       }
@@ -340,6 +396,12 @@ export class PlayerRound {
       units,
       ...commandBattleInput(this, units),
       bonds: bondSnapshot(reached ? this.bondsView() : this.bonds),
+      // 炸惊模拟 惊变「集中一点」的战斗侧窗口（`server/sim/battle/economy.js` 的 `addLayers` → `_jizhongyidianTarget`）：
+      // 窗口末回合 `round + 3`，战斗侧按 `until > 战斗的 round` 判定，命中就把本场所有叠层改投到层数最高的已激活盟约。
+      // 没有这张卡（计数器不存在 —— 官方四档、湮灭 / 超限 / 同盟、以及没抽到的炸惊局）时**连键都不加**，
+      // 这些对局的 PlayerBattleInput 与改前逐字节相同。
+      ...(Number(this.counters && this.counters[JIBIAN_COUNTER_KEYS.jizhongyidian]) > 0
+        ? { jizhongyidianUntil: Number(this.counters[JIBIAN_COUNTER_KEYS.jizhongyidian]) } : null),
       bandId: this.bandId,
       ...(bandProgress ? { bandProgress } : {}),
       playerEffects: this.effects.filter((e) => e.battle !== false).map((e) => ({
@@ -353,6 +415,43 @@ export class PlayerRound {
       ...(overlimitNegatives.length ? { relicsOverlimitNegative: overlimitNegatives } : {}),
       deviceOverrides: { ...this.deviceOverrides },
     };
+    // Only DUEL transmits the end-of-prep snapshot, including rounds with no armed effects.
+    const armedCombat = isDuelRoom(this.m) && this.round ? this.round.duelCombat : null;
+    const lists = armedCombat
+      ? [armedCombat.buffs, armedCombat.traps, armedCombat.dragons, armedCombat.alchemies].map((l) => (Array.isArray(l) ? l : []))
+      : null;
+    // M2-Archetypes: 蓄势的战斗侧内容 —— 魔陷（buffs/traps）、炎佑大龙（dragons）、炼金结算（alchemies）
+    const extras = {};
+    if (armedCombat?.zoneStop) extras.zoneStop = true;
+    if (armedCombat?.sandBind) extras.sandBind = true;
+    if (armedCombat && this.duelTraps.length) {
+      extras.defenseTraps = this.duelTraps.filter(({ piece }) => !this.round.trapFired.has(piece.id))
+        .map(({ piece, ef }) => ({ uid: piece.uid, key: ef.op.key }));
+      extras.bounced = !!this.round.effectBounceNames.size;
+    }
+    for (const key of ['lethalTraps', 'zoneBoosts', 'exitZones']) {
+      if (armedCombat?.[key]?.length) extras[key] = armedCombat[key].map((x) => ({ ...x }));
+    }
+    const duelCombat = armedCombat
+      ? {
+        snapshot: this.duelPrepSnapshot(),
+        ...extras,
+        buffs: lists[0].map((b) => ({ ...b })),
+        traps: lists[1].map((t) => ({ ...t })),
+        dragons: lists[2].map((d) => ({ ...d })),
+        alchemies: lists[3].map((a) => ({ ...a, units: Array.isArray(a.units) ? [...a.units] : [] })),
+      }
+      : null;
+    if (duelCombat && this.duelField?.id === 'duelx:spell_yanShip_7') duelCombat.yanStreet = this._defenseYan();
+    if (duelCombat?.defenseTraps) {
+      duelCombat.snapshot.yan = this._defenseYan();
+      duelCombat.snapshot.flags = this._defenseCards().filter((p) => p.duelBanner === true).length;
+    }
+    if (duelCombat && (this.duelField || this.duelContinuous.length || this.round.support?.notes.length || this.round.support?.chorusTile || this.round.support?.sand || this.round.support?.buriedSand || this._hosts().some((v) => v.id === 'p1:char_4138_narant'))) {
+      duelCombat.supports = this.supportSnapshot();
+    }
+    if (duelCombat && this.round.support?.grenade) duelCombat.grenade = true;
+    if (duelCombat) input.duelCombat = duelCombat;
     // 规程 bench summons. Default tables have neither effect key, so the field is absent and the input stays as before.
     const bench = regulationBench(this);
     if (bench) input.bench = bench;

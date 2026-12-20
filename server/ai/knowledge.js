@@ -64,8 +64,10 @@ export function interestRule(gd, bandId) {
 }
 
 export function interestDigest(gd, bandId, gold) {
-  const rule = interestRule(gd, bandId), capital = rule?.capital || 0;
-  const kept = gd.leftoverKeptBands.includes(bandId);
+  // 炸惊模拟 规则10: the mode itself carries funds and pays interest (`gd.leftoverFundsKept` / `gd.interest`); a
+  // band that carries them keeps its own rule, and every other mode keeps the pre-2026-12-18 answer.
+  const rule = interestRule(gd, bandId) || gd.interest || null, capital = rule?.capital || 0;
+  const kept = gd.leftoverKeptBands.includes(bandId) || gd.leftoverFundsKept === true;
   const amount = n => kept && capital > 0 ? Math.min(rule.max ?? Number.MAX_SAFE_INTEGER, Math.floor(n / capital) * (rule.interest || 0)) : 0;
   const next = capital > 0 ? (Math.floor(gold / capital) + 1) * capital : null;
   return { carries: kept, now: amount(gold), nextGold: next && amount(next) > amount(gold) ? next : null, nextInterest: next ? amount(next) : 0 };
@@ -119,10 +121,11 @@ export function knowledgePack(data, { language = 'zh-CN', modeId, rules = {}, of
     playbook: buildPlaybook(data, { modeId }),
     economy: { incomeByRound: Array.from({ length: gd.lastRound }, (_, i) => gd.income(i + 1)),
       exp: null, upgradePrices: gd.upgradePrices(), upgradeDiscountPerRound: 1, refreshPrice: gd.refreshPrice,
-      interestFormula: 'carries ? min(max, floor(gold / capital) * interest) : 0; at round start',
+      interestFormula: 'carries ? min(max, floor(gold / capital) * interest) : 0; at round start (the mode rule when the mode carries funds)',
+      carriesFunds: gd.leftoverFundsKept === true, modeInterest: gd.interest,
       upgradeFormula: 'max(0, upgradeBase(level) - round starts since last upgrade); no round-1 discount',
       carryBands: gd.leftoverKeptBands, deployCap: gd.deployCap, benchSize: gd.benchSize, equipCap: gd.equipPerChess,
-      fundsRule: 'All remaining prep funds expire unless band.id is in carryBands (including inherited plugin bands). Carry bands keep funds and use their own interest rule; pending next-round grants are not spendable now.',
+      fundsRule: 'All remaining prep funds expire unless band.id is in carryBands (including inherited plugin bands) or the mode carries them (carriesFunds: 炸惊). A carry band keeps funds on its own interest rule; a carry mode keeps them on the mode rule (modeInterest); pending next-round grants are not spendable now.',
       refreshRule: 'Pay refreshPrice, or consume one free refresh. A manual refresh replaces ALL slots and cancels freezing. Do not refresh away a wanted unaffordable operator.',
       freezeRule: 'g.freeze is free and toggles all unsold slots. Frozen unsold slots survive the next round roll; sold/unfrozen slots roll normally. This is unrelated to holding shop level.',
       sellRule: 'Operators refund their catalogue sellValue (normally 1, including elites), not their purchase price; sale traits may modify proceeds. Items cannot be sold. Buying needs a free regular bench slot, even for an immediate merge.',
@@ -153,7 +156,7 @@ export function knowledgePack(data, { language = 'zh-CN', modeId, rules = {}, of
     // shop equipment that completes such a merge (§37.39) or a declared Final Assault carrier's item.
     items: rows('items', r => ({ tier: r.tier, cost: r.price, kind: r.kind, effect: short(r.desc), requiresBondId: r.requiresBondId,
       ...(itemMergeCopies(gd, r) ? { mergeCopies: itemMergeCopies(gd, r) } : {}) })),
-    bands: rows('bands', (r, id) => ({ lp: r.totalHp, effect: short(r.desc), carriesFunds: gd.leftoverKeptBands.includes(id), interest: interestRule(gd, id) })),
+    bands: rows('bands', (r, id) => ({ lp: r.totalHp, effect: short(r.desc), carriesFunds: gd.leftoverKeptBands.includes(id) || gd.leftoverFundsKept === true, interest: interestRule(gd, id) || gd.interest || null })),
     enemies: rows('enemies', r => ({ effect: short(effectText([r.desc, ...(r.abilities || [])])), stats: r.stats, inactiveIn: r.inactiveIn })),
     bosses: rows('bosses', r => ({ enemyKey: r.enemyKey, hpByDifficulty: r.bloodPoint, notes: r.abilities })),
     difficulties: Object.entries(data.config?.modes || {}).map(([id, r]) => ({ id, difficulty: r.difficulty,

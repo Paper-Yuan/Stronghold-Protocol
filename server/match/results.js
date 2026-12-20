@@ -60,7 +60,8 @@ export function assignTitles(gd, players, victory) {
   return out;
 }
 
-function trophiesFor(gd, roundsPassed, hiddenCleared) {
+/** @internal exported for test/match/zhajing-economy.test.js (per-difficulty rows, no match needed). */
+export function trophiesFor(gd, roundsPassed, hiddenCleared) {
   const tr = gd.config.trophies;
   if (!tr || gd.isSolo) return 0;
   let n = 0;
@@ -73,7 +74,8 @@ function trophiesFor(gd, roundsPassed, hiddenCleared) {
   return n;
 }
 
-function rewardFor(gd, roundsPassed) {
+/** @internal exported for test/match/zhajing-economy.test.js (per-difficulty factor, no match needed). */
+export function rewardFor(gd, roundsPassed) {
   const rw = gd.config.rewards;
   if (!rw || !Array.isArray(rw.baseByRoundsPassed)) return 0;
   const row = rw.baseByRoundsPassed.filter((r) => r.round <= roundsPassed).pop();

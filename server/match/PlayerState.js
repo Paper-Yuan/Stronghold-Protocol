@@ -127,6 +127,10 @@
 //   diy.js        自选编队: the picks (setDiy), the player's data view, the DIY stock (initDiyStock, poolOf), the shop's
 //                 DIY draws (diyRollEntries) and the reward / grant draws (diyStockEntries), the pick of a piece (diyPickOf)
 //   common.js     HAND_SIZE, TEMP_SIZE, MAX_OFFER_SLOTS, OK, fail
+//   duel.js       决斗模拟's deck (M1a): deckTop / deckSize / normalSummonLimit / deckRng / initDeck — a virtual id list,
+//                 index 0 = 牌库顶; null in every official match. M1b adds the draw and the grave: startDuelRound /
+//                 drawDeck / drawOne / reshuffleFromGrave / shuffleDeck / extraDraw / toGrave / graveEntries /
+//                 graveCounts / graveView
 
 import { FIELD } from './board.js';
 import { computeBonds } from './bondsMeta.js';
@@ -144,6 +148,12 @@ import { PlayerViews } from './player/views.js';
 import { PlayerDiy, DiyStock } from './player/diy.js';
 import { PlayerOverlimit } from './player/overlimit.js';
 import { PlayerCommands } from './player/commands.js';
+import { PlayerNormalSpells } from './player/normalSpells.js';
+import { PlayerOperatorCards } from './player/operatorCards.js';
+import { PlayerEquipment } from './player/equipment.js';
+import { PlayerSupports } from './player/supports.js';
+import { PlayerDuel } from './player/duel.js';
+import { isDuelRoom } from '../../shared/duelxMode.js';
 
 export class PlayerState {
   /**
@@ -341,12 +351,67 @@ export class PlayerState {
     this._legalityStale = false;
     /** Match.scheduleBotPrep: the latest bot prep of this seat (older sliced rehearsals drop out) */
     this._botPrepToken = 0;
+    /**
+     * 决斗模拟 M1a · 牌库（handoff/ygo-mode/gdd/deck-summon.md §1 / M1-PLAN §2）: the seat's deck as an ORDERED list of
+     * pool ids — **index 0 = 牌库顶**, index length−1 = 牌库底 (the convention is fixed once, server/duelx/deck.js) — and
+     * the fields it declares (1..17 — 大盟约数量不限). `null` / `[]` in every official match: the room gate at the end of
+     * this constructor is
+     * the only thing that fills them, so an official private view keeps exactly the keys it has today. Nothing here takes
+     * a pool copy — 牌库是虚拟 id 列表 (M1-PLAN §0 K1); a copy leaves the pool when a card is drawn (M1b).
+     * @type {string[]|null}
+     */
+    this.deck = null;
+    /** @type {readonly string[]} the declared deck fields (1..17); frozen, [] outside a duel room */
+    this.deckFields = Object.freeze([]);
+    /** the L1–L9 code that rejected a deck this seat handed over (null = accepted / nothing handed over / not a duel room) */
+    this.deckRejected = null;
+    /**
+     * 决斗模拟 M1b · 墓地区 (GDD handoff/ygo-mode/gdd/deck-summon.md §4.3 / M1-PLAN §3): `{ entries: [{ id, kind, tier,
+     * round, reason, revived }] }` — append-only, ids + metadata only (no piece, no copies: the pool got them back when
+     * the card was sent there, K1). `counts` is NEVER stored beside the rows: it is derived from them on demand
+     * (PlayerDuel.graveCounts) so the grave has no second truth (§4.3). `null` outside a duel room, so an official match
+     * never grows the state nor the private `duel` key.
+     * @type {{ entries: Array<{ id: string, kind: string, tier: number|null, round: number, reason: string, revived: number }> }|null}
+     */
+    this.grave = isDuelRoom(m) ? { entries: [] } : null;
+    /**
+     * 决斗模拟 M1c · 除外区（M1-PLAN §8 L118 / GDD §4.4「苏生离场即除外」）: 苏生体（`piece.fromRevive === true`）离场
+     * 时本体不进墓地而是进这里 —— rows only `{ id, kind, tier, round, reason }`，同样不持有份数（K1：份数在
+     * `toGrave` 里先回池）。`null` outside a duel room，所以官方房既不新增状态也不新增私有 `duel` 键。
+     * @type {Array<{ id: string, kind: string, tier: number|null, round: number, reason: string }>|null}
+     */
+    this.exile = isDuelRoom(m) ? [] : null;
+    /**
+     * 决斗模拟 M2-Core · 整备指示物: `{ yan, ammo, alchemy }` — 炎层 / 子弹 是非负整数（本局累计，`yan` 供「炎」大盟约、
+     * `ammo` 供召唤大龙类消耗），`alchemy` 是本回合的炼金槽单元（`addAlchemy` 追加、`transmuteAlchemy` 结算，回合开始清空）。
+     * `null` outside a duel room，所以官方房既不新增状态也不新增私有 `duel` 键。
+     * @type {{ yan: number, ammo: number, alchemy: string[] }|null}
+     */
+    this.duelCounters = isDuelRoom(m) ? { yan: 0, ammo: 0, alchemy: [] } : null;
+    /**
+     * 决斗模拟 M2-Core · 跨回合冻结: `hand` = `[{ uid, bonus }]`（被冻结的手牌在本回合结束时不被清出，下回合开始兑现 bonus），
+     * `deckTop` = 被锁在牌库顶的 id 列表（`shuffleDeck` 只洗它们之后的牌）。`null` outside a duel room.
+     * @type {{ hand: Array<{ uid: number, bonus: string|null }>, deckTop: string[] }|null}
+     */
+    this.duelFrozen = isDuelRoom(m) ? { hand: [], deckTop: [] } : null;
+    // 决斗模拟 M1a: the seat's deck — its own when L1–L9 accept it, else the deterministic auto build (buildDeckForSeat,
+    // seeded per seat). Gated on the room, so an official match never grows a deck nor a private `duel` key.
+    if (isDuelRoom(m)) {
+      this.duelField = null;
+      this.duelContinuous = [];
+      this.duelReagents = 0;
+      this.duelTraps = [];
+      this.duelRewards = new Map();
+      this.duelNameUsed = { turn: new Map(), game: new Map() };
+      this.duelExcavatedRounds = new Set();
+      this.initDeck(seat.deck ?? null, seat.deckFields ?? null);
+    }
     this.bonds = computeBonds(this.gd, this);
   }
 }
 
 // the method modules, in this order (a name defined twice is an error, never a silent override)
-for (const part of [PlayerBasics, PlayerPieces, PlayerAcquire, PlayerEconomy, PlayerPlacement, PlayerItems, PlayerPrep, PlayerRound, PlayerViews, PlayerOverlimit, PlayerDiy, PlayerCommands]) {
+for (const part of [PlayerBasics, PlayerPieces, PlayerAcquire, PlayerEconomy, PlayerPlacement, PlayerItems, PlayerPrep, PlayerRound, PlayerViews, PlayerOverlimit, PlayerDiy, PlayerCommands, PlayerDuel, PlayerNormalSpells, PlayerEquipment, PlayerOperatorCards, PlayerSupports]) {
   for (const key of Reflect.ownKeys(part.prototype)) {
     if (key === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(PlayerState.prototype, key)) throw new Error(`PlayerState.${String(key)} is defined twice`);

@@ -105,9 +105,9 @@ export function aiDigest(m, ps, kind, pub, own, pack = null) {
     add({ t: 'g.freeze' }, own.shop.frozen ? 'unfreeze shop' : 'freeze shop');
     if (own.shop.level < own.shop.maxLevel && own.funds >= own.shop.upgradePrice && !ps._testShopNext) add({ t: 'g.levelUp' }, `level up (${own.shop.upgradePrice} gold)`);
     for (const p of [...own.hand, ...own.temp, ...own.board].filter(Boolean)) {
-      if (p.kind === 'chess') add({ t: 'g.sell', uid: p.uid }, `sell ${p.uid} (${named(p.id).nameZh})`);
+      if (!own.duel && p.kind === 'chess') add({ t: 'g.sell', uid: p.uid }, `sell ${p.uid} (${named(p.id).nameZh})`);
       if (p.kind === 'item') {
-        add({ t: 'g.destroy', uid: p.uid }, `destroy ${p.uid} (${named(p.id).nameZh})`);
+        if (!own.duel) add({ t: 'g.destroy', uid: p.uid }, `destroy ${p.uid} (${named(p.id).nameZh})`);
         const rec = gd.item(p.id);
         // [ASSUMED] Shortcuts cover side-effect-free eligibility. Arbitrary plugin consumables/Arts can only
         // prove eligibility by running their effect, so they remain raw-intent actions (never execute to probe).

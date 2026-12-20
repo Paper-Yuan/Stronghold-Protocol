@@ -99,7 +99,7 @@ import { ASPD_MIN, COLS as SIM_COLS, TICK } from '../sim/constants.js';
 import { rehearsalCap, RehearsalRun } from '../sim/rehearsal.js';
 import { Grid } from '../sim/grid.js';
 import { deriveSeed } from '../sim/rng.js';
-import { freeSlot, countFree, legalTiles, canPlace, positionClass, placeClass, basePositionClass, parseKey, tileKey, FIELD, pieceDir, boardTileOf, BOSS_MIRROR_COL } from './board.js';
+import { freeSlot, countFree, legalTiles, canPlace, positionClass, placeClass, basePositionClass, parseKey, tileKey, FIELD, pieceDir, boardTileOf, boardOrder, BOSS_MIRROR_COL } from './board.js';
 import { rotateOffset, normDir, mirrorDir, oppositeDir } from '../sim/dir.js';
 import { itemKey } from './gamedata.js';
 import { commandSkill, commandView, keepsFunds } from './bandCommands.js';
@@ -116,6 +116,7 @@ import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../shar
 import { cultivateMul } from '../../shared/potential.js';
 import { morphSlotPolicy, ruleOption } from '../../shared/plugins/rules.js';
 import { chessIsDiy, itemForbidsDiy } from '../../shared/itemRules.js';
+import { isDuelRoom } from '../../shared/duelxMode.js';
 
 /**
  * Drive a step generator (planLayoutSteps, createRehearsalSteps, arrangeSteps, botPrepBeginSteps …) to its end in one
@@ -2442,6 +2443,170 @@ function pagerUse(m, ps) {
   }
 }
 
+// ---- 决斗模拟's AI teammate (M1-PLAN §9 R6) -------------------------------------------------------------------------
+//
+// A DUEL room has no shop (`priv.shop.slots` stays empty — round.js skips rollShop), so the official prep skeleton
+// below (sell → buy → level → arrange → equip) has nothing to act on. Before this branch existed an AI seat in a co-op
+// DUEL room held its auto-built deck, drew its hand and then never played a card (measured at R1 prep: board 0,
+// funds 0, shop slots 0). This routine is the duel-side counterpart and stays deliberately small + deterministic —
+// no rng draws at all (hand order, tier and the board's reading order decide every pick), so the same seed replays
+// byte for byte:
+//   1. take whatever an effect queued (`takeOffers`, the same one the official prep uses; `g.reward` itself stays
+//      gated to `duelx:` sources by the duel room),
+//   2. normal-summon from the hand while the round's budget (`normalSummonLimit`) and `deployCap` allow it — highest
+//      tier first, onto the first legal tile in reading order (`legalTiles` + `ps.move`, so every duel rule —
+//      banned tiles, notes, the summon counter — is validated by the same code a human uses),
+//   3. equip the hand's 装备魔法 onto a board 干员 (a host of the item's own 字段 first; consume-on-equip items are
+//      left in hand — their resolution is out of scope here).
+// [ASSUMED] v1 does NOT activate 魔陷: `g.activate` needs a choice/target message the official prep never builds and a
+// wrong pick would pay a cost. Summon + equip already turns a dead seat into a real one; effects are the next slice.
+
+/**
+ * 打出评分（MDPro3 式：不是「第一条合法」，而是先给每个候选打分再取最高）。
+ *
+ * 干员：阶级是主项（召唤一次就占掉本回合的唯一名额），印着本卡组声明字段的再给一份协同分，其余按 id/uid 定序，
+ * 保证同 seed 同结果。分数相同也不依赖手牌插入顺序。
+ */
+function duelSummonScore(ps, piece) {
+  const rec = ps.gd.chess(piece.id) || {};
+  const declared = new Set(Array.isArray(ps.deckFields) ? ps.deckFields : []);
+  const bonds = Array.isArray(rec.bonds) ? rec.bonds : [];
+  return (rec.tier || 0) * 10 + (bonds.some((f) => declared.has(f)) ? 4 : 0);
+}
+
+function duelSummonOrder(ps) {
+  return (a, b) => {
+    return duelSummonScore(ps, b) - duelSummonScore(ps, a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) || a.uid - b.uid;
+  };
+}
+
+/** 1 → 2: normal summon from the hand up to the round's budget and the deploy cap. */
+function duelSummonFromHand(m, ps) {
+  if (typeof ps.normalSummonLimit !== 'function') return;
+  const limit = ps.normalSummonLimit(m.round);
+  const dir = ps.side === 1 ? 'LEFT' : 'RIGHT';
+  while ((ps.round?.summons || 0) < limit && ps.deployCount < ps.deployCap) {
+    let placed = false;
+    for (const piece of ps.hand.filter((p) => p && p.kind === 'chess').sort(duelSummonOrder(ps))) {
+      const rec = ps.gd.chess(piece.id);
+      if (!rec) continue;
+      for (const [r, c] of legalTiles(ps.deployMap(), placeClass(ps, rec))) {
+        if (tryDo(() => ps.move(piece.uid, { area: 'board', row: r, col: c }, dir))) { placed = true; break; }
+      }
+      if (placed) break;
+    }
+    if (!placed) return;
+  }
+}
+
+/** 3: equip the hand's 装备魔法 onto a board 干员, preferring a host that prints the item's own 字段. */
+function duelEquipFromHand(m, ps) {
+  const hosts = boardOrder(ps.board).map(({ piece }) => piece).filter((p) => p && p.kind === 'chess');
+  if (!hosts.length) return;
+  const hasField = (piece, field) => {
+    const rec = ps.gd.chess(piece.id);
+    return !!rec && Array.isArray(rec.bonds) && rec.bonds.includes(field);
+  };
+  for (const item of ps.hand.filter((p) => p && p.kind === 'item')) {
+    const rec = ps.gd.item(item.id);
+    if (!rec || rec.itemType !== 'EQUIP') continue;
+    if (typeof rec.kind === 'string' && rec.kind.startsWith('consume_on_equip')) continue;
+    const field = rec.field || (Array.isArray(rec.bonds) ? rec.bonds[0] : null);
+    const ordered = field ? [...hosts].sort((a, b) => Number(hasField(b, field)) - Number(hasField(a, field))) : hosts;
+    for (const host of ordered) if (tryDo(() => ps.equip(item.uid, host.uid))) break;
+  }
+}
+
+/**
+ * The `g.activate` message for one server-built plan (通常魔法 / 干员整卡效果 share the shape): the plan's `choiceId`
+ * plus, when it asks for one, its first tile, its first note and the identity `order`. `null` when the row carries no
+ * usable plan (nothing to send, and never a guessed choice).
+ */
+export function duelPlanMessage(row) {
+  const plan = (row?.normalChoices || [])[0];
+  if (!plan || typeof plan.choiceId !== 'string') return null;
+  const msg = { uid: row.uid, effectId: row.id, choiceId: plan.choiceId };
+  const tile = plan.tiles?.[0];
+  if (tile) { msg.row = tile.row; msg.col = tile.col; }
+  const note = plan.notes?.[0];
+  if (note) msg.tiles = [{ row: note.row, col: note.col }];
+  if (plan.orderIds?.length) msg.order = plan.orderIds.map((_, i) => i);
+  return msg;
+}
+
+/**
+ * 4: play cards. Three families, one command:
+ *   - 通常魔法 / 干员整卡效果（`normalSpell` / `operatorCard`）through the plan the server rebuilds (`_normalPlans` /
+ *     `operatorPlans`): pick one offered `choiceId`, plus its first tile / note / identity `order` when it asks for one;
+ *   - 场地 / 永续 / 陷阱 straight through `{uid, effectId}` (the engine files them in its own field / continuous / trap
+ *     piles — no coordinate is part of that contract).
+ * Every row comes from the server's own `duelEffectsView`, which already answered `usable` and `why`, so a stale or
+ * forbidden play is refused before any cost. 魔陷 and 干员效果 have their own per-prep caps, so a seat neither empties its
+ * hand at R1 nor fires every operator at once.
+ */
+function duelPlayEffects(m, ps, budget = 2, operatorBudget = 3) {
+  if (typeof ps.duelEffectsView !== 'function') return;
+  const tried = new Set();
+  const kinds = new Set(['normalSpell', 'placeSpell', 'setTrap']);
+  const played = { card: 0, operator: 0 };
+  for (let guard = 0; guard < 32; guard++) {
+    const hand = new Map(ps.hand.filter(Boolean).map((p) => [p.uid, p]));
+    // 干员效果可以来自手牌或场上（视图用 uid 选中；区域来源 zone/zoneIdx 这一版不发动）
+    const board = new Set([...ps.board.values()].filter((p) => p && p.kind === 'chess').map((p) => p.uid));
+    const rows = ps.duelEffectsView().filter((r) => {
+      if (!r || !r.usable || r.zone || tried.has(`${r.uid}:${r.id}`)) return false;
+      if (r.op?.kind === 'operatorCard') return board.has(r.uid) || hand.has(r.uid);
+      return kinds.has(r.op?.kind) && hand.has(r.uid);
+    });
+    if (!rows.length) return;
+    const open = rows.filter((r) => (r.op.kind === 'operatorCard' ? played.operator < operatorBudget : played.card < budget));
+    if (!open.length) return;
+    // 评分（MDPro3 式先评分再取最高）：场地/永续先落地（持续收益），其次通常魔法，陷阱最后；
+    // 同档里先看是否为本卡组声明字段，再看更便宜的一张，最后按 id/uid 定序。
+    const declared = new Set(Array.isArray(ps.deckFields) ? ps.deckFields : []);
+    const kindRank = { placeSpell: 30, normalSpell: 20, setTrap: 10 };
+    const score = (r) => {
+      if (r.op.kind === 'operatorCard') return 40;
+      const piece = hand.get(r.uid);
+      const rec = ps.gd.item(piece?.id) || {};
+      const bonds = Array.isArray(rec.bonds) ? rec.bonds : [];
+      const fieldMatch = bonds.some((f) => declared.has(f)) || (rec.field && declared.has(rec.field)) ? 5 : 0;
+      const cost = r.cost?.funds || 0;
+      return kindRank[r.op.kind] * 10 + fieldMatch * 2 - Math.min(10, cost);
+    };
+    const row = open.sort((a, b) => score(b) - score(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) || a.uid - b.uid)[0];
+    tried.add(`${row.uid}:${row.id}`);
+    const planned = row.op.kind === 'normalSpell' || row.op.kind === 'operatorCard';
+    const msg = planned ? duelPlanMessage(row) : { uid: row.uid, effectId: row.id };
+    if (!msg) continue;
+    if (tryDo(() => ps.activateDuelEffect(msg))) {
+      if (row.op.kind === 'operatorCard') played.operator += 1;
+      else played.card += 1;
+    }
+  }
+}
+
+/**
+ * 决斗模拟's prep routine for one AI seat (botPrepBeginSteps branches here). Returns null: a duel seat rehearses
+ * nothing (the official rehearsal plans a shop layout, which this mode has no analogue for).
+ */
+export function* duelBotPrepSteps(m, ps) {
+  if (!ps.alive || ps.ready) return null;
+  m.autoPickPersonalChoice(ps, 'bot');
+  if (ps.offers?.length) takeOffers(m, ps);
+  yield;
+  duelSummonFromHand(m, ps);
+  yield;
+  duelEquipFromHand(m, ps);
+  yield;
+  duelPlayEffects(m, ps);
+  yield;
+  // a cast may draw or search equipment into the hand — wear it before Ready
+  duelEquipFromHand(m, ps);
+  yield;
+  return null;
+}
+
 /**
  * botPrepBegin as a step generator (the same actions in the same order, hence the same rng draws and decisions): it
  * yields between whole prep actions — never while the board holds a transient layout — so Match.scheduleBotPrep runs
@@ -2451,6 +2616,8 @@ function pagerUse(m, ps) {
  * Returns the rehearsal job (or null).
  */
 export function* botPrepBeginSteps(m, ps, options = {}) {
+  // 决斗模拟 has no shop, so the official skeleton below has nothing to act on — a duel seat gets its own routine.
+  if (isDuelRoom(m)) return yield* duelBotPrepSteps(m, ps);
   ps.autoPickCommands();
   botUseCommand(m, ps, false);
   selfPlan(m, ps);
@@ -2465,6 +2632,10 @@ export function botPrepEnd(m, ps, job = null) {
 
 /** botPrepEnd as a step generator (see botPrepBeginSteps). */
 export function* botPrepEndSteps(m, ps, job = null) {
+  if (isDuelRoom(m)) {
+    if (ps.alive && !ps.ready) tryDo(() => ps.setReady(true));
+    return;
+  }
   return yield* LEGACY_PREP.prepEnd(m, ps, job);
 }
 
@@ -2602,14 +2773,19 @@ export function levelUp(m, ps, { spare = false, policy = null } = {}) {
  * leftover is lost at the prep end, so spending it all is free value).
  */
 function fundsReserve(m, ps) {
-  if (!keepsFunds(ps)) return 0;
-  const band = commandSkill(ps) || m.gd.band(ps.bandId);
+  // 炸惊模拟 规则10: in a carry mode (`gd.leftoverFundsKept`) every seat keeps its funds, not only 坎诺特 —
+  // the reserve is then the mode's own interest capital, so the bot banks up to the next interest step.
+  const gd = ps.gd || m.gd;
+  if (!keepsFunds(ps) && !gd.leftoverFundsKept) return 0;
+  const band = commandSkill(ps) || gd.band(ps.bandId);
   const buff = band && Array.isArray(band.buffs) ? band.buffs.find((b) => b && b.key === 'coin_carry_over') : null;
   const policy = planOf(m, ps).economy;
   if (policy?.reserve != null) return policy.reserve;
   if (policy?.saveForInterest === false) return 0;
   const cap = Number(buff && buff.bb && buff.bb.capital);
-  return Number.isFinite(cap) && cap > 0 ? cap : 5;
+  if (Number.isFinite(cap) && cap > 0) return cap;
+  const modeCap = gd.interest && gd.interest.capital;
+  return Number.isFinite(modeCap) && modeCap > 0 ? modeCap : 5;
 }
 
 /**
@@ -2619,8 +2795,9 @@ function fundsReserve(m, ps) {
  * At most 4 refreshes. Measured: funds lost per prep 0.78 → 0.25 (终极 solo, seeds 1–100, with the other §35.63 rules).
  */
 export function spendDown(m, ps) {
-  if (keepsFunds(ps)) return;
   const gd = ps.gd || m.gd;
+  // a carry mode keeps its funds by rule, so there is nothing to spend down (§37.63 was about expiring funds)
+  if (keepsFunds(ps) || gd.leftoverFundsKept) return;
   for (let guard = 0; guard < 4; guard++) {
     // §37.69: the 杰西卡 seat buys a missing member these refreshes show; one it cannot pay stays (maybeFreeze)
     for (let i = 0; i < 6 && pagerBuy(m, ps); i++);

@@ -577,7 +577,9 @@ export class MatchPhases {
     // 共享血池、顶部血条、加时倒计时那套全都走。_planBossWaves 里已经是
     // buildInfiniteBossWave（按档位挑 Boss + 无限缩放），不再是「普通波次塞一只领袖」。
     const infBossRound = this.isInfinite && isInfiniteBossRound(r);
-    const isBoss = r === this.gd.bossRound || r === this.gd.hiddenRound || infBossRound;
+    // 湮灭模拟 蚀流 3+ 的章回合由队列给出（蚀流 5 四章、无尽每 3 回合一对）：`bossHiddenPairs()` 是唯一真源。
+    // 官方四档 / 炸惊 / 超限的队列只有一对，`isBossRound`/`isHiddenRound` 与旧的两个 `===` 逐值相同。
+    const isBoss = this.gd.isBossRound(r) || this.gd.isHiddenRound(r) || infBossRound;
     if (isBoss) {
       this._planBossWaves();
     } else if (this.isInfinite && r >= 16) {
@@ -690,7 +692,8 @@ export class MatchPhases {
    */
   _drawBossPairs() {
     const round = this.round;
-    if (this.bossPairsRound !== round && round === this.gd.hiddenRound && round !== this.gd.bossRound) this.bossPairs = null;
+    // per-round hidden core: 蚀流 3+ 的每一章都有自己的隐秘核心（R15 / R20 / R25 …），不能只认 run 的最后一个
+    if (this.bossPairsRound !== round && this.gd.isHiddenRound(round) && !this.gd.isBossRound(round)) this.bossPairs = null;
     const groups = pairPlayers(this.alivePlayers(), createRng(deriveSeed(this.seed, bossPairSalt(this.gd, round))), this.bossPairs);
     this.bossPairs = groups.map((g) => g.map((p) => p.playerId));
     this.bossPairsRound = round;
@@ -699,7 +702,7 @@ export class MatchPhases {
 
   _planBossWaves() {
     const r = this.round;
-    const bossId = r === this.gd.hiddenRound && r !== this.gd.bossRound ? this.hiddenBossId : this.bossId;
+    const bossId = this.gd.isHiddenRound(r) && !this.gd.isBossRound(r) ? this.hiddenBossId : this.bossId;
     // Pairing uses an independent seeded draw, consuming no shop, wave, draft or battle randomness.
     const groups = this._drawBossPairs();
     this.bossWaves = groups.map((g) => ({

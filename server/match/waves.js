@@ -38,7 +38,7 @@
 // largest owner group (client `_CalculateActionPredelayConsiderUid`, decoded).
 
 import { createRng, deriveSeed } from '../sim/rng.js';
-import { cardsOf, heavenTimeLimit } from '../sim/content/ejibian.js';
+import { cardsOf, heavenTimeLimit, applyRuzhiSlime, jibianDuckParams, duckParamsOf, duckEnemyKeys, DUCK_BOUNTY_COINS } from '../sim/content/ejibian.js';
 import { PLUGIN_ACTION_UNITS } from '../../shared/plugins/limits.js';
 import { gateOf } from '../../shared/constants.js';
 
@@ -266,10 +266,18 @@ export function scaleFor(gd, r) {
 
 /** The round effects travel with a spawn. The leader's shared HP pool is set separately. */
 export function roundMods(scale, isBoss = false) {
-  const { hpMul, supplyHpMul, defMul, resMul, ...mods } = scale;
+  // 2026-12-18（业主：炸惊下「之前有的话打开」）：包内的 leader 攻/防走 bossAtkMul / bossDefMul；countMul 不是逐只怪的
+  // 倍率，由 applyJibianPlan 统一乘到数量上，所以在这里摘掉；resAdd / resCap（enemyResMul 的加算口径）留在 mods 里
+  // 透给 spawns。官方四档的 scale 里没有这些键 → 行为一个字节都不动。
+  const { hpMul, supplyHpMul, defMul, resMul, bossAtkMul, bossDefMul, countMul, ...mods } = scale;
+  void countMul;
   // 超限的 def / res 成长（业主 2026-10-19：「防御和法抗都长，但根据结算逻辑不同分别做」）。
   // 普通模式的 scale 里没有这两个键 → 不写入，行为完全不变；leader 的防御/法抗来自首领记录，不吃波次成长。
-  if (!isBoss) {
+  if (isBoss) {
+    if (Number.isFinite(bossAtkMul)) mods.atkMul = bossAtkMul;
+    if (Number.isFinite(bossDefMul)) mods.defMul = bossDefMul;
+    else if (Number.isFinite(defMul) && defMul !== 1) mods.defMul = defMul;
+  } else {
     if (Number.isFinite(defMul) && defMul !== 1) mods.defMul = defMul;
     if (Number.isFinite(resMul) && resMul !== 1) mods.resMul = resMul;
   }
@@ -390,7 +398,9 @@ export function buildNormalWave(gd, rng, factions, round, { plan = null, jibian 
   if (!tpl) return { templateId, spawns: [], routes: [], extraRoutes: [], timeLimit, overrides: {}, pick: null, entries: { ground: null, fly: null }, actions: [] };
   const pick = roundPick(gd, rng, factions, round);
   const { spawns, actions } = templateSpawns(gd, tpl, round, pick);
-  applyJibianPlan(round, spawns, plan);
+  applyJibianPlan(round, spawns, plan, scaleFor(gd, round), gd.enemyCountMul, gd);
+  // 敌方惊变「谁选的鸭爵？？」：第 7/8 回合把所有小怪换成鸭爵那四只（官方局 / 其它回合一行都不走）
+  applyYajue(gd, round, spawns, jibian, rng, Array.isArray(tpl.routes) ? tpl.routes : null);
   return {
     templateId,
     spawns,
@@ -411,30 +421,91 @@ export function buildNormalWave(gd, rng, factions, round, { plan = null, jibian 
  * card), and then this function does not touch a single field — every official wave stays byte-identical.
  * @param {number} round @param {any[]} spawns the template's spawn list (mutated in place) @param {any} plan
  */
-function applyJibianPlan(round, spawns, plan) {
-  if (!plan || !Array.isArray(spawns) || !spawns.length) return;
-  const mul = Number(plan.countMul);
+function applyJibianPlan(round, spawns, plan, roundScale = null, modeCountMul = 1, gd = null) {
+  if (!Array.isArray(spawns) || !spawns.length) return;
+  // 2026-12-18：本轮的 `enemyScale[r].countMul`（炸惊 1.2）与敌方惊变「量变→质变」的 plan.countMul 乘在一起，
+  // 只乘一次；官方模式的 scale 没有 countMul，plan 也恒为 null → 下面整段不执行。
+  const roundMul = roundScale && Number.isFinite(Number(roundScale.countMul)) && Number(roundScale.countMul) > 0
+    ? Number(roundScale.countMul) : 1;
+  // 模式级 `enemyCountMul`（同盟炸惊 1.2，单人是 1）与逐回合的乘区相乘；官方模式是 1，乘了也不变。
+  const modeMul = Number.isFinite(Number(modeCountMul)) && Number(modeCountMul) > 0 ? Number(modeCountMul) : 1;
+  const mul = (Number(plan && plan.countMul) || 1) * roundMul * modeMul;
+  const sameTime = !!(plan && plan.sameTime === true);
+  const slime = !!(plan && plan.slime === true);
+  if (mul === 1 && !sameTime && !slime) return;
   if (Number.isFinite(mul) && mul > 0 && mul !== 1) {
     for (const s of spawns) {
       if (!s || s.tag === 'boss' || s.tag === 'part') continue;   // 领袖 / 部位不乘
+      if (s.slimeFixed === true) continue;                       // 护栏：「入职测试」折过的组永不再吃乘区
       const n = Math.max(1, Math.round((Number(s.count) || 1) * mul));
       s.count = Math.max(1, Math.min(200, n));
     }
   }
-  if (plan.sameTime === true) for (const s of spawns) if (s && s.tag !== 'boss') s.time = 0;
-  if (plan.slime === true) {
-    // 「入职测试」: the round's ordinary enemies become 源石虫; leaders / parts keep their own key.
-    for (const s of spawns) {
-      if (!s || s.tag === 'boss' || s.tag === 'part') continue;
-      if (typeof s.key === 'string') s.key = SLIME_ENEMY_KEY;
-      else if (typeof s.enemyKey === 'string') s.enemyKey = SLIME_ENEMY_KEY;
-    }
-  }
+  // 「入职测试」：**先算数量（上面那套 countMul），再套源石虫** —— 牌面是「所有小怪变成 100 只加强版源石虫」，
+  // 100 是最终数、不再吃 countMul（所以折算排在乘区之后，fold 出来即定稿）。数值按变之前的怪、飞行单位换不了
+  // 但计入 100 的预算，全部在 sim/content/ejibian.js:applyRuzhiSlime / ruzhiSpawnCounts 里。
+  if (slime) applyRuzhiSlime(gd, spawns);
+  if (sameTime) for (const s of spawns) if (s && s.tag !== 'boss') s.time = 0;
   void round;
 }
 
 /** 源石虫 key of the 「入职测试」 card (sim/content/ejibian.js SLIME_KEY; kept here as the wave side's own literal). */
 const SLIME_ENEMY_KEY = 'enemy_1007_slime';
+
+/**
+ * 敌方惊变「谁选的鸭爵？？」(`ejibian_yajue`)：牌面「第 7、8 回合时，所有小怪会 100% 触发鸭爵的效果」。
+ *
+ * 鸭爵的效果 = 盟约 band_ducklord 的「神秘顾客」：敌人被换成 <鸭爵><高普尼克><流泪小子><圆仔> 之一、击倒者得
+ * 1 资金（data/bands.json 的 enemylist / DUCK_COINS）。盟约自己那条路（content/bands/meta.js duckGlobal）是
+ * 「每人每回合 0~2 只」，这里要的是 100% ⇒ 本轮**全部**小怪都换，所以由本函数直接改写出怪表；牌面没要求
+ * 有人选鸭爵（"谁选的鸭爵？？"本身就是没人选也要出鸭爵的梗），因此不查盟约。
+ *
+ * 门：`jibianDuckParams`（sim/content/ejibian.js）只有在「抽到这张卡 + 第 7/8 回合」才把 `replaceAll` 置真 ——
+ * 官方局（没有敌方惊变卡）和其它回合在第一行 return，一个字段都不碰。鸭爵的种类走从波次随机流 **state 派生的
+ * 独立流**（`jibian:yajue:<round>`），不消耗本轮波次的随机数；两个半场 / 预览与实际战斗抽到同一只。
+ * 与「入职测试」同一轮命中时**入职测试优先**：那一轮的小怪已经被折成 100 只源石虫（`slimeFixed`），本函数一只都不换
+ * （否则 94~100 只源石虫全带上 1 资金赏金，单回合白送 ~94 资金，官方「神秘顾客」是每人每回合 0~2 只）。 [ASSUMED]
+ * [ASSUMED] 牌面没说「换成哪一只」：一轮只抽一种（与 duckGlobal 每轮一次的做法一致）；赏金只带 coins
+ * （出怪表是全场共用的，击倒者拿钱；泄漏进联防时由 combat.js 复制到 mods.bountyCoins 继续付）。
+ * @param {any} gd @param {number} round @param {any[]} spawns 模板的出怪表（就地改写）
+ * @param {string[]|null} jibian 抽到的敌方惊变卡 id 列表 @param {Function} rng 波次随机流（Match.rngWaves）
+ * @param {any[]|null} [routes] 模板的路线（重算卡面预览用） @returns {number} 被换掉的组数
+ */
+export function applyYajue(gd, round, spawns, jibian, rng, routes = null) {
+  if (!Array.isArray(spawns) || !spawns.length || !jibian) return 0;
+  const p = jibianDuckParams(duckParamsOf(gd), { round, cards: jibian });
+  if (!p || p.replaceAll !== true) return 0;      // 回合不在 7/8，或这一局没有这张卡
+  const ducks = duckEnemyKeys(gd);
+  if (!ducks.length) return 0;
+  const seed = rng && typeof rng.state === 'function' ? deriveSeed(rng.state(), `jibian:yajue:${round}`) : null;
+  const r = seed == null ? rng : createRng(seed);
+  const roll = typeof r === 'function' ? Number(r()) || 0 : 0;
+  const key = ducks[Math.max(0, Math.min(ducks.length - 1, Math.floor((roll < 0 ? 0 : roll) * ducks.length)))];
+  let n = 0;
+  for (const sp of spawns) {
+    if (!sp) continue;
+    if (sp.tag === 'boss' || sp.tag === 'part' || sp.tag === 'bounty' || sp.tag === 'duck') continue;
+    if (sp.countInTotal === false) continue;                 // 器物一类不算「小怪」
+    // 「入职测试」先定稿了这一轮的小怪（100 只源石虫）：这一轮已经没有「小怪」留给鸭爵触发 —— 两张卡同一轮命中时
+    // **入职测试优先**。不加这一行会让 94~100 只折出来的源石虫全变成带 1 资金赏金的鸭爵，单回合白送 ~94 资金
+    // （官方「神秘顾客」是每人每回合 0~2 只），实测过，故这里硬门。 [ASSUMED]
+    if (sp.slimeFixed === true) continue;
+    if (sp.preview && sp.preview.fly === true) continue;     // 飞行单位换不了（FLY 路线对不上，同入职测试）
+    const from = typeof sp.enemyKey === 'string' ? sp.enemyKey : (typeof sp.key === 'string' ? sp.key : null);
+    if (!from) continue;
+    const rec = gd && typeof gd.enemy === 'function' ? gd.enemy(from) : null;
+    if (rec && String(rec.rank || '').toUpperCase() === 'BOSS') continue;   // 领袖记录（哪怕模板漏了 tag）
+    if (typeof sp.enemyKey === 'string') sp.enemyKey = key;
+    if (typeof sp.key === 'string') sp.key = key;
+    sp.tag = 'duck';
+    sp.bounty = { coins: DUCK_BOUNTY_COINS, ownerPlayerId: null };
+    sp.mods = { ...(sp.mods || {}), slot: classOf(gd, key) };
+    const route = Array.isArray(routes) && Number.isInteger(sp.routeIndex) ? routes[sp.routeIndex] || null : null;
+    sp.preview = previewInfo(gd, key, route, false);
+    n++;
+  }
+  return n;
+}
 
 /**
  * 悬赏怪池：`choices.cards.bounty` 里**可抽到**的敌人 key（去重、数据顺序）。
@@ -480,6 +551,7 @@ export function applyQuanjunchuji(gd, round, spawns, jibian, rng, bossId, routes
     const e = typeof key === 'string' ? gd.enemy(key) : null;
     // 领袖 / 部位 / 本体就是这场 boss 的那只：一律保留
     if (sp.tag === 'boss' || sp.tag === 'part') continue;
+    if (sp.tag === 'duck') continue;   // 「谁选的鸭爵？？」已经换好的：两张卡同时在时鸭爵不被悬赏怪盖掉
     if (sp.preview && sp.preview.boss) continue;
     if (bossId && key === bossId) continue;
     if (e && String(e.rank || '').toUpperCase() === 'BOSS') continue;
@@ -509,7 +581,9 @@ export function buildBossWave(gd, rng, factions, round, { bossId, solo, plan = n
   if (!tpl) return { templateId, spawns: [], routes: [], extraRoutes: [], timeLimit: Infinity, overrides: {}, pick: null, entries: { ground: null, fly: null }, actions: [] };
   const pick = roundPick(gd, rng, factions, round);
   const { spawns, actions } = templateSpawns(gd, tpl, round, pick);
-  applyJibianPlan(round, spawns, plan);
+  applyJibianPlan(round, spawns, plan, scaleFor(gd, round), gd.enemyCountMul, gd);
+  // 敌方惊变「谁选的鸭爵？？」：第 7/8 回合把所有小怪换成鸭爵那四只（排在「全军出击」之前，后者跳过 tag 'duck'）
+  applyYajue(gd, round, spawns, jibian, rng, Array.isArray(tpl.routes) ? tpl.routes : null);
   // 敌方惊变「全军出击」：boss 战的小怪整体换成随机悬赏怪（领袖/部位保留；只换 key，不动数量/时间）
   applyQuanjunchuji(gd, round, spawns, jibian, rng, bossId, Array.isArray(tpl.routes) ? tpl.routes : null);
   return {

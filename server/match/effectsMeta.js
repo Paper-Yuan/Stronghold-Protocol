@@ -209,17 +209,39 @@ export class EffectDispatcher {
     }
   }
 
-  /** 获得时 multiplier from 投资人 (investShip): ×2 while active, ×3 at ≥ 100 layers (research 02 §3.17). */
+  /**
+   * 获得时 multiplier. Two sources, the higher one wins (业主 2026-12-19：炸惊里「投资人」卡不生效):
+   *   * the 惊变卡 `jibian_touziren`（卡面「你触发的每个【获得时】效果改为触发两次」）→ ×2 on its own;
+   *   * the `investShip` bond → ×2 while active, ×3 at ≥ 100 layers (research 02 §3.17).
+   * 之前这里只读盟约，而 `jibian.js` 里那张卡是个空 stub，抽到卡什么都不改 —— 这就是「投资人不生效」。
+   */
   investRepeat(ps) {
     const b = ps.bonds && ps.bonds.investShip;
-    if (!b || !b.active) return 1;
+    const bonded = !!(b && b.active);
+    // 惊变卡本身就是一条 effect ref：`key === 'jibian:jibian_touziren'`（choices.js applyDefault 的同一份写法，
+    // basics.js 的 hasJibian / jibianOwnedIds 也按 key 读）。优先用它，假对象上退回手工扫描（id 或 key 都认）。
+    const card = typeof ps.hasJibian === 'function'
+      ? ps.hasJibian('jibian_touziren')
+      : Array.isArray(ps.effects) && ps.effects.some((e) => e && (e.key === 'jibian:jibian_touziren' || e.id === 'jibian_touziren'));
+    if (!bonded) return card ? 2 : 1;
     const bond = this.m.gd.bond('investShip');
     const bb = bond && bond.bb ? bond.bb : {};
     // data: bb.count 2 ("每次触发2次"), layerMilestones [{ layer: 100 }] ("<达到100层>…每次触发3次")
     const base = Number.isInteger(bb.count) && bb.count > 1 ? bb.count : 2;
+    const floor = card ? 2 : 1;
+    // 炸惊模拟（`data/bonds.json` → `investShip.zj`，`spec`：「阈值 2/3：2 名（棋盘 + 整备区）触发 2 次，3 名触发 3 次；
+    // 原来的「达到 100 层」条件作废（effectsMeta.investRepeat 在炸惊下读 tier）」）：zj 块把 `layerMilestones` 清成
+    // `[]`、`bb.layer` 归零，只留 `thresholds: [2, 3]` —— 按在场人数（`countMode: BOARD_AND_DECK`，整备区也算）分档。
+    // 下面那条 100 层口径在炸惊下读不到任何层数里程碑，`bb.layer = 0` 又会掉进兜底 100（等于永远不加），所以这里单开
+    // 一条：`tier` 就是合并后 `thresholds` 的档位（2 名 = 1 档 ⇒ 2 次，3 名 = 2 档 ⇒ 3 次）。
+    // 官方四档：解析后的记录没有覆盖块（`gd.zhajing` false，`zjBondView(merge: false)` 已把 `zj` 剥掉）⇒ 不走这条，
+    // 逐位等于改动前（2 次 / ≥100 层 3 次）。
+    if (this.m.gd.zhajing && bond && Array.isArray(bond.thresholds) && bond.thresholds.length) {
+      return Math.max(floor, base + Math.max(0, (Number(b.tier) || 1) - 1));
+    }
     const ms = bond && Array.isArray(bond.layerMilestones) ? bond.layerMilestones.find((x) => x && Number(x.layer) > 0) : null;
     const hi = ms ? Number(ms.layer) : Number.isFinite(bb.layer) && bb.layer > 0 ? bb.layer : 100;
-    return b.layers >= hi ? base + 1 : base;
+    return Math.max(floor, b.layers >= hi ? base + 1 : base);
   }
 
   /**

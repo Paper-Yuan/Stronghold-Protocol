@@ -36,8 +36,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DIFFICULTIES, modeIdFor } from '../shared/constants.js';
-import { ANNIHILATION_DIFFICULTY } from '../shared/annihilation-constants.js';
-import { ZHAJING_DIFFICULTY } from '../shared/zhajing-constants.js';
+import { modeOfDifficulty, listPlaySetsForVersion } from '../shared/modes/index.js';
 import { DEFAULT_VERSION, VERSIONS, versionById, versionSlug } from '../shared/versions.js';
 import { canonicalJson, csUrlPart } from '../shared/plugins/identity.js';
 import { officialBoundsOf } from '../shared/plugins/officialBounds.js';
@@ -49,38 +48,25 @@ const JSON_TYPE = 'application/json; charset=utf-8';
 
 /** @typedef {{ id: string, type: string, difficulty: string, name: string, code: string, sortId: number }} ModeInfo */
 
-/**
- * 我方三个玩法在一个版本里的可用性（welcome.versions[].playSets，task-15 / 前端 task-16 的入口开关）：
- *   overlimit     两张词条表在（`data` 给了时）；**不要求同队型绝境** —— 第一期 / 第二期上半没有绝境也照开超限
- *                 （对局跑 fallbackDifficulty 降到的难度，业主 2026-11-02 口径），与 server/lobby.js overlimitIn 同一判据
- *   zhajing       config.modes 有 mode_single_zhajing / mode_multi_zhajing 之一
- *   annihilation  config.modes 有 mode_single_annihilation / mode_multi_annihilation 之一
- * 按数据判，不按 family：盟约四期与四个盟约赛季都有超限（词条表四份官方数据都带）；不带玩法包的规程版本三样都没有。
- * @param {any} config 该版本的 config.json
- * @param {Readonly<Record<string, any>> | null} [data] 该版本已加载的数据（词条表存在性；缺省只按 config 判）
- * @returns {string[]}
- */
-export function playSetsOf(config, data = null) {
-  const modes = config?.modes && typeof config.modes === 'object' ? config.modes : {};
-  const has = (prefix) => Object.keys(modes).some((id) => id.startsWith(prefix));
-  const out = [];
-  if (!data || (data.relicsOverlimit && data.relicsOverlimitNegative)) out.push('overlimit');
-  if (has('mode_single_zhajing') || has('mode_multi_zhajing')) out.push('zhajing');
-  if (has('mode_single_annihilation') || has('mode_multi_annihilation')) out.push('annihilation');
-  return out;
+/** Installed play sets for welcome.versions, kept separate from the official ladder. */
+export function playSetsOf(config, data = null, versionId = DEFAULT_VERSION) {
+  const installed = versionId === DEFAULT_VERSION ? ['zhajing', 'annihilation'].filter(id =>
+    fs.existsSync(path.join(DATA_DIR, 'modes', id, 'config.json'))) : [];
+  return listPlaySetsForVersion(versionId, config, data, installed);
 }
 
 /**
  * The compact mode list of a config.json (the room modes the lobby offers; never the LOCAL tutorial), sortId order.
- * 我方玩法模式（difficulty ZHAJING / ANNIHILATION）**不进这张表**：它们不是官方难度阶梯的一档，`offered()` /
- * `laddered()` / `ladderMode()` 只读官方模式（玩法房走 difficulty 路径，见 server/lobby.js）。
+ * 我方玩法模式（difficulty ZHAJING / ANNIHILATION / DUEL）**不进这张表**：它们不是官方难度阶梯的一档，`offered()` /
+ * `laddered()` / `ladderMode()` 只读官方模式（玩法房走 difficulty 路径，见 server/lobby.js）。DUEL 今天还没有任何
+ * config.modes 行（数据是 data/duelx/），这条过滤是给将来把决斗行写进某个版本目录时的保险：它不会被当成官方模式进 ladder。
  * @param {any} config
  * @returns {ModeInfo[]}
  */
 function modeInfoOf(config) {
   const modes = config?.modes && typeof config.modes === 'object' ? config.modes : {};
   return Object.entries(modes)
-    .filter(([, m]) => m && (m.type === 'SINGLE' || m.type === 'MULTI') && m.difficulty !== ZHAJING_DIFFICULTY && m.difficulty !== ANNIHILATION_DIFFICULTY)
+    .filter(([, m]) => m && (m.type === 'SINGLE' || m.type === 'MULTI') && !modeOfDifficulty(m.difficulty))
     .map(([id, m]) => ({ id, type: m.type, difficulty: m.difficulty, name: m.name, code: m.code ?? '', sortId: Number.isFinite(m.sortId) ? m.sortId : 0 }))
     .sort((a, b) => a.sortId - b.sortId || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
@@ -344,7 +330,7 @@ export function createVersionSets({ enabled, defaultId = DEFAULT_VERSION, dataDi
         return { id, cs: id === DEFAULT_VERSION ? vanilla.cs : /** @type {any} */ (others.get(id)).content.cs, family: entry.family,
           label: entry.label, roomModes: [...entry.roomModes], ...(i18n ? { i18n } : {}),
           // 我方三个玩法在该版本下是否可玩（task-15，前端 task-16 的入口开关）；默认版按其已加载数据判
-          playSets: playSetsOf(id === DEFAULT_VERSION ? (defaultData || getData())?.config : configOf(id), id === DEFAULT_VERSION ? (defaultData || getData()) : null),
+          playSets: playSetsOf(id === DEFAULT_VERSION ? (defaultData || getData())?.config : configOf(id), id === DEFAULT_VERSION ? (defaultData || getData()) : null, id),
           ...(id === shownDef ? { default: true } : {}) };
       });
     },

@@ -159,6 +159,7 @@
 //
 // Engine-only extra options (tests / tools; the lobby never passes them):
 //   opts.scheduler     RealScheduler (default, uses opts.now) | VirtualScheduler (./scheduler.js)
+//   opts.modeAdapter   Optional room adapter. Lobby passes its per-match registry when present.
 //   opts.registry      MetaRegistry (default: built-ins + content, ./effectsMeta.js getDefaultRegistry())
 //   opts.BattleClass   Battle implementation (default server/sim/Battle.js; tests inject test/match/fakeBattle.js)
 //   opts.battleContent 'full' | 'generic' | 'none' (sim content mode, default 'full')
@@ -224,6 +225,7 @@
 //   common.js        what the modules share (FLOW_TICKER_PRIORITY, DELAYS, BAND_TURN_SECONDS — re-exported here, OK,
 //                    fail, BOSS_CLOCK_MS)
 
+import { isDuelMode } from '../../shared/duel-constants.js';
 import { PHASE, modeIdFor, MAX_SEATS, MAX_SEATS_CAP, teamCountOf } from '../../shared/constants.js';
 // 湮灭模拟's 蚀流 tiers: `opts.erosion` is bounded by this before it reaches GameData (shared/annihilation-constants.js)
 import { EROSION_MAX } from '../../shared/annihilation-constants.js';
@@ -237,7 +239,8 @@ import { GameData } from './gamedata.js';
 import { RealScheduler } from './scheduler.js';
 import { SharedPool, SharedItemPool, drawDisabledBonds } from './pool.js';
 import { PlayerState } from './PlayerState.js';
-import { EffectDispatcher, getDefaultRegistry } from './effectsMeta.js';
+import { withZjView } from '../sim/content/support/index.js';
+import { EffectDispatcher, createRegistry, getDefaultRegistry } from './effectsMeta.js';
 import { setupMatchWaves } from './waves.js';
 import { getBotStrategy, getBotStrategySeats } from './botStrategies.js';
 import { GAME_SPEED, HEADLESS_SLICE_MS } from './fields.js';
@@ -379,14 +382,17 @@ export class Match {
     // 超限开关（docs/proposals/OVERLIMIT.md §2 F1）：gd.overlimit 以前恒为 false、全仓无赋值，
     // gamedata 里 bossLevelTime / baseEnemyScale 两处超限分支因此是死代码（Boss 轮没倒计时）。
     // 只按 isInfinite 传入：普通单机 / 同盟 / 湮灭 / 炸惊一律 false，超限口径不会漏出去。
-    this.gd = new GameData(this.data, this.modeId, { erosion: this.erosion, annMods: this.annMods, contentRules: this.rules, overlimit: this.isInfinite });
+    if (opts.modeAdapter) this.modeAdapter = opts.modeAdapter;
+    this.gd = new GameData(this.data, this.modeId, { erosion: this.erosion, annMods: this.annMods, contentRules: this.rules, overlimit: this.isInfinite,
+      ...(opts.modeAdapter ? { modeAdapter: opts.modeAdapter } : {}) });
     if (!this.difficulty) this.difficulty = this.gd.difficulty;
     this.isSolo = this.mode === 'solo' || this.gd.isSolo;
     /** 「AI 队友最后选择」 (opts.aiPicksLast, GitHub #338): humans draft before AI seats (MatchPhases.humansFirst) */
     this.aiPicksLast = !this.isSolo && opts.aiPicksLast === true;
     this.ownsScheduler = !opts.scheduler;
     this.sched = opts.scheduler || new RealScheduler({ now: opts.now || Date.now, onError: (e) => this.reportError('timer', e) });
-    this.registry = opts.registry || getDefaultRegistry();
+    this.registry = opts.registry || opts.modeAdapter?.matchHooks?.createRegistry?.(opts, this.data) ||
+      (this.gd.zhajing ? withZjView({ data: this.data }, () => createRegistry()) : getDefaultRegistry());
     this.dispatcher = new EffectDispatcher(this, this.registry);
     this.BattleClass = typeof opts.BattleClass === 'function' ? opts.BattleClass : Battle;
     this.battleContent = opts.battleContent || 'full';
@@ -450,7 +456,8 @@ export class Match {
     this.rehearsalPoolStats = { pooled: 0, accepted: 0, fallbacks: 0 };
     this.ds = dataSourceFor(this.data);
     /** client-side combat (DESIGN §14) — see the header */
-    this.clientCombat = opts.clientCombat != null ? !!opts.clientCombat : envClientCombat();
+    // Trap consumption is authoritative inventory state, never accepted from a client report.
+    this.clientCombat = !isDuelMode(this.modeId) && (opts.clientCombat != null ? !!opts.clientCombat : envClientCombat());
     this.verifyMode = parseVerify(opts.verify ?? env('SP_VERIFY'));
     /** wall-clock ms per slice of a server-run normal / 联防 field (virtual time: at once) */
     this.headlessSliceMs = Number.isFinite(opts.headlessSliceMs) && opts.headlessSliceMs > 0 ? opts.headlessSliceMs : this.sched.virtual ? Infinity : HEADLESS_SLICE_MS;

@@ -4,6 +4,9 @@ import { powi } from '../detmath.js';
 // Installed on Battle.prototype by server/sim/Battle.js (a method container: never instantiated; `this` is the battle).
 
 import { layerGainRoom } from '../../../shared/constants.js';
+// 炸惊模拟 惊变「集中一点」的窗口/目标判定与整备期共用同一个纯函数（`jizhongyidianTarget`，content/jibian.js），
+// 战斗侧不另立排序。引自 content 而非复制：那条规则只有一份。
+import { jizhongyidianTarget } from '../content/jibian.js';
 
 export class BattleEconomy {
   // Optional source is presentation attribution; the return value and DP arithmetic stay unchanged.
@@ -35,11 +38,16 @@ export class BattleEconomy {
    */
   addLayers(playerId, bondId, n, reason = '', opts = {}) {
     if (!this.flags.layerGainsEnabled || !(n > 0) || !Number.isFinite(n) || playerId == null) return 0;
+    // 炸惊模拟 惊变「集中一点」: 窗口期内这一笔改投到「已激活盟约中层数最高的那个」（`_jizhongyidianTarget`）——
+    // 和整备期 player/economy.js 的 addLayers 同一个口径：改投后按已激活处理，上限 / noStack / layerGain 钩子都作用在
+    // 目标盟约上。没有这张卡 / 窗口外 ⇒ null，下面每一行与改前逐字节相同。
+    const redirect = this._jizhongyidianTarget(playerId);
+    if (redirect && redirect !== bondId) bondId = redirect;
     if ((this.data.regulationLayers && this.data.rawBond?.(bondId)?.noStack)) return 0;
     const pp = this._pp(playerId);
     if (!pp) return 0;
     const ps = this.getPlayer(playerId);
-    const uncap = !!(this.rm && this.rm.rmBonds && this.rm.rmBonds.layerCap === 0);
+    const uncap = this.flags.bondLayerUncapped === true || !!(this.rm && this.rm.rmBonds && this.rm.rmBonds.layerCap === 0);
     // 无限火力 精锐叠层乘区（milestones.eliteLayerMul）：目标盟约成员里每有 1 名精锐（金色）干员，本次叠层 ×1.5
     // （封顶 eliteLayerCap 档；里程碑配置缺失时不生效）。计数=该玩家在场成员中 bond 的金色干员。
     let amount = this.rm ? Math.floor(n) : n;
@@ -82,6 +90,42 @@ export class BattleEconomy {
     this._ev(['layer', playerId, bondId, add]);
     this.emit('bondLayersChanged', { playerId, bondId, n: add });
     return add;
+  }
+
+  /**
+   * 炸惊模拟 惊变「集中一点」(jibian_jizhongyidian) 的战斗侧目标：本场这一名玩家的叠层收益改投到「已激活盟约中当前
+   * 层数最高的那个」（卡面「接下来的三个回合，你所有的叠层效果都只会给到你已激活盟约中层数最高的盟约」）。
+   *
+   * 窗口 = 匹配层下发的 `PlayerBattleInput.jizhongyidianUntil`（那个回合末，见 server/match/player/round.js 的
+   * battleInput）：`until > this.round` 才算生效 —— 与整备侧 `player/economy.js` 的窗口同一口径，也由同一个纯函数
+   * `jizhongyidianTarget` 做「最高的已激活盟约」的选择（并列取盟约表里靠前的那个，不另立排序）。
+   * 没有这张卡时那个键根本不出现（官方四档、湮灭 / 超限 / 同盟、以及没抽到这张卡的炸惊局）⇒ 永远 null。
+   *
+   * 每名玩家每场**只算一次**并缓存：本场第一笔收入时按当时的 `ps.bonds`（开战快照的层数）挑定，之后整场都投给它 ——
+   * 「同一场战斗内多次收益都投给它」。改投后的收益只会让这个盟约的层数更高，所以中途重算也不会换人。
+   * @param {string} playerId
+   * @returns {string|null} 改投目标；null = 不改投
+   */
+  _jizhongyidianTarget(playerId) {
+    const cache = this._zjRedirect || (this._zjRedirect = new Map());
+    if (cache.has(playerId)) return cache.get(playerId);
+    let top = null;
+    const ps = this.getPlayer(playerId);
+    const until = Number(ps && ps.input && ps.input.jizhongyidianUntil);
+    const round = Number(this.round) || 0;
+    if (until > 0 && until > round && ps && ps.bonds && typeof ps.bonds === 'object') {
+      // bondId: null —— 「本来就是这个盟约」的判定交给调用方（它自己比较），这里只要最高的那个已激活盟约
+      top = jizhongyidianTarget({
+        round,
+        until,
+        bondId: null,
+        ids: Object.keys(ps.bonds),
+        isActive: (id) => !!(ps.bonds[id] && ps.bonds[id].active),
+        layersOf: (id) => Number(ps.bonds[id] && ps.bonds[id].layers) || 0,
+      });
+    }
+    cache.set(playerId, top);
+    return top;
   }
 
   /** Battle-local layers, separate from the permanent live copy and its 999 cap. */

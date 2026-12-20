@@ -40,7 +40,7 @@ export class PlayerBasics {
    * @type {number}
    */
   get deployCount() {
-    let n = 0;
+    let n = this.round?.support?.away?.size ?? 0;
     for (const p of this.board.values()) if (p.kind === 'chess' && !noDeploySlot(this.gd, p)) n++;
     return n;
   }

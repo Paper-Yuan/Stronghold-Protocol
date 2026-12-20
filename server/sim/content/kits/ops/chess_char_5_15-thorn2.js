@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/chess_char_5_15-thorn2.js — 引星棘刺 (char_1039_thorn2) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
+import { isDuelMode } from '../../../../../shared/duel-constants.js';
 import { COLS } from '../../../constants.js';
 import { bodyTileReach } from '../../../body.js';
 import { sortEnemyTargets } from '../../../targeting.js';
@@ -108,8 +109,27 @@ export default {
     const upgradedVision = talentRec(chess, 1)?.fromModule;
     // ALC-Y boosts cached ATK only. Other loadouts keep their existing live-ATK settlement.
     const throwAtk = (unit) => throwScale > 0 ? unit.s.atk * throwScale : undefined;
+    const addZone = (battle, unit, z, radius, points = [z]) => {
+      const bonus = isDuelMode(battle.modeId) ? battle.duelZones?.get(unit.ownerId)?.(unit) : null;
+      if (bonus) {
+        z.dur += bonus.duration;
+        z.duelPower = bonus.power;
+      }
+      const zones = unit.mem.zones ??= [];
+      const emit = (zone) => {
+        zones.push(zone);
+        if (isDuelMode(battle.modeId)) battle.duelAlchemy?.get(unit.ownerId)?.(zone, radius, zone.dur, points);
+        for (const p of points) battle.fx('zone', { x: p.x, y: p.y, id: unit.id, r: radius, duration: zone.dur,
+          ...(!zone.type ? { key: zone.key } : {}) });
+      };
+      emit(z);
+      if (bonus?.copy) {
+        const ratio = bonus.copyRatio ?? 1;
+        emit({ ...z, dur: z.dur * ratio, duelPower: bonus.power * ratio, key: (z.key ?? 'sea') + ':extra' });
+      }
+    };
     function pulseDamage(battle, unit, target, z, scale, tag) {
-      const amount = (z.atk ?? unit.s.atk) * scale;
+      const amount = (z.atk ?? unit.s.atk) * (z.duelPower ?? 1) * scale;
       const hit = { amount, type: 'arts', isSkill: true, tags: ['skill', tag] };
       if (throwScale > 0) {
         // the ATK of the throw (「不受投出后攻击力变动影响」): precomputed, so no calculation event re-derives it from her live
@@ -141,7 +161,7 @@ export default {
         for (const a of allies) battle.addBuff(a, { key: z.defKey, duration: AURA_DUR, mods: mods({ defFlat: num(bb.def) }) });
         if (z.acc >= 1 - 1e-9) {
           z.acc -= 1;
-          const regen = (z.atk ?? unit.s.atk) * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
+          const regen = (z.atk ?? unit.s.atk) * (z.duelPower ?? 1) * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
           if (regen > 0) for (const a of allies) battle.addBuff(a, { key: z.key, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
         }
         return;
@@ -177,8 +197,7 @@ export default {
             if (!t) return;
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
             const z = { type: 'guard', atk: throwAtk(unit), r: t.tileR, c: t.tileC, x: t.x, y: t.y, t: 0, acc: 0, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), key };
-            (unit.mem.zones ??= []).push(z);
-            battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: RING1, duration: z.dur });
+            addZone(battle, unit, z, RING1);
           },
         }),
         skchr_thorn2_3: () => ({
@@ -196,13 +215,11 @@ export default {
               if (visionAnchor) points.push(visionAnchor);
               // Each cast retains its own landing points until it expires, including a special unit left behind.
               const boundary = seaBoundary(points);
-              (unit.mem.zones ??= []).push({ type: 'sea', boundary, visionAnchor, atk: throwAtk(unit), x: unit.x, y: unit.y, t: 0, acc, dur });
-              for (const p of points) battle.fx('zone', { x: p.x, y: p.y, id: unit.id, r: RING1, duration: dur });
+              addZone(battle, unit, { type: 'sea', boundary, visionAnchor, atk: throwAtk(unit), x: unit.x, y: unit.y, t: 0, acc, dur }, RING1, points);
               return;
             }
             for (const a of ops) {
-              (unit.mem.zones ??= []).push({ type: 'sea', anchor: a, atk: throwAtk(unit), x: a.x, y: a.y, t: 0, acc, dur });
-              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: dur });
+              addZone(battle, unit, { type: 'sea', anchor: a, atk: throwAtk(unit), x: a.x, y: a.y, t: 0, acc, dur }, RING1);
             }
           },
         }),
@@ -224,8 +241,7 @@ export default {
           // place instead of stacking a new layer each second (render/fx/zones.js; community report of 2026-10-06)
           const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
           const z = { atk: throwAtk(unit), x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, key };
-          (unit.mem.zones ??= []).push(z);
-          battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key });
+          addZone(battle, unit, z, r0);
         },
       },
       talents: [
@@ -289,6 +305,7 @@ export default {
             z.x = Math.max(R.c0, Math.min(R.c1, z.x + z.vx * AURA_IV));
             z.y = Math.max(R.r0, Math.min(R.r1, z.y + z.vy * AURA_IV));
             const r = r0 + grow * z.t;
+            if (isDuelMode(battle.modeId) && battle.duelAlchemy) z.duelRadius = r;
             const foes = battle.foesInRadius(z.x, z.y, r).filter((e) => !e.isFlying);
             for (const e of foes) battle.addBuff(e, { key: 'thorn2:rot', duration: AURA_DUR, mods: { healingTakenMul: healMul } });
             if (z.acc >= 1 - 1e-9) {
@@ -296,7 +313,7 @@ export default {
               for (const e of foes) pulseDamage(battle, unit, e, z, num(bb.atk_scale), 'alchemy');
               // (白铁's 铁钳号 too, like a ground enemy — its kit cancels the hit)
               for (const a of battle.allyTargetsInRadius(z.x, z.y, r, unit)) pulseDamage(battle, unit, a, z, num(bb.atk_scale), 'alchemy');
-              const regen = (z.atk ?? unit.s.atk) * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
+              const regen = (z.atk ?? unit.s.atk) * (z.duelPower ?? 1) * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
               if (regen > 0) {
                 for (const a of battle.alliesInRadius(z.x, z.y, r, null)) {
                   if (battle.allySelectable(a, unit)) battle.addBuff(a, { key: `${z.key}:regen`, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });

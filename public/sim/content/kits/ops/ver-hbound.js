@@ -3,6 +3,7 @@
 // [ASSUMED: the unit lands at once, as 锡人]. 潜水作业 cuts the hit rate of a ground enemy standing in one;
 // weight ≥ value uses the heavy cut, and the harsher overlapping zone wins [ASSUMED]. Flyers are not rolled.
 
+import { isDuelMode } from '../../../../../shared/duel-constants.js';
 import { cancelDamage } from '../../../attack.js';
 import { enemiesInGrid, makeZone, moduleBb, num, spTimeBonus, talentBb } from '../shared/tier1.js';
 import { chargeKind, kitSkills } from '../shared/version.js';
@@ -50,44 +51,51 @@ function throwZone(battle, unit, sbb, talent, id) {
   const fwd = unit.fwd;
   const x = found ? found.x : unit.x + fwd[1];
   const y = found ? found.y : unit.y + fwd[0];
-  const delay = num(sbb.projectile_delay_time);
+  const bonus = isDuelMode(battle.modeId) ? battle.duelZones?.get(unit.ownerId)?.(unit) : null;
+  const baseDelay = num(sbb.projectile_delay_time) + (bonus?.duration ?? 0);
   const interval = num(sbb.interval, 1) || 1;
   const radius = num(sbb.projectile_range, 1.5);
-  const atk = unit.s.atk;
+  const baseAtk = unit.s.atk * (bonus?.power ?? 1);
   const list = zonesOf(battle);
-  const zone = {
-    x, y, radius, until: battle.time + delay,
-    cut: Math.abs(num(talent.hitrate)), heavyCut: Math.abs(num(talent.heavy_hitrate)), heavyAt: num(talent.value, 3),
-  };
-  list.push(zone);
-  unit.mem.hZones = (unit.mem.hZones || 0) + 1;
-  const scale = num(sbb.atk_scale);
-  const heavyScale = heavySkill ? num(sbb.heavy_atk_scale) : 0;
-  const heavyAt = num(sbb.value, 3);
-  const slow = Math.abs(num(sbb.move_speed));
-  // `skill` is payload for the client binding (FX_BINDINGS skchr_hbound_1 / _2). The sim still lands the unit
-  // at once; the drawn flight is the client's (history §37.202).
-  makeZone(battle, unit, {
-    x, y, radius, duration: delay, interval, skill: id,
-    onPulse(b) {
-      for (const e of b.foesInRadius(x, y, radius, true)) {
-        if (!e.alive || e.isFlying || e.s.flags.untargetable) continue;
-        const heavy = heavySkill && (e.weight ?? 0) >= heavyAt;
-        b.dealDamage({
-          source: null, credit: unit, target: e, amount: atk * scale + (heavy ? atk * heavyScale : 0),
-          type: 'arts', attackType: 'BUFF', calculation: 'precomputed', isSkill: true, tags: ['dot', 'zone'],
-        });
-        if ((heavySkill ? heavy : slow > 0) && e.alive && slow > 0) {
-          b.applyStatus(e, 'slow', { value: slow, duration: interval + 0.25, source: unit });
+  for (let i = 0; i < (bonus?.copy ? 2 : 1); i++) {
+    const ratio = i === 0 ? 1 : (bonus?.copyRatio ?? 1);
+    const delay = baseDelay * ratio;
+    const atk = baseAtk * ratio;
+    const zone = {
+      x, y, radius, until: battle.time + delay,
+      cut: Math.abs(num(talent.hitrate)), heavyCut: Math.abs(num(talent.heavy_hitrate)), heavyAt: num(talent.value, 3),
+    };
+    list.push(zone);
+    if (isDuelMode(battle.modeId)) battle.duelAlchemy?.get(unit.ownerId)?.(zone, radius, delay);
+    unit.mem.hZones = (unit.mem.hZones || 0) + 1;
+    const scale = num(sbb.atk_scale);
+    const heavyScale = heavySkill ? num(sbb.heavy_atk_scale) : 0;
+    const heavyAt = num(sbb.value, 3);
+    const slow = Math.abs(num(sbb.move_speed));
+    // `skill` is payload for the client binding (FX_BINDINGS skchr_hbound_1 / _2). The sim still lands the unit
+    // at once; the drawn flight is the client's (history §37.202).
+    makeZone(battle, unit, {
+      x, y, radius, duration: delay, interval, skill: id,
+      onPulse(b) {
+        for (const e of b.foesInRadius(x, y, radius, true)) {
+          if (!e.alive || e.isFlying || e.s.flags.untargetable) continue;
+          const heavy = heavySkill && (e.weight ?? 0) >= heavyAt;
+          b.dealDamage({
+            source: null, credit: unit, target: e, amount: atk * scale + (heavy ? atk * heavyScale : 0),
+            type: 'arts', attackType: 'BUFF', calculation: 'precomputed', isSkill: true, tags: ['dot', 'zone'],
+          });
+          if ((heavySkill ? heavy : slow > 0) && e.alive && slow > 0) {
+            b.applyStatus(e, 'slow', { value: slow, duration: interval + 0.25, source: unit });
+          }
         }
-      }
-    },
-  });
-  battle.after(delay, () => {
-    const i = list.indexOf(zone);
-    if (i >= 0) list.splice(i, 1);
-    unit.mem.hZones = Math.max(0, (unit.mem.hZones || 0) - 1);
-  });
+      },
+    });
+    battle.after(delay, () => {
+      const index = list.indexOf(zone);
+      if (index >= 0) list.splice(index, 1);
+      unit.mem.hZones = Math.max(0, (unit.mem.hZones || 0) - 1);
+    });
+  }
 }
 
 function hbound(_bb, chess, def) {

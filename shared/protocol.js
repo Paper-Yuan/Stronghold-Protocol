@@ -7,6 +7,9 @@ import { ANNIHILATION_DIFFICULTY, EROSION_MAX } from './annihilation-constants.j
 // 炸惊模拟 (the second play set, 拓展模式): the same shape — its own difficulty value, never a DIFFICULTIES member
 // (shared/zhajing-constants.js, handoff/ZHAJING-SPLIT-PLAN-2026-10-28.md §2).
 import { ZHAJING_DIFFICULTY } from './zhajing-constants.js';
+// 决斗模拟 (the fourth play set, 拓展模式): the same shape again — its own difficulty value, never a DIFFICULTIES member
+// (shared/duel-constants.js).
+import { DUEL_DIFFICULTY, DUEL_MAX_DECK_FIELDS } from './duel-constants.js';
 import { DIFFICULTIES, NAME_MAX_LEN, ROOM_CODE_LEN, MAX_SEATS_CAP, ROOM_SEAT_CAPS, EMOTES, GEO, REHEARSAL_MAX_CANDIDATES } from './constants.js';
 import { isDroppableChess } from './standIn.js';
 import { diySlotIds, validateDiyPicks } from './diy.js';
@@ -23,6 +26,8 @@ const isStr = (v, max = 64) => typeof v === 'string' && v.length <= max;
 const isBool = (v) => typeof v === 'boolean';
 const isId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9_\-.:]+$/.test(v);
 const isUid = (v) => isInt(v, 1, 2 ** 31);
+const activationIndices = (v, cap) => Array.isArray(v) && v.length > 0 && v.length <= cap
+  && v.every((i) => isInt(i, 0, cap - 1)) && new Set(v).size === v.length;
 const isNum = (v, lo = -Infinity, hi = Infinity) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 const optional = (check) => (v) => v === undefined || check(v);
@@ -579,14 +584,15 @@ export const C2S = {
   // pulled out of or into one mid-room).
   // `difficulty` is fixed at CREATE for a play set: a ZHAJING room (炸惊模拟, shared/zhajing-constants.js) can never be
   // flipped to an official difficulty afterwards — its card pool / 惊变 roster / bond overrides all key off it, so
-  // room.setDifficulty refuses a play-set room with BAD_TARGET (server/lobby.js setDifficulty). ANNIHILATION keeps its
-  // own rules (its tier is a room setting, room.setErosion).
+  // room.setDifficulty refuses a play-set room with BAD_TARGET (server/lobby.js setDifficulty). 决斗模拟 (DUEL,
+  // shared/duel-constants.js) is the fourth play set and takes exactly that rule with it — same BAD_TARGET, its version
+  // locked too. ANNIHILATION keeps its own rules (its tier is a room setting, room.setErosion).
   // 湮灭专属 mod 的**房间级开关** (docs/ANNIHILATION-MODS.md §2.3.3): `annMods` = `{ shopBias?, prepLoadout?, morphPairing?,
   // unequip?, egirBuff?, commsPriority?, rhodesShip?, kazdelShip? }`, every value a boolean — absent / false = the official
   // behaviour (each rule keeps its `options[0]`, the four content mods stay off). Only a `difficulty: 'ANNIHILATION'` room
   // reads it; any other create ignores the key, exactly like `erosion` above (so a default create stays the message it was).
   // It is a ROOM setting, never part of the content set: it does not enter `cs` (GameData.opts.annMods → gd.rulesOf/annMod).
-  'room.create': { mode: (v) => v === 'solo' || v === 'coop' || v === 'solo_infinite' || v === 'coop_infinite', difficulty: (v) => DIFFICULTIES.includes(v) || v === ANNIHILATION_DIFFICULTY || v === ZHAJING_DIFFICULTY, test: (v) => v === true, version: isVersionId, soloUnlimited: isBool, modeId: isId, plugins: isPluginSelection, erosion: (v) => v == null || isInt(v, 1, EROSION_MAX), annMods: isAnnMods, $optional: ['test', 'difficulty', 'version', 'soloUnlimited', 'modeId', 'plugins', 'erosion', 'annMods'] },
+  'room.create': { mode: (v) => v === 'solo' || v === 'coop' || v === 'solo_infinite' || v === 'coop_infinite', difficulty: (v) => DIFFICULTIES.includes(v) || v === ANNIHILATION_DIFFICULTY || v === ZHAJING_DIFFICULTY || v === DUEL_DIFFICULTY, test: (v) => v === true, version: isVersionId, soloUnlimited: isBool, modeId: isId, plugins: isPluginSelection, erosion: (v) => v == null || isInt(v, 1, EROSION_MAX), annMods: isAnnMods, $optional: ['test', 'difficulty', 'version', 'soloUnlimited', 'modeId', 'plugins', 'erosion', 'annMods'] },
   'room.join': { $optional: ['testAck'], testAck: (v) => v === true, code: (v) => isStr(v, ROOM_CODE_LEN + 2) && /^[A-Za-z0-9]+$/.test(v) },
   'room.leave': {},
   'room.ready': { ready: isBool },
@@ -648,6 +654,11 @@ export const C2S = {
   // most its difficulty's quota (config.modes[].bans). The server normalises order + duplicates and refuses a wrong
   // column / an unknown id / an over-quota list. PER PLAYER, unlike the room-level annMods.
   'room.bans': { mode: isLoadoutMode, core: isBondIdList, addon: isBondIdList, $optional: ['addon'] },
+  'room.setDeck': {
+    // 放开字段限制：fields 可为空数组（仅作构筑偏好/标签），只保留卡数与卡片合法性限制。
+    fields: (v) => Array.isArray(v) && v.length <= DUEL_MAX_DECK_FIELDS && v.every(isId),
+    deck: (v) => Array.isArray(v) && v.length >= 40 && v.length <= 60 && v.every(isId),
+  },
   // 干员皮肤 (docs/SKINS.md): the appearances the player wears, keyed by operator charId; PUBLIC, so it is accepted in
   // any room phase (the loadout locks at INFO_CHECK because it changes what a unit does; a skin changes only the model)
   'room.skins': { skins: isSkinSelection },
@@ -722,6 +733,49 @@ export const C2S = {
   'g.bandFocus': { bandId: nullable(isId), $optional: ['bandId'] },
   'g.buy': { slot: (v) => isInt(v, 0, 15) },
   'g.refresh': {},
+  // 决斗模拟 (M1b, M1-PLAN §1/§3): the paid 额外抽 — 5 资金 for one more card, at most once per round (GDD §2.2, J1).
+  // ADD-only: a client that never sends it keeps working (it simply never pays for a second card), and an OLD server
+  // answers BAD_MSG to a NEW client (intents.js's silent-drop trap: the case must exist there too). No field: the price
+  // and the limit are the room's rules (shared/duel-rules.js), never the message's.
+  'g.extraDraw': {},
+  // Duel activation selects exactly one source: a live uid or a grave/exile entry.
+  // graveIdx is a separate revive target.
+  'g.activate': {
+    uid: isUid,
+    zone: (v) => v === 'grave' || v === 'exile',
+    zoneIdx: (v) => isInt(v, 0, 500),
+    effectId: isId,
+    choiceId: isId,
+    branchIndex: (v) => isInt(v, 0, 9),
+    optional: (v) => typeof v === 'boolean',
+    pickIndices: (v) => activationIndices(v, 501),
+    order: (v) => activationIndices(v, 501) && v.every((i) => i < v.length),
+    tiles: (v) => Array.isArray(v) && v.length > 0 && v.length <= 8
+      && v.every((t) => t && isInt(t.row, 0, 19) && isInt(t.col, 0, 19))
+      && new Set(v.map((t) => t.row * 20 + t.col)).size === v.length,
+    deckIdx: (v) => isInt(v, 0, 500),
+    targetZoneIdx: (v) => isInt(v, 0, 500),
+    targetZone: (v) => ['board', 'hand', 'deck', 'grave', 'exile', 'frozen'].includes(v),
+    freezeIdx: (v) => isInt(v, 0, 2),
+    yanUids: (v) => Array.isArray(v) && v.length >= 1 && v.length <= 2 && v.every(isUid),
+    materialIndices: (v) => activationIndices(v, 4),
+    equipUid: isUid,
+    hostUid: isUid,
+    sourceUid: isUid,
+    materialUid: isUid,
+    bounceUid: isUid,
+    discardUids: (v) => Array.isArray(v) && v.length <= 4 && v.every(isUid),
+    targetUid: isUid,
+    graveIdx: (v) => isInt(v, 0, 500),
+    // M2 收官：献祭代价（供奉联动）—— 被献祭的场上干员 uid 列表，最多 4 个
+    sacrificeUids: (v) => Array.isArray(v) && v.length <= 4 && v.every(isUid),
+    row: (v) => isInt(v, 0, 19),
+    col: (v) => isInt(v, 0, 19),
+    dir: isDir,
+    $optional: ['uid', 'zone', 'zoneIdx', 'discardUids', 'targetUid', 'graveIdx', 'sacrificeUids', 'row', 'col', 'dir',
+      'choiceId', 'branchIndex', 'optional', 'pickIndices', 'order', 'tiles', 'deckIdx', 'equipUid', 'hostUid', 'materialUid', 'materialIndices', 'targetZone',
+      'targetZoneIdx', 'freezeIdx', 'bounceUid', 'sourceUid', 'yanUids'],
+  },
   'g.freeze': {},
   'g.levelUp': {},
   'g.sell': { uid: isUid },
@@ -865,6 +919,10 @@ export function validateC2S(msg) {
   const spec = typeof msg.t === 'string' && Object.hasOwn(C2S, msg.t) ? C2S[msg.t] : null;
   if (!spec) return `unknown type ${String(msg.t).slice(0, 32)}`;
   if (msg.rid != null && !isInt(msg.rid, 0, 2 ** 31)) return 'bad rid';
+  if (msg.t === 'g.activate') {
+    const byUid = msg.uid !== undefined;
+    if (byUid === (msg.zone !== undefined) || byUid === (msg.zoneIdx !== undefined)) return 'bad activation source';
+  }
   const optional = spec.$optional || [];
   for (const [k, check] of Object.entries(spec)) {
     if (k === '$optional') continue;

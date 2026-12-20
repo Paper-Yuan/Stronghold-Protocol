@@ -52,8 +52,9 @@ import { Grid } from './grid.js';
 import { ProjectileSystem } from './projectiles.js';
 import { remainingDistance } from './ai.js';
 import { toDataSource, normalizeRoute, normalizeStage } from './simdata.js';
-import { installContent } from './content/index.js';
-import { withZjView, gameData } from './content/support/index.js';
+import { installContent, KITS } from './content/index.js';
+import { isDuelMode } from '../../shared/duel-constants.js';
+import { withBattleView, gameData, isAnnihilationBattle } from './content/support/index.js';
 import { zjBondView, zjEquipCombos } from '../../shared/zjBonds.js';
 import { isZhajingMode } from '../../shared/zhajing-constants.js';
 import { BattlePlayers } from './battle/players.js';
@@ -83,11 +84,19 @@ const DEFAULT_RECTS = { normal: GEO.NORMAL_RECT, unite: GEO.UNITE_RECT, boss: GE
  * 一个字段，服务端与浏览器跑的是同一份 spec，所以按它现算一份视图就够了，不需要额外的战斗选项。普通房间这里是
  * null，`bondRecord` 读到的仍是单例原样 —— 主玩法各难度逐字节不变。
  */
-function zjViewFor(modeId) {
+function roomTables(source) {
+  // Resolve the room's full tables behind any synthetic unit overrides.
+  while (source && !source.contentData?.bonds) source = source.fallback;
+  return source?.contentData ?? gameData();
+}
+
+function zjViewFor(modeId, source) {
   if (!isZhajingMode(modeId)) return null;
-  const bonds = gameData().bonds;
+  const data = roomTables(source);
+  const bonds = data.bonds;
   if (!bonds || typeof bonds !== 'object') return null;
   const view = { bonds: zjBondView(bonds) };
+  Object.defineProperty(view, 'data', { value: data });
   const combos = zjEquipCombos(bonds);
   if (combos.length) view.combos = combos;
   return view;
@@ -109,9 +118,9 @@ export class Battle {
     this.data = toDataSource(opts.data);
     /**
      * 炸惊模拟的盟约 / 装备视图（见 zjViewFor），普通房间为 null。内容安装、单位装配与每一步推进期间装上
-     * （withZjView），所以 `bondRecord` / `itemRecord` 读到的是炸惊专用的记录。
+     * （withBattleView），所以 `bondRecord` / `itemRecord` 读到的是炸惊专用的记录。
      */
-    this.zj = zjViewFor(this.modeId);
+    this.zj = zjViewFor(this.modeId, this.data);
     let stage = opts.stage ?? (opts.stageId ? this.data.getStage(opts.stageId) : null);
     if (stage && !stage._norm) stage = normalizeStage(stage.id ?? opts.stageId, stage);
     this.stage = stage || { id: 'empty', rows: [], devices: [] };
@@ -130,6 +139,8 @@ export class Battle {
     this.timeLimit = opts.timeLimit == null || !(tl > 0) ? (bossLike ? Infinity : 60) : tl;
     // startOpCooldown: the operation cooldown of the battle-start deployment (skills.js AUTO_OP_COOLDOWN)
     this.flags = { layerGainsEnabled: this.kind === 'normal', ...DP_DEFAULTS, startOpCooldown: AUTO_OP_COOLDOWN, ...(opts.flags || {}) };
+    // Annihilation uses its own records without enabling Zhajing-only mechanics.
+    this.annData = isAnnihilationBattle(this) ? roomTables(this.data) : null;
     const soc = Number(this.flags.startOpCooldown);
     this.flags.startOpCooldown = this.flags.startOpCooldown != null && Number.isFinite(soc) && soc >= 0 ? soc : AUTO_OP_COOLDOWN;
     // DP knobs may arrive as undefined/null/strings (e.g. a template without `dp`): never let them poison DP with NaN.
@@ -202,8 +213,19 @@ export class Battle {
 
     // ---- content
     this.contentMode = opts.content ?? 'full';
+    if (isDuelMode(this.modeId) && this.contentMode === 'full') {
+      // Merged pool ids bypass version-based kit lookup. Alias only native alchemists in this battle.
+      const aliases = {};
+      for (const { def } of this.allyUnits) {
+        const key = def?.baseId ?? def?.id;
+        if (!/^p[123]:/.test(key)) continue;
+        if (def.charId === 'char_4232_hbound') aliases[key] = KITS.char_4232_hbound;
+        if (def.charId === 'char_1039_thorn2') aliases[key] = KITS.chess_char_5_15_a;
+      }
+      if (Object.keys(aliases).length) this.opts = { ...opts, kits: { ...aliases, ...opts.kits } };
+    }
     try {
-      withZjView(this.zj, () => installContent(this, { mode: this.contentMode, extra: opts.extraContent }));
+      withBattleView(this, () => installContent(this, { mode: this.contentMode, extra: opts.extraContent }));
     } catch (e) {
       if (!this.contentFault) this._handlerError('installContent', null, e);
     }
@@ -219,7 +241,7 @@ export class Battle {
     } else {
       // 炸惊模拟: the kit setup reads the mode's own bond / item records too (a kit asking bondRecord), so it runs with
       // the view installed like installContent above.
-      withZjView(this.zj, () => { for (const u of this.allyUnits) if (!u.kit) this._setupUnit(u); });
+      withBattleView(this, () => { for (const u of this.allyUnits) if (!u.kit) this._setupUnit(u); });
       if (typeof opts.setup === 'function') this._safe(() => opts.setup(this), 'opts.setup');
     }
   }

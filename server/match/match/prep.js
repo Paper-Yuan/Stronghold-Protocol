@@ -226,10 +226,11 @@ export class MatchPrep {
     // 业主 2026-10-20：超限 R20/25/30… 是真正的 Boss 轮，走最终攻势 ——
     // phases.js 的 _planBossWaves 已经为它建好 bossWaves（buildInfiniteBossWave）。
     const infBoss = this.isInfinite && isInfiniteBossRound(r);
-    if (r === this.gd.bossRound || infBoss) {
+    // 章回合按 `gamedata` 的队列问（蚀流 3+ 多章 / 无尽每 3 回合一对）；官方四档与炸惊的队列只有一对，值不变
+    if (this.gd.isBossRound(r) || infBoss) {
       this.hiddenLayerSum = alive.reduce((s, p) => s + p.activatedLayers(), 0);
       this.startFinalAssault(false);
-    } else if (r === this.gd.hiddenRound) {
+    } else if (this.gd.isHiddenRound(r)) {
       this.startFinalAssault(true);
     } else {
       this.startCombat();

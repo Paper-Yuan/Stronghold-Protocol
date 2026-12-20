@@ -4,6 +4,7 @@
 // and dropped).
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 import { unitStatsEntry } from '../../../shared/protocol.js';
 import { PHASE, ERR, EMOTES, EMOTE_COOLDOWN_MS, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
@@ -14,6 +15,8 @@ import { pickRelic, startRelicSpin, flushRelicToast } from '../relics.js';
 
 export class MatchIntents {
   _handle(ps, msg) {
+    if (isDuelRoom(this) && (ps.round?.support?.discard || ps.round?.support?.bottom) && msg.t.startsWith('g.')
+      && !['g.activate', 'g.unitStats', 'g.emote'].includes(msg.t)) return fail(ERR.BAD_TARGET);
     switch (msg.t) {
       case 'g.infoReady':
         if (this.phase !== PHASE.INFO_CHECK) return fail(ERR.WRONG_PHASE);
@@ -35,6 +38,15 @@ export class MatchIntents {
       case 'g.bandSkill': return ps.useBandSkill(msg);
       case 'g.commandChoice': return ps.pickCommand(msg.choiceId, msg.idx);
       case 'g.refresh': return ps.refresh();
+      // 决斗模拟 M1b (M1-PLAN §3, shared/protocol.js `g.extraDraw`): 付费额外抽 1 张（5 资金、每回合 1 次）。A switch case
+      // is MANDATORY：未列出的 `g.*` 意图会被这个 dispatcher **静默丢弃**（同 g.cardRefresh 的坑），漏了它客户端只会看到
+      // 「点了没反应」。规则全在 PlayerState.extraDraw：非决斗房 → BAD_MSG（ADD-only）、同回合第 2 次 → RATE 且不扣钱、
+      // 牌库与墓地都空 → 退还 5 资金。
+      case 'g.extraDraw': return ps.extraDraw();
+      // 决斗模拟 M1d-B (shared/protocol.js `g.activate`): 发动卡效果 —— 干员在场/手牌、魔陷在手牌。A switch case is
+      // MANDATORY (an unlisted `g.*` is silently dropped). 全部规则在 PlayerState.activateDuelEffect：非决斗房 → BAD_MSG、
+      // 非 PREP → WRONG_PHASE、元组未在本局注册表 → BAD_TARGET，cost 只在一切拒绝之后才扣。
+      case 'g.activate': return ps.activateDuelEffect(msg);
       case 'g.freeze': return ps.freeze();
       case 'g.levelUp': return ps.levelUp();
       case 'g.sell': return ps.sell(msg.uid);

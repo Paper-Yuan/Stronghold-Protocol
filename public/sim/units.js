@@ -31,6 +31,7 @@ export class Unit {
       Object.defineProperty(this, k, { value: null, writable: true, enumerable: false, configurable: true });
     }
     this.id = init.id;
+    this.overlimit = init.overlimit === true;
     this.skin = init.skin ?? null;
     this.side = init.side;            // 'ally' | 'enemy'
     this.kind = init.kind;            // 'op' | 'token' | 'enemy' | 'device'
@@ -163,7 +164,7 @@ export class Unit {
     // 攻速物理频率保护：最小攻击间隔锁定 >= 0.066s (15次/秒)，溢出攻速平滑折算到攻击力，保真 DPS 且防止爆帧
     let finalAtk = atk;
     let interval = rawInterval;
-    if (rawInterval > 0 && rawInterval < MIN_ATTACK_INTERVAL_SEC) {
+    if (this.overlimit && rawInterval > 0 && rawInterval < MIN_ATTACK_INTERVAL_SEC) {
       interval = MIN_ATTACK_INTERVAL_SEC;
       finalAtk = atk * (MIN_ATTACK_INTERVAL_SEC / rawInterval);
     }

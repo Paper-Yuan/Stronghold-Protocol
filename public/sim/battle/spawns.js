@@ -114,11 +114,18 @@ export class BattleSpawns {
     const roundEffect = m0.roundEnemyExcludeEffect ? this.data.rawEffect(m0.roundEnemyExcludeEffect) : null;
     const excluded = roundEffect?.buffs?.[0]?.bbStr?.enemy_exclude?.split('|').includes(def.key ?? enemyKey);
     const round = excluded ? {} : m0;
+    // 2026-12-18（业主定口径：**加算**）：炸惊 `enemyResMul {add, cap}` = 基础法抗 +add，结果夹到 cap。
+    // `resMul` 仍照旧（其它模式 / 卡效果用的乘算）；advance 只在 scale 带 resAdd 时走，官方局 resAdd 不存在。
+    // 乘算部分保持原样（`m0.resMul`，剥离效果不影响它）；加算部分跟着 `round`（被「回合效果剥离」的怪不加）。
+    const resBase = def.res * mm(m0.resMul) + (Number.isFinite(Number(round.resAdd)) ? Number(round.resAdd) : 0);
+    const resCap = Number.isFinite(Number(round.resCap)) ? Number(round.resCap) : null;
+    const resFinal = resCap != null ? Math.min(resCap, resBase) : resBase;
     const e = new Unit({
+      overlimit: this.flags?.overlimit,
       id: ++this._idSeq, side: 'enemy', kind: 'enemy', def, defId: def.key ?? enemyKey, name: def.name,
       x: start[1], y: start[0], motion: def.motion,
       base: {
-        maxHp: def.maxHp * mm(round.hpMul, true), atk: def.atk * mm(round.atkMul), def: def.def * mm(m0.defMul), res: def.res * mm(m0.resMul),
+        maxHp: def.maxHp * mm(round.hpMul, true), atk: def.atk * mm(round.atkMul), def: def.def * mm(m0.defMul), res: resFinal,
         aspd: def.aspd + fin(round.aspdAdd, 0), bat: def.bat, blockCnt: 0, moveSpeed: def.moveSpeed * mm(round.speedMul), spRecovery: 0,
         tauntLevel: def.tauntLevel, massLevel: def.massLevel, hpRecoveryPerSec: def.hpRecoveryPerSec, rangeRadius: def.rangeRadius,
       },

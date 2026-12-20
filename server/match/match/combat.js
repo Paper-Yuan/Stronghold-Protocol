@@ -252,6 +252,34 @@ export class MatchCombat {
 
   /** Aggregate a finished field's content/engine errors (battle.errors: unique records) for diagnostics. */
   _collectSimErrors(f, res) {
+    // All field types pass here once when collecting the server simulation result.
+    for (const pid of f?.battle?.duelImmortalSpent ?? []) {
+      const player = this.players.get(pid);
+      if (player) player.duelImmortalSpent = true;
+    }
+    for (const [pid, fires] of f?.battle?.duelTrapFires ?? []) this.players.get(pid)?.settleDuelTraps(fires);
+    // 2026-12-18 炸惊「伟大封印」：战斗侧把「本整备期不能再部署结城理」写在 battle.__greatSealBan 上
+    // （server/sim/content/jibian.js 的处决回调）。这是 battle → 整备期唯一现成的回流点，这里把它落到玩家状态，
+    // placement.js 的门禁才真的会命中。客户端战斗（f.battle === null）没有这个对象，那条路仍未接。
+    const sealBan = f && f.battle && f.battle.__greatSealBan;
+    if (sealBan && sealBan.playerId != null && Number.isInteger(sealBan.round)) {
+      const player = this.players.get(sealBan.playerId);
+      if (player) {
+        player.mem = player.mem || {};
+        player.mem.greatSealBanRound = sealBan.round;
+      }
+    }
+    // 客户端战斗（f.battle === null）：只有结果里的 perPlayer[p].greatSealBan 能回流（sim/battle/lifecycle.js 写入）。
+    // 没有这张卡 / 没触发时这个键不存在，循环体一次都不进。
+    for (const pid of (res && res.perPlayer ? Object.keys(res.perPlayer) : [])) {
+      const r = Math.trunc(Number(res.perPlayer[pid] && res.perPlayer[pid].greatSealBan));
+      if (!Number.isInteger(r) || r <= 0) continue;
+      const player = this.players.get(pid);
+      if (player) {
+        player.mem = player.mem || {};
+        player.mem.greatSealBanRound = r;
+      }
+    }
     this.simErrors += Number(res && res.errors) || 0;
     const list = f && f.battle && Array.isArray(f.battle.errors) ? f.battle.errors : [];
     for (const e of list) {

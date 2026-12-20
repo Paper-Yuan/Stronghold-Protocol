@@ -378,8 +378,13 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
     check('round start phase', () => {
       if (m.phase !== PHASE.ROUND_START) return;
       expectDeadline(2, 'ROUND_START', { silentSolo: true });
-      const isBoss = rr === gd.bossRound || rr === gd.hiddenRound;
-      if (isBoss ? !m.bossWaves : !m.wave) fail('round without its wave');
+      const isBoss = gd.isBossRound(rr) || gd.isHiddenRound(rr);
+      if (isBoss) {
+        if (!m.bossWaves || !m.bossWaves.length) fail('boss round without its wave');
+        // 湮灭模拟：章回合的 Boss 波必须有敌人（空波次曾被当成普通关，蚀流 3+ 的章回合因此 0 敌）
+        else if (gd.annihilation && m.bossWaves.some((w) => !w.wave || !(w.wave.spawns || []).length)) fail('boss round with an empty wave');
+      } else if (!m.wave) fail('round without its wave');
+      else if (gd.annihilation && !(m.wave.spawns || []).length) fail('round with an empty wave');
     });
     return res;
   });

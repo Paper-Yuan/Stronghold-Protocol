@@ -13,7 +13,8 @@
 //            (morphPairing plus — the room's content rule, or 炸惊模拟's `morphEquipSlot`: a 变形同构体 does not count
 //            toward that cap); a normal piece
 //            holds ≤ 1 copy, an elite ≤ goldenCopies; merges are immediate (never `mergeCount` normal copies of one
-//            chess, never two copies of a mergeable normal item); every token's owner chess is deployed
+//            chess, never two copies of a mergeable normal item) — official rooms only: 决斗模拟 keeps same-name cards
+//            apart on purpose (owner's decision 2026-12-12, 精锐 only from a card effect); every token's owner chess is deployed
 //   board    tiles inside the own region and legal for the piece (a range-bound summon inside its owner's attack
 //            range); no items on the board; 占位人数 ≤ deploy cap — PlayerState.deployCount, which does NOT count a
 //            炸惊 卫戍 「部署后不占用可部署位置」 piece (bb.no_deploy_slot), so such a board may hold one chess more than the
@@ -30,6 +31,7 @@
 //   match    phase known; teamLp / boss pool within range; combat fields match the alive players
 
 import { PHASE, BOND_LAYER_CAP } from '../../shared/constants.js';
+import { isDuelRoom } from '../../shared/duelxMode.js';
 import { morphSlotPolicy, ruleOption } from '../../shared/plugins/rules.js';
 import { FIELD, canPlace, placeClass, positionClass, parseKey } from './board.js';
 import { computeBonds } from './bondsMeta.js';
@@ -97,9 +99,8 @@ export function collectViolations(m, { limit = 25 } = {}) {
     if (!(ps.shop.level >= 1 && ps.shop.level <= gd.maxShopLevel)) fail(`${id}: shop level ${ps.shop.level}`);
     if (!(ps.shop.upgradePrice >= 0)) fail(`${id}: upgradePrice ${ps.shop.upgradePrice}`);
     if (!Number.isInteger(ps.shop.freeRefreshes) || ps.shop.freeRefreshes < 0) fail(`${id}: freeRefreshes ${ps.shop.freeRefreshes}`);
-    // the per-bond layer cap: the official 999 (shared/constants.js) unless the mode configures its own
-    // (炸惊模拟 规则1: gd.bondLayerCap = 9999, null in every other mode — so nothing else is relaxed)
-    const layerCap = gd.bondLayerCap || BOND_LAYER_CAP;
+    // Endless annihilation lifts the ceiling, but invalid and negative counts still fail.
+    const layerCap = gd.unlimitedLayers ? Infinity : gd.bondLayerCap || BOND_LAYER_CAP;
     for (const [b, v] of Object.entries(ps.layers || {})) {
       if (!(Number.isFinite(v) && v >= 0 && (!(layerCap > 0) || v <= layerCap))) fail(`${id}: ${b} layers ${v}`);
     }
@@ -179,19 +180,24 @@ export function collectViolations(m, { limit = 25 } = {}) {
     // player/basics.js): a 炸惊 卫戍 「部署后不占用可部署位置」 piece (bb.no_deploy_slot, 虎狼丸) stands on the field without
     // taking a slot, so counting raw chess here would fail a legal board. In every official mode the two numbers are equal.
     if (ps.deployCount > ps.deployCap) fail(`${id}: ${ps.deployCount} chess 占位 > cap ${ps.deployCap}`);
-    // merges are immediate
-    const copies = new Map();
-    for (const p of all) if (p.kind === 'chess' && pgd.chess(p.id) && !gd.isGolden(p.id)) { const b = gd.baseIdOf(p.id); copies.set(b, (copies.get(b) || 0) + 1); }
-    for (const [b, n] of copies) {
-      const need = gd.mergeCount(b);
-      if (need > 1 && gd.goldenIdOf(b) && n >= need) fail(`${id}: owns ${n} normal copies of ${b} (merges at ${need})`);
-    }
-    for (const [itemId, n] of itemCounts) {
-      const rec = gd.item(itemId);
-      if (!rec || rec.isGolden || rec.itemType !== 'EQUIP' || !rec.mergeable) continue;
-      const need = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : gd.itemMergeCount;
-      const gid = rec.upgradeChessId || rec.goldenId;
-      if (need > 1 && need < 100 && gid && gd.item(gid) && n >= need) fail(`${id}: owns ${n} copies of item ${itemId} (merges at ${need})`);
+    // merges are immediate — OFFICIAL rooms only. 决斗模拟 deliberately keeps 3 same-name operators (and 2 same-name
+    // 装备) apart: the deck carries 3/2/1 copies per card, so a merge would eat the draw, and 精锐 only comes from a
+    // card effect (业主 2026-12-12 裁决; player/acquire.js gates `completesChessMerge` / `checkItemMerges` on the
+    // room). The official rule itself is unchanged — the gate is the room, never the rule.
+    if (!isDuelRoom(m)) {
+      const copies = new Map();
+      for (const p of all) if (p.kind === 'chess' && pgd.chess(p.id) && !gd.isGolden(p.id)) { const b = gd.baseIdOf(p.id); copies.set(b, (copies.get(b) || 0) + 1); }
+      for (const [b, n] of copies) {
+        const need = gd.mergeCount(b);
+        if (need > 1 && gd.goldenIdOf(b) && n >= need) fail(`${id}: owns ${n} normal copies of ${b} (merges at ${need})`);
+      }
+      for (const [itemId, n] of itemCounts) {
+        const rec = gd.item(itemId);
+        if (!rec || rec.isGolden || rec.itemType !== 'EQUIP' || !rec.mergeable) continue;
+        const need = Number.isInteger(rec.upgradeNum) ? rec.upgradeNum : gd.itemMergeCount;
+        const gid = rec.upgradeChessId || rec.goldenId;
+        if (need > 1 && need < 100 && gid && gd.item(gid) && n >= need) fail(`${id}: owns ${n} copies of item ${itemId} (merges at ${need})`);
+      }
     }
     // bonds are up to date
     try {

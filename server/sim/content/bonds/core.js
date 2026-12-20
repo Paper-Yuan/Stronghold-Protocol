@@ -37,6 +37,17 @@
 // every enemy of the field (debuffs on shared enemies help both, research 06 §8.6).
 // Hook priorities: 拉特兰 skillStart −10 (after kits' own ammo changes), 阿戈尔 death 11 (5-tier revive, before 不屈's
 // death 10; every `fatal` saver runs before any death hook), bondLayersChanged −100 (after the layer write).
+//
+// 炸惊（`data/bonds.json` 的 `zj` 覆盖块，shared/zjBonds.js 只在炸惊视图里把它合并进顶层的 `bb` / `env_gbuff_new`）：
+// 下面的分支都按「键存在才生效」写，官方 / 湮灭 / 超限读不到这些键 ⇒ `num()` 全 0 ⇒ 不注册 buff、不挂定时器，逐位不变。
+//   萨尔贡 `max_buff_stack_cnt`（9999）  叠层上限取 main 与 bb 的较大者 —— 娜仁图亚共享档一并放开
+//   谢拉格 `[storm].damage_value/_per_stack`  每阵寒风 2000+50×L 无来源真伤（devices.js 的寒风只收「每层伤害」，故在
+//                                      本文件按同一节奏结一次；`time_per_stack = 0` 由数据经 devices.js 生效）
+//   拉特兰 `zj_damage_up/_per_stack`      成员对敌人伤害 ×(1+0.6+0.002×L)（不属于 6 人档）
+//   阿戈尔 `zj_devour_cur_atk`            吞噬继承【当前攻击力】；`zj_devour_knockout` 没被吞死的【阿戈尔】视为被击倒并
+//                                      再部署；`zj_hp_to_atk_ratio/_tier` 6 名档成员 `atkFinal += 0.3×maxHp`
+//   叙拉古 `zj_hide_atk_pct/_per_stack`   6 名档隐匿中 / 脱离隐匿 10 s 内攻击力 +（50%+0.1%×L），每 0.25 s 重算
+//   卡西米尔 `atk_when_born_per_stack`     每次部署的加成随层数涨；`double_deploy` 6 名档每次部署计 2 次
 
 import * as S from '../support/index.js';
 import { spawnYanyou } from '../tokens.js';
@@ -251,14 +262,20 @@ function installSargon(battle, pid, bb, members) {
   const NARANT_ATK_SCALE = 0.5;
   // 用 main（娜仁图亚时是 share）的 invalid_in_band 判定：
   // 普通 bb 标了 invalid_in_band: band_narant（娜仁图亚下无效），而 share 没有这个字段。
-  const atkStacks = six && !(main.invalid_in_band && main.invalid_in_band === band);
+  // 第二期上半保留原版见者有份：借装备与攻速照常，不叠加攻击力。
+  const version = battle.data?.raw?.config?.version ?? S.gameData().config?.version;
+  const shareOnly = narant && version?.id === 'act2autochess@V2_1';
+  const atkStacks = six && !shareOnly && !(main.invalid_in_band && main.invalid_in_band === band);
   // 业主 2026-10-31（超限 V2）：「萨尔贡去掉 6 人档提升攻击力的上限」——那个上限就是叠层上限
   // `max_buff_stack_cnt = 25`（每层 +12% 攻击 ⇒ +300%）。业主口径（2026-10-31 补答）：**只放开攻击侧**，
   // 攻速保持 +300 封顶（叠层上限仍然 25）。所以这里不改 `maxStacks`，而是给「数攻击力层数」单开一条**没有
   // maxStacks 的标记 buff**：超限局里它每个技能次数都 +1（`bond:sargon:atk-stack`），攻击力按它的条数算；
   // 普通 / 湮灭 / 炸惊不装这条标记，攻击力条数 = 攻速叠层条数（≤ 25），逐位等于改动前。
   const INF_OL = !!(battle.flags && battle.flags.overlimit);
-  const maxStacks = Math.max(1, Math.floor(num(main.max_buff_stack_cnt, 25)));
+  // 炸惊（`sargonShip.zj.bb.max_buff_stack_cnt = 9999`）：「去上限——攻速叠加不再封顶（娜仁图亚共享档一并放开）」。
+  // 取 `main` 与本条的 `bb` 的**较大者**：普通 / 湮灭 / 超限的 `bb` 与 `main` 是同一份（25），所以结果逐位不变；
+  // 娜仁图亚档的 `main` 是 share（没有 zj 覆盖）而 `bb` 有 —— 只读 main 那条路径会漏掉这 9999。
+  const maxStacks = Math.max(1, Math.floor(Math.max(num(main.max_buff_stack_cnt, 25), num(bb.max_buff_stack_cnt, 25))));
   const perAtk = num(bb.base_atk, 0);
   // 业主 2026-10-19：「萨转攻 溢出100层加5%」——
   // 攻速叠到 max_buff_stack_cnt（25 层）就封顶了，盟约层数继续涨却没用。
@@ -414,6 +431,33 @@ function installKjerag(battle, pid, bb, members) {
     });
   }
   kjeragColdWind(battle, pid, bb, { damagePerLayer: inf ? KJERAG_WIND_TRUE_PER_LAYER : 0 });
+  // 炸惊（`kjeragShip.zj.bb`）：「每 25 秒吹过一阵寒风使敌人寒冷 20 秒，并造成
+  // `bond_eff_kjerag[storm].damage_value + damage_value_per_stack×层数` 点真实伤害」。
+  // 寒冷本身由 devices.js 的 kjeragColdWind 照常施加（`time_per_stack = 0` ⇒ 固定 base_time，数据里已写好）；
+  // 但它的伤害口子只收「每层伤害」（`damagePerLayer`，超限的 400×L），表达不了这条平值 + 斜率，所以这里按**同一节奏**
+  // 自己结一次真伤：第一阵风在 t = interval，之后每 interval 一次（与 devices.js startColdWind 的 firstDelay 同一条）。
+  // 无来源真伤（与超限那条、拉特兰【圣堂殉爆】同一口径：不吃「造成伤害提升」、不进任何玩家的伤害统计）。
+  // 官方 / 湮灭 / 超限：没有这两个键 ⇒ storm = stormPer = 0 ⇒ 不注册定时器。
+  if (!inf) {
+    const stormBase = num(bb['bond_eff_kjerag[storm].damage_value'], 0);
+    const stormPer = num(bb['bond_eff_kjerag[storm].damage_value_per_stack'], 0);
+    const gust = num(bb['bond_eff_kjerag[storm].interval'], 0);
+    if (gust > 0 && (stormBase > 0 || stormPer !== 0)) {
+      const strike = () => {
+        if (battle.finished) return;
+        const amount = stormBase + stormPer * S.bondLayers(battle, pid, 'kjeragShip');
+        if (!(amount > 0)) return;
+        let n = 0;
+        for (const e of battle.enemies) {
+          if (!e.alive || e.hidden || e.side !== 'enemy') continue;
+          battle.dealDamage({ source: null, target: e, amount, type: 'true', canDodge: false, tags: ['bond:kjerag:wind'] });
+          n++;
+        }
+        if (n) battle.fx?.('aoe', { x: 0, y: 0, scale: 1 });
+      };
+      battle.after(gust, () => { strike(); battle.every(gust, strike); });
+    }
+  }
 }
 
 // =====================================================================================================================
@@ -433,6 +477,19 @@ function installLaterano(battle, pid, bb, members) {
     const n = Math.floor(skill.ammoLeft * mul + 1e-9);
     if (Number.isFinite(n) && n > skill.ammoLeft) skill.ammoLeft = n;
   }, { priority: -10 });
+  // 炸惊（`lateranoShip.zj.bb`）：「【拉特兰】干员对敌人造成的伤害提升 `zj_damage_up + zj_damage_up_per_stack×层数`」
+  // —— 独立的一条，**不属于 6 人档**（文案单起一行，`effectDesc` 的 {1} 参数就取这两个键）。写成 `dmgDealtMul`
+  // （乘法叠层，units.js `_recalc` 的 `d.mul`），成员对敌人的每次伤害都乘它。
+  // 官方记录没有这两个键 ⇒ `dmgUp = 0` 且 `upPer = 0` ⇒ 不注册 buff 与刷新器。
+  const dmgUp = num(bb.zj_damage_up, 0), upPer = num(bb.zj_damage_up_per_stack, 0);
+  if (dmgUp !== 0 || upPer !== 0) {
+    const applyUp = () => {
+      const mul = 1 + dmgUp + upPer * S.bondLayers(battle, pid, 'lateranoShip');
+      for (const u of members) S.passiveBuff(battle, u, 'bond:laterano:zj-dmg', { dmgDealtMul: Math.max(0, mul) });
+    };
+    applyUp();
+    onLayers(battle, pid, 'lateranoShip', applyUp);
+  }
   if (!reached(battle, pid, 'lateranoShip', bb.power_bond_char_cnt)) return;
   // 业主 2026-10-19：每发收益 4% → 8%，并实装【圣堂殉爆】
   // （文本：每累计消耗 100 发弹药，对全场敌人造成全队拉特兰攻击力总和 20% 的真实伤害）。
@@ -610,7 +667,16 @@ function devour(battle, pid, bb, members) {
     markedBy.set(m, mine);
     if (!mine.length) continue;
     let atk = 0, block = 0;
-    for (const t of mine) { atk += num(t.base.atk, 0); block += num(t.base.blockCnt, 0); marks.push([m, t]); }
+    // 炸惊（`egirShip.zj.bb.zj_devour_cur_atk`）：「吞噬获得的攻击力由【基础攻击力】改为【当前攻击力】」——
+    // 当前值取 `t.s.atk`（含被吞噬者自己的攻击力加成、层数 buff …；`base.atk` 是它不含加成的面板）。
+    // `atkFinal` 本身仍是最终加算（PRTS「最终加算」没被这条改），只是被加的那个数换了口径。
+    // 官方 / 湮灭 / 超限没有这个键 ⇒ 仍读 `t.base.atk`，逐位等于改动前。
+    const curAtk = num(bb.zj_devour_cur_atk, 0) > 0;
+    for (const t of mine) {
+      atk += curAtk ? num(t.s?.atk, num(t.base.atk, 0)) : num(t.base.atk, 0);
+      block += num(t.base.blockCnt, 0);
+      marks.push([m, t]);
+    }
     const mods = {};
     if (trench && S.itemsOf(m).some((id) => id.replace(/_[ab]$/, '') === trench.equip_chess_id)) {
       // [ASSUMED] "等量生命值" uses the victims' base max HP, matching the devour's base ATK/block inheritance.
@@ -640,7 +706,16 @@ function devour(battle, pid, bb, members) {
     // applies its exact HP ratio and SP after the opening hooks. Fresh units and all other battle kinds still pay.
     const restored = battle.kind === 'unite' && Number.isFinite(t.carry?.hpPct) && t.carry.hpPct > 0;
   // PRTS: devour is physical HP loss sourced by its victim; the mark's owner receives the kill credit.
-  if (amount > 0 && !restored) battle.dealHPLose({ source: t, credit: m, target: t, amount, type: 'phys', tags: ['bond:egir:devour'] });
+    if (amount > 0 && !restored) battle.dealHPLose({ source: t, credit: m, target: t, amount, type: 'phys', tags: ['bond:egir:devour'] });
+    // 炸惊（`egirShip.zj.bb.zj_devour_knockout`）：「若被『吞噬』的干员未被击倒且为【阿戈尔】干员，则视为被击倒且再部署」。
+    // 走 `battle.kill`（发 `kill` / `death`，与真击倒同一条，所以 不屈 / 复活 / 5 名档名额都按「击倒」算）再 `redeploy`。
+    // [ASSUMED] 这条「视为被击倒」花掉该成员的 5 名档首次复活名额（它不是真击倒，但引擎与文案都没有第二个「击倒数」）；
+    // 因为紧跟一次免费再部署，成员若真被复活扫到也已经是站着的（installEgir 的 flush 只救躺着的）。
+    // 官方 / 湮灭 / 超限没有这个键 ⇒ 不执行，逐位等于改动前。
+    if (num(bb.zj_devour_knockout, 0) > 0 && t.alive && S.isMember(battle, t, 'egirShip')) {
+      battle.kill(t, m);
+      if (!t.alive && !t.removed) battle.redeploy(t, { free: true });
+    }
     if (!layered.has(t)) {
       layered.add(t);
       S.gainLayers(battle, { playerId: pid, bonds: 'egirShip', n: S.tierOf(t), source: m, reason: 'bond' });
@@ -667,8 +742,17 @@ function installEgir(battle, pid, bb, members, opts = {}) {
     const atkPerStack = inf ? 0.008 : 0;
     const L = S.bondLayers(battle, pid, 'egirShip');
     const mods = S.directMods({ atk: atkPerStack * L, hp: num(bb.base_max_hp, 0) + num(bb.max_hp_per_stack, 0) * L });
+    // 炸惊（`egirShip.zj.bb`）：<在场 `zj_hp_to_atk_tier`（数据 3）档，即 6 名不同【阿戈尔】干员>
+    // 「成员获得等同于其生命值 `zj_hp_to_atk_ratio` 的攻击力（最终加算，不受攻击力加成影响）」。
+    // `atkFinal` 正好是「最终加算、不被攻击力百分比放大」（units.js `_recalc`），生命值取 `u.s.maxHp` 的**当前值**
+    // （含上面刚发的 HP 加成），所以放在同一次 apply 里、每条成员的 HP buff 之后算。层数变时由 onLayers 重算。
+    // 官方 / 湮灭 / 超限没有这两个键 ⇒ ratio = 0，不发这条 buff。
+    const hpAtk = num(bb.zj_hp_to_atk_ratio, 0);
+    const hpAtkTier = num(bb.zj_hp_to_atk_tier, 0);
+    const hpAtkOn = hpAtk > 0 && (hpAtkTier <= 0 || S.bondTier(battle, pid, 'egirShip') >= hpAtkTier);
     for (const u of members) {
       S.passiveBuff(battle, u, 'bond:egir', mods);
+      if (hpAtkOn) S.passiveBuff(battle, u, 'bond:egir:hp-atk', { atkFinal: hpAtk * num(u.s?.maxHp, 0) });
       // 业主 2026-10-31（超限 V2）：「吞噬仍继承基础攻击，但额外每层 +0.25% 基础攻击力」。
       // 读法（定稿）：**基础面板**的百分比，写成 `atkFinal`（最终加算）—— 先按层数乘出绝对值，再在计算末段加，
       // 所以它不会被自身的攻击力百分比放大，也不会反过来改变吞噬继承的 `base.atk`（吞噬读的是基础面板）。
@@ -821,6 +905,8 @@ function siracusaRolls(dmg) {
  */
 const SIRA_CUR_HP_SHARE = 0.002;
 const SIRA_ATK_PER_LAYER = 0.001;
+/** 炸惊 叙拉古「隐匿中 / 脱离隐匿 N 秒内 攻击力+X%」的重算间隔（秒）：匿踪起止不在事件里，只能每拍看一次。 */
+const SIRA_HIDE_POLL = 0.25;
 
 function installSiracusa(battle, pid, bb, members) {
   const memberSet = new Set(members);
@@ -848,6 +934,27 @@ function installSiracusa(battle, pid, bb, members) {
     battle.addBuff(unit, { key: 'bond:siracusa:stealth', duration: dur, flags: { stealth: true }, status: 'stealth', onExpire: off, onRemove: off });
   });
   if (!six) return;
+  // 炸惊（`siracusaShip.zj.bb`）：6 人档「【叙拉古】干员隐匿状态下和脱离隐匿 `end_duration` 秒内攻击力增加
+  // `zj_hide_atk_pct + zj_hide_atk_per_stack×层数`（受层数影响）」。
+  // 时间窗就用这条盟约自己记的那个：`unit.mem.siraStealthEnd`（部署时置 Infinity，隐匿 buff 结束时写 `battle.time`，
+  // 见上面的 `off`），宽限是 `end_duration`。每 SIRA_HIDE_POLL 秒重算一次并 `passiveBuff`（同 key 替换 ⇒ 幂等）——
+  // 不用固定时长的 buff：隐匿可能在两次部署之间就结束了（出手 / 撤退 / 换位），那样会多给。层数每拍现读。
+  // [ASSUMED] 加成落在**面板攻击力**上（0.25 s 一拍刷新）；文案说的「攻击力增加」按面板读，而不是伤害乘区。
+  // 官方 / 湮灭 / 超限没有这两个键 ⇒ 不注册定时器，逐位不变。
+  const hideAtk = num(bb.zj_hide_atk_pct, 0), hidePer = num(bb.zj_hide_atk_per_stack, 0);
+  if (hideAtk !== 0 || hidePer !== 0) {
+    const key = 'bond:siracusa:hide-atk';
+    const tickHide = () => {
+      const pct = hideAtk + hidePer * S.bondLayers(battle, pid, 'siracusaShip');
+      for (const u of members) {
+        const on = u.alive && (u.s.flags.stealth || battle.time <= num(u.mem.siraStealthEnd, -Infinity) + end + 1e-9);
+        if (on && pct !== 0) S.passiveBuff(battle, u, key, S.directMods({ atk: pct }));
+        else battle.removeBuff(u, key);
+      }
+    };
+    tickHide();
+    battle.every(SIRA_HIDE_POLL, tickHide);
+  }
   // 业主 2026-10-31（超限 V2）：真伤触发基础概率 3% → **10%**（普通模式保持数据里的 3%）。
   const probMul = battle.flags && battle.flags.overlimit ? (0.1 / Math.max(1e-9, num(bb.prob, 0.03))) : 1;
   const c = prdConstant(num(bb.prob, 0) * probMul);
@@ -899,16 +1006,26 @@ function installKazimierz(battle, pid, bb, members) {
   // （bonds/addon/battle.js raidMods，`1 + 0.25 + 0.01L`），同一轮一并 ×2（见该处注释）。
   // 普通 / 湮灭 / 炸惊：KAZ_ATK_SCALE = 1，逐位等于改动前。
   const KAZ_ATK_SCALE = battle.flags && battle.flags.overlimit ? 2 : 1;
+  // 炸惊（`kazimierzShip.zj.bb`）：
+  //   · `atk_when_born_per_stack`：每次部署的加成本身随层数涨（文案「每次部署的加成也随层数提升，每层+0.5%」）——
+  //     即「每次部署 +（atk_when_born + per_stack×L）」而不是固定 atk_when_born。层数读实时值，所以已经部署过的次数
+  //     也一起吃新层数（与文案「随层数提升」同口径，`deploys` 只数次数）。
+  //   · `double_deploy`：<在场 6 名不同【卡西米尔】干员>「每次部署计为 N 次部署」（数据 1 ⇒ 计 2 次）。
+  // 官方 / 湮灭 / 超限没有这两个键 ⇒ perStack = 0、double = 1 ⇒ 逐位等于改动前。
+  const perStack = num(bb.atk_when_born_per_stack, 0);
+  // 「每次部署计为 2 次部署」挂在 6 人档所以要求那一档已达成；官方 0 ⇒ 恒为 1。
+  const deployStep = num(bb.double_deploy, 0) > 0 && reached(battle, pid, 'kazimierzShip', bb.power_bond_char_cnt) ? 2 : 1;
   const apply = () => {
     const L = S.bondLayers(battle, pid, 'kazimierzShip');
     const cap = (num(bb.base_max_atk_when_born, 0) + num(bb.max_atk_when_born_per_stack, 0) * L) * KAZ_ATK_SCALE;
-    const bonus = Math.max(0, Math.min(cap, st.deploys * num(bb.atk_when_born, 0) * KAZ_ATK_SCALE));
+    const each = (num(bb.atk_when_born, 0) + perStack * L) * KAZ_ATK_SCALE;
+    const bonus = Math.max(0, Math.min(cap, st.deploys * each));
     if (!(bonus > 0)) return;
     for (const u of members) S.passiveBuff(battle, u, 'bond:kazimierz', S.directMods({ atk: bonus }));
   };
   battle.on('deploy', ({ unit }) => {
     if (!S.isOp(unit) || unit.ownerId !== pid) return;
-    st.deploys++;
+    st.deploys += deployStep;
     apply();
   });
   onLayers(battle, pid, 'kazimierzShip', apply);

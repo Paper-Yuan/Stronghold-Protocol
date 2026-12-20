@@ -119,6 +119,7 @@ function spawn(b, d) {
   const stats = raw.stats;
   if (!stats || !(stats.maxHp > 0)) return null;
   const c = new Unit({
+    overlimit: b.flags?.overlimit,
     id: ++b._idSeq,
     side: 'enemy',
     kind: 'device',

@@ -40,8 +40,11 @@ const own = (o, k) => (o && typeof o === 'object' && typeof k === 'string' && Ob
 const QUIET = Object.freeze({ warn() {}, error() {}, info() {} });
 
 let DATA = null;
+let roomData = null;
 /** Frozen data/*.json (process singleton of server/data.js). Never mutate. */
 export function gameData() {
+  if (ZJ?.data) return ZJ.data;
+  if (roomData) return roomData;
   if (!DATA) {
     try { DATA = getData({ log: QUIET }) || {}; } catch { DATA = {}; }
   }
@@ -71,6 +74,14 @@ export function withZjView(view, fn) {
   const prev = ZJ;
   ZJ = view && typeof view === 'object' ? view : null;
   try { return fn(); } finally { ZJ = prev; }
+}
+
+// Scope the room tables to a synchronous battle operation. Only Zhajing
+// enables the extra equipment combinations and its membership cache key.
+export function withBattleView(battle, fn) {
+  const prev = roomData;
+  roomData = battle.annData ?? null;
+  try { return withZjView(battle.zj, fn); } finally { roomData = prev; }
 }
 
 export const bondRecord = (id) => own((ZJ && ZJ.bonds) || gameData().bonds, id);

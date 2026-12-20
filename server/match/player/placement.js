@@ -10,7 +10,15 @@ import { msg, dn } from '../../../shared/i18n.js';
 import { tileKey, parseKey, inField, canPlace, placeClass, freeSlot, pieceDir, parseDir, ownerRangeKeys } from '../board.js';
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../../shared/loadoutRecord.js';
 import { summonPlacementGrid } from '../../../shared/summonPlacement.js';
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 import { OK, fail, TEMP_SIZE } from './common.js';
+
+/**
+ * 伟大封印 (great_seal) 只认结城理: the chess-id prefix sim/content/jibian.js matches on to fire the 处决 and to paint
+ * the ban mark (`cid.startsWith('chess_zj_60_5')`, 结城理's own `chess_zj_60_5_a` / `_b`). Kept as one constant so the
+ * prep-side gate below can never start refusing another operator.
+ */
+const GREAT_SEAL_CHESS = 'chess_zj_60_5';
 
 /**
  * 炸惊模拟 卫戍「部署后不占用可部署位置」: does `piece`'s chess carry a 特质 whose `bb.no_deploy_slot > 0`? Drives both
@@ -81,6 +89,49 @@ export class PlayerPlacement {
   }
 
   /**
+   * 炸惊模拟 惊变「伟大封印」(great_seal) — the 整备期 half of 「你的结城理本回合无法再部署（仅限一次）」
+   * (data/jibianBonds.json). The battle side already runs the 处决 (sim/content/jibian.js: 结城理 dying while holding
+   * 三月五日 + 总攻击 kills the field's highest-HP enemy) and jibian.js writes the ban behind it —
+   * `ps.mem.greatSealBanRound` / `ps.input.greatSealBanRound`, then `piece.greatSealBanRound` on each `chess_zj_60_5*`
+   * piece of the player's `ps.board` / `ps.hand` (a BATTLE player carries `units` / `input`, never those two, so that
+   * piece loop is a no-op today: only the two player-level shapes are actually written) — while
+   * sim/content/jibianBonds.js pushes the dying copy's own respawn out of reach (`u.respawnAt = Infinity`). What was
+   * missing is the reader that turns that mark into a refusal here, in the prep.
+   *
+   * ⚠ The sim's writes never reach this PlayerState today. `battle.players[i].input` IS the PlayerBattleInput this side
+   * built (sim/battle/players.js `input: p`) and `PlayerState.battleInput()` returns a brand-new object on every call
+   * (player/round.js), which the match keeps only in a local (match/combat.js `_normalOpts`), so a `ps.mem` / `ps.input`
+   * written during a battle is stored nowhere on the match side. The one back-flow for battle flags is
+   * Match._collectSimErrors (match/combat.js, `battle.duelTrapFires` / `battle.duelImmortalSpent`); `battle.__greatSealBan`
+   * is not read there yet. So this helper reads the two shapes a bridge would stamp on THIS side:
+   *   · `piece.greatSealBanRound` — the piece-level mark jibian.js paints on a `chess_zj_60_5*` piece;
+   *   · `ps.mem.greatSealBanRound` — the player-level mark it writes as `ps.mem` (a match PlayerState has no `mem` bag
+   *     yet, hence the defensive guard; it costs nothing until the bridge lands).
+   * Either source only refuses a 结城理 (`chess_zj_60_5*`, GREAT_SEAL_CHESS — the same prefix jibian.js matches): a
+   * player-level mark is no blanket ban on the rest of the bench.
+   * Until that bridge exists NOTHING on this side sets either key, so every official / 炸惊 match reads exactly what it
+   * read before: two property lookups that never match, and no rule fires.
+   *
+   * A mark only ever equals ONE round, so the next prep restores the deploy by itself (no cleanup code).
+   * [ASSUMED] 「再部署」 = putting the piece onto the board from OFF it (hand / 临时整备区) — the smallest reading of the
+   * card's 「本回合无法再部署」. A board → board move of a 结城理 that already stands there is not refused: that is not a
+   * deployment again this prep.
+   * @param {any} piece
+   * @returns {boolean}
+   */
+  _greatSealBanned(piece) {
+    // 只有结城理: a player-level mark must never become a blanket ban on every chess this player owns.
+    if (!piece || piece.kind !== 'chess') return false;
+    if (!String(piece.id || '').startsWith(GREAT_SEAL_CHESS)) return false;
+    const round = this.m && this.m.round;
+    if (!Number.isInteger(round)) return false;
+    const own = piece.greatSealBanRound;
+    if (own != null && Number(own) === round) return true;
+    const mem = this.mem;
+    return !!mem && mem.greatSealBanRound != null && Number(mem.greatSealBanRound) === round;
+  }
+
+  /**
    * Where piece may stand on (r, c): the deploy map of its position class (board.js canPlace) and, for a summon whose
    * text reads "只能部署在召唤者攻击范围内" (tokens.json `ownerRange`: 伺夜's 狼群, 缪尔赛思's 流形, Mon3tr's 重构体), a tile of
    * its owner's attack range (summonRange); for one marked `ownerRangeOutside` (凯尔希·思衡托's 战术锚点), a tile outside it
@@ -89,6 +140,7 @@ export class PlayerPlacement {
    * with its own owner).
    */
   _legal(piece, r, c, owner = null) {
+    if (isDuelRoom(this.m) && (this.round?.support?.away?.has(tileKey(r, c)) || this.round?.support?.notes.some((t) => t.row === r && t.col === c) || (this.round?.support?.chorusTile?.row === r && this.round.support.chorusTile.col === c))) return false;
     if (!canPlace(this.deployMap(), this._placementOf(piece), r, c)) return false;
     // “模拟宝藏” (enemy_9038_achest): 并使所在格无法部署, while the mark still stands.
     const round = this.m.round;
@@ -215,8 +267,11 @@ export class PlayerPlacement {
     return needSlot.size <= (this.equipHand ? this.hand : [...this.hand, ...this.temp]).filter((p) => p == null).length;
   }
 
-  _moveChessToBoard(loc, r, c, dir = 'RIGHT') {
+  _moveChessToBoard(loc, r, c, dir = 'RIGHT', { countSummon = true } = {}) {
     const piece = loc.piece;
+    // 炸惊模拟 惊变「伟大封印」: 本整备期不能再部署结城理 (_greatSealBanned). Before every other check, so the refusal names
+    // the ban (the generic BAD_TILE below would say 「无法部署在该位置」) and so a refusal writes nothing at all.
+    if (loc.area !== 'board' && this._greatSealBanned(piece)) return fail(ERR.BAD_TILE, '伟大封印：本整备期不能再部署结城理');
     if (!inField(r, c) || !this._legal(piece, r, c)) return fail(ERR.BAD_TILE);
     const key = tileKey(r, c);
     const occ = this.board.get(key) || null;
@@ -233,10 +288,35 @@ export class PlayerPlacement {
       } else {
         this.board.delete(loc.key);
       }
+      if (isDuelRoom(this.m)) {
+        this.round.support.moved.add(piece.uid);
+        if (occ) this.round.support.moved.add(occ.uid);
+      }
       piece.dir = dir;
       this.board.set(key, piece);
       this.recompute();
       return OK;
+    }
+    // 决斗模拟 M1c（M1-PLAN §3 / GDD §3.2）: two gates that only a duel room takes, both before any state moves so a
+    // refusal writes nothing (失败不记账 E5) —
+    //   ① 禁止把手牌拖到已有干员格把对方换回整备区（那等于绕过「禁主动撤退」，A14）；召唤物占位仍按原逻辑退回堆叠。
+    //   ② 通常召唤额度：R1 起每回合 1 次（`PlayerDuel.normalSummonLimit` → shared/duel-rules.js），用满即 RATE。
+    // 官方房 (isDuelRoom 恒 false) 不进这一支，逐字节不变。
+    // 冻结免召（谢拉格跨回合冻结）：被解冻的那张干员本次落场不计通常召唤额度，标记用后即销毁
+    const freeDeploy = isDuelRoom(this.m) && piece.duelFreeDeploy === true;
+    if (isDuelRoom(this.m)) {
+      if (occ && occ.kind === 'chess') return fail(ERR.BAD_TILE, '决斗模拟禁止换下场上干员');
+      if (countSummon && !freeDeploy) {
+        const used = Number.isInteger(this.round && this.round.summons) ? this.round.summons : 0;
+        if (used >= this.normalSummonLimit(this.m.round)) {
+          const permit = this.round.extraNormalPermit;
+          if (!permit?.remaining) return fail(ERR.RATE, '本回合通常召唤次数已用完');
+          if ((permit.maxTier != null && this.gd.tierOf(piece.id) > permit.maxTier)
+            || (permit.allowedFields && !permit.allowedFields.some((f) => this._duelBondsOf(piece).includes(f)))) {
+            return fail(ERR.BAD_TARGET, '不符合追加通常召唤条件');
+          }
+        }
+      } else if (this.round.noSpecialUids?.has(piece.uid) || !this.duelSpecialAllowed(piece.id, 'hand')) return fail(ERR.BAD_TARGET, '特殊召唤受限');
     }
     // hand/temp → board: a chess swap reuses the source slot, even with a full bench (round53).
     // 炸惊模拟 卫戍「部署后不占用可部署位置」(bb.no_deploy_slot, 虎狼丸 garrison_zj_60_2_c): such a piece does not count
@@ -250,6 +330,17 @@ export class PlayerPlacement {
       if (projected >= this.deployCap && !noDeploySlot(this.gd, piece)) return fail(ERR.BOARD_FULL);
     }
     this._detach(loc);
+    // 决斗模拟 M1c: only a summon that actually lands is counted (all the checks above the detach passed: 场地合法 /
+    // deployCap 投影 / 召唤额度)。效果铺场走 `countSummon: false`，不消耗通常召唤次数。
+    if (isDuelRoom(this.m)) {
+      if (!countSummon || freeDeploy) this.recordDuelSpecial(piece.id, 'hand');
+      else {
+        if (this.round.summons >= this.normalSummonLimit(this.m.round)) this.round.extraNormalPermit.remaining = 0;
+        this.round.summons += 1;
+        for (const field of this._duelBondsOf(piece)) this.round.normalSummonFieldsThisRound.add(field);
+      }
+    }
+    if (freeDeploy) delete piece.duelFreeDeploy;
     if (occ) {
       this.board.delete(key);
       if (occ.kind === 'chess') {
@@ -264,6 +355,9 @@ export class PlayerPlacement {
     this.grantTokensFor(piece);
     this.recompute();
     if (hasTraitFor(this.gd, this.gd.chess(piece.id)?.charId)) this.m.dispatch(this, 'onTraitDeploy', { piece });
+    if (isDuelRoom(this.m) && piece.kind === 'chess') {
+      this.triggerDuelEffects(countSummon && !freeDeploy ? 'onNormalSummon' : 'onSpecialSummon', { piece });
+    }
     return OK;
   }
 
@@ -365,6 +459,9 @@ export class PlayerPlacement {
       return OK;
     }
     if (loc.area === 'board') {
+      // 决斗模拟 M1c（M1-PLAN §3 / GDD §3.1）: 禁主动撤退 —— 场上干员不能整备区拖回手牌。召唤物已在上面单独处理
+      // （退回堆叠仍允许），所以这一支只拦干员。官方房不进这一支，撤退路径逐字节不变。
+      if (isDuelRoom(this.m)) return fail(ERR.BAD_TARGET, '决斗模拟禁止主动撤下干员');
       // withdraw (撤退): to an empty slot, or swap with a chess occupant (which takes the board tile). The piece's own
       // summon stacks leave the hand with it, so a slot holding one counts as free (a full hand nets zero cards)
       const ownStack = (p) => !!p && p.kind === 'token' && p.ownerUid === piece.uid;
@@ -377,6 +474,9 @@ export class PlayerPlacement {
         // (no_deploy_slot)、换上来的普通干员占位，于是每换一次就多占一个名额；配合「虎狼丸不占位可以直接再放上场」，
         // 反复循环就能把整块场地铺满。与上面 hand/temp→board 的替换对称地按 projected 查一次：
         //   projected = 当前占位人数 − 下场者是否计数 + 上场者是否计数。
+        // 炸惊模拟 惊变「伟大封印」: the bench-side 结城理 entering the board is the same 再部署 — without this check one
+        // drag (场上干员 → 结城理所在的整备区格) would walk straight around the gate in _moveChessToBoard.
+        if (this._greatSealBanned(occ)) return fail(ERR.BAD_TILE, '伟大封印：本整备期不能再部署结城理');
         const projected = this.deployCount - (noDeploySlot(this.gd, piece) ? 0 : 1) + (noDeploySlot(this.gd, occ) ? 0 : 1);
         if (projected > this.deployCap) return fail(ERR.BOARD_FULL);
         const [sr, sc] = parseKey(loc.key);

@@ -165,7 +165,10 @@ export function validateReferences(f, { officialOwnedSkills = true } = {}) {
   }
   for (const t of Object.values(tokens)) {
     if (!t.stats) err(`token ${t.tokenId}: no stats`);
-    for (const [o, v] of Object.entries(t.variants || {})) if (!Array.isArray(v.sources) || !v.sources.length) err(`token ${t.tokenId}@${o}: no sources`);
+    for (const [o, v] of Object.entries(t.variants || {})) {
+      const skillSource = Object.values(v.bySkill || {}).some(s => Array.isArray(s?.sources) && s.sources.includes('skill'));
+      if (!Array.isArray(v.sources) || (!v.sources.length && !skillSource)) err(`token ${t.tokenId}@${o}: no sources`);
+    }
   }
   for (const e of Object.values(enemies)) {
     const s = e.stats;

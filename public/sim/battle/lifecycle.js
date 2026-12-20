@@ -5,7 +5,7 @@
 
 import { FORCED_EXIT, MAX_BATTLE_TIME } from '../constants.js';
 import { noteAttackCommit, updateAlly, updateEnemy } from '../ai.js';
-import { withZjView } from '../content/support/index.js';
+import { withBattleView } from '../content/support/index.js';
 
 export class BattleLifecycle {
   start() {
@@ -72,13 +72,11 @@ export class BattleLifecycle {
   }
 
   /**
-   * 炸惊模拟: one tick runs with the battle's own 盟约 / 装备视图 installed (Battle.zj; null for every other mode, and
-   * then `_stepBody` runs exactly as before — one branch, no behaviour change). The view is a process-wide swap guarded
-   * by withZjView, so a step never leaks it into another room's read.
+   * Only a play-set battle installs scoped tables for the duration of a tick.
    */
   step() {
-    if (!this.zj) return this._stepBody();
-    return withZjView(this.zj, () => this._stepBody());
+    if (!this.zj && !this.annData) return this._stepBody();
+    return withBattleView(this, () => this._stepBody());
   }
 
   _stepBody() {
@@ -270,6 +268,13 @@ export class BattleLifecycle {
         dmg: Math.round(u.stats.dmg), kills: u.stats.kills, heal: Math.round(u.stats.heal), taken: Math.round(u.stats.taken), attacks: u.stats.attacks,
       }));
       perPlayer[ps.playerId] = pp;
+    }
+    // 炸惊「伟大封印」：处决后本整备期不能再部署结城理。把标记挂到触发者的 perPlayer 上 —— 服务端跑的
+    // 战斗还能在 match/combat.js 里直接读 battle.__greatSealBan，但客户端战斗（f.battle === null）只有这份
+    // 结果能回流整备期，所以这里必须带上（没有这张卡时这个键根本不存在，官方局结果逐字节不变）。
+    const sealBan = this.__greatSealBan;
+    if (sealBan && sealBan.playerId != null && perPlayer[sealBan.playerId]) {
+      perPlayer[sealBan.playerId].greatSealBan = Math.max(0, Math.trunc(Number(sealBan.round) || 0));
     }
     const res = { time: Math.round(this.time * 1000) / 1000, reason: this.reason, perPlayer, killed: this.killed, total: this.total, resolved: this.resolved, errors: this.errorCount };
     if (this.unspawned && this.unspawned.length) res.unspawned = this.unspawned;

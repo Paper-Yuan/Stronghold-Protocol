@@ -1,0 +1,152 @@
+import { deriveSeed } from '../../sim/rng.js';
+
+const ref = ({ id, uid, kind }) => ({ id, uid, kind });
+const where = (ps, h) => ps.find(h.uid).key.split(',').map(Number);
+
+export class PlayerEquipment {
+  gearEvent(event, value, host) {
+    const s = this.round?.support;
+    if (!s) return;
+    for (const h of host ? [host] : this._hosts()) for (const it of h.items ?? []) {
+      const k = this.gd.item(it.id)?.equipmentKey;
+      if (!k) continue;
+      if (event === 'attach' && value === it) {
+        it.attachedRound = this.m.round;
+        if (k === 'ice' && it.thawRound === this.m.round) this.gearOnce(k, () => s.shields.add(h));
+        if (k === 'arm' && !it.mode) it.mode = 'atkPct';
+      }
+      if ((event === 'replace' || event === 'transfer') && (!value || value === it)) {
+        if (k === 'hammer') this.gearOnce(k, () => { it.movedRound = this.m.round; });
+        if (k === 'pioneer') this.gearOnce(k, () => this.gearBoost(h, 'aspd', 15));
+      }
+      if (event === 'banner' && k === 'mask') this.gearOnce(k, () => this.gearBoost(h, 'hpPct', 0.15));
+      if (event === 'thaw' && k === 'tear') this.gearOnce(k, () => { it.freezeRound = this.m.round; });
+      if (event === 'sacrifice' && k === 'grenade') s.grenade = true;
+      if (event !== 'attach') s.events.set(it.uid + ':gear:' + event, value ?? true);
+    }
+  }
+
+  gearOnce(k, run) {
+    const used = this.round.support.used;
+    if (used.has('gear:' + k)) return;
+    used.add('gear:' + k);
+    run();
+  }
+
+  gearBoost(h, stat, amount) {
+    const map = this.round.spellBuffs;
+    const b = map.get(h.uid) ?? {};
+    map.set(h.uid, { ...b, [stat]: (b[stat] ?? 0) + amount });
+  }
+
+  gearSnapshot(h, buffs, shields) {
+    const gear = [];
+    const round = this.round;
+    const add = (stat, value) => { buffs[stat] = (buffs[stat] ?? 0) + value; };
+    for (const it of h.items ?? []) {
+      const k = this.gd.item(it.id)?.equipmentKey;
+      if (!k) continue;
+      if (k === 'hammer' && it.movedRound !== this.m.round) add('defPct', 0.12);
+      if (k === 'hammer' && it.movedRound === this.m.round) shields.push({ key: k, ratio: 0.12 });
+      if (k === 'blade') add('atkPct', (h.materials?.length ?? 0) * 0.04);
+      if (k === 'signet' && round.returnedUids.has(h.uid)) shields.push({ key: k, ratio: 0.2 });
+      if (k === 'rune' && round.support.spells.size >= 2) add('artsPct', 0.12);
+      if (k === 'arm') add(it.mode ?? 'atkPct', it.mode === 'defPct' ? 0.18 : 0.1);
+      if (k === 'guard') {
+        const [r, c] = where(this, h);
+        if (this._hosts().some((other) => {
+          const [row, col] = where(this, other);
+          return Math.abs(r - row) + Math.abs(c - col) === 1;
+        })) add('defPct', 0.15);
+      }
+      if (k === 'shield') {
+        add('aspd', -8);
+        add('blockCnt', 1);
+      }
+      if (k === 'watch' && round.support.normal.has(h.uid)) gear.push(k);
+      if (k === 'wake' && h.duelCrew) gear.push(k);
+      if (k === 'code' && this._distinctGrave({ field: 'kazimierzShip', kind: 'operator' }) >= 4) gear.push(k);
+      if (k === 'reload' && round.ammoSpentThisRound >= 2) gear.push(k);
+      if (k === 'tear' && it.freezeRound === this.m.round) gear.push(k);
+      if (k === 'ration' && it.attachedRound === this.m.round && round.specialUids.has(h.uid)) gear.push(k);
+      if (k === 'steam' && this._hosts().some((x) => x !== h && x.items?.length)) gear.push(k);
+      if (k === 'immortal' && !this.duelImmortalSpent) gear.push(k);
+      if (['kit', 'scope'].includes(k)) gear.push(k);
+    }
+    return gear;
+  }
+
+  gearChoices(out) {
+    const s = this.round.support;
+    const hosts = this._hosts();
+    for (const h of [...hosts, ...this.hand.filter((x) => x?.items?.length)]) for (const it of h.items ?? []) {
+      const rec = this.gd.item(it.id);
+      const k = rec?.equipmentKey;
+      const key = 'gear:' + k;
+      if (!k || s.used.has(key)) continue;
+      const event = (type) => s.events.get(it.uid + ':gear:' + type);
+      const offer = (targets, run, branch) => {
+        const salt = JSON.stringify([this.m.round, h.uid, it.uid, targets.map(ref), branch]);
+        const effectId = 'duelx.fx_gear_' + deriveSeed(0, salt) + '_' + deriveSeed(1, salt);
+        out.push({ card: it, key, run, view: { uid: it.uid, cardId: it.id, effectId, n: 1, text: rec.desc,
+          targets: [h, ...targets].map(ref), branch } });
+      };
+      if (k === 'suit' && event('bounce')) offer([], () => this.addFunds(1, { reason: 'duelx' }));
+      if (!hosts.includes(h)) continue;
+      if (this._yanRoom() && ((k === 'carve' && event('replace')) || (k === 'urn' && event('paid')))) {
+        offer([], () => this._placeYan(it, 1));
+      }
+      if (k === 'sample' && event('detach')) for (const x of event('detach')) {
+        const rows = this.graveEntries();
+        const row = rows.find((r) => r.uid === x.uid && !r.revived);
+        if (row) offer([x], () => {
+          rows.splice(rows.indexOf(row), 1);
+          this.deck.push(x.id);
+          this.drawOne();
+        });
+      }
+      if (k === 'drum') for (const t of s.notes) if (event('note') === t) {
+        offer([], () => { t.shield = true; });
+      }
+      if (k === 'compass' && event('empty') && this.deck.length) {
+        const ids = this.deck.slice(0, 3);
+        const permute = (a, rest) => {
+          if (!rest.length) offer(a.map((id) => ({ id, kind: this.gd.chess(id) ? 'chess' : 'item' })),
+            () => this.deck.splice(0, a.length, ...a));
+          for (const id of new Set(rest)) {
+            const left = rest.slice();
+            left.splice(left.indexOf(id), 1);
+            permute([...a, id], left);
+          }
+        };
+        permute([], ids);
+      }
+      if (k === 'glove') for (const item of h.items) if (item !== it) for (const dest of hosts) {
+        if (dest === h) continue;
+        const run = this._movement({ op: { kind: 'transferEquip' } }, it, { equipUid: item.uid, targetUid: dest.uid });
+        if (run) offer([item, dest], () => {
+          run();
+          this.gearBoost(dest, 'atkPct', 0.08);
+        });
+      }
+      if (it.attachedRound !== this.m.round) continue;
+      if (k === 'arm') for (const [i, mode] of ['atkPct', 'defPct'].entries()) offer([], () => { it.mode = mode; }, i + 1);
+      if (k === 'echo' && !this._counterWhy('ammo')) offer([], () => this.addDuelCounter('ammo', 1));
+      if (k === 'flag' && this.deck.length) offer([], () => {
+        const id = this.deck[0];
+        this.millDeck(1);
+        if (this.gd.chess(id)) this.gearBoost(h, 'aspd', 8);
+      });
+      if (k === 'tea') for (const x of this.hand) {
+        if (!x || x.kind === 'token' || x.items?.length || !this._duelCardBonds(x.id).includes('sargonShip')) continue;
+        offer([x], () => {
+          this._detach(this.find(x.uid));
+          if (x.kind === 'item') this.releaseItemStock(x);
+          else this.returnCopies(x);
+          this.deck.unshift(x.id);
+          this.addFunds(1, { reason: 'duelx' });
+        });
+      }
+    }
+  }
+}

@@ -41,6 +41,7 @@ import { ATTACK_PAUSE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJ
 import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf, birthLocalTargets } from './targeting.js';
 import { straightClear } from './grid.js';
 import { moveFeared, endFear } from './fear.js';
+import { isDuelMode } from '../../shared/duel-constants.js';
 import { hypot, powi } from './detmath.js';
 import { PLUGIN_TIMES_MAX } from '../../shared/plugins/limits.js';
 
@@ -761,13 +762,18 @@ function moveAttracted(b, e, dt) {
  * One tick along the route legs. `standing` (an attack clip, attackStand): the time-based legs go on — a WAIT runs
  * down, DISAPPEAR / APPEAR happen (leaving the field ends the clip) — and a MOVE leg holds (GitHub #58 review).
  */
+function resolveExit(b, e) {
+  if (isDuelMode(b.modeId) && b.duelExit?.some((intercept) => intercept(e))) return;
+  b.leak(e);
+}
+
 function advanceRoute(b, e, dt, R, standing = false) {
   let budget = dt;
   let guard = 16;
   while (budget > 1e-9 && guard-- > 0 && e.alive) { // loop-cap: route guard
     const leg = R.legs[R.legIdx];
     if (!leg) {
-      if (!portalPickup(b, e)) { b.leak(e); return; }
+      if (!portalPickup(b, e)) { resolveExit(b, e); return; }
       continue;
     }
     if (leg.t === 'wait') {
@@ -822,7 +828,7 @@ function advanceRoute(b, e, dt, R, standing = false) {
     budget = dist / speed;
     if (R.pts && R.ptIdx >= R.pts.length) {
       if (leg.final) {
-        if (!portalPickup(b, e)) { b.leak(e); return; }
+        if (!portalPickup(b, e)) { resolveExit(b, e); return; }
       }
       R.legIdx++;
       R.pts = null;

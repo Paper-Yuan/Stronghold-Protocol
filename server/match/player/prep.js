@@ -9,6 +9,7 @@ import { freeSlot } from '../board.js';
 import { OK, fail } from './common.js';
 import { isMutationCell } from '../../sim/content/support/index.js';
 import { relicDraft } from '../relics.js';
+import { isDuelRoom } from '../../../shared/duelxMode.js';
 
 export class PlayerPrep {
   _gate({ allowWhenReady = false } = {}) {
@@ -28,6 +29,12 @@ export class PlayerPrep {
     const g = this._gate(); if (g) return g;
     const offer = this.offers[0];
     if (!offer) return fail(ERR.BAD_TARGET, 'no reward');
+    // 决斗模拟禁用非效果奖励（M1-PLAN §3 M1b-fix；业主 2026-12-12 裁决）：决斗房只领取 M1d 卡效果自建的检索 offer
+    // （source 以 `duelx:` 开头），晋升奖励 merge、策略刷新、command 等官方 offer 一律拒 —— 拒在这里，offer 不出队、
+    // 槽位不消耗、资金不扣。官方房不进这个分支（isDuelRoom 恒 false），逐字节不变。
+    if (isDuelRoom(this.m) && !(typeof offer.source === 'string' && offer.source.startsWith('duelx:'))) {
+      return fail(ERR.BAD_TARGET, '决斗模拟禁用非效果奖励');
+    }
     if (!Number.isInteger(idx) || idx < 0 || idx >= offer.slots.length) return fail(ERR.BAD_TARGET);
     const slot = offer.slots[idx];
     if (!slot || slot.sold) return fail(ERR.SOLD_OUT);
@@ -69,6 +76,17 @@ export class PlayerPrep {
         this.offers = this.offers.filter((pending) => pending.slots.length);
       }
     } else this.acquireChess(slot.id, { source: 'reward' });
+    // 决斗模拟 M1d-B: 检索 offer 读的是牌库本身，领走的那 1 张要从 deck 里移除，其余用本座自己的 stream 洗匀
+    // （`duel:searchPick:<playerId>:<n>`，不吃 rngShop）。官方房没有这种 source，分支不进。
+    if (isDuelRoom(this.m) && offer.source === 'duelx:search' && Array.isArray(this.deck)) {
+      const at = this.deck.indexOf(slot.id);
+      if (at >= 0) {
+        this.deck.splice(at, 1);
+        const seq = (Number.isFinite(this.deckSeq) ? this.deckSeq : 0) + 1;
+        this.deckSeq = seq;
+        this.deck = this.deckRng('searchPick', seq).shuffle(this.deck);
+      }
+    }
     this._afterSpend(price, 'reward');
     this.recompute();
     return OK;
@@ -110,6 +128,11 @@ export class PlayerPrep {
       this.temp[i] = null;
       this._tempDue.delete(p.uid);
       changed = true;
+      // 决斗模拟 M1b (GDD §2.4 / A9): 爆牌惩罚 = **送墓**，不回池、不给资金 —— 回池等于没惩罚，而且送墓给墓地喂料
+      // （§4 的苏生素材）。装备随属主送墓（§6.4 / K28），toGrave 自己处理。
+      // 门控写在分支首行、命中即 `continue`：官方房仍走下面的 `returnCopies` / `releaseItemStock` 原路径，
+      // 逐字节不变（M1-PLAN §9 风险 R1；A25/A26 的双向断言钉住两个方向）。
+      if (isDuelRoom(this.m)) { this.toGrave(p, 'overflow'); continue; }
       if (p.kind === 'chess') {
         this.removeTokensOf(p.uid);
         this.returnCopies(p);
