@@ -21,7 +21,7 @@ const DETAIL = 'public/js/ui/detailPanel.js';
 const CSS = 'public/css/screens/duelx.css';
 const I18N = ['en', 'ja', 'ko', 'zh-TW'].map((l) => `public/i18n/${l}.json`);
 
-test('决斗房干员详情中的装备魔法显示各自决斗效果，保留两个装配位', async () => {
+test('决斗房干员详情中的装备魔法分别显示已有和空白效果，保留两个装配位', async () => {
   const { ChessDetail } = await import('../../public/js/ui/detailPanel.js');
   const duelItems = JSON.parse(read('data/duelx/items.json'));
   const chess = JSON.parse(read('data/duelx/chess.json'))['p3:char_1027_greyy2'];
@@ -36,7 +36,7 @@ test('决斗房干员详情中的装备魔法显示各自决斗效果，保留�
   }
   const rows = [...walk(equip)].filter((v) => v.props.itemId).map((v) => [...walk(v.type(v.props))]);
   assert.deepEqual(rows.map((row) => row.find((v) => v.type === 'b').props.children), ['维式重锤的荣光', '盟约之币']);
-  assert.deepEqual(rows.map((row) => row.find((v) => v.props.class === 'ditem__desc').props.text), [duelItems[items[0].id].desc, duelItems[items[1].id].desc]);
+  assert.deepEqual(rows.map((row) => row.find((v) => v.props.class === 'ditem__desc').props.text), [duelItems[items[0].id].desc, '无决斗效果']);
 });
 
 test('17 个声明字段与服务器一致，伊比利亚、乌萨斯和莱塔尼亚使用既有主题色', () => {

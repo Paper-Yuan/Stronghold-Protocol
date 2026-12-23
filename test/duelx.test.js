@@ -169,7 +169,7 @@ test('装备魔法只保留每个名称的首个非精锐版本及装配条件�
   assert.deepEqual([elite, duplicates, first.size], [154, 80, 100]);
   const cards = Object.values(poolItems).filter((c) => c.itemType === 'EQUIP');
   assert.equal(cards.length, first.size);
-  assert.equal(new Set(cards.filter((c) => c.equipmentKey).map((c) => c.equipmentKey)).size, 100);
+  assert.equal(new Set(cards.filter((c) => c.equipmentKey).map((c) => c.equipmentKey)).size, 31);
   assert.equal(new Set(cards.map((c) => c.name)).size, first.size);
   assert.equal(cards.filter((c) => c.field === null).length, 68);
   assert.deepEqual(new Set(cards.map((c) => c.field).filter(Boolean)), new Set(FIELD_TABLE));

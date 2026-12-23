@@ -353,13 +353,7 @@ function installSnapshots(battle, ps) {
       const ratio = u.hpRatio;
       // Native ASPD is additive points. +20% means +20 points on the 100-point scale.
       const aspd = (b.aspd ?? 0) + 100 * (b.aspdPct ?? 0);
-      S.passiveBuff(battle, u, 'duelx:growth', S.directMods({ atk: b.atkPct, def: b.defPct, hp: b.hpPct }, {
-        aspd,
-        ...(b.blockCnt ? { blockCnt: b.blockCnt } : {}),
-        ...(b.resFlat ? { resFlat: b.resFlat } : {}),
-        ...(b.taunt ? { taunt: b.taunt } : {}),
-        ...(b.artsPct ? { artsDealtMul: 1 + b.artsPct } : {}),
-      }));
+      S.passiveBuff(battle, u, 'duelx:growth', S.directMods({ atk: b.atkPct, def: b.defPct, hp: b.hpPct }, { aspd, ...(b.blockCnt ? { blockCnt: b.blockCnt } : {}), ...(b.artsPct ? { artsDealtMul: 1 + b.artsPct } : {}) }));
       if (b.hpPct) u.hp = ratio * u.s.maxHp;
       for (const shield of snap.shields || []) {
         battle.addBuff(u, { key: 'duelx:shield:' + shield.key, shield: u.s.maxHp * shield.ratio, duration: shield.dur });

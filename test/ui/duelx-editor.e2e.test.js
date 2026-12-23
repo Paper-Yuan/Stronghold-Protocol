@@ -63,7 +63,7 @@ test('DUEL room editor: responsive draft, submission and private echo', {
     await page.waitForFunction(() => document.querySelectorAll('.dx-card').length === 68);
     await click('.dx-list .dx-card');
     assert.match(await page.$eval('.dx-profile', (el) => el.textContent), /泛用装备魔法/);
-    assert.match(await page.$eval('.dx-details', (el) => el.textContent), /法术抗性上升20/);
+    assert.match(await page.$eval('.dx-details', (el) => el.textContent), /无决斗效果/);
     await page.select(type, '');
     await page.select(field, '');
     await page.type('.dx-filters input', '岁序旧约');
