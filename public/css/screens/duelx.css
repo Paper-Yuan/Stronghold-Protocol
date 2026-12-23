@@ -395,6 +395,7 @@ div.duelx-card {
    焦点环与 theme.css:200 的全局 :focus-visible 同值（2px --mint-400 + 2px 偏移），所以坞里和全站看起来一致。
    注意：`:focus-visible` 单独一条选择器表 —— Safari < 15.4 会整条丢弃含它的选择器表（components.css:64 同一条口径），
    丢的只是焦点环，pointer-events / 命中区不受影响。 */
+.duelx-wave button,
 .duelx-root button,
 .duelx-root [role="button"],
 .duelx-root .duelx-act {
@@ -402,6 +403,7 @@ div.duelx-card {
   min-width: var(--tap-min, 44px);
   min-height: var(--tap-min, 44px);
 }
+.duelx-wave button:focus-visible,
 .duelx-root button:focus-visible,
 .duelx-root [role="button"]:focus-visible,
 .duelx-root .duelx-act:focus-visible {
@@ -959,7 +961,7 @@ div.duelx-card {
 }
 .duelx-payment.duelx-branches {
   left: auto;
-  right: max(12px, .36rem);
+  right: max(calc(12px * var(--sp-ui, 1)), .36rem);
   top: 48%;
   transform: translateY(-50%);
   width: clamp(310px, 33vw, 430px);
@@ -1041,7 +1043,6 @@ div.duelx-card {
   min-width: calc(44px + .24rem);
   height: 2.15rem;
   position: relative;
-  transform: translateY(var(--fan-drop)) rotate(var(--fan-angle));
   background: transparent;
 }
 .duelx-root[data-hand] .duelx-inhand .duelx-card {
@@ -1057,8 +1058,6 @@ div.duelx-card {
 }
 .duelx-root[data-hand] .duelx-card__plate { top: 74%; align-items: center; padding: 0; }
 .duelx-root[data-hand] .duelx-card__field { display: none; }
-.duelx-root[data-hand] .duelx-inhand[data-ready],
-.duelx-root[data-hand] .duelx-inhand:focus-visible,
 .duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] {
   transform: translateY(-.1rem);
   z-index: 1;
@@ -1274,7 +1273,7 @@ div.duelx-card {
 .gm.is-duel .duelx-aim[data-step="target"],
 .gm.is-duel .duelx-aim[data-step="sacrifice"],
 .gm.is-duel .duelx-aim[data-step="tile"] {
-  bottom: max(10px, .5rem);
+  bottom: max(calc(10px * var(--sp-ui, 1)), .5rem);
   max-width: 76%;
 }
 .duelx-reticle {
@@ -1318,7 +1317,7 @@ div.duelx-card {
   outline-offset: 1px;
 }
 .gm.is-duel .duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] {
-  transform: translateY(-.08rem) scale(1.035);
+  transform: translateY(-.1rem);
 }
 .gm.is-duel .duelx-act[data-act="effect"] { --command: #ffe29c; }
 .gm.is-duel .duelx-act[data-act="deploy"] { --command: #ace2fa; }
@@ -1342,15 +1341,9 @@ div.duelx-card {
 @media (prefers-reduced-motion: no-preference) {
   .duelx-root[data-hand] .duelx-inhand { transition: transform 100ms ease-out; }
 }
-@media (hover: hover) and (pointer: fine) {
-  .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]):hover { transform: translateY(-.08rem); z-index: 2; }
-}
 
-/* A — centred arc, engraved coins and a compact central choice sheet. */
-.gm[data-duel-style="A"] .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]):not(:hover),
-.gm[data-duel-style="fusion"] .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]):not(:hover) {
-  transform: translateY(calc(var(--fan-drop) * 1.35)) rotate(calc(var(--fan-angle) * 1.4));
-}
+
+/* A — engraved coins and a compact central choice sheet. */
 .gm[data-duel-style="A"] .duelx-act svg {
   background: radial-gradient(circle at 50% 0, #404c64, #0a1422 69%);
   box-shadow: inset 0 0 0 2px #06101b, inset 0 0 0 3px currentColor;
@@ -1382,7 +1375,7 @@ div.duelx-card {
 .gm[data-duel-style="B"] .duelx-reader__identity { background: linear-gradient(110deg, #234f4f, #10212e); padding: 6px 12px; }
 .gm[data-duel-style="B"] .duelx-reader__art { width: clamp(44px, 9vh, 90px); aspect-ratio: 1; grid-template-rows: minmax(0, 1fr); border: 1px solid var(--duel-edge); }
 .gm[data-duel-style="B"] .duelx-reader__meta { display: flex; align-items: center; gap: 14px; }
-.gm[data-duel-style="B"] .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]) { transform: translateY(.11rem); }
+
 .gm[data-duel-style="B"] .duelx-root[data-hand] .duelx-inhand {
   margin: 0; flex-basis: 1.59rem; min-width: 44px; padding: 0 2px;
 }
@@ -1421,7 +1414,7 @@ div.duelx-card {
 .gm[data-duel-style="C"] .duelx-act svg path { transform: rotate(-45deg); transform-origin: center; }
 .gm[data-duel-style="C"] .duelx-act { padding-top: 7px; gap: 6px; }
 .gm[data-duel-style="C"] .duelx-act__label { background: #231634f0; border-bottom: 2px solid var(--duel-edge); }
-.gm[data-duel-style="C"] .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]) { transform: translateY(.13rem) rotate(-4deg); }
+
 .gm[data-duel-style="C"] .duelx-root[data-hand] .duelx-inhand .duelx-card__plate { background: linear-gradient(120deg, #513761, #1f162f); }
 .gm[data-duel-style="C"] .duelx-root[data-hand] .duelx-inhand[aria-pressed="true"] .duelx-card__plate { background: #e3cafa; }
 .gm[data-duel-style="C"] .duelx-branches {
@@ -1480,3 +1473,102 @@ div.duelx-card {
 .gm.is-duel .duelx-normal .duelx-effects__actions { grid-template-columns: repeat(auto-fit, minmax(26%, 1fr)); }
 .gm.is-duel .duelx-normal button { min-height: 44px; overflow-wrap: anywhere; }
 .gm.is-duel .duelx-normal .duelx-effects__options { grid-auto-rows: max-content; }
+
+/* DUEL preparation HUD. Keep the field camera and the bench hit area unchanged. */
+.gm.is-duel .duelx-wave {
+  position: absolute;
+  top: max(47px, 1.02rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  max-width: 65%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  z-index: 3;
+  background: rgb(7 14 15 / 89%);
+  color: var(--text-hi);
+  border-left: 3px solid #ef9377;
+  font-size: clamp(11px, .21rem, 21px);
+  white-space: nowrap;
+}
+.duelx-wave strong, .duelx-wave button {
+  padding: .06rem .16rem;
+  color: #ffb697;
+  align-content: center;
+}
+.duelx-wave button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: .1rem;
+  min-height: 44px;
+  border: 0;
+  border-left: 1px solid var(--line-2);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.duelx-wave button:hover { background: var(--mint-a20); }
+.duelx-wave button > :first-child { width: .64rem; height: .64rem; }
+.duelx-wave b { color: var(--amber); }
+.duelx-wave small { display: block; color: #c6d8d3; font-size: max(10px, .18rem); }
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]) { transform: none; }
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand + .duelx-inhand { margin-left: 0; }
+.gm.is-duel .duelx-root[data-hand] .duelx-decktop__slots { gap: .055rem; overflow-x: auto; }
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand { min-width: 44px; max-width: 1.53rem; }
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand .duelx-card__plate {
+  top: auto; bottom: 0; height: 30%; background: linear-gradient(transparent, #050808 40%); padding-top: 2%;
+}
+.gm.is-duel .duelx-root[data-hand] .duelx-inhand .duelx-card:not([data-full-card]) .duelx-card__art { inset: 0 0 12%; border: 0; }
+.gm.is-duel .duelx-root[data-hand] .duelx-card__tier { top: 3%; bottom: auto; }
+.gm.is-duel .duelx-root[data-hand] .duelx-card__name { color: white; font-size: max(10px, .19rem); letter-spacing: 0; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+@media (min-width: 960px) and (min-height: 520px) {
+  .gm.is-duel .duelx-root[data-hand] { padding-inline: .24rem 0; display: block; }
+  .duelx-root[data-hand] .duelx-decktop {
+    display: grid;
+    grid-template-columns: 8% 8% minmax(0, 1fr) 6% 6% 8%;
+    grid-template-rows: 38% 62%;
+    height: 100%;
+    gap: 0;
+  }
+  .gm.is-duel .duelx-root[data-hand] :is(.duelx-decktop__head,.duelx-decktop__btns,.duelx-decktop__meta) { display: contents; }
+  .duelx-root[data-hand] .duelx-decktop__slots { grid-area: 1 / 3 / 3 / 4; min-width: 0; }
+  .duelx-root[data-hand] .duelx-decktop__title { grid-area: 1 / 4 / 2 / 5; align-self: center; }
+  .duelx-root[data-hand] [data-duelx-act="fx"] { grid-area: 1 / 5 / 2 / 7; white-space: normal; }
+  .duelx-root[data-hand] [data-duelx-act="exile"] { grid-area: 2 / 4; }
+  .duelx-root[data-hand] [data-duelx-act="grave"] { grid-area: 2 / 5; }
+  .duelx-root[data-hand] .duelx-switch { grid-area: 2 / 6; }
+  .duelx-root[data-hand] [data-duelx-act="shuffle"] { grid-area: 2 / 1; }
+  .duelx-root[data-hand] [data-duelx-act="extraDraw"] { grid-area: 2 / 2; }
+  .duelx-root[data-hand] .duelx-stat[data-kind="grave"], .duelx-root[data-hand] .duelx-stat[data-kind="exile"] { display: none; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__stats { grid-area: 1 / 1 / 2 / 3; display: flex; flex-wrap: wrap; justify-content: center; }
+  .duelx-root[data-hand] .duelx-stat[data-kind="summon"] { font-size: max(12px, .21rem); }
+  .duelx-root[data-hand] .duelx-stat[data-kind="funds"] { font-size: max(11px, .18rem); }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btn {
+    font-size: max(12px, .21rem); border: 1px solid var(--line-2); border-radius: 0;
+    margin: 0 .04rem; align-self: center; background: #0a1516eb;
+  }
+  .gm.is-duel .duelx-root[data-hand] :is(.duelx-decktop__zone,.duelx-switch) {
+    height: 88%; white-space: normal; box-shadow: 0 2px #62716c, 0 4px #132423, 0 5px #61726d;
+    background: linear-gradient(145deg,#2c403e,#0a1012);
+  }
+  .gm.is-duel .duelx-root[data-hand] .duelx-switch { background: repeating-linear-gradient(45deg,#122523 0 5px,#1e3533 5px 7px); }
+}
+.gm.is-duel .duelx-target-line {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  z-index: 4; color: var(--mint-400); filter: drop-shadow(0 1px 2px #021411);
+}
+@media (min-width: 960px) and (min-height: 520px) {
+  .gm.is-duel[data-duel-style] .duelx-cardpanel { width: clamp(260px, 23vw, 400px); max-height: 57vh; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__zone {
+    background: linear-gradient(transparent, #091313ed), var(--zone-art, linear-gradient(#243331,#101819)) center 25% / cover;
+    color: var(--text-hi); text-shadow: 0 1px 3px black;
+  }
+}
+@media (max-width: 959px), (max-height: 519px) {
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__stats { display: flex; position: absolute; left: 1%; top: 10%; max-width: 17%; gap: 3px; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-stat[data-kind="grave"], .gm.is-duel .duelx-root[data-hand] .duelx-stat[data-kind="exile"] { display: none; }
+  .gm.is-duel .duelx-wave[data-reading] { left: auto; right: 2%; transform: none; max-width: 57%; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__slots { padding-inline: 0; gap: 1px; }
+}

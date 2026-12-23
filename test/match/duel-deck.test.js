@@ -520,7 +520,7 @@ test('duel room: priv.duel = { top, size, total, grave }, top ≤ 5 ids, size = 
   assert.ok(Object.hasOwn(priv, 'duel'), 'a duel room carries the key');
   // M1a shipped { top, size }; M1b added `total` (构筑张数) and `grave` (the 墓地区 view); M1c added `exile` (苏生离场
   // 去处), `summon` (通常召唤已用/上限) and `quota` (额外抽 / 洗切的已用/上限)
-  assert.deepEqual(Object.keys(priv.duel).sort(), ['counters', 'effects', 'exile', 'frozen', 'grave', 'log', 'quota', 'size', 'summon', 'top', 'total']);
+  assert.deepEqual(Object.keys(priv.duel).sort(), ['canRetire', 'counters', 'effects', 'exile', 'frozen', 'grave', 'log', 'quota', 'size', 'summon', 'top', 'total']);
   // M1c 三组新增键的初始值：R1 还没召唤过、除外区空、额度都还没用
   assert.deepEqual(priv.duel.exile, { count: 0, entries: [] });
   assert.deepEqual(priv.duel.summon, { used: 0, limit: 1 }, 'R1 通常召唤上限 1');

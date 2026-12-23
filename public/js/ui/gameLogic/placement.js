@@ -331,6 +331,7 @@ export function canPlace(ctx, uid, target) {
   const isMagic = piece.kind === 'item' && ctx.getItem(piece.id)?.itemType === 'MAGIC';
 
   if (target.area === 'hand') {
+    if (ctx.priv?.duel && src.area === 'board' && piece.kind === 'chess') return no('BAD_TARGET', t('不能直接撤回手牌'));
     const idx = target.idx;
     // The bench width is mode data: `ctx.handSize` is the private view's own hand length (20 in 炸惊, 10 elsewhere;
     // shared/constants.js benchSizeOf). A hand-made ctx without it keeps the default width.
@@ -365,6 +366,9 @@ export function canPlace(ctx, uid, target) {
     const inField = row >= GEO.FIELD.r0 && row <= GEO.FIELD.r1 && col >= GEO.FIELD.c0 && col <= GEO.FIELD.c1;
     if (!inField) return no('BAD_TILE', t('无法部署在该位置'));
     const occ = ctx.boardAt.get(tileKey(row, col));
+    if (ctx.priv?.duel && src.area !== 'board' && piece.kind === 'chess' && occ?.piece.kind === 'chess') {
+      return no('BAD_TILE', t('不能直接撤回手牌'));
+    }
     if (piece.kind === 'item') {
       if (isMagic) return { ok: true, action: 'art' };
       if (!occ) return no('BAD_TARGET', t('请将装备拖拽至干员身上'));

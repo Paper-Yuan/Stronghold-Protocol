@@ -138,6 +138,15 @@ describe('which drops enter the direction step', () => {
 });
 
 describe('underframe (research 09 §5): 撤退 / 出售 +N / 销毁', () => {
+  test('DUEL 预览拒绝拖回空手牌格和双向换下，保留场内转向', () => {
+    const b = { ...piece(MELEE), row: 9, col: 3 };
+    const h = piece(MELEE);
+    const ctx = ctxFor({ ...privWith({ board: [b], hand: [h] }), duel: {} });
+    for (const idx of [0, 1]) assert.equal(canPlace(ctx, b.uid, { area: 'hand', idx }).ok, false);
+    const tile = { area: 'board', row: 9, col: 3 };
+    assert.equal(canPlace(ctx, h.uid, tile).ok, false);
+    assert.equal(canPlace(ctx, b.uid, tile).action, 'orient');
+  });
   test('actions per piece kind and place', () => {
     const b = { ...piece(MELEE), row: 9, col: 3 };
     const h = piece(RANGED);

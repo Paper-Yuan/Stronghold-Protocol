@@ -2519,13 +2519,17 @@ function duelEquipFromHand(m, ps) {
 
 /**
  * The `g.activate` message for one server-built plan (通常魔法 / 干员整卡效果 share the shape): the plan's `choiceId`
- * plus, when it asks for one, its first tile, its first note and the identity `order`. `null` when the row carries no
- * usable plan (nothing to send, and never a guessed choice).
+ * plus, when it asks for one, its first tile, its first note and the identity `order`. Zoned effects (墓地 / 除外) carry
+ * `zone` / `zoneIdx` and omit `uid` to match `PlayerState.activateDuelEffect`. `null` when the row carries no usable
+ * plan (nothing to send, and never a guessed choice).
  */
 export function duelPlanMessage(row) {
   const plan = (row?.normalChoices || [])[0];
   if (!plan || typeof plan.choiceId !== 'string') return null;
-  const msg = { uid: row.uid, effectId: row.id, choiceId: plan.choiceId };
+  const isZoned = row.zone === 'grave' || row.zone === 'exile';
+  const msg = isZoned
+    ? { zone: row.zone, zoneIdx: row.zoneIdx, effectId: row.id, choiceId: plan.choiceId }
+    : { uid: row.uid, effectId: row.id, choiceId: plan.choiceId };
   const tile = plan.tiles?.[0];
   if (tile) { msg.row = tile.row; msg.col = tile.col; }
   const note = plan.notes?.[0];
@@ -2535,9 +2539,31 @@ export function duelPlanMessage(row) {
 }
 
 /**
+ * Resolve mandatory DUEL follow-up choices (`support.discard` / `support.bottom`) that suspend `duelEffectsView()`.
+ * Leaves optional continuous/equipment/banner choices untouched so the bot cannot loop on reversible transfers.
+ */
+export function duelResolveMandatorySupports(ps) {
+  if (typeof ps?.supportOptions !== 'function') return 0;
+  let resolved = 0;
+  for (let guard = 0; guard < 8; guard++) {
+    if (!ps.round?.support?.discard && !ps.round?.support?.bottom) break;
+    const views = ps.supportOptions().map((o) => o?.view).filter((v) => v && typeof v.effectId === 'string');
+    if (!views.length) break;
+    const view = views.sort((a, b) => (a.effectId < b.effectId ? -1 : a.effectId > b.effectId ? 1 : 0))[0];
+    const msg = { effectId: view.effectId };
+    if (view.zone != null) { msg.zone = view.zone; msg.zoneIdx = view.zoneIdx; }
+    else if (view.uid != null) msg.uid = view.uid;
+    if (!tryDo(() => ps.activateDuelEffect(msg))) break;
+    resolved += 1;
+  }
+  return resolved;
+}
+
+/**
  * 4: play cards. Three families, one command:
  *   - 通常魔法 / 干员整卡效果（`normalSpell` / `operatorCard`）through the plan the server rebuilds (`_normalPlans` /
  *     `operatorPlans`): pick one offered `choiceId`, plus its first tile / note / identity `order` when it asks for one;
+ *     operator effects may also fire from `grave` / `exile` using `{ zone, zoneIdx }`.
  *   - 场地 / 永续 / 陷阱 straight through `{uid, effectId}` (the engine files them in its own field / continuous / trap
  *     piles — no coordinate is part of that contract).
  * Every row comes from the server's own `duelEffectsView`, which already answered `usable` and `why`, so a stale or
@@ -2550,19 +2576,22 @@ function duelPlayEffects(m, ps, budget = 2, operatorBudget = 3) {
   const kinds = new Set(['normalSpell', 'placeSpell', 'setTrap']);
   const played = { card: 0, operator: 0 };
   for (let guard = 0; guard < 32; guard++) {
+    duelResolveMandatorySupports(ps);
     const hand = new Map(ps.hand.filter(Boolean).map((p) => [p.uid, p]));
-    // 干员效果可以来自手牌或场上（视图用 uid 选中；区域来源 zone/zoneIdx 这一版不发动）
     const board = new Set([...ps.board.values()].filter((p) => p && p.kind === 'chess').map((p) => p.uid));
+    const rowKey = (r) => `${r.zone || 'u'}:${r.zone ? r.zoneIdx : r.uid}:${r.id}`;
     const rows = ps.duelEffectsView().filter((r) => {
-      if (!r || !r.usable || r.zone || tried.has(`${r.uid}:${r.id}`)) return false;
-      if (r.op?.kind === 'operatorCard') return board.has(r.uid) || hand.has(r.uid);
-      return kinds.has(r.op?.kind) && hand.has(r.uid);
+      if (!r || !r.usable || tried.has(rowKey(r))) return false;
+      if (r.op?.kind === 'operatorCard') {
+        return r.zone === 'grave' || r.zone === 'exile' || board.has(r.uid) || hand.has(r.uid);
+      }
+      return !r.zone && kinds.has(r.op?.kind) && hand.has(r.uid);
     });
     if (!rows.length) return;
     const open = rows.filter((r) => (r.op.kind === 'operatorCard' ? played.operator < operatorBudget : played.card < budget));
     if (!open.length) return;
     // 评分（MDPro3 式先评分再取最高）：场地/永续先落地（持续收益），其次通常魔法，陷阱最后；
-    // 同档里先看是否为本卡组声明字段，再看更便宜的一张，最后按 id/uid 定序。
+    // 同档里先看是否为本卡组声明字段，再看更便宜的一张，最后按 id/来源定序。
     const declared = new Set(Array.isArray(ps.deckFields) ? ps.deckFields : []);
     const kindRank = { placeSpell: 30, normalSpell: 20, setTrap: 10 };
     const score = (r) => {
@@ -2574,14 +2603,18 @@ function duelPlayEffects(m, ps, budget = 2, operatorBudget = 3) {
       const cost = r.cost?.funds || 0;
       return kindRank[r.op.kind] * 10 + fieldMatch * 2 - Math.min(10, cost);
     };
-    const row = open.sort((a, b) => score(b) - score(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) || a.uid - b.uid)[0];
-    tried.add(`${row.uid}:${row.id}`);
+    const row = open.sort((a, b) => score(b) - score(a)
+      || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+      || ((a.zone || '') < (b.zone || '') ? -1 : (a.zone || '') > (b.zone || '') ? 1 : 0)
+      || ((a.zoneIdx ?? a.uid ?? 0) - (b.zoneIdx ?? b.uid ?? 0)))[0];
+    tried.add(rowKey(row));
     const planned = row.op.kind === 'normalSpell' || row.op.kind === 'operatorCard';
     const msg = planned ? duelPlanMessage(row) : { uid: row.uid, effectId: row.id };
     if (!msg) continue;
     if (tryDo(() => ps.activateDuelEffect(msg))) {
       if (row.op.kind === 'operatorCard') played.operator += 1;
       else played.card += 1;
+      duelResolveMandatorySupports(ps);
     }
   }
 }
@@ -2593,6 +2626,7 @@ function duelPlayEffects(m, ps, budget = 2, operatorBudget = 3) {
 export function* duelBotPrepSteps(m, ps) {
   if (!ps.alive || ps.ready) return null;
   m.autoPickPersonalChoice(ps, 'bot');
+  duelResolveMandatorySupports(ps);
   if (ps.offers?.length) takeOffers(m, ps);
   yield;
   duelSummonFromHand(m, ps);

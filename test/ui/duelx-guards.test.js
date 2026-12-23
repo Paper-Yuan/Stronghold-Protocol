@@ -145,12 +145,12 @@ test('`.duelx-root` 永远不许出现 pointer-events: auto —— 外壳只吃 
   }
 });
 
-test('duelx.css 里唯一允许的 pointer-events: auto 只钉在三个可交互子元素上', () => {
-  const ALLOWED = ['.duelx-root button', '.duelx-root [role="button"]', '.duelx-root .duelx-act'];
+test('duelx.css 里唯一允许的 pointer-events: auto 只钉在敌情按钮和底栏可交互子元素上', () => {
+  const ALLOWED = ['.duelx-wave button', '.duelx-root button', '.duelx-root [role="button"]', '.duelx-root .duelx-act'];
   const autoRules = CSS.filter((r) => /(?:^|[;\s])pointer-events\s*:\s*auto/i.test(r.body));
   assert.equal(autoRules.length, 1, `只允许一条规则声明 pointer-events: auto（可交互子元素的复位），实见 ${autoRules.length} 条`);
   const [reset] = autoRules;
-  assert.deepEqual(reset.selectors, ALLOWED, '复位规则的三个选择器：button / [role="button"] / .duelx-act');
+  assert.deepEqual(reset.selectors, ALLOWED, '复位规则的选择器：敌情按钮 / button / [role="button"] / .duelx-act');
   // 命中区 44px 与焦点环也钉在同一条规则族里（10-ui-review.md P1-1 / P1-4：行内小按钮也要 ≥44 CSS px）
   assert.match(reset.body, /min-width:\s*var\(--tap-min,\s*44px\)/, '可交互子元素的命中区下限取 --tap-min');
   assert.match(reset.body, /min-height:\s*var\(--tap-min,\s*44px\)/, '可交互子元素的命中区高度下限取 --tap-min');
@@ -313,7 +313,7 @@ test('级联顺序：game.css / iso-skin/game.css 必须排在 duelx.css 之前�
 // 运行时那一半在 devtools/render-check-duel-room.mjs 的 DOCK_TAP_PROBE（坞里每个 `.duelx-act` 的盒心问
 // elementFromPoint，详情卡打开 / 关闭两个状态各一遍，进 exit code 的 `okTap`）。
 test('pointer-events 只许 none（复位那条 auto）：`.duelx-*` 上不许出现 all / painted / visible*', () => {
-  const RESET = ['.duelx-root button', '.duelx-root [role="button"]', '.duelx-root .duelx-act'];
+  const RESET = ['.duelx-wave button', '.duelx-root button', '.duelx-root [role="button"]', '.duelx-root .duelx-act'];
   // 只盯「值」不看「谁」会漏：`pointer-events: all` 与 `painted` 一样吃指针，只是换了个词。
   const ILLEGAL = /^(all|painted|visible|visiblepainted|visiblefill|visiblestroke|fill|stroke|bounding-box)$/i;
   const seen = [];
@@ -326,8 +326,8 @@ test('pointer-events 只许 none（复位那条 auto）：`.duelx-*` 上不许�
     seen.push(`${where} → ${v}`);
     if (v === 'none') continue;
     if (v === 'auto') {
-      // 唯一的合法 auto：S2 那条「可交互子元素复位」规则（上面一条断言已把它的三个选择器钉死）
-      if (!(r.selectors.length === 3 && r.selectors.every((s) => RESET.includes(s)))) violations.push(`${where} → auto（auto 只允许出现在可交互子元素的复位规则上）`);
+      // 唯一的合法 auto：S2 那条「可交互子元素复位」规则（上面一条断言已把它的选择器钉死）
+      if (!(r.selectors.length === RESET.length && r.selectors.every((s) => RESET.includes(s)))) violations.push(`${where} → auto（auto 只允许出现在可交互子元素的复位规则上）`);
       continue;
     }
     if (ILLEGAL.test(v)) { violations.push(`${where} → ${v}（all / painted / visible* 都会吃指针）`); continue; }

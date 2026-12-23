@@ -225,6 +225,44 @@ function duelAimPrompt(a) {
   return '';
 }
 
+function DuelTargetLine({ view, uid, tiles }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const path = ref.current;
+    if (!path) return;
+    const hud = path.closest('.gm__hud');
+    const source = hud ? [...hud.querySelectorAll('.duelx-inhand')].find((el) => el.dataset.uid === String(uid)) : null;
+    if (!hud || !source || !view?.tileScreen || !tiles?.length) {
+      path.removeAttribute('d');
+      return;
+    }
+    function paint(event) {
+      const box = hud.getBoundingClientRect();
+      const start = source.getBoundingClientRect();
+      const points = tiles.map(([r, c]) => view.tileScreen(r, c)).filter(Boolean);
+      const goal = event ? points.find((p) => Math.hypot(event.clientX - p.x, event.clientY - p.y) <= p.s * .78) : null;
+      const end = goal || (points.length === 1 ? points[0] : null);
+      if (!end || !start.width) return path.removeAttribute('d');
+      const x = start.left + start.width / 2 - box.left;
+      const y = start.top - box.top;
+      path.setAttribute('d', `M${x} ${y} Q${x} ${end.y - box.top} ${end.x - box.left} ${end.y - box.top}`);
+    }
+    paint(null);
+    window.addEventListener('pointermove', paint);
+    window.addEventListener('resize', paint);
+    return () => {
+      window.removeEventListener('pointermove', paint);
+      window.removeEventListener('resize', paint);
+    };
+  }, [view, uid, tiles]);
+  return html`<svg class="duelx-target-line" aria-hidden="true">
+    <defs><marker id="duel-tip" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6Z" fill="currentColor" />
+    </marker></defs>
+    <path ref=${ref} stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="7 5" marker-end="url(#duel-tip)" />
+  </svg>`;
+}
+
 function DuelPaymentPicker({ aim, api, priv }) {
   const [index, setIndex] = useState(null);
   const [ids, setIds] = useState([]);
@@ -697,7 +735,7 @@ import { RelicOverlay, RelicCodex, RelicCodexButton, PositiveSlotOverlay, normal
 // 或已锻造属性整合 ForgedPanel（两条路都复用 ui/forge.js）；第三次改版把左下那颗「已锻造」徽标整段删了 ——
 // 胶囊点开已有整合面板，左下不再留第二个入口（ui/forge.js 里那个徽标组件与它在 forge.css 的规则因此成了死代码）。
 import { forgeOf, ForgePanel, ForgedPanel, cardsOf, forgePick } from '../ui/forge.js';
-import { EnemyDrawer } from '../ui/enemyDrawer.js';
+import { DuelWave, EnemyDrawer } from '../ui/enemyDrawer.js';
 // 规程 指令链的「选择指令」浮层（g.commandChoice）与瞄准横幅；指令入口在抽屉里（ui/commandPanel.js）。盟约局两者都不画。
 import { CommandDraftOverlay, CommandAimBanner } from '../ui/commandPanel.js';
 import { commandAimKind, commandAimTargets, commandAimOpen, commandAimMessage, COMMAND_LABELS } from '../ui/commandModel.js';
@@ -2694,6 +2732,7 @@ function MatchScreen() {
       picking: !!(dockPick || aimBanner || facing || drag),
       phase,
       funds: Number(priv?.funds) || 0,
+      canRetire: priv?.duel?.canRetire === true && selEntry?.piece.kind === 'chess',
       canSummon: dockSel?.kind === 'hand' && selEntry.piece.kind === 'chess'
         && canDuelSummon(selEntry.piece, placeCtx.getChess(selEntry.piece.id), priv?.duel)
         && boardTargets(placeCtx, dockSel.uid).legal.some(([row, col]) =>
@@ -2731,6 +2770,16 @@ function MatchScreen() {
     }
     const uid = Number.isInteger(L.sel?.uid) ? L.sel.uid : null;
     if (uid == null) return false;
+    if (id === 'retire') {
+      if (pieceActionBusy.current || !L.duelRoom) return false;
+      pieceActionBusy.current = true;
+      actions.activateDuel({ uid, effectId: 'duelx.retire' }).then((ok) => {
+        if (!ok) return;
+        setSel((s) => s?.uid === uid ? null : s);
+        setDetail((d) => d?.kind === 'piece' && d.uid === uid ? null : d);
+      }).finally(() => { pieceActionBusy.current = false; });
+      return true;
+    }
     if (id === 'deploy') {
       // 召唤要一个落点：进入「选格」（既有的 canPlace / 合法格高亮 / 方向轮 / g.move 全部复用，见下面 tileClick 那支）
       setDetail(null);
@@ -3303,7 +3352,15 @@ function MatchScreen() {
               if (piece.banner) return duelEffectOpen(piece, duelAimApi);
               setSel(piece.zone ? null : { uid: piece.uid });
               setDetail(piece.zone ? piece : { kind: 'piece', uid: piece.uid });
-            }} />`
+            }}>
+            ${aimBanner?.step === 'target' && duelAim.active && html`<${DuelTargetLine}
+              view=${view} uid=${duelAim.active.uid} tiles=${duelAimApi.aimLegal(duelAim.active)} />`}
+            ${phase === PHASE.PREP && !pen && !aimBanner && !drag && !facing && !barCollapsed &&
+              html`<${DuelWave} priv=${priv} reading=${!!resolved} onEnemy=${(r) => {
+                setSel(null);
+                setDetail({ kind: 'enemy', id: r.enemyKey, count: r.count, mods: r.mods });
+              }} />`}
+          <//>`
         : html`<${ShopBar} priv=${priv} editable=${editable} collapsed=${barCollapsed} refreshBusy=${refreshBusy} onCollapse=${setCollapsed}
         barRef=${barRef} offBonds=${offBonds}
         onBuy=${buy} onLevel=${() => actions.levelUp()} onRefresh=${() => actions.refresh()} onFreeze=${() => actions.freeze()}
@@ -3318,7 +3375,7 @@ function MatchScreen() {
             商店条之后；只有 closure 下才挂 —— initial / 盟约局一帧不变，也不 acquire 任何 Spine 资源。
             生命周期跟随商店挂载（上游 `.croom` 是 `.cshop` 的子节点，`showShop` 为假时整条不渲染）：作战相与观战他人时
             不挂，避免房间在战斗里孤零零留着。 */ null}
-      ${showShop && gmClosure ? html`<${ClosureShopRoom} collapsed=${barCollapsed} onFold=${() => setCollapsed(!barCollapsed)} level=${priv?.shop?.level ?? null} canLevel=${!!priv?.shop && (priv.shop.level ?? 1) < (priv.shop.maxLevel ?? 6)} />` : null}
+      ${showShop && !duelRoom && gmClosure ? html`<${ClosureShopRoom} collapsed=${barCollapsed} onFold=${() => setCollapsed(!barCollapsed)} level=${priv?.shop?.level ?? null} canLevel=${!!priv?.shop && (priv.shop.level ?? 1) < (priv.shop.maxLevel ?? 6)} />` : null}
 
       ${phase === PHASE.PREP && priv?.shop?.rewardOffer ? html`<${RewardOverlay} priv=${priv} minimized=${rewardMin || barCollapsed}
         onMinimize=${(m) => { setRewardMin(m); if (!m) setCollapsed(false); }} />` : null}

@@ -60,7 +60,7 @@ export const DUEL_COUNTER_CAPS = Object.freeze({ yan: 10, ammo: 5 });
 /** Canonical duel grave events. More specific legacy labels remain display details. */
 export const DUEL_GRAVE_REASONS = Object.freeze({
   EFFECT: 'effect', COST: 'cost', SACRIFICE: 'sacrifice',
-  SOLD: 'sold', OVERFLOW: 'overflow', DETACH: 'detach',
+  SOLD: 'sold', RETIRE: 'retire', OVERFLOW: 'overflow', DETACH: 'detach',
 });
 
 /**

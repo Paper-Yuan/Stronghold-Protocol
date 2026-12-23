@@ -151,7 +151,7 @@ function fitDuelx(root) {
  *   （`{ editable, funds, handFull, onBoard, phase }`）；`onDock` 是坞的派发回调。
  *   牌库顶是只读预览，没有选中态、也没有回调（业主 2026-12-12 裁决：购买整项删除）。
  */
-export function DuelxRoot({ priv, editable = false, sel = null, dockCtx = null, onDock = null,
+export function DuelxRoot({ children, priv, editable = false, sel = null, dockCtx = null, onDock = null,
   onRefresh = null, onExtraDraw = null, refreshBusy = false, onRefuse = null, onZoneOpen = null, onOfferPick = null, onSupport = null, onInspectCard = null }) {
   const hostRef = useRef(null);
   // the static skeleton reads `editable` only: re-sync it when it flips, without tearing the bar down
@@ -166,5 +166,5 @@ export function DuelxRoot({ priv, editable = false, sel = null, dockCtx = null, 
     });
   });
   useEffect(() => () => unmountDuelx(), []);
-  return html`<div class="duelx-host" ref=${hostRef}></div>`;
+  return html`<div class="duelx-host" ref=${hostRef}>${children}</div>`;
 }

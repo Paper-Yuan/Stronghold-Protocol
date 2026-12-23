@@ -259,6 +259,7 @@ export class PlayerViews {
             total: this.deckTotalSize(),
             grave: this.graveView(),
             exile: this.exileView(),
+            canRetire: !this.round?.duelRetired && !this.round?.support?.discard && !this.round?.support?.bottom,
             summon: {
               used: Number.isInteger(this.round && this.round.summons) ? this.round.summons : 0,
               // M2-Archetypes: 本回合额度含 extraSummon 的额外次数，与 placement 的判定同源

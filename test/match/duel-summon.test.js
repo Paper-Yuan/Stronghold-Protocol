@@ -245,6 +245,37 @@ test('A11: R3 没有 1+R 曲线上限，铺到 8 名才 BOARD_FULL；通常召�
 
 // ---- A14: 禁主动撤退（两条路都封死） ---------------------------------------------------------------------------------
 
+test('DUEL 主动退场只限场上干员，每回合一次，不返资金或通常召唤', () => {
+  const h = duelMatch();
+  h.start();
+  h.toPrep(1);
+  const ps = h.ps('p_0');
+  emptyHand(ps);
+  const [idA, idB] = chessPairSameClass(ps);
+  const a = give(h.m, ps, idA);
+  const b = give(h.m, ps, idB);
+  const retire = (uid) => h.m.handle('p_0', { t: 'g.activate', uid, effectId: 'duelx.retire' });
+  assert.equal(retire(a.uid).error, 'BAD_TARGET');
+  assert.equal(deploy(h, ps, a).res.ok, true);
+  h.toPrep(2);
+  assert.equal(deploy(h, ps, b).res.ok, true);
+  const funds = ps.funds;
+  assert.equal(ps.privateView().duel.canRetire, true);
+  assert.equal(retire(a.uid).ok, true);
+  assert.equal(ps.funds, funds);
+  assert.equal(ps.round.summons, 1);
+  assert.equal(ps.privateView().duel.canRetire, false);
+  assert.equal(ps.graveEntries().find((e) => e.uid === a.uid).reason, 'retire');
+  assert.ok(!ps.find(a.uid));
+  assert.equal(retire(b.uid).error, 'RATE');
+  assert.equal(ps.find(b.uid).area, 'board');
+  assert.deepEqual(collectViolations(h.m), []);
+  h.toPrep(3);
+  assert.equal(ps.privateView().duel.canRetire, true);
+  assert.equal(retire(b.uid).ok, true);
+  assert.deepEqual(collectViolations(h.m), []);
+});
+
 test('A14: board→hand 拒、手牌换下场上干员拒；召唤物退回堆叠仍允许', () => {
   const h = duelMatch();
   h.start();

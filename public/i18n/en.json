@@ -3151,6 +3151,7 @@
   "整备阶段消耗资金后蓄势，本回合战斗中触发，用后送入墓地": "Arm it in the prep phase by paying funds; it triggers in this round’s battle and goes to the graveyard afterwards",
   "洗切": "Shuffle",
   "额外抽": "Extra draw",
+  "通召剩余 {left}/{limit}": "Normal summons left {left}/{limit}",
   "召唤 {used}/{limit}": "Summon {used}/{limit}",
   "墓 {n}": "GY {n}",
   "除 {n}": "Exile {n}",
@@ -3468,5 +3469,7 @@
   "{target}回复 {pct} 最大生命值": "Restore {pct} Max HP to {target}",
   "使最近的 {n} 名敌人眩晕 {dur} 秒": "Stun up to {n} nearest enemies for {dur}s",
   "使最近的 {n} 名敌人减速 {pct}，持续 {dur} 秒": "Slow up to {n} nearest enemies by {pct} for {dur}s",
+  "主动退场": "Retire",
+  "不能直接撤回手牌": "Cannot return a deployed operator directly to your hand",
   "官方壳（iso）": "Official shell (iso)"
 }

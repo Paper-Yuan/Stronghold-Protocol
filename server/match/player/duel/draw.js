@@ -29,6 +29,7 @@ export class DuelDraw {
     };
     this.round.pactShields = new Set();
     this.round.yanReplaced = false;
+    this.round.duelRetired = false;
     this.round.trapFired = new Set();
     this.round.specialUids = new Set();
     this.round.returnedUids = new Set();

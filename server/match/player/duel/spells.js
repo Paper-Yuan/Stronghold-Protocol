@@ -835,6 +835,18 @@ export class DuelSpells {
     }
     const zoned = msg.zone !== undefined || msg.zoneIdx !== undefined;
     if (zoned ? msg.uid !== undefined : !Number.isInteger(msg.uid)) return fail(ERR.BAD_TARGET);
+    // A prep rule, independent of card activations and sacrifice costs.
+    if (msg.effectId === 'duelx.retire') {
+      const target = !zoned && this.find(msg.uid);
+      if (!target || target.area !== 'board' || target.piece.kind !== 'chess') return fail(ERR.BAD_TARGET);
+      if (this.round.duelRetired) return fail(ERR.RATE);
+      this.round.duelRetired = true;
+      this._detach(target);
+      this.toGrave(target.piece, GRAVE.RETIRE);
+      this.recompute();
+      this.dirty();
+      return OK;
+    }
     const banner = !zoned && this.duelContinuous.find((v) => v.duelBanner && v.uid === msg.uid);
     const loc = zoned ? this._duelZoneSource(msg.zone, msg.zoneIdx) : banner ? { piece: banner, area: 'board' } : this.find(msg.uid);
     if (msg.effectId === 'duelx.yan_replace') return this._yanReplace(loc, msg);

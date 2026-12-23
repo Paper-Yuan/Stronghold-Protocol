@@ -8,7 +8,7 @@ import { data, useData } from '../../data.js';
 import { useLang } from '../lang.js';
 import { DUEL_FIELDS, ensureDuelPool, fieldColor, cardArt } from './deckCards.js';
 import { fieldName, formatDuelEffect } from './effectText.js';
-import { CORE_FIELD_TABLE, createDeckIndex, filterCards, fitsFields, diagnoseDeck, deckHint, EQUIP_TOTAL_CAP, isCoreField, MAX_DECK_FIELDS } from './deckModel.js';
+import { CORE_FIELD_TABLE, createDeckIndex, filterCards, diagnoseDeck, deckHint, EQUIP_TOTAL_CAP, isCoreField, MAX_DECK_FIELDS } from './deckModel.js';
 import { buildDeckForSeat, completeDeck } from './deckBuild.js';
 
 const same = (a, b) => a.length === b?.length && a.every((v, i) => v === b[i]);
@@ -248,8 +248,10 @@ function Editor({ pool, room, draft, edit, close, disabled, submit, lobby, name,
       ...query, fields: query.field ? [query.field] : [], tier: Number(query.tier) || null,
       hasEffect: query.effect ? query.effect === 'yes' : null,
     });
-    // Stable grouping keeps entries still while adding cards to the draft.
-    const rank = (c) => !fitsFields(c, fields) ? 2 : c.generic ? 1 : 0;
+    // Stable grouping keeps entries still while adding cards to the draft:
+    // declared-field cards first, generic cards second, other-field cards last.
+    const declared = new Set(fields);
+    const rank = (c) => c.fields.some((f) => declared.has(f)) ? 0 : c.generic ? 1 : 2;
     return fields.length ? rows.sort((a, b) => rank(a) - rank(b)) : rows;
   }, [index, query, fields]);
   useLayoutEffect(() => { list.current.scrollTop = 0; }, [fields]);

@@ -2238,7 +2238,7 @@ test('v0.4 自身送墓按原因过滤，先监听后自身，跳过选牌代价
   ps.toGrave(exiled, 'effect');
   assert.equal(ps.round.duelLog.length, before);
   assert.equal(ps.exileEntries().at(-1).id, ANGEL);
-  assert.equal(ps.graveEntries().length, 6);
+  assert.equal(ps.graveEntries().length, Object.keys(DUEL_GRAVE_REASONS).length);
   ps.recompute();
   h.invariants();
 });

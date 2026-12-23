@@ -269,15 +269,22 @@ export function renderDeckTop(host, { priv = null, ctx = null } = {}) {
   const root = host.closest?.('.duelx-root');
   if (root) {
     root.toggleAttribute?.('data-aiming', !!ctx?.aiming);
-    paintZonepop();
-    paintFxpop();
+    // A HUD tick between pointerdown and click must not replace the selected row.
+    if (zonepopTab || root.querySelector('.duelx-fxpop[data-open]')) {
+      const key = JSON.stringify([priv?.duel, priv?.board, priv?.hand, ctx?.locale, ctx?.editable, ctx?.phase, duelPoolReady(), duelArtReady()]);
+      if (host._popupKey !== key) {
+        host._popupKey = key;
+        paintZonepop();
+        paintFxpop();
+      }
+    } else host._popupKey = null;
     renderOfferStrip(root, priv);
   }
 
   const panel = host.closest?.('.duelx-decktop');
   const toggle = panel?.querySelector('.duelx-switch');
   const hand = priv?.hand?.filter(Boolean) || [];
-  const active = toggle && ctx?.editable && ctx.phase === 'PREP' && hand.length;
+  const active = toggle && ctx?.editable && ctx.phase === 'PREP';
   root?.toggleAttribute?.('data-hand', !!active && !panel.hasAttribute('data-preview'));
   if (toggle) toggle.hidden = !active;
   if (active) {
@@ -295,9 +302,7 @@ export function renderDeckTop(host, { priv = null, ctx = null } = {}) {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'duelx-inhand';
-          const offset = (i - (hand.length - 1) / 2) / Math.max(2, (hand.length - 1) / 2);
-          b.style.setProperty('--fan-angle', (offset * 5) + 'deg');
-          b.style.setProperty('--fan-drop', (offset * offset * .08) + 'rem');
+          b.dataset.uid = String(piece.uid);
           b.append(deckCard(piece, i, { priv: null }));
           b.addEventListener('click', () => decktopHandlers?.ctx?.pickHand?.(piece.uid));
           host.append(b);
@@ -340,7 +345,8 @@ function renderDecktopHead(host, priv, ctx) {
   if (stats) {
     // M5#14：态势胶囊（不是一串「·」）：每格一个 .duelx-stat，资源类只在非零时出现
     const chips = [];
-    if (duel?.summon) chips.push({ kind: 'summon', text: t('召唤 {used}/{limit}', { used: duel.summon.used ?? 0, limit: duel.summon.limit ?? 0 }), full: (duel.summon.used ?? 0) >= (duel.summon.limit ?? 0) });
+    chips.push({ kind: 'funds', text: t('目前资金') + ' ' + funds });
+    if (duel?.summon) chips.push({ kind: 'summon', text: t('通召剩余 {left}/{limit}', { left: Math.max(0, (duel.summon.limit ?? 0) - (duel.summon.used ?? 0)), limit: duel.summon.limit ?? 0 }), full: (duel.summon.used ?? 0) >= (duel.summon.limit ?? 0) });
     if (duel?.grave) chips.push({ kind: 'grave', text: t('墓 {n}', { n: duel.grave.count ?? 0 }) });
     if (duel?.exile) chips.push({ kind: 'exile', text: t('除 {n}', { n: duel.exile.count ?? 0 }) });
     const cn = duel?.counters || null;
@@ -363,7 +369,12 @@ function renderDecktopHead(host, priv, ctx) {
   // M5#13：墓 / 除 按钮显示实时计数（YGOPro 化的「一手就知道两区有多少」）
   const zoneText = (act, n) => {
     const btn = decktop.querySelector(`.duelx-decktop__btn[data-duelx-act="${act}"]`);
-    if (btn) btn.textContent = act === 'grave' ? t('墓 {n}', { n }) : t('除 {n}', { n });
+    if (!btn) return;
+    btn.textContent = act === 'grave' ? t('墓 {n}', { n }) : t('除 {n}', { n });
+    const entry = duel?.[act]?.entries?.at(-1);
+    const art = entry && cardOf(entry)?.art;
+    if (art) btn.style.setProperty('--zone-art', 'url(' + JSON.stringify(art) + ')');
+    else btn.style.removeProperty('--zone-art');
   };
   zoneText('grave', duel?.grave?.count ?? 0);
   zoneText('exile', duel?.exile?.count ?? 0);
@@ -562,6 +573,7 @@ function deckCard(slot, idx, { priv }) {
 
 // Original line icons. The visible verb is also the accessible button name.
 const ACTION_PATHS = {
+  retire: 'M3 19h18v2H3zM11 3h2v10l4-4 1.5 1.5L12 17l-6.5-6.5L7 9l4 4z',
   effect: 'M12 1 14.5 9 23 12 14.5 15 12 23 9.5 15 1 12 9.5 9Z M19 2V7 M16.5 4.5H21.5',
   deploy: 'M12 16V3 M6 9 12 3 18 9 M7 13 2 16 12 22 22 16 17 13 M5 18 12 14 19 18',
   equip: 'M12 2 21 6 20 15 12 22 4 15 3 6Z M7 12 11 16 17 8',
@@ -664,6 +676,7 @@ export const ZONE_REASONS = Object.freeze({
   get cost() { return t('代价'); },
   get sacrifice() { return t('献祭'); },
   get sold() { return t('送墓（卖出）'); },
+  get retire() { return t('主动退场'); },
   get overflow() { return t('爆牌'); },
   get detach() { return t('取除素材'); },
   get activate() { return t('发动后送墓'); },
@@ -673,12 +686,6 @@ export const ZONE_REASONS = Object.freeze({
   get bounceDeck() { return t('返回牌库'); },
   get fieldExit() { return t('离场'); },
 });
-
-/** 一张墓地/除外行的可读名：池子里的卡名优先，取不到就退 id。 */
-function zoneRowLabel(entry) {
-  const face = cardOf({ id: entry.id, kind: entry.kind });
-  return face?.name || entry.id;
-}
 
 /** 打开 / 切换 / 关闭抽屉。DOM 只建一次（挂在 `.duelx-root` 里，随根一起卸载）。 */
 function toggleZonepop(tab) {

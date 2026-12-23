@@ -1565,3 +1565,8 @@ DUEL 干员从私有视图取得当前区域的 operatorCard 选项。发动消�
 干员翻掘与排序使用 normalChoices 与完整 order 排列。刺玫弃牌、哈洛德解冻装配和狮蝎未选回底使用 supportActions。
 
 DUEL 战旗使用 supports[].banner 和原 uid。回底排序使用 normalChoices[].bottomOrder，提交 order 仍为完整排列。缪尔赛思需要干员及小节两个不同落点。
+
+
+### DUEL · 主动退场
+
+DUEL uses g.activate with effectId duelx.retire and a board operator uid. The private duel.canRetire flag tracks availability. A successful retirement consumes the player’s round quota and records retire as the departure reason. No sell income or summon refund applies.

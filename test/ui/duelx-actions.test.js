@@ -11,6 +11,18 @@ const DETAIL_JS = fileURLToPath(new URL('../../public/js/ui/detailPanel.js', imp
 const ctx = (over = {}) => ({ editable: true, funds: 9, phase: PHASE.PREP, equipTargets: 0, canSummon: true, ...over });
 const ids = (sel, over) => dockActions(sel, ctx(over)).map((item) => item.id);
 
+test('主动退场仅在整备阶段有额度的场上干员菜单提供', () => {
+  const ready = { canRetire: true };
+  assert.deepEqual(ids({ kind: 'board' }, ready), ['retire']);
+  assert.deepEqual(ids({ kind: 'board' }, { ...ready, effectUsable: true }), ['effect', 'retire']);
+  for (const sel of [{ kind: 'hand' }, { kind: 'board', token: true }, { kind: 'zone' }]) {
+    assert.ok(!ids(sel, ready).includes('retire'));
+  }
+  for (const off of [{ canRetire: false }, { editable: false }, { picking: true }, { phase: PHASE.COMBAT }]) {
+    assert.deepEqual(ids({ kind: 'board' }, { ...ready, ...off }), []);
+  }
+});
+
 test('DUEL 指令只来自选中卡，不提供购买、出售、销毁、自由送墓', () => {
   for (const sel of [null, { kind: 'deck' }, { kind: 'hand', token: true }, { kind: 'board', token: true }]) {
     assert.deepEqual(ids(sel, { effectUsable: true }), []);

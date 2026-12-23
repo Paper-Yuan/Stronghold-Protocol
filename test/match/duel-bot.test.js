@@ -13,8 +13,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DUEL_DIFFICULTY } from '../../shared/duel-constants.js';
+import { legalTiles } from '../../server/match/board.js';
 import { loadDuelx, duelRegistryFor } from '../../server/duelx/index.js';
-import { duelPlanMessage } from '../../server/match/bot.js';
+import { duelPlanMessage, duelResolveMandatorySupports } from '../../server/match/bot.js';
 import { makeMatch } from './harness.js';
 
 const data = loadDuelx();
@@ -128,4 +129,72 @@ test('g.activate 消息：通常魔法与干员整卡效果共用同一构造（
   assert.equal(duelPlanMessage({ uid: 1, id: 'x', op: { kind: 'normalSpell' }, normalChoices: [] }), null,
     '没有合法计划就一条消息都不发（绝不猜 choiceId）');
   assert.equal(duelPlanMessage({ uid: 1, id: 'x', normalChoices: [{ tiles: [] }] }), null, '缺 choiceId 也不发');
+  const zoned = duelPlanMessage({
+    zone: 'grave', zoneIdx: 2, id: 'duelx.op_g', op: { kind: 'operatorCard' },
+    normalChoices: [{ choiceId: 'g1' }],
+  });
+  assert.deepEqual(zoned, { zone: 'grave', zoneIdx: 2, effectId: 'duelx.op_g', choiceId: 'g1' });
+  assert.equal(Object.hasOwn(zoned, 'uid'), false, '墓地/除外消息不得带 uid');
+});
+
+test('DUEL AI 队友：必修 support.discard / support.bottom 会自动结算，避免后续效果被锁死', () => {
+  const h = makeMatch({ mode: 'coop', difficulty: DUEL_DIFFICULTY, humans: 1, bots: 1, data, fake: true, seed: 7,
+    registry: duelRegistryFor(ROOM) });
+  try {
+    h.start();
+    h.toPrep(1);
+    const bot = h.ps('ai_0');
+    const handCount = () => bot.hand.filter(Boolean).length;
+    const host = bot.hand.find((p) => p?.kind === 'chess');
+    assert.ok(host);
+    const rec = bot.gd.chess(host.id);
+    const cls = rec?.position === 'RANGED' ? 'RANGED' : (rec?.deployable || 'MELEE');
+    let moved = null;
+    for (const [row, col] of legalTiles(bot.deployMap(), cls)) {
+      moved = bot.move(host.uid, { area: 'board', row, col }, 'RIGHT');
+      if (moved?.ok) break;
+    }
+    assert.equal(moved?.ok, true, '测试部署应成功');
+    if (!handCount()) bot.drawOne();
+    const beforeDiscard = handCount();
+    bot.round.support.discard = host.uid;
+    assert.deepEqual(bot.duelEffectsView(), []);
+    assert.equal(duelResolveMandatorySupports(bot), 1);
+    assert.equal(bot.round.support.discard, undefined);
+    assert.equal(handCount(), beforeDiscard - 1);
+
+    if (!handCount()) bot.drawOne();
+    const beforeBottom = handCount();
+    bot.round.support.bottom = host;
+    assert.deepEqual(bot.duelEffectsView(), []);
+    assert.equal(duelResolveMandatorySupports(bot), 1);
+    assert.equal(bot.round.support.bottom, undefined);
+    assert.equal(handCount(), beforeBottom - 1);
+    h.invariants();
+  } finally {
+    h.m.dispose();
+  }
+});
+
+test('DUEL AI 队友：会发动墓地/除外区的干员效果', () => {
+  const h = makeMatch({ mode: 'coop', difficulty: DUEL_DIFFICULTY, humans: 1, bots: 1, data, fake: true, seed: 7,
+    registry: duelRegistryFor(ROOM) });
+  try {
+    h.start();
+    h.toPrep(1);
+    const bot = h.ps('ai_0');
+    // 桑葚（p1:char_473_mberry）：在墓地除外自身，给场上炎卡放 2 个炎佑指示物
+    const yanHost = bot.newPiece('chess', 'p2:char_306_leizi');
+    const tile = [...bot.deployMap().keys()].find((k) => bot.gd.chess(yanHost.id)?.deployable === 'MELEE'
+      ? bot.deployMap().get(k) === 'MELEE' || bot.deployMap().get(k) === 'ALL'
+      : true);
+    assert.ok(tile);
+    bot.board.set(tile, yanHost);
+    bot.graveEntries().push({ id: 'p1:char_473_mberry', kind: 'chess', reason: 'effect', round: 1, uid: 9901 });
+    settle(h, () => bot.ready, 'AI 队友应完成 R1 整备');
+    assert.ok(bot.exileEntries().some((e) => e.id === 'p1:char_473_mberry'), '墓地桑葚应被 AI 除外发动');
+    h.invariants();
+  } finally {
+    h.m.dispose();
+  }
 });

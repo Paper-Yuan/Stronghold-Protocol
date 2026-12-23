@@ -22,7 +22,7 @@ export function dockActions(sel, ctx = {}) {
   const actions = [];
   const add = (id, label) => actions.push({ id, label, enabled: true });
   // MDPro3 式指令菜单：先给这张卡自己的主命令，再给效果。手牌干员＝打出（本模式规则里就是通常召唤），
-  // 装备魔法＝装备，魔陷＝发动 / 盖放；场上的卡只有效果。
+  // 装备魔法＝装备，魔陷＝发动 / 盖放；场上干员可使用每回合一次的退场指令。
   if (sel.kind === 'hand' && !sel.spell) {
     if (sel.item) {
       if (ctx.equipTargets > 0) add('equip', t('装备'));
@@ -35,5 +35,6 @@ export function dockActions(sel, ctx = {}) {
     : sel.kind === 'hand' && sel.spell ? t('发动')
       : t('发动效果');
   if (ctx.effectUsable) add('effect', effectLabel);
+  if (ctx.canRetire && sel.kind === 'board' && !sel.item && !sel.spell) add('retire', t('主动退场'));
   return actions;
 }

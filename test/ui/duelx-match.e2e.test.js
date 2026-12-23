@@ -12,7 +12,7 @@ test('DUEL defense trap pool and battle HUD across landscape viewports', {
   let browser;
   try {
     browser = await puppeteer.launch({ executablePath: chrome, headless: true, pipe: true,
-      args: ['--no-proxy-server', '--explicitly-allowed-ports=' + srv.port] });
+      args: ['--enable-gpu', '--no-proxy-server', '--explicitly-allowed-ports=' + srv.port] });
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -54,6 +54,20 @@ test('DUEL defense trap pool and battle HUD across landscape viewports', {
     assert.ok(status.effects.every((ef) => ['operatorCard', 'normalSpell', 'setTrap', 'placeSpell', 'yanReplace'].includes(ef.op.kind)));
     const shots = process.env.DUEL_MATCH_SHOTS;
     if (shots) mkdirSync(shots, { recursive: true });
+    await page.waitForSelector('.duelx-wave button', { visible: true });
+    assert.equal(await page.evaluate(() => {
+      const entries = globalThis.__SP__.store.get().match.private.nextEnemies;
+      const total = entries.reduce((n, e) => n + e.count, 0);
+      return document.querySelector('.duelx-wave strong').textContent.endsWith('×' + total);
+    }), true);
+    await page.click('.duelx-wave button');
+    await page.waitForSelector('.dpanel', { visible: true });
+    if (shots) {
+      await wait(550);
+      await page.screenshot({ path: shots + 'enemy.png' });
+    }
+    await page.click('.dpanel__close');
+    await page.waitForSelector('.dpanel', { hidden: true });
     if (status.hand.includes('chess')) {
       const move = await page.evaluate(() => {
         const { store, data } = globalThis.__SP__;
@@ -87,6 +101,20 @@ test('DUEL defense trap pool and battle HUD across landscape viewports', {
     await page.setViewport({ width: 1440, height: 900 });
     if (style === 'fusion' || status.hand.includes('chess')) {
       await wait(650);
+      await page.evaluate(() => {
+        const { store } = globalThis.__SP__;
+        const { match } = store.get();
+        const pieces = match.private.hand.filter(Boolean);
+        const hand = Array.from({ length: 9 }, (_, i) => ({ ...pieces[i % pieces.length], uid: 5000 + i }));
+        store.set({ match: { ...match, private: { ...match.private, hand } } });
+      });
+      await page.waitForSelector('.duelx-inhand[data-uid="5008"]');
+      assert.ok(await page.$$eval('.duelx-inhand', (buttons) => {
+        const rects = buttons.map((b) => b.getBoundingClientRect());
+        return buttons.length === 9 && buttons.every((b, i) => getComputedStyle(b).transform === 'none'
+          && rects[i].top === rects[0].top && (!i || rects[i].left >= rects[i - 1].right - 1));
+      }));
+      if (shots) await page.screenshot({ path: shots + 'nine.png' });
       await page.evaluate(async () => {
         const { store } = globalThis.__SP__;
         const { match } = store.get();
@@ -105,7 +133,7 @@ test('DUEL defense trap pool and battle HUD across landscape viewports', {
         const ef = { uid, id: 'duelx.branch', usable: true, phase: 'prep', trigger: 'onActivate', regions: ['hand'], op: { kind: 'choose', branches } };
         store.set({ match: { ...match, private: { ...p, hand, duel: { ...p.duel, summon: { used: 0, limit: 1 }, effects: [ef] } } } });
       });
-      await page.waitForSelector('.duelx-inhand[data-ready]');
+      await page.waitForSelector('.duelx-inhand[data-ready] [data-full-card]');
       await page.click('.duelx-inhand:first-child');
       await page.waitForSelector('.duelx-act[data-act="deploy"]', { visible: true });
       assert.equal(await page.$('.duelx-act[data-act="effect"], .duelx-act[data-act="sell"]'), null);
@@ -310,7 +338,7 @@ test('DUEL defense trap pool and battle HUD across landscape viewports', {
     for (const [width, height] of [[1440, 900], [1024, 768], [844, 390]]) {
       await page.setViewport({ width, height });
       await wait(850);
-      assert.equal(await page.$('.gm__bonds, .team__build-bonds, .bonds-toggle, .bslot'), null);
+      assert.equal(await page.$('.gm__bonds, .team__build-bonds, .bonds-toggle, .bslot, .duelx-wave, .duelx-root, .shopbar'), null);
       assert.equal(await page.evaluate(() => globalThis.__SP__.store.get().match.public.phase), 'COMBAT');
       if (shots) await page.screenshot({ path: shots + 'combat-' + width + 'x' + height + '.png' });
     }
