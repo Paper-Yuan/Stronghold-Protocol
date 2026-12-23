@@ -23,6 +23,7 @@ import { normalizeResult, diyRecordFor, cardStandIn, standInForText } from '../u
 import { data } from '../data.js';
 import { itemIconUrl, enemyIconUrl, titleIconUrl } from '../ui/assetUrls.js';
 import { store, useStore, emptyMatch } from '../store.js';
+import { settingsStore } from '../ui/settingsStore.js';
 import { audio } from '../audio.js';
 import { sentText } from '../ui/lang.js';
 import { reducedMotion } from '../ui/device.js';
@@ -656,8 +657,9 @@ export function SettleFlow({ res, pub = null, myId = null, content = null, backL
   }), test: isTest } : null), [gd.config]);
   const rootRef = useRef(null);
   useStageFit(rootRef);
+  const [settleIsoUi] = useState(() => settingsStore.get().classicUi !== true);
   const lose = self ? !rowCleared(rawSelf, self, r.victory) : !r.victory;
-  return html`<div ref=${rootRef} class=${cx('screen', 'result', 'settle', `settle--${page}`)} data-testid="settle">
+  return html`<div ref=${rootRef} class=${cx('screen', 'result', 'settle', `settle--${page}`)} data-ui=${settleIsoUi ? 'iso' : null} data-testid="settle">
     ${page === 'intro' ? html`<${SettleIntro} players=${r.players} myId=${myId} lose=${lose} onDone=${() => setPage('self')} />` : null}
     ${page === 'self' ? html`<${SelfPage} duel=${isDuelRoom(pub) || isDuelRoom(res)} r=${r} res=${res} raw=${rawSelf} self=${self} gd=${gd} prog=${prog} content=${content} version=${version} onNext=${() => setPage('team')} />` : null}
     ${page === 'team' ? html`<${TeamPage} r=${r} res=${res} gd=${gd} myId=${myId} at=${ctx.at} content=${content} version=${version} backLabel=${backLabel} onBack=${onBack} onDetail=${() => setDetail(true)} />` : null}
@@ -679,7 +681,8 @@ export function ResultScreen() {
   const content = useStore((s) => s.room?.content ?? null);
   // the official version the match played (DESIGN §35.23): the room's, or the last room's once it is gone
   const version = useStore(shownVersion);
+  const [settleIsoUi] = useState(() => settingsStore.get().classicUi !== true);
   const back = () => store.set({ match: emptyMatch() });
-  if (!res) return html`<div class="screen result settle" data-testid="settle-wait"><${Spinner} size="lg" /></div>`;
+  if (!res) return html`<div class="screen result settle" data-ui=${settleIsoUi ? 'iso' : null} data-testid="settle-wait"><${Spinner} size="lg" /></div>`;
   return html`<${SettleFlow} res=${res} pub=${pub} myId=${myId} content=${content} version=${version} backLabel=${hasRoom ? t('返回同盟') : t('返回大厅')} onBack=${back} />`;
 }

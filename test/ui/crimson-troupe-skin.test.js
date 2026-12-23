@@ -189,10 +189,6 @@ describe('几何不变：皮肤只改画，不改 rect', () => {
    * 键是 `选择器|属性`（一个选择器可以有几个属性）。
    */
   const ALLOWED = new Set([
-    // 无边框剧院台口：原生 2px 边框按业主「边框不要」的要求收成 0（.has-sprite 变体原生就是 border:0）。
-    ':is(.gtop__iconbtn,.enemybtn):not(.has-sprite)|border',
-    ':is(.gtop__iconbtn,.enemybtn):not(.has-sprite):hover|border',
-    ':is(.gtop__iconbtn,.enemybtn).has-sprite:hover|border',
     // 给伪元素一个定位上下文（relative 不带偏移，盒模型与位置都不变）。
     '.bstrip-scroll|position',
     '.shopbar .toolbtn|position',

@@ -297,13 +297,11 @@ export const THEME_PROFILES = Object.freeze({
       'match-popups.css',
       'goal-banner.css',
       'boss-plates.css',
-      'official-pages.css',
-    ]),
-    // Staged under public/css/iso-skin/ for upcoming screens; not yet linked in index.html.
-    deferredCss: Object.freeze([
       'draft.css',
       'settle.css',
+      'official-pages.css',
     ]),
+    deferredCss: Object.freeze([]),
   }),
 });
 

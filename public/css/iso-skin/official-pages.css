@@ -403,7 +403,7 @@
    that can be bought (the footage only shows it greyed), frozen_bg_unselect + frozen_icon2 while the shop is frozen, the
    *_icon_lock pair when a tool is disabled, frame_outline for the selected (armed) card; frame_lv2 / lv3 stay unused (no
    merge level in this shop). Kept: 卡池剩余 N 张 (small) and the skill icon, which the recorded cards do not carry. ---- */
- :where(.gm[data-ui="iso"]) .shopbar { --p: min(calc(100vw / 1280), calc(100vh / 720)); scale: none; right: calc(15 * var(--p)); bottom: calc(10 * var(--p)); gap: calc(10 * var(--p)); }
+ :where(.gm[data-ui="iso"]) .shopbar { --p: calc(2.24rem / 175); scale: none; right: calc(15 * var(--p)); bottom: calc(10 * var(--p)); gap: calc(10 * var(--p)); }
  :where(.gm[data-ui="iso"]) .shopbar__row { gap: calc(5 * var(--p)); padding: 0; border: 0; background: rgba(10, 12, 12, .55); box-shadow: none; }
  :where(.gm[data-ui="iso"]) .shopbar__row::before { display: none; }
  :where(.gm[data-ui="iso"]) .shopbar__cards { gap: calc(5 * var(--p)); }

@@ -801,7 +801,8 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--grey { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/battle/cost_bg_2.png"); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--grey b { color: #d6d6d8; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row {
-  position: absolute; right: calc(var(--cp) * 222 / var(--cshop-k, 1)); bottom: calc(var(--cp) * 2.8);
+  --cp: calc(2.24rem / 209);
+  position: absolute; right: calc((1rem / 66.6667) * 222 / var(--cshop-k, 1)); bottom: calc(var(--cp) * 2.8);
   display: flex; align-items: flex-end; gap: calc(var(--cp) * 1); padding: 0; border: 0; background: none; box-shadow: none;
   pointer-events: auto; animation: cshop-up 260ms cubic-bezier(.2, .8, .3, 1);
 }
@@ -1723,7 +1724,8 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc--boss .gtopc__round { left: calc(var(--cp) * -247); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc--boss .gtopc__lp { left: calc(var(--cp) * 181); }
 
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row { margin-right: var(--cshop-gutter, 0px); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row {
+  --cp: calc(2.24rem / 209); margin-right: 0; }
 @media (max-height: 500px) and (max-width: 980px) {
   .gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure[data-game-pack="zhajing"] .gm__corner {
     scale: none;

@@ -4,45 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>局内皮肤验收台 · In-match skin board</title>
+<title>局内皮肤双轨验收台 · In-match skin board</title>
 <link rel="icon" href="data:,">
 <style>
-  :root { color-scheme: dark; --ink: #e6ece7; --dim: #93a09a; --line: #2b3a34; --accent: #c1483a; --jade: #388980; }
+  :root { color-scheme: dark; --ink: #e6ece7; --dim: #93a09a; --line: #2b3a34; --accent: #c1483a; --jade: #388980; --bad: #ff5d5d; }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 18px 20px 40px; background: #080d0b; color: var(--ink);
+  body { margin: 0; padding: 14px 18px 36px; background: #080d0b; color: var(--ink);
     font: 13px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
-  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; margin-bottom: 14px;
-    padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-  h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .06em; }
-  .meta { color: var(--dim); font-size: 12px; }
-  .meta b { color: var(--accent); font-weight: 600; }
-  .tools { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .05em; }
+  .tools { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   button, select { font: inherit; color: var(--ink); background: #101a17; border: 1px solid var(--line);
-    padding: 5px 10px; cursor: pointer; }
+    padding: 4px 9px; cursor: pointer; }
   button:hover, select:hover { border-color: var(--accent); }
   button.on { border-color: var(--jade); color: #9fe3cf; }
-  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; align-items: start; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; margin-bottom: 14px; }
   figure { margin: 0; }
   figcaption { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;
-    color: var(--dim); font-size: 12px; letter-spacing: .04em; }
-  figcaption b { color: var(--ink); font-weight: 600; }
-  figcaption a { color: var(--jade); text-decoration: none; font-size: 11px; }
-  .frame { position: relative; width: calc(var(--w) * var(--s)); height: calc(var(--h) * var(--s));
-    overflow: hidden; background: #050807; border: 1px solid var(--line); }
-  .frame iframe { width: var(--w); height: var(--h); border: 0; transform: scale(var(--s)); transform-origin: 0 0;
-    display: block; }
-  .frame[data-tall] { outline: 1px dashed rgba(56, 137, 128, .25); outline-offset: 3px; }
+    color: var(--dim); font-size: 12px; }
+  figcaption b { color: var(--ink); }
+  .frame { position: relative; width: 100%; aspect-ratio: var(--w) / var(--h); overflow: hidden;
+    background: #050807; border: 1px solid var(--line); }
+  .frame iframe { position: absolute; left: 0; top: 0; width: var(--wpx); height: var(--hpx);
+    border: 0; transform: scale(var(--s)); transform-origin: 0 0; }
+  .summary { display: flex; gap: 18px; padding: 8px 12px; border: 1px solid var(--line); background: #0d1512;
+    margin-bottom: 10px; font-size: 12px; }
+  .summary .ok { color: #6be2b6; font-weight: 700; }
+  .summary .bad { color: var(--bad); font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #1b2722; }
+  th { color: var(--dim); font-weight: 600; background: #0d1512; }
+  tr.is-diff td { color: #ff9c9c; }
 </style>
 </head>
 <body>
 <header>
-  <h1>局内皮肤验收台 · In-match skin board</h1>
-  <span class="meta">真实 <code>dev/game-mock</code> 页面，尺寸即真机视口；当前皮肤 <b id="skinname">crimson-troupe</b>。</span>
+  <h1>局内皮肤双轨验收台</h1>
   <div class="tools">
+    <select id="vp" aria-label="分辨率">
+      <option value="1280x720">1280×720</option>
+      <option value="1920x1080">1920×1080</option>
+      <option value="1280x800">1280×800</option>
+      <option value="844x390">844×390</option>
+      <option value="640x360">640×360</option>
+      <option value="2560x1440">2560×1440</option>
+    </select>
     <select id="phase" aria-label="阶段">
       <option value="PREP">PREP 备战</option>
       <option value="COMBAT">COMBAT 作战</option>
-      <option value="SETTLE">SETTLE 结算</option>
+      <option value="FINAL_ASSAULT">FINAL_ASSAULT 最终攻势</option>
       <option value="BAND_DRAFT">BAND_DRAFT 盟约</option>
     </select>
     <select id="variant" aria-label="变体">
@@ -50,15 +61,36 @@
       <option value="frozen">frozen 冻结</option>
       <option value="collapsed">collapsed 收起</option>
       <option value="detail">detail 详情</option>
-      <option value="reward">reward 晋升奖励</option>
-      <option value="paused">paused 暂停</option>
+      <option value="reward">reward 奖励</option>
       <option value="settings">settings 设置</option>
+      <option value="solo,paused">solo,paused 暂停</option>
     </select>
-    <button id="skin" type="button">皮肤：crimson-troupe</button>
-    <button id="reload" type="button">刷新全部</button>
+    <button id="modeBtn" type="button">壳：ISO</button>
+    <button id="boxBtn" type="button">边界框</button>
+    <button id="checkBtn" type="button">检测差异</button>
+    <button id="exportBtn" type="button">导出 JSON</button>
   </div>
 </header>
-<main id="grid"></main>
+<section class="pair">
+  <figure>
+    <figcaption><b>默认皮肤（neutral）</b><span id="leftMeta"></span></figcaption>
+    <div class="frame" id="leftFrame"><iframe id="left" title="neutral" scrolling="no"></iframe></div>
+  </figure>
+  <figure>
+    <figcaption><b>傀影皮肤（crimson-troupe）</b><span id="rightMeta"></span></figcaption>
+    <div class="frame" id="rightFrame"><iframe id="right" title="crimson-troupe" scrolling="no"></iframe></div>
+  </figure>
+</section>
+<div class="summary" id="summary">
+  <span>通过组件 <span class="ok" id="passN">-</span></span>
+  <span>尺寸异常 <span class="bad" id="diffN">-</span></span>
+  <span>溢出异常 <span class="bad" id="ovfN">-</span></span>
+  <span id="note">切换参数后点击「检测差异」（阈值 ≤ 0.5 CSS px）</span>
+</div>
+<table>
+  <thead><tr><th>组件</th><th>ΔX</th><th>ΔY</th><th>ΔW</th><th>ΔH</th><th>状态</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
 <script src="./skin-preview.js"></script>
 </body>
 </html>

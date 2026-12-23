@@ -190,14 +190,14 @@ body[data-ui-skin="crimson-troupe"] .gtop__exit {
   box-shadow: inset 0 0 0 1px transparent;
 }
 body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn):not(.has-sprite) {
-  border: 0;
+  border-color: transparent;
 }
 body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn):not(.has-sprite):hover {
-  border: 0;
+  border-color: transparent;
   background: radial-gradient(60% 90% at 50% 50%, rgba(116,20,43,.52), transparent 82%);
 }
 body[data-ui-skin="crimson-troupe"] :is(.gtop__iconbtn,.enemybtn).has-sprite:hover {
-  border: 0;
+  border-color: transparent;
   box-shadow: none;
   filter: sepia(1) hue-rotate(-32deg) saturate(1.2) brightness(1.02);
 }
@@ -831,10 +831,10 @@ body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__remain::before {
 body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__remain { color: var(--sk-bone); }
 body[data-ui-skin="crimson-troupe"] .shopbar .shopbar__remain b { color: var(--sk-metal); text-shadow: var(--sk-halo-num); }
 body[data-ui-skin="crimson-troupe"] .shopbar .funds::before {
-  left: 0; width: 100%;
+  left: 0; top: calc(10 * var(--p)); width: 100%; height: calc(175 * var(--p));
   background: linear-gradient(155deg, rgba(58,12,26,.9), rgba(14,5,10,.96));
-  box-shadow: inset 0 0 0 1px rgba(200,162,74,.42), inset 0 1px 0 rgba(232,201,126,.16), 0 .06rem .22rem rgba(0,0,0,.65);
-  border-radius: .06rem;
+  box-shadow: inset 1px 0 0 var(--sk-line), inset 0 1px 0 rgba(232,201,126,.16);
+  border-radius: 0;
 }
 body[data-ui-skin="crimson-troupe"] .shopbar .funds__hex {
   background: linear-gradient(90deg, rgba(84,19,40,.92), rgba(28,7,17,.86));

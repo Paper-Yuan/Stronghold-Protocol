@@ -294,6 +294,7 @@ export function BandDraftScreen({ held = null } = {}) {
   const roomSolo = useStore((s) => s.room?.mode === 'solo');
   const roomSeats = useStore((s) => s.room?.seats);
   const gd = useGameData();
+  const [draftIsoUi] = useState(() => settingsStore.get().classicUi !== true);
   const [sel, setSel] = useState(null);
   const [open, setOpen] = useState(false);   // the detail pane: only once a portrait (or a row's pick) is tapped
   const [peek, setPeek] = useState(null);    // a teammate's / my own pick opened from its row (read-only)
@@ -471,7 +472,7 @@ export function BandDraftScreen({ held = null } = {}) {
     : turnName ? html`<div class="dturn"><span class="dturn__txt"><b>${turnName}</b><span>${t('正在选择策略…')}</span></span><${Icon} name="hourglass" class="dturn__glass" /></div>`
     : null;
 
-  return html`<div class=${cx('screen draft setup-strategy', `draft--${view}`, held && 'is-held', head && 'has-status')} inert=${held ? true : undefined} aria-busy=${held ? 'true' : undefined}>
+  return html`<div class=${cx('screen draft setup-strategy', `draft--${view}`, held && 'is-held', head && 'has-status')} data-ui=${draftIsoUi ? 'iso' : null} inert=${held ? true : undefined} aria-busy=${held ? 'true' : undefined}>
     <div class="brief__bg" aria-hidden="true"></div>
     <${StepHeader} step=${2} of=${3} title=${html`<${SetupTitle} label=${random && draft.rounds > 1 ? t('选择策略（第 {n}/{rounds} 个）', { n: Math.min(draft.round, draft.rounds), rounds: draft.rounds }) : t('选择策略')}/> `}
       micro=${random && draft.rounds > 1 ? `STRATEGY // BAND CHECK ${Math.min(draft.round, draft.rounds)}/${draft.rounds}` : 'STRATEGY // BAND CHECK'} pub=${clock ? { ...pub, deadline: clock.deadline } : { ...pub, deadline: 0 }}
