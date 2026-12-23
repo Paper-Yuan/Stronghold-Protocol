@@ -273,12 +273,13 @@ export function applyDuelContent(pool) {
     if (names.has(name)) continue;
     names.add(name);
     const rule = EQUIPMENT[id];
+    if (!rule) continue;
     items[id] = {
-      id, baseId: id, name, iconId: rec.iconId, trapId: rec.trapId, tier: rec.tier,
+      id, baseId: id, name: rule.name, iconId: rec.iconId, trapId: rec.trapId, tier: rec.tier,
       itemType: 'EQUIP', duelCardType: 'SPELL', spellType: 'EQUIP', field, bonds: field ? [field] : [],
       requiresBondId: rec.requiresBondId ?? null, isGolden: false, mergeable: false, shopExcluded: true,
-      kind: 'passive', canGiveBond: false, giveBondId: null, buffs: [], effects: [], desc: '', descRaw: '',
-      ...(rule ? { name: rule.name, equipmentKey: rule.key, desc: rule.desc, descRaw: rule.desc } : {}),
+      kind: 'passive', canGiveBond: false, giveBondId: null, buffs: [], effects: [],
+      equipmentKey: rule.key, desc: rule.desc, descRaw: rule.desc,
     };
   }
   let spellEffects = 0;

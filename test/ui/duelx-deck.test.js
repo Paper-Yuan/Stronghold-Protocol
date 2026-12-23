@@ -29,9 +29,9 @@ function compare(ids, declared, code) {
 test('DUEL 客户端索引、筛选、全量配额和多字段干员同名统计', () => {
   for (const key of Object.keys(model).filter((k) => /^[A-Z_]+$/.test(k))) assert.deepEqual(model[key], server[key], key);
   assert.deepEqual(new Set(DUEL_FIELDS), new Set(model.FIELD_TABLE));
-  assert.equal(index.cards.length, 436);
-  // 泛用桶 = 68 泛用装备魔法 + 16 泛用魔陷 + 32 名无大盟约字段干员（业主 2026-12-18 解禁）
-  assert.equal(model.filterCards(index, { fields: ['generic'], golden: false }).length, 116);
+  assert.equal(index.cards.length, 367);
+  // 泛用桶 = 4 泛用装备魔法 + 16 泛用魔陷 + 32 名无大盟约字段干员（69 件空白装备已剔除）
+  assert.equal(model.filterCards(index, { fields: ['generic'], golden: false }).length, 52);
   const unaligned = model.filterCards(index, { fields: ['generic'], kind: 'chess', golden: false });
   assert.equal(unaligned.length, 32);
   for (const c of unaligned) {
@@ -45,7 +45,7 @@ test('DUEL 客户端索引、筛选、全量配额和多字段干员同名统计
   assert.equal(model.filterCards(index, { kind: 'trap', fields: ['generic'] }).length, 6);
   assert.equal(model.filterCards(index, { kind: 'spell', fields: ['yanShip'], keyword: ' 岁序旧约 ' }).length, 1);
   assert.deepEqual(model.filterCards(index, { keyword: 'reorderTOP' }), []);
-  assert.equal(model.filterCards(index, { hasEffect: false }).length, 69);
+  assert.equal(model.filterCards(index, { hasEffect: false }).length, 0);
   for (const field of model.FIELD_TABLE) {
     assert.equal(model.filterCards(index, { fields: [field] }).filter((c) => c.spell && !c.equipSpell).length, server.CORE_FIELD_TABLE.includes(field) ? 7 : 4);
     for (let tier = 1; tier <= 6; tier++) {
@@ -70,14 +70,14 @@ test('DUEL 客户端索引、筛选、全量配额和多字段干员同名统计
 
 test('装备魔法属于魔法，各盟约受 L3 限制并计入本家，泛用只补总数，原装配类型保留', () => {
   const all = model.filterCards(index, { kind: 'equipSpell' });
-  assert.equal(all.length, 100);
+  assert.equal(all.length, 31);
   assert.equal(model.filterCards(index, { kind: 'equipSpell', hasEffect: true }).length, 31);
-  assert.equal(model.filterCards(index, { kind: 'spell' }).length, 100 + 72);
+  assert.equal(model.filterCards(index, { kind: 'spell' }).length, 31 + 72);
   assert.equal(model.filterCards(index, { kind: 'normalSpell' }).length, 50);
   for (const kind of ['continuousSpell', 'fieldSpell']) assert.equal(model.filterCards(index, { kind }).length, 11);
   assert.ok(all.every((c) => c.kind === 'spell' && c.rec.itemType === 'EQUIP' && c.rec.duelCardType === 'SPELL'));
   assert.ok(!index.cards.some((c) => c.kind === 'equip'));
-  assert.equal(all.filter((c) => c.generic).length, 68);
+  assert.equal(all.filter((c) => c.generic).length, 4);
   for (const f of model.FIELD_TABLE) {
     const rows = model.filterCards(index, { fields: [f], kind: 'equipSpell', golden: false });
     assert.ok(rows.length > 0, f);
@@ -125,7 +125,7 @@ test('DUEL L1–L9 逐项对拍错误优先级、精确 detail、配额边界和
   compare([...roster.slice(0, 18), ...roster.slice(0, 16), ...staples, ...staples], fields, null);
   compare([...roster.slice(0, 20), ...roster.slice(0, 18), spells[0], spells[4]], fields, c.SPELL_POOL);
   compare([...roster.slice(0, 12), ...staples, ...staples, ...deck.slice(18)], fields, c.CHESS_RATIO);
-  compare(replace(index.equips[5]), fields, c.EQUIP);
+  compare(replace(index.equipSpells(fields).find((id) => !equips.includes(id))), fields, c.EQUIP);
   assert.equal(index.cards.some((v) => v.golden && v.equipSpell), false);
   const triple = [...deck];
   triple[triple.length - 1] = equips[0];

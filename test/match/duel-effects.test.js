@@ -885,22 +885,14 @@ test('16D-2b 琳琅诗怀雅可直接检索超过奖励槽位的炎卡，错误�
   assert.equal(ps.offers.length, 0);
 });
 
-test('同名盟约之币在决斗房占装备格且不产钱，官方房仍销毁并加 1 资金', (t) => {
+test('空白装备盟约之币已从决斗池剔除，官方房仍销毁并加 1 资金', (t) => {
   const { h, ps } = spellGame(t);
+  assert.equal(h.m.gd.item('p3:chess_item_1_03_e_a'), null);
   const host = give(h.m, ps, GOLD);
   deploy(h, ps, host);
-  const funds = ps.funds;
   const equip = (game, item, target) => {
     assert.deepEqual(game.m.handle('p_0', { t: 'g.equip', itemUid: item.uid, targetUid: target.uid }), { ok: true });
   };
-  const coin = giveItem(h.m, ps, 'p3:chess_item_1_03_e_a');
-  equip(h, coin, host);
-  const hammer = giveItem(h.m, ps, GEAR);
-  equip(h, hammer, host);
-  assert.equal(ps.funds, funds);
-  assert.deepEqual(host.items.map((p) => p.uid), [coin.uid, hammer.uid]);
-  assert.equal(ps.find(coin.uid).area, 'equipped');
-  assert.equal(ps.duelEffectsView().some((ef) => ef.uid === coin.uid || ef.uid === hammer.uid), false);
 
   const normal = makeMatch({ mode: 'solo', difficulty: 'NORMAL', fake: true });
   t.after(() => normal.m.dispose());
@@ -913,8 +905,6 @@ test('同名盟约之币在决斗房占装备格且不产钱，官方房仍销�
   equip(normal, original, carrier);
   assert.equal(official.funds, before + 1);
   assert.ok(!official.find(original.uid));
-  assert.equal(ps.funds, funds);
-  assert.equal(ps.find(coin.uid).area, 'equipped');
 });
 
 function yanGame(t) {
@@ -2871,7 +2861,7 @@ test('设计册：烛煌两件场上装备代价、追加通召；煌手牌装�
     const x = take(name);
     const host = board('惊蛰');
     for (let i = 0; i < (name === '煌' ? 1 : 2); i++) {
-      const equip = giveItem(h.m, ps, i ? 'p3:chess_item_1_03_e_a' : 'p3:chess_item_1_01_e_a');
+      const equip = giveItem(h.m, ps, i ? 'p3:chess_item_1_02_e_a' : 'p3:chess_item_1_01_e_a');
       if (name === '烛煌') {
         ps._detach(ps.find(equip.uid));
         host.items.push(equip);

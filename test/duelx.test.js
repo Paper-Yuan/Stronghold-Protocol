@@ -141,7 +141,7 @@ test('items: 100 unique equip spells, six non-deck Arts and the authored spell r
   const perPeriod = Object.fromEntries(DUELX_PERIODS.map((p) => [p, Object.keys(PERIODS[p].items).length]));
   assert.deepEqual(perPeriod, { p1: 90, p2: 133, p3: 117 });
   // + 决斗模拟's own 魔陷 roster, which applyDuelContent() appends (M1a; the next test checks it record by record)
-  assert.equal(Object.keys(poolItems).length, 100 + 6 + Object.keys(SPELLS).length);
+  assert.equal(Object.keys(poolItems).length, 31 + 6 + Object.keys(SPELLS).length);
   assert.equal(Object.keys(SPELLS).length, 117);
   for (const [key, rec] of Object.entries(poolItems)) {
     if (key.startsWith('duelx:')) continue;
@@ -153,7 +153,7 @@ test('items: 100 unique equip spells, six non-deck Arts and the authored spell r
   }
 });
 
-test('装备魔法只保留每个名称的首个非精锐版本及装配条件，无旧整备或战斗效果', (t) => {
+test('装备魔法只保留已赋效的 31 件精选装备，无旧整备或战斗效果', (t) => {
   const first = new Map();
   let elite = 0, duplicates = 0;
   for (const period of DUELX_PERIODS) {
@@ -168,10 +168,10 @@ test('装备魔法只保留每个名称的首个非精锐版本及装配条件�
   }
   assert.deepEqual([elite, duplicates, first.size], [154, 80, 100]);
   const cards = Object.values(poolItems).filter((c) => c.itemType === 'EQUIP');
-  assert.equal(cards.length, first.size);
-  assert.equal(new Set(cards.filter((c) => c.equipmentKey).map((c) => c.equipmentKey)).size, 31);
-  assert.equal(new Set(cards.map((c) => c.name)).size, first.size);
-  assert.equal(cards.filter((c) => c.field === null).length, 68);
+  assert.equal(cards.length, 31);
+  assert.equal(new Set(cards.map((c) => c.equipmentKey)).size, 31);
+  assert.equal(new Set(cards.map((c) => c.name)).size, 31);
+  assert.equal(cards.filter((c) => c.field === null).length, 4);
   assert.deepEqual(new Set(cards.map((c) => c.field).filter(Boolean)), new Set(FIELD_TABLE));
   const registry = duelRegistryFor({ difficulty: 'DUEL', modeId: 'mode_single_duel' });
   setGameData(loadDuelx());

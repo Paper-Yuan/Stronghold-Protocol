@@ -60,10 +60,10 @@ test('DUEL room editor: responsive draft, submission and private echo', {
     assert.match(await page.$eval('.dx-profile', (el) => el.textContent), /盟约装备魔法/);
     assert.match(await page.$eval('.dx-details', (el) => el.textContent), /炎佑指示物/);
     await page.select(field, 'generic');
-    await page.waitForFunction(() => document.querySelectorAll('.dx-card').length === 68);
+    await page.waitForFunction(() => document.querySelectorAll('.dx-card').length === 4);
     await click('.dx-list .dx-card');
     assert.match(await page.$eval('.dx-profile', (el) => el.textContent), /泛用装备魔法/);
-    assert.match(await page.$eval('.dx-details', (el) => el.textContent), /无决斗效果/);
+    assert.match(await page.$eval('.dx-details', (el) => el.textContent), /阻挡数上升1/);
     await page.select(type, '');
     await page.select(field, '');
     await page.type('.dx-filters input', '岁序旧约');
@@ -99,7 +99,7 @@ test('DUEL room editor: responsive draft, submission and private echo', {
     await page.waitForSelector('.dx-grid button');
     await page.$eval('.dx-filters input', (input) => input.select());
     await page.keyboard.press('Backspace');
-    await page.waitForFunction(() => document.querySelectorAll('.dx-list .dx-card').length === 436);
+    await page.waitForFunction(() => document.querySelectorAll('.dx-list .dx-card').length === 367);
     await click('.dx-editor .dx-actions button:nth-child(2)');
     await page.waitForFunction(() => document.querySelectorAll('.dx-grid button').length === 40);
     const order = () => page.$$eval('.dx-grid button', (els) => els.map((el) => el.textContent));

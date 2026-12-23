@@ -21,11 +21,11 @@ const DETAIL = 'public/js/ui/detailPanel.js';
 const CSS = 'public/css/screens/duelx.css';
 const I18N = ['en', 'ja', 'ko', 'zh-TW'].map((l) => `public/i18n/${l}.json`);
 
-test('决斗房干员详情中的装备魔法分别显示已有和空白效果，保留两个装配位', async () => {
+test('决斗房干员详情中的装备魔法显示各自决斗效果，保留两个装配位', async () => {
   const { ChessDetail } = await import('../../public/js/ui/detailPanel.js');
   const duelItems = JSON.parse(read('data/duelx/items.json'));
   const chess = JSON.parse(read('data/duelx/chess.json'))['p3:char_1027_greyy2'];
-  const items = ['p3:chess_item_1_01_e_a', 'p3:chess_item_1_03_e_a'].map((id, uid) => ({ id, uid: uid + 1 }));
+  const items = ['p3:chess_item_1_01_e_a', 'p3:chess_item_1_02_e_a'].map((id, uid) => ({ id, uid: uid + 1 }));
   const piece = { kind: 'chess', uid: 3, id: chess.chessId, items };
   const blocks = ChessDetail({ chess, piece, duelItems, editable: false });
   const equip = blocks.find((v) => v?.key === 'equip');
@@ -35,8 +35,8 @@ test('决斗房干员详情中的装备魔法分别显示已有和空白效果�
     else if (node?.props) { yield node; yield* walk(node.props.children); }
   }
   const rows = [...walk(equip)].filter((v) => v.props.itemId).map((v) => [...walk(v.type(v.props))]);
-  assert.deepEqual(rows.map((row) => row.find((v) => v.type === 'b').props.children), ['维式重锤的荣光', '盟约之币']);
-  assert.deepEqual(rows.map((row) => row.find((v) => v.props.class === 'ditem__desc').props.text), [duelItems[items[0].id].desc, '无决斗效果']);
+  assert.deepEqual(rows.map((row) => row.find((v) => v.type === 'b').props.children), ['维式重锤的荣光', '坚守盾牌']);
+  assert.deepEqual(rows.map((row) => row.find((v) => v.props.class === 'ditem__desc').props.text), [duelItems[items[0].id].desc, duelItems[items[1].id].desc]);
 });
 
 test('17 个声明字段与服务器一致，伊比利亚、乌萨斯和莱塔尼亚使用既有主题色', () => {

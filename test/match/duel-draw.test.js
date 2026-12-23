@@ -57,7 +57,7 @@ function spellIds() {
 
 /** Every normal 装备 id, sorted. */
 function equipIds() {
-  return Object.keys(data.items).filter((id) => data.items[id].spellType === 'EQUIP' && !data.items[id].field && !data.items[id].isGolden).sort();
+  return Object.keys(data.items).filter((id) => data.items[id].spellType === 'EQUIP' && !data.items[id].isGolden).sort();
 }
 
 /**

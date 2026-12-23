@@ -64,10 +64,9 @@ function spellsOf(field) {
     .sort();
 }
 
-/** Every 装备 of the 泛用 pool, sorted. */
+/** Every 装备 in the retained pool, sorted. */
 function equipPool() {
-  return Object.keys(data.items).filter((id) => data.items[id].spellType === 'EQUIP'
-    && !data.items[id].field && data.items[id].isGolden !== true).sort();
+  return Object.keys(data.items).filter((id) => data.items[id].spellType === 'EQUIP' && data.items[id].isGolden !== true).sort();
 }
 
 /**
@@ -134,7 +133,7 @@ test('L3 完全放开字段限制: cross-field operators and spells are allowed'
   assert.ok(off, 'the pool has an operator outside the two fields');
   assert.equal(validateDeck(swapped(deck, 0, off), FIELDS, data).ok, true);
   const equipment = deck.find((id) => data.items[id]?.itemType === 'EQUIP');
-  assert.deepEqual(data.items[equipment].bonds, [], '泛用装备魔法无字段');
+  assert.equal(data.items[equipment].spellType, 'EQUIP', '装备魔法保留 spellType');
 });
 
 test('L3 放开字段限制后，所有合法卡种均放行，仅 MAGIC 非卡组卡被拒绝', () => {
