@@ -3,6 +3,61 @@ import { deriveSeed } from '../../sim/rng.js';
 const ref = ({ id, uid, kind }) => ({ id, uid, kind });
 const where = (ps, h) => ps.find(h.uid).key.split(',').map(Number);
 
+const STATIC_GEAR = Object.freeze({
+  solvent: { atkPct: 0.4 },
+  snowcloak: { hpPct: 0.15, blockCnt: -1, taunt: -1 },
+  catapult: { aspd: 15, hpPct: -0.2 },
+  hammerTremor: { atkPct: 0.2 },
+  goliath: { hpPct: 0.25 },
+  hammerSturdy: { atkPct: 0.25 },
+  aegisShield: { defPct: 0.2, shield: 0.15 },
+  buzzer: { hpPct: 0.4, taunt: 1 },
+  hammerBurn: { atkPct: 0.3 },
+  enforcerBaton: { atkPct: 0.2 },
+  pegasusHelm: { hpPct: 0.6 },
+  hammerVolt: { atkPct: 0.3 },
+  volatileFlask: { artsPct: 0.25 },
+  aegisField: { blockCnt: 2, defPct: 0.2 },
+  enforcerGas: { artsPct: 0.15 },
+  pegasusSpear: { atkPct: 0.5 },
+  morphIso: { atkPct: 0.12, defPct: 0.12, hpPct: 0.12 },
+  leechHeart: { atkPct: 0.3, aspd: 30 },
+  hammerUlt: { atkPct: 0.35 },
+  harmonyCore: { atkPct: 0.5 },
+  laser: { atkPct: 0.2, artsPct: 0.15 },
+  smellingSalt: { defPct: 0.2, shield: 0.15 },
+  bizPack: { atkPct: 0.15, aspd: 10 },
+  sarkazHorn: { atkPct: 0.2 },
+  teekazRoot: { atkPct: 0.3, hpPct: 0.3 },
+  rhodesRing: { defPct: 0.15, hpPct: 0.15 },
+  rhodesArc: { artsPct: 0.25 },
+  chaodabei: { hpPct: 0.25 },
+  expressDelivery: { aspd: 25 },
+  trophy: { atkPct: 0.18, defPct: 0.18 },
+  mujicaMask: { atkPct: 0.2, aspd: 15 },
+  seesArmband: { atkPct: 0.2, hpPct: 0.15 },
+  seesEvoker: { artsPct: 0.25, aspd: 15 },
+  seesUniform: { hpPct: 0.3, defPct: 0.3 },
+  pocketRune: { resFlat: 20 },
+});
+
+const COMBAT_GEAR = new Set([
+  'solvent', 'tonic', 'hammerTremor', 'hammerSturdy', 'multiDose', 'camo', 'hammerBurn',
+  'shieldDrone', 'm3Cocoon', 'enforcerBaton', 'kineticXbow', 'leechBeak', 'hammerVolt',
+  'enforcerGas', 'kineticAccel', 'leechHeart', 'hammerUlt', 'finiteAccel', 'dormantProgeny', 'tearGas',
+]);
+
+const EQUIP_FUNDS = Object.freeze({
+  coin: 1, thriftyDoll: 1, greedyDoll: 2, letter: 1, piggybank: 3, passbook: 2,
+  promoCoupon: 1, knightBank: 3, banteng: 2, gaoluCheck: 2, luckyCoin: 3,
+});
+const EQUIP_DRAW = new Set(['dogtag', 'dispatch', 'comm', 'pager', 'beaconEquip', 'mimic', 'specDice', 'hrRecord']);
+const EQUIP_BOOST = Object.freeze({
+  docProj: { atkPct: 0.15, defPct: 0.15, hpPct: 0.15 },
+  hrDoc: { atkPct: 0.15, hpPct: 0.15 },
+  mutantCell: { atkPct: 0.15 },
+});
+
 export class PlayerEquipment {
   gearEvent(event, value, host) {
     const s = this.round?.support;
@@ -63,6 +118,15 @@ export class PlayerEquipment {
         add('aspd', -8);
         add('blockCnt', 1);
       }
+      const stat = STATIC_GEAR[k];
+      if (stat) for (const [sk, sv] of Object.entries(stat)) {
+        if (sk === 'shield') shields.push({ key: k, ratio: sv });
+        else add(sk, sv);
+      }
+      if (k === 'mercTag') {
+        const distinct = Math.min(8, new Set(this._hosts().flatMap((x) => this._duelBondsOf(x))).size);
+        if (distinct) { add('atkPct', distinct * 0.06); add('hpPct', distinct * 0.06); }
+      }
       if (k === 'watch' && round.support.normal.has(h.uid)) gear.push(k);
       if (k === 'wake' && h.duelCrew) gear.push(k);
       if (k === 'code' && this._distinctGrave({ field: 'kazimierzShip', kind: 'operator' }) >= 4) gear.push(k);
@@ -71,7 +135,7 @@ export class PlayerEquipment {
       if (k === 'ration' && it.attachedRound === this.m.round && round.specialUids.has(h.uid)) gear.push(k);
       if (k === 'steam' && this._hosts().some((x) => x !== h && x.items?.length)) gear.push(k);
       if (k === 'immortal' && !this.duelImmortalSpent) gear.push(k);
-      if (['kit', 'scope'].includes(k)) gear.push(k);
+      if (['kit', 'scope'].includes(k) || COMBAT_GEAR.has(k)) gear.push(k);
     }
     return gear;
   }
@@ -131,6 +195,11 @@ export class PlayerEquipment {
       }
       if (it.attachedRound !== this.m.round) continue;
       if (k === 'arm') for (const [i, mode] of ['atkPct', 'defPct'].entries()) offer([], () => { it.mode = mode; }, i + 1);
+      if (EQUIP_FUNDS[k]) offer([], () => this.addFunds(EQUIP_FUNDS[k], { reason: 'duelx' }));
+      if (EQUIP_DRAW.has(k) && (this.deck.length || this.graveEntries().length)) offer([], () => this.drawOne());
+      if (EQUIP_BOOST[k]) offer([], () => {
+        for (const [sk, sv] of Object.entries(EQUIP_BOOST[k])) this.gearBoost(h, sk, sv);
+      });
       if (k === 'echo' && !this._counterWhy('ammo')) offer([], () => this.addDuelCounter('ammo', 1));
       if (k === 'flag' && this.deck.length) offer([], () => {
         const id = this.deck[0];

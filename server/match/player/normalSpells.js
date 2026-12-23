@@ -328,6 +328,26 @@ export class PlayerNormalSpells {
           }, { tiles: valid, notes });
         }
       }
+    } else if (n === '2') {
+      for (const x of rows) offer([x], () => recover(x));
+    } else {
+      const buffs = {
+        skillfulShip: { aspd: 15 },
+        preciShip: { atkPct: 0.15 },
+        steadShip: { defPct: 0.25, shield: 0.15 },
+        arcaneShip: { artsPct: 0.18 },
+        swiftShip: { aspd: 20 },
+        raidShip: { atkPct: 0.18 },
+      }[f];
+      if (buffs) for (const h of own) offer([h], () => {
+        const cur = this.round.spellBuffs.get(h.uid) ?? {};
+        const next = { ...cur };
+        for (const [k, v] of Object.entries(buffs)) {
+          if (k === 'shield') s.personalShield.set(h.uid, (s.personalShield.get(h.uid) || 0) + v);
+          else next[k] = (next[k] || 0) + v;
+        }
+        this.round.spellBuffs.set(h.uid, next);
+      });
     }
     return out;
   }

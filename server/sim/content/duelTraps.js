@@ -103,6 +103,10 @@ export function installDefenseTraps(b, ps, armed) {
         heal(u, 0.5);
         shield(u, 'aid', 0.35);
       }),
+      barricade: member(u, 'stead') && (() => {
+        shield(u, 'barricade', 0.4);
+        boost(u, 'barricade', 6, { defPct: 0.4 });
+      }),
     });
     return saved ? 0 : legacy?.(u) ?? 1;
   });
@@ -273,6 +277,9 @@ export function installDefenseTraps(b, ps, armed) {
           boost(v, 'guard', 10, { defPct: 0.4, aspd: 20 });
         }
       }),
+      crosshair: priorityTarget && member(u, 'preci') && (() => {
+        percent(priorityTarget, elite(priorityTarget) ? 0.35 : 0.25, 'phys');
+      }),
       march: target && (() => {
         let count = 0, x = Math.round(target.x), y = Math.round(target.y);
         const path = target.route?.pts?.slice(target.route.ptIdx) ?? [];
@@ -378,6 +385,34 @@ export function installDefenseTraps(b, ps, armed) {
           for (const v of group) if (targetable(v)) percent(v, 0.35);
         });
       }),
+      snare: () => {
+        for (const v of group) {
+          percent(v, 0.2, 'phys');
+          status(v, 'slow', 3, 0.4);
+        }
+      },
+      crosshair: () => {
+        percent(e, elite(e) ? 0.35 : 0.25, 'phys');
+      },
+      stasis: () => {
+        for (const v of group) {
+          percent(v, 0.2, 'arts');
+          status(v, 'slow', 3, 0.3);
+          status(v, 'silence', 3);
+        }
+      },
+      headwind: () => {
+        for (const v of group) {
+          status(v, 'sluggish', 2);
+          status(v, 'slow', 4, 0.6);
+        }
+      },
+      ambush: () => {
+        for (const v of group) {
+          percent(v, 0.25, 'phys');
+          status(v, 'stun', 2);
+        }
+      },
     });
   }
   // Use actual traversed positions, never teleport through a wall on a curved route.

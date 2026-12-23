@@ -2731,12 +2731,16 @@ for (const n of [1, 2, 3, 4, 5, 12, 13, 14, 15, 16]) {
 
 test('装备魔法：逐张装配、条件、预备选项与实际快照', (t) => {
   const records = Object.values(liveData.items).filter((x) => x.equipmentKey);
-  assert.equal(records.length, 31);
+  assert.equal(records.length, 100);
   for (const rec of records) {
     const { h, ps, op } = supportGame(t);
-    const host = op(rec.requiresBondId || rec.field || 'yanShip');
+    const host = op(rec.requiresBondId && rec.requiresBondId !== 'seesShip' ? rec.requiresBondId : rec.field || 'yanShip');
     deploy(h, ps, host);
     const item = giveItem(h.m, ps, rec.id);
+    if (rec.requiresBondId === 'seesShip') {
+      assert.equal(h.m.handle('p_0', { t: 'g.equip', itemUid: item.uid, targetUid: host.uid }).error, 'BAD_TARGET', rec.name);
+      continue;
+    }
     assert.deepEqual(h.m.handle('p_0', { t: 'g.equip', itemUid: item.uid, targetUid: host.uid }), { ok: true }, rec.name);
     const k = rec.equipmentKey;
     if (k === 'blade') host.materials = [ps.newPiece('chess', host.id)];
@@ -2744,13 +2748,18 @@ test('装备魔法：逐张装配、条件、预备选项与实际快照', (t) =
     if (k === 'tea') op('sargonShip');
     if (k === 'carve') ps.gearEvent('replace', null, host);
     if (k === 'urn') ps.gearEvent('paid', true, host);
-    if (['arm', 'tea', 'carve', 'urn', 'flag', 'echo'].includes(k)) {
+    if (['arm', 'tea', 'carve', 'urn', 'flag', 'echo', 'coin', 'dogtag', 'luckyCoin', 'docProj'].includes(k)) {
       const choice = ps.privateView().duel.supportActions?.findLast((v) => v.cardId === rec.id);
       assert.ok(choice, rec.name);
       const msg = { t: 'g.activate', uid: item.uid, effectId: choice.effectId };
       assert.equal(validateC2S(msg), null);
+      const fundsBefore = ps.funds;
+      const handBefore = ps.hand.filter(Boolean).length;
       assert.deepEqual(h.m.handle('p_0', msg), { ok: true }, rec.name);
       assert.equal(h.m.handle('p_0', msg).error, 'BAD_TARGET');
+      if (k === 'coin') assert.equal(ps.funds, fundsBefore + 1);
+      if (k === 'luckyCoin') assert.equal(ps.funds, fundsBefore + 3);
+      if (k === 'dogtag') assert.equal(ps.hand.filter(Boolean).length, handBefore + 1);
     }
     const snap = ps.duelSnapshot(host);
     if (k === 'arm') assert.equal(snap.buffs.defPct, 0.18);
@@ -2761,6 +2770,36 @@ test('装备魔法：逐张装配、条件、预备选项与实际快照', (t) =
     if (k === 'watch') assert.ok(snap.gear.includes(k));
     if (k === 'echo') assert.equal(ps.duelCounter('ammo'), 1);
     if (k === 'carve' || k === 'urn') assert.equal(item.personalCounters.yan, 1);
+    if (k === 'pocketRune') assert.equal(snap.buffs.resFlat, 20);
+    if (k === 'aegisField') assert.equal(snap.buffs.blockCnt, 2);
+    if (k === 'pegasusSpear') assert.ok(snap.buffs.atkPct >= 0.5);
+    h.invariants();
+  }
+});
+
+test('小盟约 18 张通常魔法：检索、回收、增益与限次', (t) => {
+  const minor = ['skillfulShip', 'preciShip', 'steadShip', 'arcaneShip', 'swiftShip', 'raidShip'];
+  for (const field of minor) {
+    const { h, ps, op } = supportGame(t);
+    const host = op(field);
+    deploy(h, ps, host);
+    const deckCard = Object.values(liveData.chess).find((c) => c.bonds.includes(field) && c.tier <= 3);
+    assert.ok(deckCard, field);
+    ps.deck = [deckCard.chessId];
+    ps.graveEntries().push({ id: deckCard.chessId, kind: 'chess', reason: 'effect', round: 1, uid: 99100 });
+    const buffId = field === 'raidShip' ? 'duelx:spell_raidShip_4' : `duelx:spell_${field}_3`;
+    for (const id of [`duelx:spell_${field}_1`, `duelx:spell_${field}_2`, buffId]) {
+      const card = giveItem(h.m, ps, id);
+      const ef = ps.privateView().duel.effects.find((x) => x.uid === card.uid);
+      assert.ok(ef?.usable && ef.normalChoices.length > 0, id);
+      const res = h.m.handle('p_0', { t: 'g.activate', uid: card.uid, effectId: ef.id, choiceId: ef.normalChoices[0].choiceId });
+      assert.deepEqual(res, { ok: true }, id);
+    }
+    const snap = ps.duelSnapshot(host);
+    if (field === 'steadShip') assert.ok(snap.buffs.defPct >= 0.25 && snap.shields.length > 0);
+    else if (field === 'arcaneShip') assert.ok(snap.buffs.artsPct >= 0.18);
+    else if (field === 'preciShip' || field === 'raidShip') assert.ok(snap.buffs.atkPct >= 0.15);
+    else assert.ok(snap.buffs.aspd >= 15);
     h.invariants();
   }
 });

@@ -20,14 +20,36 @@ export function installEquipment(b, ps) {
       tags: dot ? ['duelx', 'dot'] : ['duelx'], canDodge: false,
     });
   };
-  if ([...gear.values()].some((keys) => keys.includes('immortal'))) {
+  if ([...gear.values()].some((keys) => keys.some((k) => k === 'immortal' || k === 'hammerSturdy' || k === 'm3Cocoon'))) {
     b.on('fatal', (ctx) => {
-      if (ctx.prevented || !ready(ctx.unit, 'immortal')) return;
-      ctx.unit.hp = 1;
-      ctx.prevented = true;
-      (b.duelImmortalSpent ??= new Set()).add(pid);
+      if (ctx.prevented) return;
+      if (ready(ctx.unit, 'immortal')) {
+        ctx.unit.hp = 1;
+        ctx.prevented = true;
+        (b.duelImmortalSpent ??= new Set()).add(pid);
+      } else if (ready(ctx.unit, 'm3Cocoon')) {
+        ctx.unit.hp = Math.max(1, ctx.unit.s.maxHp * 0.5);
+        ctx.prevented = true;
+        (b.duelImmortalSpent ??= new Set()).add(pid);
+      } else if (ready(ctx.unit, 'hammerSturdy')) {
+        ctx.unit.hp = 1;
+        ctx.prevented = true;
+      }
     }, { priority: -100 });
   }
+  const hasPeriodic = [...gear.values()].some((keys) => keys.some((k) => k === 'solvent' || k === 'tonic' || k === 'leechHeart'));
+  if (hasPeriodic) {
+    b.every(1, () => {
+      for (const u of playerOps(b, pid, { fieldOnly: true })) {
+        const list = gear.get(u.uid);
+        if (!list) continue;
+        if (list.includes('tonic')) b.heal({ source: u, target: u, amount: 75 });
+        if (list.includes('solvent') && u.hp > 1) u.hp = Math.max(1, u.hp - 60);
+        if (list.includes('leechHeart') && u.hp > 1) u.hp = Math.max(1, u.hp - u.s.maxHp * 0.01);
+      }
+    });
+  }
+  const accelStacks = new Map();
   b.on('battleStart', () => {
     for (const u of playerOps(b, pid, { fieldOnly: true })) {
       if (ready(u, 'watch', 'watch:' + u.uid)) u.skill?.gainSp(4, 'duelx');
@@ -58,6 +80,8 @@ export function installEquipment(b, ps) {
     const hasOtherEquipped = playerOps(b, pid, { fieldOnly: true }).some((v) => v !== unit && (gear.has(v.uid)
       || ps.input?.units?.some((x) => x.uid === v.uid && (x.items?.length || x.duelTraits?.equipped))));
     if (hasOtherEquipped && ready(unit, 'steam')) heal(unit);
+    if (ready(unit, 'multiDose')) b.addBuff(unit, { key: 'duelx:multiDose', duration: 10, mods: { atkPct: 0.15 } });
+    if (ready(unit, 'shieldDrone')) b.addBuff(unit, { key: 'duelx:shieldDrone', shield: unit.s.maxHp * 0.15 });
   });
   b.on('ammoUsed', ({ unit, left, skill }) => {
     if (left === 0 && ready(unit, 'reload')) skill.addAmmo(2);
@@ -65,12 +89,30 @@ export function installEquipment(b, ps) {
   b.on('damaged', ({ source, credit, target, dmg, amount }) => {
     if (!(amount > 0)) return;
     if (target.alive && target.hp > 0 && target.hpRatio < 0.4 && ready(target, 'kit')) heal(target);
+    if (target.alive && ready(target, 'camo')) b.applyStatus(target, 'stealth', { duration: 15, source: target });
     const u = source ?? credit;
     if (target.side !== 'enemy' || !(dmg?.isAttack || dmg?.attackId) || dmg.tags?.includes('duelx') || u?.ownerId !== pid) return;
     if (ready(u, 'wake')) for (let i = 1; i <= 6; i++) b.after(i, () => hit(u, target, Math.max(25, u.s.atk * 0.1), 'arts', true));
     if (ready(u, 'tear') && onField(target)) b.applyStatus(target, 'freeze', { duration: 2, source: u });
+    if (ready(u, 'hammerTremor') && onField(target)) b.applyStatus(target, 'sluggish', { duration: 2, source: u });
+    if (ready(u, 'hammerBurn') && onField(target)) b.dealElementDamage({ source: u, target, element: 'burn', amount: u.s.atk * 0.1, tags: ['duelx'] });
+    if (ready(u, 'enforcerBaton') && onField(target)) b.applyStatus(target, 'stun', { duration: 1, source: u });
+    if (ready(u, 'kineticXbow')) hit(u, target, u.s.atk * 0.3, 'phys');
+    if (ready(u, 'hammerVolt') && onField(target)) b.applyStatus(target, 'stun', { duration: 1.5, source: u });
+    if (ready(u, 'enforcerGas') && onField(target)) b.applyStatus(target, 'slow', { duration: 3, value: 0.3, source: u });
+    if (ready(u, 'hammerUlt')) hit(u, target, u.s.atk * 1.2, 'true');
+    if (ready(u, 'tearGas') && onField(target)) b.applyStatus(target, 'stun', { duration: 1.5, source: u });
+    const list = gear.get(u.uid);
+    if (list?.includes('leechBeak')) b.heal({ source: u, target: u, amount: amount * 0.05 });
+    if (list?.includes('dormantProgeny')) b.heal({ source: u, target: u, amount: u.s.maxHp * 0.02 });
+    const step = (list?.includes('kineticAccel') ? 2 : 0) + (list?.includes('finiteAccel') ? 1 : 0);
+    if (step) {
+      const next = Math.min(60, (accelStacks.get(u.uid) || 0) + step);
+      accelStacks.set(u.uid, next);
+      b.addBuff(u, { key: 'duelx:accel', mods: { aspd: next }, refresh: 'replace' });
+    }
     if (dmg.isSkill && ready(u, 'code', 'code:' + u.uid)) hit(u, target, u.s.atk * 0.8, 'true');
-    if (gear.get(u.uid)?.includes('scope') && inRange(u, target)) {
+    if (list?.includes('scope') && inRange(u, target)) {
       const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dr, dc]) =>
         !inRange(u, { side: 'ally', tileR: Math.round(target.y) + dr, tileC: Math.round(target.x) + dc }));
       if (edge && ready(u, 'scope')) hit(u, target, u.s.atk * 0.6, 'phys');

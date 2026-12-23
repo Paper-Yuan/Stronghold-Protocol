@@ -46,6 +46,9 @@ export class PlayerItems {
     const target = tloc.piece;
     // Before anything moves: 信标's text (and any other item whose official sentence says so) cannot go on a 自选 piece.
     if (itemForbidsDiy(rec) && chessIsDiy(this.gd.chess(target.id))) return fail(ERR.BAD_TARGET, 'diy');
+    if (isDuelRoom(this.m) && rec.requiresBondId && !this._duelBondsOf(target).includes(rec.requiresBondId)) {
+      return fail(ERR.BAD_TARGET, 'bond requirement');
+    }
     if (replaceUid != null && !(Number.isInteger(replaceUid) && (target.items || []).some((x) => x.uid === replaceUid))) return fail(ERR.BAD_TARGET, 'replace: not equipped on the target');
     const policy = this._slotPolicy();
     // [ASSUMED] a second 变形同构体 is refused before anything moves. Official accepts() is always true.

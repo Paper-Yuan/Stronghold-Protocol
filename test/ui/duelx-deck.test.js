@@ -45,7 +45,7 @@ test('DUEL 客户端索引、筛选、全量配额和多字段干员同名统计
   assert.equal(model.filterCards(index, { kind: 'trap', fields: ['generic'] }).length, 6);
   assert.equal(model.filterCards(index, { kind: 'spell', fields: ['yanShip'], keyword: ' 岁序旧约 ' }).length, 1);
   assert.deepEqual(model.filterCards(index, { keyword: 'reorderTOP' }), []);
-  assert.equal(model.filterCards(index, { hasEffect: false }).length, 93);
+  assert.equal(model.filterCards(index, { hasEffect: false }).length, 0);
   for (const field of model.FIELD_TABLE) {
     assert.equal(model.filterCards(index, { fields: [field] }).filter((c) => c.spell && !c.equipSpell).length, server.CORE_FIELD_TABLE.includes(field) ? 7 : 4);
     for (let tier = 1; tier <= 6; tier++) {
@@ -71,7 +71,7 @@ test('DUEL 客户端索引、筛选、全量配额和多字段干员同名统计
 test('装备魔法属于魔法，各盟约受 L3 限制并计入本家，泛用只补总数，原装配类型保留', () => {
   const all = model.filterCards(index, { kind: 'equipSpell' });
   assert.equal(all.length, 100);
-  assert.equal(model.filterCards(index, { kind: 'equipSpell', hasEffect: true }).length, 31);
+  assert.equal(model.filterCards(index, { kind: 'equipSpell', hasEffect: true }).length, 100);
   assert.equal(model.filterCards(index, { kind: 'spell' }).length, 100 + 72);
   assert.equal(model.filterCards(index, { kind: 'normalSpell' }).length, 50);
   for (const kind of ['continuousSpell', 'fieldSpell']) assert.equal(model.filterCards(index, { kind }).length, 11);

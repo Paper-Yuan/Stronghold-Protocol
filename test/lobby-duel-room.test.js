@@ -349,7 +349,7 @@ test('startMatch hands the match the merged pool, and an official room the offic
   // M1d-A · 效果注册表: the room's own registry (effect:duelx.*), never the process-wide singleton
   assert.ok(duelOpts.registry, 'a duel room is handed a registry');
   assert.notEqual(duelOpts.registry, getDefaultRegistry(), 'opts.registry is not getDefaultRegistry()');
-  assert.equal(duelOpts.registry.keys().filter((k) => k.startsWith('effect:duelx.defense_')).length, 39);
+  assert.equal(duelOpts.registry.keys().filter((k) => k.startsWith('effect:duelx.defense_')).length, 45);
   assert.equal(getDefaultRegistry().keys().filter((k) => k.includes('duelx')).length, 0, 'and the singleton stays clean');
 
   // the official data is not replaced, only shadowed for that one match

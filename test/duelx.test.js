@@ -169,7 +169,7 @@ test('装备魔法只保留每个名称的首个非精锐版本及装配条件�
   assert.deepEqual([elite, duplicates, first.size], [154, 80, 100]);
   const cards = Object.values(poolItems).filter((c) => c.itemType === 'EQUIP');
   assert.equal(cards.length, first.size);
-  assert.equal(new Set(cards.filter((c) => c.equipmentKey).map((c) => c.equipmentKey)).size, 31);
+  assert.equal(new Set(cards.filter((c) => c.equipmentKey).map((c) => c.equipmentKey)).size, 100);
   assert.equal(new Set(cards.map((c) => c.name)).size, first.size);
   assert.equal(cards.filter((c) => c.field === null).length, 68);
   assert.deepEqual(new Set(cards.map((c) => c.field).filter(Boolean)), new Set(FIELD_TABLE));
@@ -380,10 +380,10 @@ test('DUEL 219 张干员卡效果与设计册登记一致，保留各期原生�
       assert.deepEqual(rec[field], record[field], key + '.' + field);
     }
   }
-  assert.equal(MERGED.stats.effects, 93 + authored.length);
+  assert.equal(MERGED.stats.effects, 117 + authored.length);
   assert.equal(MERGED.stats.spells, 117);
   const spells = allDuelEffects({}, poolItems);
-  assert.equal(spells.length, 93);
+  assert.equal(spells.length, 117);
   assert.deepEqual(allDuelEffects(poolChess, poolItems), allDuelEffects());
   const registry = duelRegistryFor({ difficulty: 'DUEL' });
   assert.equal(registry.keys().filter((key) => key.startsWith('effect:duelx.op_')).length, authored.length);
@@ -768,7 +768,7 @@ test('K5: a duel room gets its own trap registry, the process singleton gets non
   const duelReg = duelRegistryFor(room);
   assert.ok(duelReg, 'a duel room has a registry');
   const duelKeys = duelReg.keys().filter((k) => k.startsWith('effect:duelx.'));
-  assert.equal(duelKeys.length, 360);
+  assert.equal(duelKeys.length, 384);
   assert.equal(duelKeys.length, allDuelEffects(poolChess, poolItems).length, 'every tuple is registered');
   // M1d-B: the global dispatch channel is gone — the interpreter in player/duel.js is the one executor
   assert.equal(duelReg.has('global:duelx:hooks'), false, 'no duplicate dispatch channel on the room registry');
