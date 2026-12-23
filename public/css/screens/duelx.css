@@ -395,7 +395,6 @@ div.duelx-card {
    焦点环与 theme.css:200 的全局 :focus-visible 同值（2px --mint-400 + 2px 偏移），所以坞里和全站看起来一致。
    注意：`:focus-visible` 单独一条选择器表 —— Safari < 15.4 会整条丢弃含它的选择器表（components.css:64 同一条口径），
    丢的只是焦点环，pointer-events / 命中区不受影响。 */
-.duelx-wave button,
 .duelx-root button,
 .duelx-root [role="button"],
 .duelx-root .duelx-act {
@@ -403,7 +402,6 @@ div.duelx-card {
   min-width: var(--tap-min, 44px);
   min-height: var(--tap-min, 44px);
 }
-.duelx-wave button:focus-visible,
 .duelx-root button:focus-visible,
 .duelx-root [role="button"]:focus-visible,
 .duelx-root .duelx-act:focus-visible {
@@ -1475,44 +1473,6 @@ div.duelx-card {
 .gm.is-duel .duelx-normal .duelx-effects__options { grid-auto-rows: max-content; }
 
 /* DUEL preparation HUD. Keep the field camera and the bench hit area unchanged. */
-.gm.is-duel .duelx-wave {
-  position: absolute;
-  top: max(47px, 1.02rem);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  max-width: 65%;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  z-index: 3;
-  background: rgb(7 14 15 / 89%);
-  color: var(--text-hi);
-  border-left: 3px solid #ef9377;
-  font-size: clamp(11px, .21rem, 21px);
-  white-space: nowrap;
-}
-.duelx-wave strong, .duelx-wave button {
-  padding: .06rem .16rem;
-  color: #ffb697;
-  align-content: center;
-}
-.duelx-wave button {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: .1rem;
-  min-height: 44px;
-  border: 0;
-  border-left: 1px solid var(--line-2);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.duelx-wave button:hover { background: var(--mint-a20); }
-.duelx-wave button > :first-child { width: .64rem; height: .64rem; }
-.duelx-wave b { color: var(--amber); }
-.duelx-wave small { display: block; color: #c6d8d3; font-size: max(10px, .18rem); }
 .gm.is-duel .duelx-root[data-hand] .duelx-inhand:not([aria-pressed="true"]) { transform: none; }
 .gm.is-duel .duelx-root[data-hand] .duelx-inhand + .duelx-inhand { margin-left: 0; }
 .gm.is-duel .duelx-root[data-hand] .duelx-decktop__slots { gap: .055rem; overflow-x: auto; }
@@ -1534,7 +1494,7 @@ div.duelx-card {
   }
   .gm.is-duel .duelx-root[data-hand] :is(.duelx-decktop__head,.duelx-decktop__btns,.duelx-decktop__meta) { display: contents; }
   .duelx-root[data-hand] .duelx-decktop__slots { grid-area: 1 / 3 / 3 / 4; min-width: 0; }
-  .duelx-root[data-hand] .duelx-decktop__title { grid-area: 1 / 4 / 2 / 5; align-self: center; }
+  .duelx-root[data-hand] .duelx-decktop__title { grid-area: 1 / 4 / 2 / 5; align-self: center; justify-self: center; padding-left: .08rem; }
   .duelx-root[data-hand] [data-duelx-act="fx"] { grid-area: 1 / 5 / 2 / 7; white-space: normal; }
   .duelx-root[data-hand] [data-duelx-act="exile"] { grid-area: 2 / 4; }
   .duelx-root[data-hand] [data-duelx-act="grave"] { grid-area: 2 / 5; }
@@ -1542,7 +1502,8 @@ div.duelx-card {
   .duelx-root[data-hand] [data-duelx-act="shuffle"] { grid-area: 2 / 1; }
   .duelx-root[data-hand] [data-duelx-act="extraDraw"] { grid-area: 2 / 2; }
   .duelx-root[data-hand] .duelx-stat[data-kind="grave"], .duelx-root[data-hand] .duelx-stat[data-kind="exile"] { display: none; }
-  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__stats { grid-area: 1 / 1 / 2 / 3; display: flex; flex-wrap: wrap; justify-content: center; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__stats { grid-area: 1 / 1 / 2 / 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px .12rem; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__slots { padding-inline: .08rem .14rem; }
   .duelx-root[data-hand] .duelx-stat[data-kind="summon"] { font-size: max(12px, .21rem); }
   .duelx-root[data-hand] .duelx-stat[data-kind="funds"] { font-size: max(11px, .18rem); }
   .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btn {
@@ -1560,15 +1521,113 @@ div.duelx-card {
   z-index: 4; color: var(--mint-400); filter: drop-shadow(0 1px 2px #021411);
 }
 @media (min-width: 960px) and (min-height: 520px) {
-  .gm.is-duel[data-duel-style] .duelx-cardpanel { width: clamp(260px, 23vw, 400px); max-height: 57vh; }
+  .gm.is-duel[data-duel-style] .duelx-cardpanel { width: clamp(260px, 23vw, 400px); bottom: auto; height: auto; max-height: min(56vh, 470px); }
   .gm.is-duel .duelx-root[data-hand] .duelx-decktop__zone {
     background: linear-gradient(transparent, #091313ed), var(--zone-art, linear-gradient(#243331,#101819)) center 25% / cover;
     color: var(--text-hi); text-shadow: 0 1px 3px black;
   }
 }
 @media (max-width: 959px), (max-height: 519px) {
-  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__stats { display: flex; position: absolute; left: 1%; top: 10%; max-width: 17%; gap: 3px; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__stats { display: flex; flex-wrap: wrap; position: absolute; left: 1%; top: 10%; max-width: 19%; gap: 3px 6px; }
   .gm.is-duel .duelx-root[data-hand] .duelx-stat[data-kind="grave"], .gm.is-duel .duelx-root[data-hand] .duelx-stat[data-kind="exile"] { display: none; }
-  .gm.is-duel .duelx-wave[data-reading] { left: auto; right: 2%; transform: none; max-width: 57%; }
-  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__slots { padding-inline: 0; gap: 1px; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__slots { padding-inline: 2px 6px; gap: 2px; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-card__name { font-size: 10px; line-height: 1.05; letter-spacing: 0; padding-inline: 1px; word-break: keep-all; }
+  /* Arrange the right-hand controls as two crisp rows so the effect badge no longer looks like a middle tab. */
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__head {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(44px, auto));
+    grid-template-rows: auto auto;
+    align-content: center;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 4px;
+    flex: 0 0 auto;
+    max-width: 34vw;
+  }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__meta,
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btns { display: contents; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-switch {
+    grid-area: 1 / 1 / 2 / 3;
+    min-height: 44px;
+    padding: 0 6px;
+    font-size: 10px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__title {
+    grid-area: 1 / 3 / 2 / 4;
+    font-size: 10px;
+    line-height: 1.1;
+    text-align: center;
+    padding: 0 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btn[data-duelx-act="fx"] {
+    grid-area: 1 / 4 / 2 / 5;
+    padding: 0 5px;
+    font-size: 10px;
+    line-height: 1.1;
+    border-radius: 3px;
+    border: 1px solid var(--line-2);
+    background: var(--duelx-chip-fill);
+    white-space: nowrap;
+  }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btn[data-duelx-act="fx"]:not([aria-disabled="true"]) {
+    border-color: var(--mint-400);
+    color: var(--mint-400);
+    animation: none;
+  }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btn[data-duelx-act="shuffle"] { grid-area: 2 / 1; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btn[data-duelx-act="extraDraw"] { grid-area: 2 / 2; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btn[data-duelx-act="grave"] { grid-area: 2 / 3; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btn[data-duelx-act="exile"] { grid-area: 2 / 4; }
+  .gm.is-duel .duelx-root[data-hand] .duelx-decktop__btn {
+    padding: 0 3px;
+    font-size: 10px;
+    line-height: 1.1;
+    text-align: center;
+  }
+  /* Move the target prompt into the top clear band so it never obscures the hand cards on short landscape screens. */
+  .gm.is-duel .duelx-aim[data-step="target"],
+  .gm.is-duel .duelx-aim[data-step="sacrifice"],
+  .gm.is-duel .duelx-aim[data-step="tile"] {
+    top: max(calc(46px * var(--sp-ui, 1)), .92rem);
+    bottom: auto;
+    gap: 8px;
+    padding: 3px 6px 3px 10px;
+    max-width: calc(100% - 16px);
+  }
+  .gm.is-duel .duelx-aim .duelx-reticle { width: 18px; height: 18px; }
+  .gm.is-duel .duelx-aim b { font-size: 12px; }
+  .gm.is-duel .duelx-aim button { min-height: 44px; padding: 4px 12px; font-size: 12px; }
+  /* Give the card reader the full height between the top HUD and the bottom hand bar, with tighter header spacing. */
+  .gm.is-duel[data-duel-style] .duelx-cardpanel {
+    top: max(calc(46px * var(--sp-ui, 1)), .92rem);
+    bottom: calc(2.44rem + 12px);
+    height: auto;
+    max-height: none;
+    width: clamp(236px, 39vw, 320px);
+  }
+  .gm.is-duel .duelx-reader__title { min-height: 32px; padding: 3px 38px 3px 8px; font-size: 14px; }
+  .gm.is-duel .duelx-reader__identity { padding: 3px 8px; gap: 8px; }
+  .gm.is-duel .duelx-reader__art { width: 34px; }
+  .gm.is-duel .duelx-reader__meta { font-size: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; }
+  .gm.is-duel .duelx-reader__meta small { margin-top: 0; font-size: 11px; flex-basis: 100%; }
+  .gm.is-duel .duelx-reader__type { padding: 2px 8px; font-size: 12px; }
+  .gm.is-duel .duelx-reader__rules { padding: 4px 8px 10px; font-size: 12px; line-height: 1.38; scrollbar-width: thin; }
+  .gm.is-duel .duelx-reader__rules .duelx-fxrow { gap: 2px; line-height: 1.38; }
+  /* Sleeker command buttons and branch chooser on short landscape viewports. */
+  .gm.is-duel .duelx-act { padding: 0 8px; gap: 4px; font-size: 12px; }
+  .gm.is-duel .duelx-act svg { width: 20px; }
+  .gm.is-duel[data-duel-style="fusion"] .duelx-branches {
+    width: min(62vw, 440px);
+    max-height: 76%;
+    top: 47%;
+  }
+  .gm.is-duel .duelx-branches .duelx-effects__options { padding: 6px; gap: 5px; }
+  .gm.is-duel .duelx-branches .duelx-effects__options button { padding: 6px 8px; font-size: 12px; line-height: 1.32; }
+  .gm.is-duel .duelx-branches .duelx-effects__actions { padding: 0 6px 6px; gap: 6px; }
+  .gm.is-duel .duelx-branches .duelx-effects__actions button { padding: 4px 10px; font-size: 13px; }
 }

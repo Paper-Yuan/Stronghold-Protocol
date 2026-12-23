@@ -28,34 +28,6 @@ function FactionChips({ types }) {
     <${Img} src=${factionIconUrl(m, f[t]?.icon)} class="fchip__icon" /><span>${f[t]?.name || t}</span></span>`)}</div>`;
 }
 
-// Keep waves in first-spawn order while using the drawer's enemy identities and modifiers.
-export function DuelWave({ priv, onEnemy, reading }) {
-  const first = new Map();
-  const key = (e) => `${e.enemyKey}|${e.tag ?? ''}`;
-  const timeOf = (e) => (Number.isFinite(e?.t) ? e.t : Infinity);
-  for (const entry of priv?.nextEnemies || []) {
-    if (!entry?.enemyKey) continue;
-    const prev = first.get(key(entry));
-    if (!prev || timeOf(entry) < timeOf(prev)) first.set(key(entry), entry);
-  }
-  if (!first.size) return null;
-  const rows = groupEnemies(priv.nextEnemies, (id) => data.lookup('enemies', id));
-  rows.sort((a, b) => timeOf(first.get(key(a))) - timeOf(first.get(key(b))));
-  return html`<div class="duelx-wave" data-reading=${reading || undefined} role="group" aria-label=${t('敌方情报')}>
-    <strong>${t('敌方情报')}<br />×${rows.reduce((sum, r) => sum + r.count, 0)}</strong>
-    ${rows.map((r) => {
-      const e = first.get(key(r));
-      const rank = e.boss || r.rank === 'BOSS' ? t('领袖') : e.elite || r.rank === 'ELITE' ? t('精英') : '';
-      return html`<button type="button" key=${key(r)} onClick=${() => onEnemy(r)}>
-        <${UnitThumb} kind="enemy" id=${r.enemyKey} size="md" />
-        <span>${r.name} <b>×${r.count}</b>
-          <small>${[rank, e.fly || r.fly ? t('空中') : t('地面'), Number.isFinite(e.t) && t('{n}秒', { n: e.t })].filter(Boolean).join(' · ')}</small>
-        </span>
-      </button>`;
-    })}
-  </div>`;
-}
-
 function EnemiesTab({ pub, priv, onEnemy }) {
   const rows = groupEnemies(priv?.nextEnemies, (k) => data.lookup('enemies', k));
   const types = factionTypes(pub?.factions);

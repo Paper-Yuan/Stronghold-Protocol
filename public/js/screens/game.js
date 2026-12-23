@@ -245,7 +245,9 @@ function DuelTargetLine({ view, uid, tiles }) {
       if (!end || !start.width) return path.removeAttribute('d');
       const x = start.left + start.width / 2 - box.left;
       const y = start.top - box.top;
-      path.setAttribute('d', `M${x} ${y} Q${x} ${end.y - box.top} ${end.x - box.left} ${end.y - box.top}`);
+      const ex = end.x - box.left;
+      const ey = end.y - box.top - (Number.isFinite(end.s) ? end.s * 0.16 : 0);
+      path.setAttribute('d', `M${x} ${y} Q${x} ${ey} ${ex} ${ey}`);
     }
     paint(null);
     window.addEventListener('pointermove', paint);
@@ -735,7 +737,7 @@ import { RelicOverlay, RelicCodex, RelicCodexButton, PositiveSlotOverlay, normal
 // 或已锻造属性整合 ForgedPanel（两条路都复用 ui/forge.js）；第三次改版把左下那颗「已锻造」徽标整段删了 ——
 // 胶囊点开已有整合面板，左下不再留第二个入口（ui/forge.js 里那个徽标组件与它在 forge.css 的规则因此成了死代码）。
 import { forgeOf, ForgePanel, ForgedPanel, cardsOf, forgePick } from '../ui/forge.js';
-import { DuelWave, EnemyDrawer } from '../ui/enemyDrawer.js';
+import { EnemyDrawer } from '../ui/enemyDrawer.js';
 // 规程 指令链的「选择指令」浮层（g.commandChoice）与瞄准横幅；指令入口在抽屉里（ui/commandPanel.js）。盟约局两者都不画。
 import { CommandDraftOverlay, CommandAimBanner } from '../ui/commandPanel.js';
 import { commandAimKind, commandAimTargets, commandAimOpen, commandAimMessage, COMMAND_LABELS } from '../ui/commandModel.js';
@@ -3355,11 +3357,6 @@ function MatchScreen() {
             }}>
             ${aimBanner?.step === 'target' && duelAim.active && html`<${DuelTargetLine}
               view=${view} uid=${duelAim.active.uid} tiles=${duelAimApi.aimLegal(duelAim.active)} />`}
-            ${phase === PHASE.PREP && !pen && !aimBanner && !drag && !facing && !barCollapsed &&
-              html`<${DuelWave} priv=${priv} reading=${!!resolved} onEnemy=${(r) => {
-                setSel(null);
-                setDetail({ kind: 'enemy', id: r.enemyKey, count: r.count, mods: r.mods });
-              }} />`}
           <//>`
         : html`<${ShopBar} priv=${priv} editable=${editable} collapsed=${barCollapsed} refreshBusy=${refreshBusy} onCollapse=${setCollapsed}
         barRef=${barRef} offBonds=${offBonds}

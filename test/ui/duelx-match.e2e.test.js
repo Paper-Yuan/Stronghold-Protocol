@@ -54,13 +54,12 @@ test('DUEL defense trap pool and battle HUD across landscape viewports', {
     assert.ok(status.effects.every((ef) => ['operatorCard', 'normalSpell', 'setTrap', 'placeSpell', 'yanReplace'].includes(ef.op.kind)));
     const shots = process.env.DUEL_MATCH_SHOTS;
     if (shots) mkdirSync(shots, { recursive: true });
-    await page.waitForSelector('.duelx-wave button', { visible: true });
-    assert.equal(await page.evaluate(() => {
-      const entries = globalThis.__SP__.store.get().match.private.nextEnemies;
-      const total = entries.reduce((n, e) => n + e.count, 0);
-      return document.querySelector('.duelx-wave strong').textContent.endsWith('×' + total);
-    }), true);
-    await page.click('.duelx-wave button');
+    assert.equal(await page.$('.duelx-wave'), null);
+    await page.click('[data-testid="check-player"]');
+    await page.waitForSelector('.edrawer', { visible: true });
+    await page.click('.edrawer .tabs button:nth-child(2)');
+    await page.waitForSelector('.edrawer .erow', { visible: true });
+    await page.click('.edrawer .erow');
     await page.waitForSelector('.dpanel', { visible: true });
     if (shots) {
       await wait(550);
@@ -68,6 +67,8 @@ test('DUEL defense trap pool and battle HUD across landscape viewports', {
     }
     await page.click('.dpanel__close');
     await page.waitForSelector('.dpanel', { hidden: true });
+    await page.click('.edrawer__close');
+    await page.waitForSelector('.edrawer', { hidden: true });
     if (status.hand.includes('chess')) {
       const move = await page.evaluate(() => {
         const { store, data } = globalThis.__SP__;
