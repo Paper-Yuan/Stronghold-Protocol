@@ -382,7 +382,7 @@ export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, 
  *   the bonds this mode never activates (gameLogic modeOffBonds), struck through on the operator cards
  */
 export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onCollapse, onBuy, onLevel, onRefresh, onFreeze, onDetail, onDetailClose, onRefuse, barRef,
-  reward = null, onReward, onRewardLater, onRewardReroll = null, onArm = null, offBonds = null, skillSlot = null, skillTargets = null, onSkillPick = null, closure = false }) {
+  reward = null, onReward, onRewardLater, onRewardReroll = null, onArm = null, offBonds = null, skillSlot = null, skillTargets = null, onSkillPick = null, closure = false, uiSkin = undefined }) {
   const shop = priv?.shop || {};
   const slots = Array.isArray(shop.slots) ? shop.slots : [];
   // Empty slots have no kind. In 第一期 the first equipment slot opens empty at level 5; use the server's layout
@@ -452,37 +452,57 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
     if (gained && Math.random() < BUY_CHANCE) closureVo('buy');
   }, [soldSig, closure]);
 
-  // closure 的卡排是原版 161×209 的固定网格（一排 928cp + 右侧 188cp），窄屏会顶到左边的角落控件上：
-  // 按原版 `--cshop-k` 的口径整排从右下角缩小（`.shopbar` 的 transform-origin 已是 100% 100%）。
-  // 排宽 / 角落控件的位置都会随窗口尺寸、买卡、切换收起态变化，所以照原版 `useFitScale`
-  // (acClosureShop.js:78-103) 用 ResizeObserver + resize 监听重算，而不是只在渲染时算一次。
+  // closure 的卡排与右下房间 `.croom` 共用同一套 1280×720 设计像素（`--cp = 1rem / 66.6667`，照参考仓
+  // acClosureShop.js:35-36,78-103：`ROW_RIGHT = 188`）：卡排贴紧 `.croom` 左侧（right: 188cp），
+  // 窄屏或高阶卡槽超出可用宽度时，`.cshop` 与 `.croom` 按同一个 `--cshop-k` 从右下角等比同缩。
   useLayoutEffect(() => {
     const el = barRef.current;
-    if (!closure || !el) return undefined;
+    const host = el?.closest('.gm__hud') || el?.closest('.gm') || null;
+    const room = host?.querySelector('.croom') || null;
+    if (!closure || !el) {
+      if (el) {
+        el.style.removeProperty('--cshop-k');
+        el.querySelector('.cshop__row, .shopbar__row')?.style.removeProperty('--cshop-gutter');
+      }
+      if (room) room.style.removeProperty('--cshop-k');
+      return undefined;
+    }
     const row = el.querySelector('.cshop__row') || el.querySelector('.shopbar__row');
-    if (!row) return undefined;
+    const clearScale = () => {
+      el.style.removeProperty('--cshop-k');
+      room?.style.removeProperty('--cshop-k');
+      row?.style.removeProperty('--cshop-gutter');
+    };
+    if (!row) { clearScale(); return undefined; }
     const fit = () => {
-      // 可用宽：左边避开 .gm__corner（+12px），右边紧贴桌面小房间 .croom（留出 224cp，使卡排不断开并允许末尾干员格边缘轻微衔接）。
-      const host = el.closest('.gm__hud') || el.closest('.gm') || document.documentElement;
-      const corner = host.querySelector('.gm__corner');
+      const root = host || document.documentElement;
+      const corner = root.querySelector('.gm__corner');
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
       const px = rem / 66.6667;                      // = 一设计像素（`--cp`）的像素值
-      const left = Math.max(0, (corner?.getBoundingClientRect().right || 0) - host.getBoundingClientRect().left) + 12;
-      const avail = Math.max(1, (host.clientWidth || window.innerWidth) - left - 224 * px);
-      const next = row.offsetWidth > avail ? Math.max(0.5, Math.floor((avail / row.offsetWidth) * 1000) / 1000) : 1;
-      // 宽屏把多出的空间平分给卡排两端，收起后不改变右侧房间的锚点。
-      const gutter = Math.max(0, (avail - row.offsetWidth) / 2);
-      row.style.setProperty('--cshop-gutter', `${gutter}px`);
-      if (next === 1) el.style.removeProperty('--cshop-k');
-      else el.style.setProperty('--cshop-k', String(next));
+      const need = row.offsetWidth + (188 + 4) * px;
+      const left = corner ? Math.max(0, corner.getBoundingClientRect().right - root.getBoundingClientRect().left) + 16 : 0;
+      const avail = Math.max(1, (root.clientWidth || window.innerWidth) - left);
+      const next = need > avail ? Math.max(0.5, Math.floor((avail / need) * 1000) / 1000) : 1;
+      row.style.removeProperty('--cshop-gutter');
+      if (next === 1) {
+        el.style.removeProperty('--cshop-k');
+        room?.style.removeProperty('--cshop-k');
+      } else {
+        el.style.setProperty('--cshop-k', String(next));
+        room?.style.setProperty('--cshop-k', String(next));
+      }
     };
     fit();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
     ro?.observe(row);
-    const corner = el.closest('.gm')?.querySelector('.gm__corner');
+    const corner = host?.querySelector('.gm__corner');
     if (corner) ro?.observe(corner);
     window.addEventListener('resize', fit);
-    return () => { ro?.disconnect(); window.removeEventListener('resize', fit); };
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', fit);
+      clearScale();
+    };
   });
 
   if (collapsed) {
@@ -507,7 +527,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
   // The toggle's wording follows the opt-in theatre skin only: body[data-ui-skin] is the scope the match screen
   // sets (screens/game.js), and every other skin — and the default — keeps 冻结 / 解冻 untouched. Each arm keeps
   // its own literal t() so tools/i18n.mjs still sees both sets of msgids. (本仓独有，iso 没有)
-  const theatre = document.body.dataset.uiSkin === 'crimson-troupe';
+  const theatre = !closure && (uiSkin !== undefined ? uiSkin : document.body.dataset.uiSkin) === 'crimson-troupe';
   const freezeLabel = theatre ? (frozen ? t('返场') : t('谢幕')) : (frozen ? t('解冻') : t('冻结'));
   const freezeTip = theatre
     ? (frozen ? t('返场商店 · {key}', { key: hk.freeze }) : t('谢幕商店（下回合保留） · {key}', { key: hk.freeze }))

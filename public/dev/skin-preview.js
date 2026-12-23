@@ -78,8 +78,14 @@ function applyScale() {
 
 function applyPreviewAttrs(doc, skin) {
   if (!doc?.body) return;
-  if (skin === 'neutral') doc.body.removeAttribute('data-ui-skin');
-  else doc.body.setAttribute('data-ui-skin', skin);
+  const active = skin === 'neutral' ? null : skin;
+  for (const link of doc.querySelectorAll('link[data-skin-sheet]')) {
+    const off = link.getAttribute('data-skin-sheet') !== active;
+    if (link.sheet) link.sheet.disabled = off;
+    else link.disabled = off;
+  }
+  if (!active) doc.body.removeAttribute('data-ui-skin');
+  else doc.body.setAttribute('data-ui-skin', active);
   for (const root of doc.querySelectorAll('.gm, .draft, .settle')) {
     if (classic) root.removeAttribute('data-ui');
     else root.setAttribute('data-ui', 'iso');
@@ -305,11 +311,11 @@ function runCheck() {
   // Same-document, same-JS-turn comparison on right iframe so independent iframe timers
   // (e.g. .enemybtn.is-grey -> .is-wide) cannot produce transient missing/extra false positives,
   // while real CSS-induced missing/extra/diff/overflow remain 100% detectable.
-  rd.body.removeAttribute('data-ui-skin');
+  applyPreviewAttrs(rd, 'neutral');
   void rd.body.offsetHeight;
   const base = collect(rd);
   const rdNeutralToken = readSkinToken(rd);
-  rd.body.setAttribute('data-ui-skin', 'crimson-troupe');
+  applyPreviewAttrs(rd, 'crimson-troupe');
   void rd.body.offsetHeight;
   const skin = collect(rd);
   if (rdNeutralToken !== '') {

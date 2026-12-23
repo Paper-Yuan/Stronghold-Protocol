@@ -102,7 +102,7 @@ test('in-match skin geometry matches neutral within 0.5px across ISO and classic
 
       // Measure neutral and crimson-troupe synchronously inside the SAME JS turn
       // so game-mock.js timers cannot mutate DOM classes between the two snapshots.
-      const { base, skin, baseToken, skinToken } = await page.evaluate((sel) => {
+      const { base, skin, baseToken, skinToken } = await page.evaluate(async (sel) => {
         const snapshot = () => {
           const items = [];
           const seen = new Map();
@@ -124,12 +124,24 @@ test('in-match skin geometry matches neutral within 0.5px across ISO and classic
           const root = document.querySelector('.gm, .draft, .settle');
           return { dataUi: root ? root.getAttribute('data-ui') : null, items };
         };
-        document.body.removeAttribute('data-ui-skin');
-        void document.body.offsetHeight;
+        const swapSkin = async (id) => {
+          for (const link of document.querySelectorAll('link[data-skin-sheet]')) {
+            const off = link.getAttribute('data-skin-sheet') !== id;
+            if (link.sheet) link.sheet.disabled = off;
+            else link.disabled = off;
+          }
+          if (id) document.body.setAttribute('data-ui-skin', id);
+          else document.body.removeAttribute('data-ui-skin');
+          void document.body.offsetHeight;
+          if (id && !getComputedStyle(document.body).getPropertyValue('--sk-bone').trim()) {
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            void document.body.offsetHeight;
+          }
+        };
+        await swapSkin(null);
         const baseToken = getComputedStyle(document.body).getPropertyValue('--sk-bone').trim();
         const baseSnap = snapshot();
-        document.body.setAttribute('data-ui-skin', 'crimson-troupe');
-        void document.body.offsetHeight;
+        await swapSkin('crimson-troupe');
         const skinToken = getComputedStyle(document.body).getPropertyValue('--sk-bone').trim();
         const skinSnap = snapshot();
         return { base: baseSnap, skin: skinSnap, baseToken, skinToken };

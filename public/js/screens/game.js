@@ -101,6 +101,7 @@ import { PackRailSlot, packOfMode } from '../ui/packRail.js';
 // 多人房局内 HUD（8 / 12 人）: 顶部状态条 + 队伍芯片 + 联防条 + 我方 4 人血条。只有 m.public.maxSeats > 4 时才渲染
 import { MultiHud, isMultiRoom } from '../ui/multiHud.js';
 import { ShopBar } from '../ui/shopBar.js';
+import { applyInmatchSkin, clearInmatchSkin } from '../ui/skinRuntime.js';
 // 决斗模拟的独立底栏（插件式界面，ui/duelx）：只在 `isDuelRoom(room)` 为真时代替 `ShopBar` 渲染，
 // 自己 mount/unmount 到 `.gm__hud` 的底带；官方房的 DOM 与它无关（零 `.duelx-*`）。
 import { DuelxRoot } from '../ui/duelx/index.js';
@@ -945,17 +946,16 @@ function MatchScreen() {
   // it as a geometry switch. Quality follows the real renderer preference for material fallback.
   // The list mirrors UI_SKINS in ui/gameLogic/settings.js — only themes this build ships a
   // stylesheet for (index.html links each css/screens/<id>.css) ever reach the attribute.
-  const themableSkin = INMATCH_THEMES.has(playerSettings.uiSkin) ? playerSettings.uiSkin : null;
-  useEffect(() => {
+  const closureActive = playerSettings.regulationTheme === 'closure';
+  const themableSkin = !closureActive && INMATCH_THEMES.has(playerSettings.uiSkin) ? playerSettings.uiSkin : null;
+  useLayoutEffect(() => {
     const skin = themableSkin;
     const quality = playerSettings.quality === 'low' || playerSettings.compatMode === 'smooth' ? 'low' : 'high';
-    // Assign before the next browser paint as well as on a skin change; neutral is an explicit
-    // absence of the attribute, never a leftover theme from a previous settings value.
-    document.body.dataset.uiSkin = skin || '';
-    document.body.dataset.uiQuality = quality;
+    // Hot-swap the active skin stylesheet (<link data-skin-sheet>) and body attribute atomically
+    // before the next browser paint; neutral disables the sheet completely (zero leftover CSS rules).
+    applyInmatchSkin(skin, quality);
     return () => {
-      delete document.body.dataset.uiSkin;
-      delete document.body.dataset.uiQuality;
+      clearInmatchSkin();
     };
   }, [themableSkin, playerSettings.quality, playerSettings.compatMode]);
   // gameplay plugins (DESIGN §32.6): the HUD corner's MOD mark — re-rendered only when the room's content changes
@@ -3189,14 +3189,15 @@ function MatchScreen() {
     onOpen=${packId === 'zhajing' ? (forgeInfo ? toggleForgeHud : () => setZjToolsOpen(!zjToolsOpen)) : packId === 'overlimit' ? () => setRelicPanelOpen(!relicPanelOpen) : null} />` : null;
   // closure 局内件的同一把双属性门控（ui/shopUpFigure.js 的收起态立绘只在这个主题下挂；initial 不挂）。
   const gmClosure = gmThemeAttr === 'ac_s_closur';
-  // 弹窗换成 closure 的 `.crs` 窗口版（ui/matchPopups.js 的模块级单值，与 `.gm` 的 `data-theme` 同口径：局内冻结）。
-  // 贴图预载跟着主题走 —— closure 只要 `.crs` 那一套，默认弹窗的预载在 `!gmClosure` 时照旧。
-  useEffect(() => {
+  // 弹窗换成 closure 的 `.crs` 窗口版（ui/matchPopups.js 的模块级单值，与 `.gm` 的 `data-theme` 同步热切）。
+  // useLayoutEffect 确保在同帧绘制前切换，避免热切时出现一帧旧皮肤弹窗；start 语音每局最多播一次。
+  const startVoDone = useRef(false);
+  useLayoutEffect(() => {
     setClosurePopups(gmClosure);
     setClosureTurnPopup(gmClosure);
     preloadPopups(gmClosure);
-    if (gmClosure) closureVo('start');          // 模拟开始（CN_001–003）
-    return () => setClosurePopups(false);
+    if (gmClosure && !startVoDone.current) { startVoDone.current = true; closureVo('start'); }          // 模拟开始（CN_001–003）
+    return () => { setClosurePopups(false); setClosureTurnPopup(false); };
   }, [gmClosure]);
   // 最终攻势 / 隐秘核心开场说一句「领袖回合」（CN_008）；同一局只在进入时播一次
   const bossVoDone = useRef(false);
@@ -3366,13 +3367,13 @@ function MatchScreen() {
         onRefuse=${(reason) => { toast(reason, 'warn'); audio.sfx('error', { volume: 0.5 }); }}
         reward=${phase === PHASE.PREP && !rewardMin ? priv?.shop?.rewardOffer || null : null}
         onReward=${(i) => actions.reward(i)} onRewardLater=${() => setRewardMin(true)} onArm=${setArmedCard}
-        closure=${gmClosure} />`) : null}
+        closure=${gmClosure} uiSkin=${themableSkin} />`) : null}
 
       ${/* closure 商店右下「房间」（bg_open + 方块墙 + 可露希尔立绘）。锚在 HUD 右下角（CSS .croom），放在 .gm__hud 里、
             商店条之后；只有 closure 下才挂 —— initial / 盟约局一帧不变，也不 acquire 任何 Spine 资源。
             生命周期跟随商店挂载（上游 `.croom` 是 `.cshop` 的子节点，`showShop` 为假时整条不渲染）：作战相与观战他人时
             不挂，避免房间在战斗里孤零零留着。 */ null}
-      ${showShop && !duelRoom && gmClosure ? html`<${ClosureShopRoom} collapsed=${barCollapsed} onFold=${() => setCollapsed(!barCollapsed)} level=${priv?.shop?.level ?? null} canLevel=${!!priv?.shop && (priv.shop.level ?? 1) < (priv.shop.maxLevel ?? 6)} />` : null}
+      ${showShop && !duelRoom && gmClosure ? html`<${ClosureShopRoom} collapsed=${barCollapsed} funds=${priv?.funds ?? 0} onFold=${() => setCollapsed(!barCollapsed)} level=${priv?.shop?.level ?? null} canLevel=${!!priv?.shop && (priv.shop.level ?? 1) < (priv.shop.maxLevel ?? 6)} />` : null}
 
       ${phase === PHASE.PREP && priv?.shop?.rewardOffer ? html`<${RewardOverlay} priv=${priv} minimized=${rewardMin || barCollapsed}
         onMinimize=${(m) => { setRewardMin(m); if (!m) setCollapsed(false); }} />` : null}

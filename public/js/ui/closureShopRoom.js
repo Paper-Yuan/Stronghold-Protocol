@@ -15,24 +15,35 @@
 //
 // [ASSUMED] 语音（closureVo）与购买 / 升级后的 Happy cue 留到后续批：现在点房间不触发任何动作（`onInteract` 由调用方接）。
 
+import { useState } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { ShopUpFigure, ROOM_FIG } from './shopUpFigure.js';
 import { t } from '../../../shared/i18n.js';
 
+const ART = '/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/';
+
 /**
  * 商店右下「房间」。
- * @param {{ collapsed?: boolean, onInteract?: (() => void)|null, onFold?: (() => void)|null }} props
- *   collapsed: 商店是否收起成 tab（墙与装饰换灰版、整体去色）；onInteract: 点房间（无障碍等价动作不存在，故 tabindex -1）；
+ * @param {{ collapsed?: boolean, funds?: number|null, cue?: { name: string, n: number }|null, onInteract?: (() => void)|null, onFold?: (() => void)|null, level?: number|null, canLevel?: boolean }} props
+ *   collapsed: 商店是否收起成 tab（墙与装饰换灰版、整体去色）；onInteract: 点房间（播 Interact 动作并回调）；
  *   onFold: 收起 / 展开（原版 `.croom__fold`，角上那颗圆角胶囊）
  */
-export function ClosureShopRoom({ collapsed = false, onInteract = null, onFold = null, level = null, canLevel = false }) {
+export function ClosureShopRoom({ collapsed = false, funds = null, cue = null, onInteract = null, onFold = null, level = null, canLevel = false }) {
+  const [tapCue, setTapCue] = useState({ name: 'Idle', n: 0 });
+  const activeCue = cue && cue.n >= tapCue.n ? cue : tapCue;
+  const lv = level != null ? Math.max(1, Math.min(6, Number(level) || 1)) : null;
+  const handleHit = () => {
+    setTapCue((c) => ({ name: 'Interact', n: c.n + 1 }));
+    onInteract?.();
+  };
   return html`<div class=${`croom${collapsed ? ' is-collapsed' : ''}`}>
     <i class="croom__bg"></i>
     <i class="croom__wall"></i>
     <i class="croom__deco"></i>
-    <${ShopUpFigure} enabled=${true} cls="croom__fig" box=${ROOM_FIG.box} fig=${ROOM_FIG.fig} />
-    <button type="button" class="croom__hit" aria-hidden="true" tabindex=${-1} onClick=${() => onInteract?.()}></button>
-    ${collapsed && level != null ? html`<span class=${`croom__lv${canLevel ? ' is-able' : ''}`} aria-hidden="true"><b class="croom__lvnum num">${level}</b></span>` : null}
+    <${ShopUpFigure} enabled=${true} cls="croom__fig" box=${ROOM_FIG.box} fig=${ROOM_FIG.fig} cue=${activeCue} />
+    <button type="button" class="croom__hit" aria-label=${t('可露希尔')} tabindex=${-1} onClick=${handleHit}></button>
+    ${funds != null ? html`<span class="croom__funds" data-testid="croom-funds" aria-label=${`${t('当前资金')} ${funds}`}><b class="croom__fundsnum num">${funds}</b></span>` : null}
+    ${collapsed && lv != null ? html`<span class=${`croom__lv${canLevel ? ' is-able' : ''}`} aria-hidden="true"><i class="croom__lvnum" style=${`--lv:url(${ART}lv_${lv}.png)`}></i></span>` : null}
     ${onFold ? html`<button type="button" class=${`croom__fold${collapsed ? ' is-folded' : ''}`} aria-expanded=${!collapsed}
         onClick=${() => onFold()} aria-label=${collapsed ? t('展开') : t('收起')}><i></i>${collapsed ? t('展开') : t('收起')}</button>` : null}
   </div>`;

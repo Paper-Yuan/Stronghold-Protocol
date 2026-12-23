@@ -370,7 +370,7 @@
    closure 商店右下「房间」（ui/closureShopRoom.js；原版 ac-closure-shop.css:530-546）
    272×236 设计 px，贴 HUD 右下角；立绘失败也照常显示 bg_open 底。
    ========================================================================================================== */
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom { position: absolute; right: 0; bottom: 0; width: calc(var(--cp) * 272); height: calc(var(--cp) * 236); pointer-events: none; z-index: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom { position: absolute; right: 0; bottom: 0; width: calc(var(--cp) * 272); height: calc(var(--cp) * 236); scale: var(--cshop-k, 1); transform-origin: 100% 100%; pointer-events: none; z-index: 0; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom > i,
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom > canvas,
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom > img,
@@ -386,7 +386,7 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__fig.is-static { object-fit: contain; }
 /* 折叠态：墙与装饰换灰版、整体去色（原版 :629-632） */
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__wall { background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/closure_back_grey.png'); }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__deco { background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/closure_deco_grey.png'); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__deco { right: calc(var(--cp) * 156.4); bottom: calc(var(--cp) * 87); z-index: 2; background-image: url('/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/closure_deco_grey.png'); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__bg { filter: grayscale(.9) brightness(.73); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__fig { filter: saturate(.55) brightness(.78); }
 /* 点房间的热区（tabindex -1，不进 Tab 序；键盘可达的等价动作不存在） */
@@ -732,21 +732,24 @@
    ========================================================================================================== */
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop {
   --cp: calc(1rem / 66.6667);
-  position: absolute; right: 0; bottom: 0; width: 0; height: 0;
+  position: absolute; right: 0; bottom: 0; width: 0; height: 0; z-index: 1;
   scale: var(--cshop-k, 1); transform-origin: 100% 100%;
   pointer-events: none; font-family: 'ac-closur-cn', 'ac-closur-wide', sans-serif; font-weight: 500; font-synthesis: none;
 }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.has-armed { z-index: 10; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .num { font-family: 'ac-closur-wide', 'ac-closur-cn', monospace; font-variant-numeric: normal; letter-spacing: 0; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain {
-  position: absolute; right: calc(var(--cp) * 4); bottom: calc(var(--cp) * 354); height: calc(var(--cp) * 32); z-index: 5;
-  display: flex; align-items: center; padding: 0 calc(var(--cp) * 12) 0 calc(var(--cp) * 14); white-space: nowrap;
-  font-size: calc(var(--cp) * 17); line-height: 1; color: #eef8fa;
-  background: rgba(8, 16, 20, .86); border: 1px solid rgba(89, 243, 254, .28); border-radius: calc(var(--cp) * 2);
+  position: absolute; right: calc(var(--cp) * 4); bottom: calc(var(--cp) * 354); height: calc(var(--cp) * 30); z-index: 5;
+  display: flex; align-items: center; padding: 0 calc(var(--cp) * 12) 0 calc(var(--cp) * 13); white-space: nowrap;
+  font-size: calc(var(--cp) * 16.5); line-height: 1; color: #e6f7fb;
+  background: linear-gradient(90deg, rgba(8, 16, 26, .9), rgba(14, 24, 38, .92));
+  border: 1px solid rgba(89, 243, 254, .3); border-radius: calc(var(--cp) * 2);
+  box-shadow: inset calc(var(--cp) * 2.5) 0 0 #59F3FE, 0 calc(var(--cp) * 2) calc(var(--cp) * 8) rgba(0, 0, 0, .5);
 }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop kbd { display: none; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain b { margin-left: calc(var(--cp) * 3); font-weight: 400; font-size: calc(var(--cp) * 18); }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain b.is-zero { color: #ff8c5a; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain b { margin-left: calc(var(--cp) * 4); font-weight: 500; font-size: calc(var(--cp) * 18); color: #59F3FE; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain b.is-zero,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__remain b.t-orange { color: #ff6e78; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__head { position: absolute; right: calc(var(--cp) * 1); bottom: calc(var(--cp) * 353); display: flex; align-items: flex-end; gap: calc(var(--cp) * 8); pointer-events: auto; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__head:empty { display: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__tools { position: absolute; right: 0; bottom: 0; width: 0; height: 0;
@@ -801,8 +804,9 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--grey { background-image: url("/ui-art-20261112-r1/img/official/hub/ac/battle/cost_bg_2.png"); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .hex--grey b { color: #d6d6d8; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row {
-  --cp: calc(2.24rem / 209);
-  position: absolute; right: calc((1rem / 66.6667) * 222 / var(--cshop-k, 1)); bottom: calc(var(--cp) * 2.8);
+  --cp: calc(1rem / 66.6667);
+  --cshop-card-h: calc(var(--cp) * 209);
+  position: absolute; right: calc(var(--cp) * 188); bottom: calc(var(--cp) * 2.8);
   display: flex; align-items: flex-end; gap: calc(var(--cp) * 1); padding: 0; border: 0; background: none; box-shadow: none;
   pointer-events: auto; animation: cshop-up 260ms cubic-bezier(.2, .8, .3, 1);
 }
@@ -810,7 +814,7 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row > .scard-wrap,
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__cards > .scard-wrap { display: flex; flex: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv {
-  position: relative; flex: none; width: calc(var(--cp) * 118); height: calc(var(--cp) * 203); margin: 0 calc(var(--cp) * 1) calc(var(--cp) * 2.4) 0;
+  position: relative; flex: none; width: calc(var(--cp) * 118); height: var(--cshop-card-h, calc(var(--cp) * 209)); margin: 0 calc(var(--cp) * 1) 0 0;
   padding: 0; display: block; border: 0; clip-path: none; box-shadow: none; background: none; color: #fff; animation: none; cursor: pointer;
 }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv:hover:not(.is-disabled) { filter: brightness(1.05); }
@@ -819,12 +823,12 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv > i,
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv > span,
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv > b { position: absolute; display: block; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__body { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 12.7); width: calc(var(--cp) * 112); height: calc(var(--cp) * 188);
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__body { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 2); width: calc(var(--cp) * 112); height: calc(var(--cp) * 202);
   background: linear-gradient(180deg, #b8b7bb, #c4c8c7 55%, #c2c3cb); box-shadow: inset 0 0 0 calc(var(--cp) * 1.6) #24235c; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__body { background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_max.png") calc(var(--cp) * -5.7) calc(var(--cp) * -12.7) / calc(var(--cp) * 129) calc(var(--cp) * 209) no-repeat; box-shadow: none; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__glow { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 135.7); width: calc(var(--cp) * 112); height: calc(var(--cp) * 65);
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__body { background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_max.png") calc(var(--cp) * -5.7) calc(var(--cp) * -10) / calc(var(--cp) * 129) calc(var(--cp) * 209) no-repeat; box-shadow: none; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__glow { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 139); width: calc(var(--cp) * 112); height: calc(var(--cp) * 65);
   background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_bottom_glow.png") 0 0 / 100% 100% no-repeat; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__glow { top: calc(var(--cp) * 78.7); height: calc(var(--cp) * 122);
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--armed .clv__glow { top: calc(var(--cp) * 82); height: calc(var(--cp) * 122);
   background-image: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_bottom_glow2.png"); animation: clv-pulse 1.1s ease-in-out infinite alternate; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv--max .clv__glow { display: none !important; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__plug { left: calc(var(--cp) * 18.4); top: calc(var(--cp) * -1); width: calc(var(--cp) * 14); height: calc(var(--cp) * 14);
@@ -870,9 +874,9 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__price { left: calc(var(--cp) * 40.4); top: calc(var(--cp) * 6.5); z-index: 3; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__price b { font-size: calc(var(--cp) * 24); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__sr { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__rim { left: calc(var(--cp) * -3.8); top: calc(var(--cp) * 5.2); width: calc(var(--cp) * 129); height: calc(var(--cp) * 203);
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__rim { left: calc(var(--cp) * -3.8); top: 0; width: calc(var(--cp) * 129); height: var(--cshop-card-h, calc(var(--cp) * 209));
   background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_card_outline.png") 0 0 / 100% 100% no-repeat; opacity: .7; pointer-events: none; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__fx { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 12.7); width: calc(var(--cp) * 112); height: calc(var(--cp) * 188); pointer-events: none;
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__fx { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 2); width: calc(var(--cp) * 112); height: calc(var(--cp) * 202); pointer-events: none;
   background: linear-gradient(180deg,#ffdfff60 0%,#fff5ff0a 40%,#ffc3ffe6 78%,#f5ddfff5); opacity: 0; animation: clv-confirm-flash 360ms linear both; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv__fx::after { content: ""; position: absolute; left: calc(var(--cp) * -14); top: calc(var(--cp) * -22); width: calc(var(--cp) * 140); height: calc(var(--cp) * 228);
   background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/upgrade_card_flash_outline.png") 0 0 / 100% 100% no-repeat; filter: drop-shadow(0 0 calc(var(--cp) * 3) #ffd5ff); }
@@ -893,7 +897,7 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success { inset: 0; z-index: 2; pointer-events: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success > i { position: absolute; display: block; pointer-events: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__wash,
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__flash { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 12.7); width: calc(var(--cp) * 112); height: calc(var(--cp) * 188); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__flash { left: calc(var(--cp) * 4.7); top: calc(var(--cp) * 2); width: calc(var(--cp) * 112); height: calc(var(--cp) * 202); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__wash { background: #f5a6ed; opacity: 0; animation: clv-success-wash 1050ms linear both; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__flash { background: #fff; animation: clv-success-white 200ms linear both; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__edge { left: calc(var(--cp) * -9.3); top: calc(var(--cp) * -9.3); width: calc(var(--cp) * 140); height: calc(var(--cp) * 228);
@@ -915,7 +919,7 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .clv-success__spark { background: #f9b5ff; mask: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/img_fx_star_small.png") center / 100% 100% no-repeat;
   animation: clv-success-spark 650ms ease-out var(--d) both; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard {
-  flex: none; position: relative; width: calc(var(--cp) * 161); height: calc(var(--cp) * 209); padding: 0; display: block; overflow: visible;
+  flex: none; position: relative; width: calc(var(--cp) * 161); height: var(--cshop-card-h, calc(var(--cp) * 209)); padding: 0; display: block; overflow: visible;
   border: 0; border-radius: 0; background: none; box-shadow: none; color: #1f1f22; transition: filter 120ms;
 }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard:not(.is-disabled):not(.scard--sold):hover { transform: none; box-shadow: none; filter: none; }
@@ -924,10 +928,10 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-armed.is-disabled { transform: none !important; box-shadow: none !important; filter: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.has-armed .scard:not(.is-armed):not(.scard--sold) { filter: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.is-locked .scard:not(.scard--sold) { filter: brightness(.86); cursor: help; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__bg { position: absolute; inset: auto; left: 0; top: 0; width: calc(var(--cp) * 161); height: calc(var(--cp) * 209);
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__bg { position: absolute; inset: auto; left: 0; top: 0; width: calc(var(--cp) * 161); height: var(--cshop-card-h, calc(var(--cp) * 209));
   background: url("/closure-shop-revision/img/chess_frame_shop.png") 0 0 / 100% 100% no-repeat; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--t5 .scard__bg { height: calc(var(--cp) * 206); background-image: url("/closure-shop-revision/img/chess_frame_shop_t5.png"); }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--t6 .scard__bg { height: calc(var(--cp) * 206); background-image: url("/closure-shop-revision/img/chess_frame_shop_t6.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--t5 .scard__bg { height: var(--cshop-card-h, calc(var(--cp) * 209)); background-image: url("/closure-shop-revision/img/chess_frame_shop_t5.png"); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--t6 .scard__bg { height: var(--cshop-card-h, calc(var(--cp) * 209)); background-image: url("/closure-shop-revision/img/chess_frame_shop_t6.png"); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__water { left: calc(var(--cp) * 10.2); top: calc(var(--cp) * 43.7); width: calc(var(--cp) * 64.6); height: calc(var(--cp) * 64.6); opacity: .38; z-index: 1; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__water img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); clip-path: inset(0 0 22% 0); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard__water[data-ability]:not([data-ability="none"])::after { content: ''; position: absolute; left: calc(var(--cp) * 6.8); top: calc(var(--cp) * 48.3);
@@ -1050,7 +1054,7 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-disabled:not(.is-armed) .scard__bg { filter: brightness(.86); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-disabled .scard__art,
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard.is-disabled .scard__itemart { filter: none; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--sold { background: url("/closure-shop-revision/img/bg_empty.png") calc(var(--cp) * 2.5) calc(var(--cp) * 14) / calc(var(--cp) * 156) calc(var(--cp) * 188) no-repeat; border: 0; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--sold { background: url("/closure-shop-revision/img/bg_empty.png") calc(var(--cp) * 2.5) calc(var(--cp) * 2) / calc(var(--cp) * 156) calc(var(--cp) * 202) no-repeat; border: 0; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--sold > * { display: none; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .scard--item .scard__itemart { position: absolute; z-index: 1; left: calc(var(--cp) * 4); top: calc(var(--cp) * 18); width: calc(var(--cp) * 153); height: calc(var(--cp) * 137);
   transform: none; display: grid; place-items: center; background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/deco_item.png") 0 0 / 100% 100% no-repeat; border: 0; }
@@ -1167,7 +1171,22 @@
   position: absolute; right: calc(var(--cp) * 1); bottom: calc(var(--cp) * 353);
   height: calc(var(--cp) * 33); display: flex; align-items: center; gap: calc(var(--cp) * 8); pointer-events: auto;
 }
-/* 资金板（bg_money）由右下房间 `.croom` 画：`.cshop` 组件不再渲染 `.funds`，这几条随之删除（2026-12-07 ⑤）。 */
+/* 资金板（bg_money）由右下房间 `.croom` 独立渲染（`ui/closureShopRoom.js`），原 `.cshop` 不再挂载 `.funds`。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__funds {
+  position: absolute; right: calc(var(--cp) * 49.3); bottom: calc(var(--cp) * 177.5);
+  width: calc(var(--cp) * 90); height: calc(var(--cp) * 29.6);
+  background: url("/ui-art-20261112-r1/img/official/hub/ac/battle/bg_money.png") 0 0 / 100% 100% no-repeat;
+  pointer-events: none; z-index: 3;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fundsnum {
+  position: absolute; left: calc(var(--cp) * 56.7); top: 50%; translate: -50% -50%;
+  font-family: 'ac-closur-wide', monospace; font-weight: 500; font-size: calc(var(--cp) * 21);
+  line-height: 1; color: #ffc81e; letter-spacing: 0; font-variant-numeric: tabular-nums;
+  text-shadow: 0 calc(var(--cp) * 1) calc(var(--cp) * 4) rgba(0, 0, 0, .82);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom.is-collapsed .croom__funds {
+  filter: saturate(.8) brightness(.94);
+}
 /* 收起后房间左侧那颗小等级窗（原版 .croom__lv：level_lock / level_able，能升级时两只小箭头闪） */
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__lv {
   position: absolute; right: calc(var(--cp) * 160); bottom: calc(var(--cp) * 82.8);
@@ -1180,7 +1199,9 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__lv .croom__lvnum {
   position: absolute; left: calc(var(--cp) * 18.5); top: calc(var(--cp) * 26);
   width: calc(var(--cp) * 43); height: calc(var(--cp) * 41);
-  display: grid; place-items: center; font-size: calc(var(--cp) * 30); color: #33e4f2;
+  background: #33e4f2;
+  -webkit-mask: var(--lv) 0 0 / 100% 100% no-repeat;
+  mask: var(--lv) 0 0 / 100% 100% no-repeat;
 }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__lv.is-able::before,
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom__lv.is-able::after {
@@ -1336,6 +1357,47 @@
   background: url("/ui-art-20261112-r1/img/official/hub/ac/theme/almighty_closure/avatar_desc.png") center / 100% 100% no-repeat;
 }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__line .num { color: #dcdcdf; }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__info {
+  background: linear-gradient(90deg, rgba(8, 16, 26, .84) 0%, rgba(12, 24, 38, .66) 72%, rgba(8, 16, 26, 0) 100%);
+  border-left: calc(var(--cp) * 2) solid rgba(89, 243, 254, .58);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__row.is-self .team__info {
+  border-left-color: #59F3FE;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .team__name { color: #effaff; text-shadow: 0 1px 3px rgba(0, 0, 0, .85); }
+
+/* ---- 顶栏左侧与左下角工具键：统一接入 closure 青黑电子终端材质 ---- */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop__exit {
+  background: linear-gradient(160deg, rgba(44, 18, 28, .92), rgba(16, 10, 18, .94));
+  border-color: rgba(255, 92, 122, .62);
+  color: #ffdce3;
+  box-shadow: inset 0 0 0 1px rgba(255, 92, 122, .18), 0 calc(var(--cp) * 2) calc(var(--cp) * 8) rgba(0, 0, 0, .45);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop__exit:hover,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop__exit:focus-visible {
+  background: linear-gradient(160deg, rgba(78, 24, 40, .96), rgba(28, 12, 22, .96));
+  border-color: #ff6b8b;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 107, 139, .3), 0 0 calc(var(--cp) * 10) rgba(255, 92, 122, .32);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtop__left .ping {
+  background: rgba(8, 16, 26, .78);
+  border-color: rgba(89, 243, 254, .26);
+  color: #c8f2ff;
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__corner :is(.gm__gear, .ewheel__btn) {
+  background: rgba(8, 16, 26, .88);
+  border-color: rgba(89, 243, 254, .34);
+  color: #c8f3ff;
+  box-shadow: inset 0 1px 0 rgba(89, 243, 254, .12), 0 calc(var(--cp) * 2) calc(var(--cp) * 8) rgba(0, 0, 0, .5);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__corner :is(.gm__gear, .ewheel__btn):hover,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gm__corner :is(.gm__gear, .ewheel__btn):focus-visible {
+  background: rgba(12, 34, 46, .95);
+  border-color: #59F3FE;
+  color: #59F3FE;
+  box-shadow: 0 0 calc(var(--cp) * 10) rgba(89, 243, 254, .28);
+}
 
 /* ---- 规程大厅（closure）的右上侧栏：把基础那套绿调换成 closure 的青色（--ac-cyan #59F3FE） --------------
    规程版本的大厅本来就与其余版本不同（地面走 `.hub-reg`、不挂 `.hub-bg`），侧栏这里跟上同一套色，
@@ -1725,7 +1787,7 @@
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .gtopc--boss .gtopc__lp { left: calc(var(--cp) * 181); }
 
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__row {
-  --cp: calc(2.24rem / 209); margin-right: 0; }
+  --cp: calc(1rem / 66.6667); margin-right: 0; }
 @media (max-height: 500px) and (max-width: 980px) {
   .gm[data-season="act3autochess"][data-theme="ac_s_closur"].is-closure[data-game-pack="zhajing"] .gm__corner {
     scale: none;
@@ -1749,22 +1811,33 @@
   .gm[data-season="act3autochess"][data-theme="ac_s_closur"][data-game-pack="zhajing"] .team:not(.team--scroll) .gm__packrail { top: -50px; }
 }
 
-/* 可露商店：状态栏与操作键独立锚定，按钮的缩放不改变整组的基线。 */
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .cshop__tools { bottom: calc(230 * var(--cp) / var(--cshop-k, 1)); }
+/* 可露商店：与参考仓 ac-closure-shop.css:588-603 同口径，卡排与房间共用 --cp = 1rem / 66.6667 与 --cshop-k。 */
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .cshop__tools { bottom: calc(var(--cp) * 220.3); scale: .85; transform-origin: right bottom; }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__tools .ctool--frz { bottom: 0; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__tools .ctool--ref { bottom: calc(1.1 * var(--cp)); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__tools .ctool--ref { bottom: calc(var(--cp) * 1.1); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__status {
-  position: absolute; right: var(--cp); bottom: calc((230 * var(--cp) + max(56px, 81 * var(--cp))) / var(--cshop-k, 1));
-  scale: calc(1 / var(--cshop-k, 1)); transform-origin: right bottom;
-  display: flex; width: max-content; gap: calc(12 * var(--cp)); align-items: center;
+  position: absolute; right: calc(var(--cp) * 1); bottom: calc(var(--cp) * 313.4);
+  display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--cp) * 12); width: max-content;
 }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__status .cshop__remain { position: static; pointer-events: none; }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.is-collapsed .cshop__status { bottom: calc(242 * var(--cp) / var(--cshop-k, 1)); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.is-collapsed .cshop__status { bottom: calc(var(--cp) * 243.6); }
+@media (pointer: coarse), (max-height: 500px) {
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop .cshop__tools { bottom: calc(var(--cp) * 220); scale: calc(.85 / var(--cshop-k, 1)); }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop__status { bottom: calc(var(--cp) * 220 + 56px / var(--cshop-k, 1)); }
+  .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .cshop.is-collapsed .cshop__status { bottom: calc(var(--cp) * 243.6); }
+}
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold {
   min-width: 0; min-height: 0; justify-content: center; padding: 0;
-  background: #9c9da2; color: #17191e; box-shadow: inset 0 0 0 1px #47484e;
+  background: rgba(10, 18, 28, .92); color: #e8faff;
+  box-shadow: inset 0 0 0 1px rgba(89, 243, 254, .46), 0 calc(var(--cp) * 2) calc(var(--cp) * 8) rgba(0, 0, 0, .55);
+  transition: box-shadow 140ms ease, background 140ms ease, color 140ms ease;
 }
-.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold i { filter: grayscale(1) contrast(1.25); }
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold:hover,
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold:focus-visible {
+  background: rgba(16, 36, 48, .96); color: #ffffff;
+  box-shadow: inset 0 0 0 1px #59F3FE, 0 0 calc(var(--cp) * 10) rgba(89, 243, 254, .35);
+}
+.gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold i { filter: drop-shadow(0 0 calc(var(--cp) * 3) rgba(89, 243, 254, .5)); }
 .gm[data-season="act3autochess"][data-theme="ac_s_closur"] .croom .croom__fold::after {
   content: ''; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%;
   width: max(100%, 64px); height: max(100%, 44px);
